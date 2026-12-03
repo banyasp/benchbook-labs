@@ -1,0 +1,53 @@
+# GRPO v2 (2026-12-03, Claude; Peter has not reviewed it): the RL pool, vLLM colocated on the one L40S, Dr. GRPO.
+# v1 (grpo.v1.yaml, Oct 25 skeleton) is kept: the CPU smoke test uses it.
+# Values here were chosen for a first GPU throughput/memory test; every one marked (R) is revisited in
+# docs/RL-RECIPE-2026-12-03.md against the literature. Never overwrite: copy to grpo.v3-<what changed>.yaml.
+policy_role: policy
+hf_ids:
+  granite-4.2-8b: ibm-granite/granite-4.2-8b
+model:
+  attn_implementation: sdpa
+
+grpo:
+  # --- algorithm (PDF p. 20: GRPO, Dr. GRPO normalization, 8 rollouts, KL to the SFT checkpoint)
+  num_generations: 8
+  loss_type: dr_grpo              # token losses summed / a constant (max_completion_length): no length bias
+  scale_rewards: none             # advantage = reward - group mean (Dr. GRPO: no std division)
+  beta: 0.04                      # (R) KL to the SFT adapter (TRL copies it into a frozen "ref" adapter)
+  epsilon: 0.2
+  epsilon_high: 0.28              # (R) DAPO clip-higher: more room for low-probability tokens to rise
+  num_iterations: 1               # one gradient step per batch of rollouts: on-policy
+  mask_truncated_completions: true  # a reply cut at max_completion_length is not scored as a wrong answer
+  disable_dropout: true           # the SFT adapter has lora_dropout 0.05; dropout makes trainer/ref/vLLM logprobs disagree
+  # --- sampling
+  temperature: 1.0                # (R) full-distribution sampling; top_p 1 keeps vLLM and trainer logprobs comparable
+  top_p: 1.0
+  max_completion_length: 4096     # SFT targets: median 2,268, p99 3,260, max 4,134 tokens
+  # --- batch: 1 sequence per micro-step (prompts are 6.3-7.3k tokens), 32 rollouts = 4 prompts x 8 per optimizer step
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 32
+  # --- optimisation
+  learning_rate: 1.0e-5           # (R) LoRA RL
+  lr_scheduler_type: constant_with_warmup
+  warmup_steps: 3
+  max_grad_norm: 1.0
+  num_train_epochs: 1
+  bf16: true
+  gradient_checkpointing: true
+  # --- generation: vLLM colocated on the training GPU
+  use_vllm: true
+  vllm_mode: colocate
+  vllm_gpu_memory_utilization: 0.5   # (R) vLLM's share of the 46 GB: its weight copy (~16 GB) + KV cache (160 KB/token)
+  vllm_max_model_length: 11520       # longest pool prompt 7,320 + 4,096
+  vllm_enable_sleep_mode: true       # vLLM weights + KV leave the GPU during the backward pass
+  # --- logging / saving (completions never go to wandb: training.grpo writes them to <out>/rollouts.jsonl)
+  logging_steps: 1
+  save_strategy: steps
+  save_steps: 10
+  seed: 0
+
+lora:                             # used only without --sft-adapter (a fresh LoRA on base Granite)
+  r: 16
+  alpha: 32
+  dropout: 0.0
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
