@@ -49,7 +49,8 @@ Each `M<nn>-*.md` file answers:
 | [M19](M19-sft-autoresearch.md) | 2026-11-14 | Autoresearch on one-epoch LoRA SFT hyperparameters (proxy: quarter of gen1, validation loss; winners confirmed on full data and per-relationship evals) | PARTIAL |
 | [M20](M20-sft-gen1-train-nocase.md) | 2026-11-15 | Memorization check: SFT gen1 with no case on its 438 training X1s vs val. No-case accuracy train 53.5 → 64.8 (+11.3), val 51.6 → 57.8 (+6.1); gap +5.2 [−5.4, 16.2]; no dose-response | COMPLETE |
 | [M21](M21-rl-headroom.md) | 2026-12-03 | RL headroom after SFT: share of cells that would give GRPO a mixed group of 8, per relationship and checkpoint. Final adapter: 17.7% over gen1 arms (base 27.6); signal left in unrelated, no case, flip-transfer | PARTIAL (part B: checkpoints 100/200 running) |
-| [M22](M22-grpo-gpu-smoke.md) | 2026-12-03 | GRPO v2 on the L40S (vLLM colocated): runs end to end; ~24 prompts/h; TRL's default sequence-level IS correction discards ~70% of rollouts (R99) | PARTIAL (smoke 2 running) |
+| [M22](M22-grpo-gpu-smoke.md) | 2026-12-03 | GRPO v2 on the L40S (vLLM colocated): runs end to end; ~24 prompts/h; TRL's default sequence-level IS correction discards ~70% of rollouts (R99) | COMPLETE (smoke 2: token-level IS fixes it; ~24 prompts/h either batch size) |
+| [M23](M23-cellkey-rescore-val.md) | 2026-12-03 | M17 val replies scored against full cell keys: outcome (choice ∧ relation ∧ via) per relationship; SFT maps the right fact/consideration pairs (pair F1 85-99) but disagrees with the gold on matched vs corresponding; via_consistent 98 / 86 on flips | COMPLETE |
 
 ## Datasets, the run registry and the tensor
 

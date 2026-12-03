@@ -10,6 +10,40 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O32 · 2026-12-03 · TRL's sequence-level vLLM correction zeroes most long GRPO rollouts
+- **Where:** GRPO with vLLM generation (TRL 1.12, default `vllm_importance_sampling_mode=sequence_mask`, cap 3).
+- **The mismatch is small per token.** Trainer and vLLM log-probs differ by 0.013-0.017 per token on average, with a
+  max of about 1.2.
+- **Summed over a reply it is not.** The sequence ratio is exp(sum of the per-token gaps) over about 2,300 tokens, so
+  it lands near 0 or above the cap. Either way the rollout's weight is 0.
+- **Result:** the mean ratio was 0.30 and 0.28, the min 0, and the grad norm 0.008 and 0.002.
+- **The fix works.** Per-token truncation at a cap of 2 gave a mean ratio of 1.000 and a grad norm 4-7× higher.
+- Risk entry: R99.
+- **Sources:**
+  - `results/grpo/smoke-gpu-20261203/log_history.json` (`sampling/*` keys);
+  - `results/grpo/smoke2-gpu-20261203/log_history.json`;
+  - M22.
+
+### O31 · 2026-12-03 · SFT Granite maps the right pairs but files them differently from the key
+- **What the audit found.** Scored against full cell keys (M23), SFT gen1's fact mapping looks weak on the in-domain
+  neighbor and the transfer arms: 36.9 and 42.3. A read of two low-scoring neighbor replies, though, shows the model
+  pairs each live fact with the right case fact. It files several pairs under `matched` where the key says
+  `corresponding`, or the reverse.
+- **How SET_COMPARE treats that.** A right pair in the wrong bucket counts as one miss plus one extra, so each one
+  costs twice.
+- **Across all replies.** Bucket-agnostic pair F1 is 85-99% for facts and 82-97% for considerations on every arm with
+  a relevant case. Base is 24-55%.
+- **The key's convention.** For the in-domain neighbor, the key calls lightly edited facts `corresponding`; the model
+  sometimes calls them `matched`.
+- **Flips may differ.** There, consideration pairs are 90 and 82 but the bucketed score is only 61 and 40, and the
+  bucket may carry meaning (which consideration changed).
+- **Sources (Claude-read for the two replies; the rest is computed):**
+  - `sft|neighbor|DR-CORPUS-INC-ANONYMOUS-LETTER-ALLEGING-SOVIET-TREACHE-NX-8567d8c4-E8@v1|DR-CORPUS-INC-ANONYMOUS-LETTER-ALLEGING-SOVIET-TREACHE-pm3@v1|0`
+  - `sft|neighbor|DR-CORPUS-NS-a6c015ef-E9@v1|DR-CORPUS-NS-a6c015ef-pm5@v1|0`
+  - both in `results/pairs-v1/eval-val/sft-final-v4B/`, with keys in `results/pairs-v1/eval-val/cellkeys/keys.jsonl`
+    and rows in `cellkeys/m23-rows.jsonl`;
+  - M23.
+
 ### O30 · 2026-11-14 · SFT Granite copies the served case's option list into its own enumeration
 After SFT gen1, Granite's `fact_enumeration.options` repeats X1's option texts word for word in 95-98% of replies when
 the served case is in-domain (own case, revised, non-flip edit, in-domain flip), where the served case's options have
