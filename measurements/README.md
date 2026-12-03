@@ -51,6 +51,7 @@ Each `M<nn>-*.md` file answers:
 | [M21](M21-rl-headroom.md) | 2026-12-03 | RL headroom after SFT: share of cells that would give GRPO a mixed group of 8, per relationship and checkpoint. Final adapter: 17.7% over gen1 arms (base 27.6); signal left in unrelated, no case, flip-transfer | PARTIAL (part B: checkpoints 100/200 running) |
 | [M22](M22-grpo-gpu-smoke.md) | 2026-12-03 | GRPO v2 on the L40S (vLLM colocated): runs end to end; ~24 prompts/h; TRL's default sequence-level IS correction discards ~70% of rollouts (R99) | COMPLETE (smoke 2: token-level IS fixes it; ~24 prompts/h either batch size) |
 | [M23](M23-cellkey-rescore-val.md) | 2026-12-03 | M17 val replies scored against full cell keys: outcome (choice ∧ relation ∧ via) per relationship; SFT maps the right fact/consideration pairs (pair F1 85-99) but disagrees with the gold on matched vs corresponding; via_consistent 98 / 86 on flips | COMPLETE |
+| [M25](M25-option-count-position.md) | 2026-12-03 | Shortcut-cue check: no gold-position cue in training (2-option 45/55); SFT's chosen positions follow the gold; 61% of train X1s have 2 options (a guessing risk for RL) | COMPLETE |
 
 ## Datasets, the run registry and the tensor
 
