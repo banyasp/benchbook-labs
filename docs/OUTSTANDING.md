@@ -35,6 +35,10 @@ anchors (74%), so a model-solved gold may depart from what a practitioner would 
 | Unrelated-arm consistency metric | Report the random arm as agreement with the model's own no-case choice on the same X1 (modal match and two-draw agreement) plus % not_governed (Peter, 2026-11-13). | Decided 2026-11-13; not built. | A tensor column joining each with-case reply to the same run's no-case replies; a console metric. |
 | `surface_edit` `match_options` | Rewrite all options as a matched set (similar length and texture) with K and V held, so option form carries no cue (R6, R70). | Being built (2026-11-11). | — |
 
+| Cell-key eval in `eval.allpairs` | Score every reply against its cell's full key (relation, via, maps), not X1's no-case key. | M23 does it offline for the val gen1 arms and revised (2026-12-03). The extension arms need the fact aligner run for their keys. | A `--cell-keys` mode using `training.rl_data.build_row`; keys for the extension-arm cells. |
+| GRPO pass-rate filter run | k = 8 samples per RL prompt at the chosen start checkpoint; drop 7/8 and 8/8; audit 0/8. | Tool built (`training.rl_passrate`, 2026-12-03); waits on the start checkpoint and the data split (D2, D3). | About 12 hours for the proposed RL part (655 cells). |
+| GRPO run (real) | The RL stage of the PDF. | Infrastructure works (M22). Waits on the reward (D1), data (D2), checkpoint (D3), KL (D4) and GPU (D9); `docs/RL-RECIPE-2026-12-03.md`. | About 2 days on one L40S for 2 epochs over about 500 prompts. |
+
 ## 3. Deferred (later, by decision)
 
 | Item | What it is | When |
@@ -51,6 +55,10 @@ anchors (74%), so a model-solved gold may depart from what a practitioner would 
 | Decision | Options | Notes |
 |---|---|---|
 | Solver fidelity approach | (1) keep model-solved golds out of the headline; (2) a practitioner-conditioned solver; (3) measure each solver's fidelity on flips, where the answer is known; (4) human review of disagreements only (the console queue). Combinable; which first? | Unblocks all of section 1 and the `panel` backend. |
+
+**2026-12-03:** RL and SFT decisions D1-D9 are listed, with recommendations, in `docs/STATUS-2026-12-03.md` §7:
+D1 reward, D2 SFT/RL data split, D3 start checkpoint, D4 KL, D5 distance metric, D6 distinguished, D7 when to open
+test, D8 matched vs corresponding, D9 GPU for RL.
 
 ## 5. Decided against / parked
 
