@@ -1,6 +1,9 @@
 # M24 · 2026-12-03 · GRPO pilot 1: 24 steps of the `outcome` reward from SFT gen1 (a dynamics pilot)
 
-**Status: PLANNED.**
+**Status: DEFERRED** (2026-12-03 ~20:05Z). Peter asked to explore RL without SFT, so the overnight GPU slot went to
+the RL-zero pilot (M27). This pilot now runs only as M27's fallback, or later.
+
+*Original plan:* PLANNED.
 - Queued by `scripts/grpo_pilot_chain.sh` to start when the M21 part-B checkpoint sweep finishes (about 22:40Z on
   2026-12-03).
 - 24 steps take about 8 hours, then the eval about 1.6 hours. Expected to finish about 08:30Z on 2026-12-04.
