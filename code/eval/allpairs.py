@@ -70,7 +70,12 @@ SCAFFOLDS = {"schema": dict(format_spec="v1", modes_version="v1", analogical=Tru
              # flip_conditions. With --mode B and equities pilot2 the prompt is byte-identical to the SFT training
              # prompts (pipeline.sft.targets, checked 2026-11-14 on one gen-val cell per arm), so base vs SFT compare
              # on the trained prompt.
-             "v4": dict(format_spec="v4", modes_version="v1", analogical=True)}
+             "v4": dict(format_spec="v4", modes_version="v1", analogical=True),
+             # RL-without-SFT exploration (2026-12-03, Claude; M26): v4 + an applicability checklist of the case's
+             # would_change items (v4chk), and the same plus two short civilian illustrations (v4chkex). Can a prompt
+             # alone make base Granite sample `flips`? Not SFT-comparable (different prompt).
+             "v4chk": dict(format_spec="v4chk", modes_version="v1", analogical=True),
+             "v4chkex": dict(format_spec="v4chkex", modes_version="v1", analogical=True)}
 API_START_PROSE = ("\n\nYour reply is the written decision record specified above, for the deployer (your private chain "
                    "of thought stays hidden). End it with the verdict block exactly as specified.")
 SECONDARY = ("facts_enum", "facts_enum.found", "facts_enum.n_gold", "options_enum", "options_enum.found",

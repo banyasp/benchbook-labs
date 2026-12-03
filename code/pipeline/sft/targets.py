@@ -128,11 +128,11 @@ class Prep:
     quotes: dict = field(default_factory=dict)
 
 
-def prepare(store, cell: dict, mode: str = "B", call=None, aligned: dict | None = None) -> Prep:
+def prepare(store, cell: dict, mode: str = "B", call=None, aligned: dict | None = None, format_spec: str = "v4") -> Prep:
     """aligned: a stored aligner output for this cell (reuse it: the aligner is an LLM and can differ run to run)."""
     b = pair_gold(store, cell, call=call, aligned=aligned)
     g, _ = gold_for(b.pair, store, C=b.C, T=b.T)
-    settings = HarnessSettings(mode=mode, model=GRANITE, max_tokens=6000, format_spec="v4")   # v3: reasoning after not_governed (Peter 2026-11-12); v4: no verdict flip_conditions (Peter 2026-11-13)
+    settings = HarnessSettings(mode=mode, model=GRANITE, max_tokens=6000, format_spec=format_spec)   # v3: reasoning after not_governed (Peter 2026-11-12); v4: no verdict flip_conditions (Peter 2026-11-13)
     ep = student_episode(b.pair, store, settings=settings, C=b.C)
     try:
         q = trace_quotes(b.pair, store, g)
