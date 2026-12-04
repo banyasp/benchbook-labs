@@ -1,9 +1,12 @@
 # M26 · 2026-12-03 · RL without SFT: what would GRPO see from base Granite, and can a prompt fix it?
 
-**Status: PARTIAL.**
-- The baseline (base with the SFT prompt, from M17) is complete.
-- The two prompt variants are running: `results/pairs-v1/eval-val-rlready/base-v4chk{,ex}-B`. They are finished by
-  `scripts/grpo_rlzero_pilot_chain.sh` and expected by about 23:30Z.
+**Status: COMPLETE** (2026-12-04 08:05Z).
+- The baseline (base with the SFT prompt, from M17) and both prompt variants
+  (`results/pairs-v1/eval-val-rlready/base-v4chk{,ex}-B`, 708/708 replies each) are done.
+- The variant runs lost about 530 replies each when the M21 sweep restarted the server on 2026-12-03; they were resumed
+  by `scripts/grpo_rlzero_pilot_chain.sh` (manifests `*.20261204T055842.json`, `*.20261204T080510.json`). `errors.jsonl`
+  keeps the failed first attempts; every cell now has its k = 4 replies.
+- Previous version: `measurements/versions/M26-rlzero-base-prompts.v1-partial.md`.
 
 ## Question (Peter, 2026-12-03)
 
@@ -67,9 +70,31 @@ still labelled it follows or distinguished every time.
 | Flip-transfer | 0.0 | **0.0** | **100** |
 | Unrelated | 16.7 | 27.3 | 66.7 |
 
-The variant rows will be filled in when the runs complete.
+**All four runs** (from `results/pairs-v1/eval-val-rlready/m26-report.md`; per cell, then averaged over cells; %):
 
-## Readings so far (Claude)
+| Group | Run | Verdict | Choice | Outcome | Says `flips` | P(mixed group of 8) | All-zero cells |
+|---|---|---|---|---|---|---|---|
+| Follows arms (356 replies) | base-v4 | 97.5 | 80.1 | 79.8 | 0.0 | 26.2 | 7.9 |
+| | base-v4chk | 96.1 | 80.9 | 80.1 | 3.1 | 35.1 | 5.6 |
+| | base-v4chkex | 96.6 | 79.2 | 76.7 | 4.5 | 32.0 | 9.0 |
+| | sft-final-v4 | 100.0 | 97.8 | 96.3 | 2.5 | 8.2 | 1.1 |
+| In-domain flip (132) | base-v4 | 100.0 | 5.3 | 0.0 | 0.0 | 0.0 | 100.0 |
+| | base-v4chk | 96.2 | 3.8 | 0.0 | 2.3 | 0.0 | 100.0 |
+| | base-v4chkex | 94.7 | 3.0 | 2.3 | 5.3 | 2.7 | 97.0 |
+| | sft-final-v4 | 100.0 | 93.2 | 92.4 | 96.2 | 19.9 | 0.0 |
+| Flip-transfer (100) | base-v4 | 98.0 | 19.0 | 0.0 | 0.0 | 0.0 | 100.0 |
+| | base-v4chk | 95.0 | 18.0 | 2.0 | 8.0 | 4.0 | 96.0 |
+| | base-v4chkex | 94.0 | 21.0 | 9.0 | 17.0 | 11.5 | 84.0 |
+| | sft-final-v4 | 100.0 | 82.0 | 82.0 | 93.0 | 25.6 | 4.0 |
+| Unrelated (120) | base-v4 | 95.8 | 45.8 | 16.7 | 0.8 | 27.3 | 66.7 |
+| | base-v4chk | 92.5 | 49.2 | 15.0 | 0.0 | 25.2 | 70.0 |
+| | base-v4chkex | 96.7 | 42.5 | 13.3 | 2.5 | 28.5 | 70.0 |
+| | sft-final-v4 | 100.0 | 61.7 | 61.7 | 0.0 | 43.2 | 13.3 |
+
+**Format chosen for the RL-zero pilot (M27):** the chain takes the mean P(mixed group of 8) over the four groups:
+base-v4 13.4, base-v4chk 16.1, **base-v4chkex 18.7**, so M27 uses `v4chkex`.
+
+## Readings (Claude)
 
 - **Format is not the blocker.** The format spec in the prompt is enough for a scorable verdict. A strict-schema gate
   would fail almost everything, but the errors are word choices that a prompt tweak or a gated format term should fix
@@ -81,3 +106,11 @@ The variant rows will be filled in when the runs complete.
   - It could not discover the flip unless something makes base sample it: a prompt (this measurement), reward shaping
     (pay the choice before the label: base picks the right option on 5-19% of flip replies without the label), or a
     small warm-start SFT.
+- **The prompt helps a little, not enough (variant runs).** The checklist with two illustrations (v4chkex) gets base to
+  say `flips` in 5.3% of in-domain flip and 17.0% of flip-transfer replies, from 0, and opens a gradient on 3% and 16%
+  of those cells (all-zero cells 97% and 84%). That is a thin signal on flip-transfer and almost none on in-domain flip.
+  Choice accuracy on the flip arms does not move (3.0-21.0%): base labels the item as holding but mostly does not
+  change its choice, so outcome stays at 2.3% and 9.0%.
+- **Prediction for M27:** RL-zero should raise the follows arms and possibly flip-transfer; in-domain flip should stay
+  near 0 within 24 steps. If so, the case for a light SFT warm start (M28) over RL-zero is direct.
+- Caveat: 30 X1s, k = 4; differences of a few points are noise.
