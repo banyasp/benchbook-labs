@@ -1,7 +1,14 @@
 # M24 · 2026-12-03 · GRPO pilot 1: 24 steps of the `outcome` reward from SFT gen1 (a dynamics pilot)
 
-**Status: DEFERRED** (2026-12-03 ~20:05Z). Peter asked to explore RL without SFT, so the overnight GPU slot went to
-the RL-zero pilot (M27). This pilot now runs only as M27's fallback, or later.
+**Status: PARTIAL** (2026-12-04).
+- **What happened:** the chain was meant to be stopped on 2026-12-03 but was not; my `kill` hit a wrapper process. It
+  started GRPO at 00:03Z and reached **step 10 of 24** (checkpoint-10, 640 rollouts).
+- **Stopped at 02:35Z** at Peter's request, so the GPU could run RL-zero (M27) and RL from checkpoint-100 (M28) first.
+- **Resumes from `checkpoint-10`** as step 3 of `scripts/overnight_20261204.sh` (`training.grpo --resume-from`).
+- **Steps 1-10:**
+  - reward 0.80-0.98 per step (most groups all right; little signal, as M21 predicted);
+  - IS ratio mean 1.00 at every step;
+  - entropy 0.50-0.56, stable.
 
 *Original plan:* PLANNED.
 - Queued by `scripts/grpo_pilot_chain.sh` to start when the M21 part-B checkpoint sweep finishes (about 22:40Z on

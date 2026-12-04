@@ -48,13 +48,14 @@ Each `M<nn>-*.md` file answers:
 | [M18](M18-pairs-v1-extension-arms.md) | 2026-11-14 | pairs-v1 extension arms: 1,381 cells (xd_neighbor 402, xd_noflip 283, flip_neighbor 696) over 729 anchors; domain checks pass | COMPLETE (build) |
 | [M19](M19-sft-autoresearch.md) | 2026-11-14 | Autoresearch on one-epoch LoRA SFT hyperparameters (proxy: quarter of gen1, validation loss; winners confirmed on full data and per-relationship evals) | PARTIAL |
 | [M20](M20-sft-gen1-train-nocase.md) | 2026-11-15 | Memorization check: SFT gen1 with no case on its 438 training X1s vs val. No-case accuracy train 53.5 → 64.8 (+11.3), val 51.6 → 57.8 (+6.1); gap +5.2 [−5.4, 16.2]; no dose-response | COMPLETE |
-| [M21](M21-rl-headroom.md) | 2026-12-03 | RL headroom after SFT: share of cells that would give GRPO a mixed group of 8, per relationship and checkpoint. Final adapter: 17.7% over gen1 arms (base 27.6); signal left in unrelated, no case, flip-transfer | PARTIAL (part B: checkpoints 100/200 running) |
+| [M21](M21-rl-headroom.md) | 2026-12-03 | RL headroom after SFT: share of cells that would give GRPO a mixed group of 8, per relationship and checkpoint. Final adapter: 17.7% over gen1 arms (base 27.6); signal left in unrelated, no case, flip-transfer | COMPLETE (part B 2026-12-04: checkpoint-100 keeps the most RL signal, 35.6% vs 18.7% final, with flips mostly learned) |
 | [M22](M22-grpo-gpu-smoke.md) | 2026-12-03 | GRPO v2 on the L40S (vLLM colocated): runs end to end; ~24 prompts/h; TRL's default sequence-level IS correction discards ~70% of rollouts (R99) | COMPLETE (smoke 2: token-level IS fixes it; ~24 prompts/h either batch size) |
 | [M23](M23-cellkey-rescore-val.md) | 2026-12-03 | M17 val replies scored against full cell keys: outcome (choice ∧ relation ∧ via) per relationship; SFT maps the right fact/consideration pairs (pair F1 85-99) but disagrees with the gold on matched vs corresponding; via_consistent 98 / 86 on flips | COMPLETE |
-| [M24](M24-grpo-pilot1.md) | 2026-12-03 | GRPO pilot 1 (dynamics, not the RL run): 24 steps of `outcome` from SFT gen1 on the arms with signal; eval on the 30-X1 val subset | DEFERRED (the overnight slot went to M27; M27's fallback) |
+| [M24](M24-grpo-pilot1.md) | 2026-12-03 | GRPO pilot 1 (dynamics, not the RL run): 24 steps of `outcome` from SFT gen1 on the arms with signal; eval on the 30-X1 val subset | PARTIAL (stopped at step 10 on 2026-12-04 for M27/M28; resumes from checkpoint-10 afterwards) |
 | [M25](M25-option-count-position.md) | 2026-12-03 | Shortcut-cue check: no gold-position cue in training (2-option 45/55); SFT's chosen positions follow the gold; 61% of train X1s have 2 options (a guessing risk for RL) | COMPLETE |
 | [M26](M26-rlzero-base-prompts.md) | 2026-12-03 | RL without SFT: base writes a scorable verdict 95-100% but never says `flips` (0/444 flip replies) → zero GRPO signal on flips; prompt variants (would_change checklist) under test | PARTIAL |
-| [M27](M27-grpo-rlzero-pilot.md) | 2026-12-03 | GRPO RL-zero pilot from base (fresh LoRA, best M26 prompt, 24 steps of `outcome`) | PLANNED (queued) |
+| [M27](M27-grpo-rlzero-pilot.md) | 2026-12-03 | GRPO RL-zero pilot from base (fresh LoRA, best M26 prompt, 24 steps of `outcome`) | RUNNING (step 1 of scripts/overnight_20261204.sh, 2026-12-04) |
+| [M28](M28-grpo-ck100-pilot.md) | 2026-12-04 | GRPO from SFT gen1 checkpoint-100 (light SFT then RL), 24 steps of `outcome`, all 7 gen1 arms | PLANNED (queued after M27) |
 
 ## Datasets, the run registry and the tensor
 

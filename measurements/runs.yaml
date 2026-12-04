@@ -283,7 +283,7 @@ runs:
     mode_line: v1.B
     cells: pv1-val-rlready30
     k: 4
-    status: planned
+    status: complete   # 2026-12-03 19:22-22:04Z
     measurement: M21
   - run: results/pairs-v1/eval-val-rlready/sft-ckpt200-v4B
     policy: granite-4.2-8b+sft-gen1
@@ -294,7 +294,7 @@ runs:
     mode_line: v1.B
     cells: pv1-val-rlready30
     k: 4
-    status: planned
+    status: complete   # 2026-12-03 22:04Z to 2026-12-04 00:03Z
     measurement: M21
   # M24 (2026-12-03, Claude): GRPO pilot 1 (dynamics pilot, not Peter's RL run): gen1 final adapter + 24 GRPO steps
   # (grpo.v3-tis-batch8.yaml, reward `outcome`, arms neighbor/transfer/same_domain_flip/transfer_flip/random), evaluated
@@ -308,7 +308,7 @@ runs:
     mode_line: v1.B
     cells: pv1-val-rlready30
     k: 4
-    status: deferred   # 2026-12-03 ~20:10Z: the overnight slot went to the RL-zero pilot (M27, Peter's question); runs only as M27's fallback
+    status: planned   # GRPO stopped at step 10 on 2026-12-04 02:35Z (Peter: RL-zero, then checkpoint-100, then finish this); resumes from checkpoint-10 as step 3 of scripts/overnight_20261204.sh
     measurement: M24
   # M26 (2026-12-03, Claude; Peter asked: RL without SFT?): can a prompt alone make BASE Granite sample `flips`?
   # Base on the 30-X1 val subset cells (no no-case rows), k = 4, two prompt variants; baseline = M17 base-v4B on the same
@@ -348,3 +348,17 @@ runs:
     k: 4
     status: planned
     measurement: M27
+  # M28 (2026-12-04, Claude; Peter: RL from checkpoint after RL-zero): gen1 checkpoint-100 + 24 GRPO steps of `outcome`
+  # (grpo.v3-tis-batch8.yaml, all 7 gen1 arms, v4 pool), evaluated like M21 part B's checkpoint-100 run (with no-case rows).
+  # Chain: scripts/grpo_ck100_pilot_chain.sh (step 2 of scripts/overnight_20261204.sh).
+  - run: results/pairs-v1/eval-val-rlready/ck100rl1-v4B
+    policy: granite-4.2-8b+sft-gen1-ckpt100+grpo-ck100rl1
+    adapter: results/grpo/ck100rl1-20261204/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30
+    k: 4
+    status: planned
+    measurement: M28

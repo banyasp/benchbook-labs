@@ -7,6 +7,7 @@
 #   2. Serves the pilot adapter and evaluates it on the 30-X1 val subset (cells-val-rlready30.json, k 4), the cells
 #      M17 (final adapter) and M21 part B (checkpoints 100/200) also cover: the before/after comparison.
 # Stop any time: kill the pid in logs/grpo-pilot1.pid; every checkpoint (every 10 steps) is kept.
+# Resume (2026-12-04): RESUME=results/grpo/pilot1-20261203/checkpoint-10 resumes that run in place (same data and flags).
 #
 #   STEPS=24 nohup bash scripts/grpo_pilot_chain.sh [wait_pid] > logs/grpo-pilot1-chain.log 2>&1 &
 cd /home/ubuntu/benchbook-labs
@@ -23,7 +24,7 @@ say "GRPO pilot: $STEPS steps -> $OUT"
 .venv/bin/python -m training.grpo --config code/training/configs/grpo.v3-tis-batch8.yaml \
     --sft-adapter results/sft/run-gen1/adapter --reward outcome \
     --arms neighbor,transfer,same_domain_flip,transfer_flip,random --limit $((STEPS * 8)) --max-steps $STEPS \
-    --out $OUT > logs/grpo-pilot1.log 2>&1 &
+    --out $OUT ${RESUME:+--resume-from $RESUME} >> logs/grpo-pilot1.log 2>&1 &
 echo $! > logs/grpo-pilot1.pid
 wait $!
 rc=$?

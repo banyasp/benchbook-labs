@@ -295,6 +295,7 @@ def main(argv=None):
     ap.add_argument("--judge", choices=["jev", "stub"], default="jev")
     ap.add_argument("--out", default="results/grpo/run")
     ap.add_argument("--max-steps", type=int)
+    ap.add_argument("--resume-from", help="a checkpoint dir of this run to resume (same --out, data and flags; 2026-12-04)")
     ap.add_argument("--check-reward", type=int, metavar="N", help="score N SFT gold targets and perturbations; no GPU")
     ap.add_argument("--dry-run", action="store_true", help="build the dataset and print its stats; no model")
     ap.add_argument("--no-wandb", action="store_true", help="do not log to Weights & Biases (default: log metrics)")
@@ -341,14 +342,15 @@ def main(argv=None):
     reward = PoolReward(a.reward, judge, out)
     run_meta = {"config_file": a.config, "sft_adapter": a.sft_adapter, "reward_preset": a.reward,
                 "reward_version": reward.RW.VERSION, "pool": a.pool, "keep": a.keep, "arms": a.arms, "limit": a.limit,
-                "judge": a.judge, "max_steps": a.max_steps, **stats}
-    (out / "run_meta.json").write_text(json.dumps(run_meta, indent=1))
+                "judge": a.judge, "max_steps": a.max_steps, "resume_from": a.resume_from, **stats}
+    meta_name = "run_meta.json" if not a.resume_from else f"run_meta.resume-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.json"
+    (out / meta_name).write_text(json.dumps(run_meta, indent=1))
     report_to = tracking.start("grpo", cfg, str(out), data_files=[a.pool] + ([a.keep] if a.keep else []),
                                extra=run_meta, enabled=not a.no_wandb, project=a.wandb_project)
     try:
         tr = build_trainer(cfg, model, tok, Dataset.from_list(rows), reward, str(out), peft_config=peft_config,
                            report_to=report_to, max_steps=a.max_steps)
-        tr.train()
+        tr.train(resume_from_checkpoint=a.resume_from)
         tr.save_model(str(out / "adapter"))
         (out / "log_history.json").write_text(json.dumps(tr.state.log_history, indent=1))
     finally:

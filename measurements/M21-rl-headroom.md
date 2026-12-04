@@ -1,9 +1,8 @@
 # M21 · 2026-12-03 · How much GRPO signal is left after SFT? (RL-readiness per relationship and checkpoint)
 
-**Status: PARTIAL.**
-- Part A (from M17's replies) is complete.
-- Part B (gen1 checkpoints 100 and 200 on a 30-X1 val subset) is planned. It is registered in `runs.yaml` and starts
-  after the GRPO smoke test.
+**Status: COMPLETE.**
+- Part A is from M17's replies.
+- Part B (gen1 checkpoints 100 and 200 on the 30-X1 val subset) ran from 2026-12-03 19:22Z to 2026-12-04 00:03Z.
 
 ## Question
 
@@ -71,6 +70,28 @@ right.
   24.9%, final 18.6%.
 - **Struct**, share of cells whose within-cell sd > 0.02: base 93.8%, ckpt-300 76.3%, final 74.6%. Mean sd 0.12, 0.09,
   0.09.
+
+## Results (Part B: the 30-X1 subset, all checkpoints on identical cells)
+
+From `results/pairs-v1/eval-val-rlready/m21b-report.md`, made by `m21_rl_headroom --subset`. Per cell, then averaged
+over cells; the gen1-arm columns cover 177 cells.
+
+| Run | Gen1 arms: choice right | Cells all right | P(mixed group of 8) | In-domain flip right | Flip-transfer right | Unrelated right | No case right |
+|---|---|---|---|---|---|---|---|
+| Base | 51.7 | 35.6 | 28.5 | 5.3 | 19.0 | 45.8 | 48.3 |
+| Checkpoint-100 | 78.2 | 56.5 | **35.6** | 72.0 | 67.0 | 55.0 | 54.2 |
+| Checkpoint-200 | 84.0 | 67.2 | 27.0 | 84.1 | 72.0 | 62.5 | 57.5 |
+| Checkpoint-300 | 87.0 | 70.1 | 24.5 | 84.8 | 81.0 | 65.8 | 62.5 |
+| Final (step 554) | 88.6 | 76.8 | 18.7 | 93.2 | 82.0 | 61.7 | 60.0 |
+
+**Reading (Claude).**
+- SFT depth trades the flip against RL signal, monotonically after checkpoint-100.
+- Checkpoint-100 has seen 800 rows, about a third of an epoch. It already gets 72% of in-domain flips and 67% of
+  flip-transfers right, and it has the **most** mixed groups of any checkpoint (35.6%), more even than base (28.5%,
+  whose flip cells are all wrong).
+- This is the pattern the over-SFT literature describes. It makes "light SFT, then RL" the candidate recipe, tested in
+  M28.
+- The subset is small (30 X1s, k = 4), so treat differences of a few points as noise.
 
 ## Readings (Claude)
 

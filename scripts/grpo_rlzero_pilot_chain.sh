@@ -54,8 +54,8 @@ echo $! > logs/grpo-rlzero1.pid
 wait $!
 say "GRPO exit $?"
 if [ ! -d $OUT/adapter ]; then
-  say "!! RL-zero produced no adapter (see logs/grpo-rlzero1.log); falling back to the SFT-start pilot (M24)"
-  STEPS=$STEPS exec bash scripts/grpo_pilot_chain.sh
+  say "!! RL-zero produced no adapter (see logs/grpo-rlzero1.log); stopping (the overnight script runs the next job)"
+  exit 1
 fi
 echo "$FMT" > $OUT/prompt_format.txt
 chmod -R a-w $OUT/adapter $OUT/checkpoint-* 2>/dev/null   # keep every checkpoint, read-only (Peter, 2026-11-14)
