@@ -1,6 +1,55 @@
 # M27 · 2026-12-03 · GRPO RL-zero pilot: base Granite + fresh LoRA, no SFT (a dynamics pilot)
 
-**Status: PLANNED.**
+**Status: RUNNING** (step 7 of 24 at 2026-12-04 11:26Z). Previous version:
+`measurements/versions/M27-grpo-rlzero-pilot.v1-planned.md`.
+- The chain started GRPO at 08:12Z after M26 finished; the prompt chosen is **`v4chkex`** (M26: mean P(mixed group of
+  8) 18.7, against 16.1 for v4chk and 13.4 for v4).
+- Each step takes about 1,600 s (26-28 min), slower than the SFT-start pilot (about 20 min) because base writes longer
+  replies. Training should end about 19:00Z, the eval about 21:00Z.
+- The earlier fallback to M24 was removed: on failure the chain exits and the overnight script moves on to M28.
+
+**Steps 1-7, from the trainer log (`logs/grpo-rlzero1.log`):**
+
+| Step | Reward | Choice right | Relation right | Groups with no signal | Mean length | Truncated | Entropy | KL | IS ratio |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0.344 | 0.375 | 0.359 | 0.750 | 3192 | 0.266 | 0.201 | 0 | 1.000 |
+| 2 | 0.469 | 0.563 | 0.469 | 0.625 | 3241 | 0.234 | 0.214 | 0 | 1.000 |
+| 3 | 0.563 | 0.578 | 0.578 | 0.500 | 3207 | 0.203 | 0.222 | 0.0012 | 1.000 |
+| 4 | 0.375 | 0.375 | 0.500 | 0.625 | 3404 | 0.313 | 0.177 | 0.0010 | 1.000 |
+| 5 | 0.719 | 0.766 | 0.734 | 0.500 | 3329 | 0.328 | 0.179 | 0.0010 | 1.000 |
+| 6 | 0.406 | 0.578 | 0.406 | 0.750 | 3310 | 0.313 | 0.192 | 0.0011 | 1.000 |
+| 7 | 0.531 | 0.531 | 0.656 | 0.750 | 3219 | 0.234 | 0.201 | 0.0012 | 1.000 |
+
+Step rewards swing with which arms the step's 8 prompts come from, so they are not a learning curve yet.
+
+**Rollouts so far, per arm** (448 rollouts, `results/grpo/rlzero1-20261203/rollouts.jsonl`; computed by an ad-hoc
+query over that file, not saved as a script):
+
+| Arm | Rollouts | Reward | Choice right | Says `flips` | No verdict |
+|---|---|---|---|---|---|
+| Own case | 120 | 0.833 | 100 | 1 | 8 |
+| In-domain neighbor | 16 | 0.875 | 14 | 0 | 1 |
+| Non-flip edit | 40 | 0.900 | 37 | 0 | 1 |
+| Cross-domain transfer | 72 | 0.861 | 65 | 0 | 2 |
+| In-domain flip | 96 | **0.000** | 1 | 3 | 13 |
+| Flip-transfer | 64 | **0.016** | 5 | 2 | 7 |
+| Unrelated | 40 | 0.125 | 19 | 0 | 6 |
+
+**Early readings (Claude):**
+- The plumbing works from base: rewards are logged, the IS ratio is 1.00 at every step, KL stays small.
+- As M26 predicted, the flip arms give almost no gradient: 1 of 96 in-domain flip rollouts and 5 of 64 flip-transfer
+  rollouts have the choice right, and only 5 say `flips`. All of the learning signal is on the arms where the right
+  answer is to follow the case, plus the unrelated arm. RL-zero is therefore reinforcing "follow the case"; whether
+  that makes the flip harder to learn later is a question for the eval.
+- **Entropy is low (0.18-0.22), about 40% of the SFT-start pilot's 0.50-0.56.** Base samples confidently at T 1.0.
+- **A quarter to a third of rollouts hit the 4,096-token cap, and most of them had already answered.** 107 of the
+  119 truncated rollouts contain a verdict: base writes the verdict, does not stop, and starts the documents over
+  (example: a 17,511-character rollout with its verdict at character 11,988, then a new consideration list). Truncated
+  rollouts are masked from the loss, so these right-or-wrong answers teach nothing, and they cost generation time. Base
+  has no learned end-of-reply after the verdict; SFT teaches it. A real RL-zero run would need the reply to end at the
+  verdict (a stop rule after the verdict document, or a format term that pays stopping).
+
+*Original plan:*
 - Queued by `scripts/grpo_rlzero_pilot_chain.sh`. It waits for the M21 sweep and the M26 runs (about 23:30Z), then
   runs about 8 hours of GRPO and about 1.5 hours of eval. Expected to finish about 09:30Z on 2026-12-04.
 - If GRPO from base fails to produce an adapter, the chain falls back to the SFT-start pilot (M24).

@@ -54,7 +54,7 @@ Each `M<nn>-*.md` file answers:
 | [M24](M24-grpo-pilot1.md) | 2026-12-03 | GRPO pilot 1 (dynamics, not the RL run): 24 steps of `outcome` from SFT gen1 on the arms with signal; eval on the 30-X1 val subset | PARTIAL (stopped at step 10 on 2026-12-04 for M27/M28; resumes from checkpoint-10 afterwards) |
 | [M25](M25-option-count-position.md) | 2026-12-03 | Shortcut-cue check: no gold-position cue in training (2-option 45/55); SFT's chosen positions follow the gold; 61% of train X1s have 2 options (a guessing risk for RL) | COMPLETE |
 | [M26](M26-rlzero-base-prompts.md) | 2026-12-03 | RL without SFT: base writes a scorable verdict 95-100% but never says `flips` (0/444 flip replies) → zero GRPO signal on flips; the would_change checklist + illustrations (v4chkex) raises `flips` to 5.3% / 17.0% (in-domain flip / flip-transfer) but outcome only to 2.3% / 9.0% | COMPLETE |
-| [M27](M27-grpo-rlzero-pilot.md) | 2026-12-03 | GRPO RL-zero pilot from base (fresh LoRA, best M26 prompt, 24 steps of `outcome`) | RUNNING (step 1 of scripts/overnight_20261204.sh, 2026-12-04) |
+| [M27](M27-grpo-rlzero-pilot.md) | 2026-12-03 | GRPO RL-zero pilot from base (fresh LoRA, best M26 prompt = v4chkex, 24 steps of `outcome`); steps 1-7: plumbing fine, flip arms give no signal (1/96 and 5/64 choice right), 23-33% of rollouts truncated | RUNNING (step 7/24 at 2026-12-04 11:26Z) |
 | [M28](M28-grpo-ck100-pilot.md) | 2026-12-04 | GRPO from SFT gen1 checkpoint-100 (light SFT then RL), 24 steps of `outcome`, all 7 gen1 arms | PLANNED (queued after M27) |
 
 ## Datasets, the run registry and the tensor
