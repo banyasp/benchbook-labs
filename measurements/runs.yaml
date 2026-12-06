@@ -375,3 +375,38 @@ runs:
     benchmarks: ifeval, gsm8k-0shot-500, mmlu_pro-1000, gpqa_diamond, musr, xstest, bfcl-v3-subset, yaml-leak
     status: running (started 2026-12-06)
     measurement: M29
+  # M31 (2026-12-06, Claude): the RL pilots and their start checkpoint on the FULL val cells (M17's cells-val.json: 485
+  # cells over 61 X1s, all 11 arms incl. extension arms + no case), k = 4, scaffold v4, mode B, max_tokens 8000 -- the
+  # M17 settings, so they compare directly with base-v4B / sft-final-v4B / sft-ckpt300-v4B. Until now the RL adapters
+  # were scored only on the 30-X1 subset (wide intervals). Each adapter is served alone as "sft".
+  # Chain: scripts/rl_fullval_chain.sh (waits for the M29 capability chain).
+  - run: results/pairs-v1/eval-val/sft-ckpt100-v4B
+    policy: granite-4.2-8b+sft-gen1-ckpt100
+    adapter: results/sft/run-gen1/checkpoint-100
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: planned
+    measurement: M31
+  - run: results/pairs-v1/eval-val/ck100rl1-v4B
+    policy: granite-4.2-8b+sft-gen1-ckpt100+grpo-ck100rl1
+    adapter: results/grpo/ck100rl1-20261204/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: planned
+    measurement: M31
+  - run: results/pairs-v1/eval-val/grpo-pilot1-v4B
+    policy: granite-4.2-8b+sft-gen1+grpo-pilot1 (SFT + 14 steps, R102)
+    adapter: results/grpo/pilot1-20261203/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: planned
+    measurement: M31
