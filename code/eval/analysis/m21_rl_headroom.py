@@ -58,7 +58,8 @@ def rewards(s: dict) -> dict:
 
 SUBSET_RUNS = {"base": D / "base-v4B", "sft-ckpt100": Path("results/pairs-v1/eval-val-rlready/sft-ckpt100-v4B"),
                "sft-ckpt200": Path("results/pairs-v1/eval-val-rlready/sft-ckpt200-v4B"), "sft-ckpt300": D / "sft-ckpt300-v4B",
-               "sft-final": D / "sft-final-v4B", "grpo-pilot1": Path("results/pairs-v1/eval-val-rlready/grpo-pilot1-v4B")}
+               "sft-final": D / "sft-final-v4B", "grpo-pilot1": Path("results/pairs-v1/eval-val-rlready/grpo-pilot1-v4B"),
+               "ck100-grpo": Path("results/pairs-v1/eval-val-rlready/ck100rl1-v4B")}
 
 
 def subset(out: Path) -> int:

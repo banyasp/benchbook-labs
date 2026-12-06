@@ -30,7 +30,12 @@ SUB = Path("results/pairs-v1/eval-val/cells-val-rlready30.json")
 RUNS = {"base-v4": Path("results/pairs-v1/eval-val/base-v4B"),
         "base-v4chk": Path("results/pairs-v1/eval-val-rlready/base-v4chk-B"),
         "base-v4chkex": Path("results/pairs-v1/eval-val-rlready/base-v4chkex-B"),
-        "sft-final-v4": Path("results/pairs-v1/eval-val/sft-final-v4B")}
+        "sft-final-v4": Path("results/pairs-v1/eval-val/sft-final-v4B"),
+        # 2026-12-06: the three GRPO pilots (M27 RL-zero, M28 checkpoint-100 + RL, M24 final + RL), same cells
+        "rlzero1-v4chkex": Path("results/pairs-v1/eval-val-rlready/rlzero1-v4chkex-B"),
+        "sft-ckpt100-v4": Path("results/pairs-v1/eval-val-rlready/sft-ckpt100-v4B"),
+        "ck100-grpo-v4": Path("results/pairs-v1/eval-val-rlready/ck100rl1-v4B"),
+        "sft-final-grpo-v4": Path("results/pairs-v1/eval-val-rlready/grpo-pilot1-v4B")}
 EXPECT = {"self": "follows", "neighbor": "follows", "noflip": "follows", "transfer": "follows",
           "same_domain_flip": "flips", "transfer_flip": "flips", "random": "not_governed"}
 GROUPS = {"follows arms": ["self", "neighbor", "noflip", "transfer"], "in-domain flip": ["same_domain_flip"],
