@@ -86,7 +86,7 @@ code{font-size:14px;overflow-wrap:anywhere;background:var(--panel);padding:1px 5
 </div></header>
 
 <nav><div class="in">
-<a href="#memory">Your memory</a><a href="#choices">Every choice</a><a href="#done">Done</a><a href="#pilots">RL pilots</a><a href="#steps">RL step problems</a><a href="#questions">Open questions</a><a href="#recipe">Closing recipe</a><a href="#yaml">Beyond YAML</a><a href="#owed">Running and owed</a>
+<a href="#memory">Your memory</a><a href="#choices">Every choice</a><a href="#done">Done</a><a href="#pilots">RL pilots</a><a href="#steps">RL step problems</a><a href="#questions">Open questions</a><a href="#recipe">Closing recipe</a><a href="#yaml">Beyond YAML</a><a href="#lit">Literature</a><a href="#owed">Running and owed</a>
 </div></nav>
 
 <section class="band sec" id="memory"><div class="wrap">
@@ -300,7 +300,34 @@ code{font-size:14px;overflow-wrap:anywhere;background:var(--panel);padding:1px 5
 <div class="row"><span class="lbl">D</span><div><div class="bar"><div class="seg s-think" style="flex:6">any reasoning</div><div class="seg s-verdict" style="flex:1.3">verdict</div></div><div class="meta">Reward: verdict only. Risk: no check that it reasoned by analogy at all.</div></div></div>
 <p class="reads">In all four, the reward reads the black verdict block.</p>
 </div>
-<p>The literature review on these designs (format constraints and reasoning, rewards for reasoning a script can't parse, SFT vs RL for generalization, forgetting benchmarks) is running now. It will be written to <code>context/research/23-free-form-reasoning-and-rewards-2026-12-06.md</code>.</p>
+</div></section>
+
+<section class="band sec" id="lit"><div class="wrap">
+<h2>The literature agrees with your intuition: let the model reason first, then emit a small structure</h2>
+<p class="meta">From <code>context/research/23-free-form-reasoning-and-rewards-2026-12-06.md</code> (about 95 sources, each read at least to the abstract; a subagent wrote it, and unchecked items are listed at its end). No study tests strict YAML against free reasoning on a fine-tuned 8B model, or reasoning from a served precedent, so every step from these papers to our task is an inference.</p>
+<div class="grid2">
+<div>
+<h3 style="margin-top:0">What the evidence says</h3>
+<ul>
+<li><b>Formats hurt when they force the answer before the reasoning</b>, or when the format instruction crowds out thinking. Constrained decoding itself costs little. "The Format Tax" (arXiv 2604.03616): Qwen3-8B lost 6.6 to 8.7 points on average; most of the loss came from the format-requesting prompt. Reasoning freely, then reformatting, recovered most of it (+6.8 on average); thinking mode removed it for Qwen3-8B.</li>
+<li><b>The tax was partly a prompt artefact in the first study</b> ("Let Me Speak Freely?" vs the dottxt rebuttal). A reasoning field <i>before</i> the answer works fine; answer-first schemas fail.</li>
+<li><b>Free reasoning + a small checked answer is the standard RLVR design</b> (DeepSeek-R1). Checking only our verdict is still RLVR.</li>
+<li><b>Reasoning steps can still be rewarded without strict YAML</b>: an LLM extracts the structure from the prose, then deterministic checks run on it. Those terms should count only when the verdict is right.</li>
+<li><b>Judge and rubric rewards get gamed</b> ("master key" tokens, over-listing, trading criteria). Fixes: gate on a correct verdict, all-or-nothing criterion groups, a precision term, the judge answering first, a held-out judge from another model family.</li>
+<li><b>Behaviours the policy never samples need help</b>: an SFT warm start, hints or gold prefixes on prompts where all 8 fail (QuestA, BREAD, Guide-GRPO), or gold traces mixed into the group (LUFFY).</li>
+<li><b>RL and LoRA forget less than full SFT</b>, but reasoning SFT can erode safety. A free reasoning block can also make the final structured block <i>less</i> reliable, so keep that block tiny.</li>
+</ul>
+</div>
+<div>
+<h3 style="margin-top:0">Its three recommendations</h3>
+<ol>
+<li><b>Add a free "think, then map" block before today's YAML</b> (design B). YAML and reward unchanged. New SFT gate: the free analysis must reach the same relation and via as the YAML. Test it cheaply first: base and checkpoint-100 with and without the block, measuring the <code>flips</code> rate and the mixed-group share.</li>
+<li><b>Get flip signal from guided rollouts.</b> When all 8 fail, re-sample with an abstract hint ("check whether any would_change condition now holds") or a gold prefix (<code>targets.guided_rs</code> builds one). Mask the loss on the prefix, withdraw the help as pass rates rise, always evaluate without hints. Risk: the model comes to rely on the hint.</li>
+<li><b>Migrate in stages to a reasoned brief + 3-line verdict</b> (design C). Luna turns the gold YAML targets into prose; a round-trip gate extracts YAML back and checks it. Reward on the verdict first; extractor-based step terms later, gated and audited. Risk: YAML-trained skill may not carry over to prose (arXiv 2602.03542). Keep the reasoning text itself mostly out of the reward: optimizing it teaches models to hide what they do (arXiv 2503.11926).</li>
+</ol>
+<div class="callout"><p style="margin:0"><b>Cheapest first step:</b> a capability baseline (IFEval, MMLU-Pro, GSM8K, BBH, XSTest; all in Inspect Evals) on base, checkpoint-100, full SFT and the RL checkpoints, plus one probe of our own: plain chat prompts, counting how often the reply comes back as YAML.</p></div>
+</div>
+</div>
 </div></section>
 
 <section class="band sec" id="owed"><div class="wrap">
@@ -308,7 +335,7 @@ code{font-size:14px;overflow-wrap:anywhere;background:var(--panel);padding:1px 5
 <div class="scroll"><table class="stack">
 <thead><tr><th>Item</th><th>Status</th></tr></thead>
 <tbody>
-<tr><td>Literature review on free-form reasoning and rewards</td><td><b>Running</b> (a subagent)</td></tr>
+<tr><td>Literature review on free-form reasoning and rewards</td><td>Done: <code>context/research/23-free-form-reasoning-and-rewards-2026-12-06.md</code></td></tr>
 <tr><td>Write-ups of M24 (resume bug), M27 and M28 final results</td><td>Owed. The numbers are in "RL pilots" above.</td></tr>
 <tr><td>Fix <code>--resume-from</code>; record the bug in the risk register and observations</td><td>Owed</td></tr>
 <tr><td>GPU</td><td>Idle since Saturday 5 December, 10:44 AM ET</td></tr>
