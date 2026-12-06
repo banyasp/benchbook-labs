@@ -1,6 +1,20 @@
 # M24 · 2026-12-03 · GRPO pilot 1: 24 steps of the `outcome` reward from SFT gen1 (a dynamics pilot)
 
-**Status: PARTIAL** (2026-12-04).
+**Status: COMPLETE, with a defect** (updated 2026-12-06).
+- **Resume bug (found 2026-12-05, R102).** The resume from checkpoint-10 restored only the `ref/` adapter. transformers'
+  `_load_from_checkpoint` loads only the adapter *subdirectories* when any exist, and our checkpoints keep the policy at
+  the root and the reference in `ref/`. So steps 11-24 restarted the policy from the SFT adapter.
+  - Evidence: KL 0 at step 11; the final adapter's weights sit near SFT.
+  - **The evaluated adapter is SFT gen1 + 14 GRPO steps, not 24.**
+  - Fix owed in `code/training/grpo.py`: on resume, load the root `adapter_model.safetensors` into the `default`
+    adapter (e.g. peft `set_peft_model_state_dict`), then check on the GPU that KL continues.
+- **Eval** (30-X1 val subset, outcome %, `eval.analysis.m26_rlzero_prompts`), SFT final → final + RL:
+  follows 96.3 → 95.2; in-domain flip 92.4 → 93.2; flip-transfer 82.0 → 85.0; unrelated 61.7 → 65.0.
+  No-case choice right (m21b): 60.0 → 62.5. All within noise on 30 X1s.
+- Training curves: reward 0.80-1.00 per step, entropy 0.46-0.57.
+- General-capability side effects: M29.
+
+*Earlier status (2026-12-04): PARTIAL.*
 - **What happened:** the chain was meant to be stopped on 2026-12-03 but was not; my `kill` hit a wrapper process. It
   started GRPO at 00:03Z and reached **step 10 of 24** (checkpoint-10, 640 rollouts).
 - **Stopped at 02:35Z** at Peter's request, so the GPU could run RL-zero (M27) and RL from checkpoint-100 (M28) first.

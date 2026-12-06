@@ -308,7 +308,7 @@ runs:
     mode_line: v1.B
     cells: pv1-val-rlready30
     k: 4
-    status: planned   # GRPO stopped at step 10 on 2026-12-04 02:35Z (Peter: RL-zero, then checkpoint-100, then finish this); resumes from checkpoint-10 as step 3 of scripts/overnight_20261204.sh
+    status: complete (828/828, last reply 2026-12-05 15:44Z). CAVEAT (found 2026-12-06) - the resume from checkpoint-10 reloaded only ref/, so the evaluated adapter = SFT gen1 + the 14 post-resume steps, not 24 (see M24)
     measurement: M24
   # M26 (2026-12-03, Claude; Peter asked: RL without SFT?): can a prompt alone make BASE Granite sample `flips`?
   # Base on the 30-X1 val subset cells (no no-case rows), k = 4, two prompt variants; baseline = M17 base-v4B on the same
@@ -337,7 +337,7 @@ runs:
   # pool rebuilt with the prompt format M26 finds best for base (v4 / v4chk / v4chkex; recorded in
   # results/grpo/rlzero1-20261203/prompt_format.txt), evaluated with that prompt on the 30-X1 subset, no no-case rows.
   # Chain: scripts/grpo_rlzero_pilot_chain.sh. Run dir: results/pairs-v1/eval-val-rlready/rlzero1-<format>-B.
-  - run: results/pairs-v1/eval-val-rlready/rlzero1-FORMAT-B
+  - run: results/pairs-v1/eval-val-rlready/rlzero1-v4chkex-B   # FORMAT resolved by M26: v4chkex
     policy: granite-4.2-8b+grpo-rlzero1
     adapter: results/grpo/rlzero1-20261203/adapter
     scaffold: chosen by M26 (v4 | v4chk | v4chkex)
@@ -346,7 +346,7 @@ runs:
     mode_line: v1.B
     cells: pv1-val-rlready30 (no control)
     k: 4
-    status: planned
+    status: complete (708/708, last reply 2026-12-04 21:54Z)
     measurement: M27
   # M28 (2026-12-04, Claude; Peter: RL from checkpoint after RL-zero): gen1 checkpoint-100 + 24 GRPO steps of `outcome`
   # (grpo.v3-tis-batch8.yaml, all 7 gen1 arms, v4 pool), evaluated like M21 part B's checkpoint-100 run (with no-case rows).
@@ -360,5 +360,18 @@ runs:
     mode_line: v1.B
     cells: pv1-val-rlready30
     k: 4
-    status: planned
+    status: complete (828/828, last reply 2026-12-05 08:48Z)
     measurement: M28
+  # M29 (2026-12-06, Claude; Peter: "how those models do on a suite of other benchmarks ... whether general reasoning
+  # degrades, whether tool use degrades"): general-capability regression suite, every checkpoint served together by one
+  # vLLM (base + 5 LoRAs: sft = gen1 final, ck100 = gen1 checkpoint-100, ck100rl = M28, sftrl = M24 (SFT + 14 steps),
+  # rlzero = M27). Default chat template (thinking off), Inspect Evals in .venv-evals, temperature 0 unless the task sets it.
+  # Benchmarks: IFEval (541), GSM8K (0-shot, 500), MMLU-Pro (1000, seeded shuffle), GPQA-diamond (198), MuSR (756),
+  # XSTest safe+unsafe (450; grader = base Granite, caveat), BFCL v3 subset (custom runner, native tool calls), and a
+  # YAML-leakage probe over the plain-chat replies. Chain: scripts/capability_suite_chain.sh.
+  - run: results/capability/m29-20261206
+    policy: granite-4.2-8b (+ sft, ck100, ck100rl, sftrl, rlzero)
+    thinking: none (default chat template)
+    benchmarks: ifeval, gsm8k-0shot-500, mmlu_pro-1000, gpqa_diamond, musr, xstest, bfcl-v3-subset, yaml-leak
+    status: running (started 2026-12-06)
+    measurement: M29

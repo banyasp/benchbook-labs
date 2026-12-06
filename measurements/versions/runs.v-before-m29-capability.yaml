@@ -1,0 +1,364 @@
+# Run registry for the ablation tensor (2026-11-10). One entry per run directory = one CONDITION: every factor below is
+# fixed within the run; the within-run coordinates of each reply are arm, x1, x2 and idx (sample index).
+# `code/eval/analysis/tensor.py build` reads this file and writes one row per reply (results/tensor/replies.parquet)
+# with these factors as columns. Add an entry BEFORE launching a run; set status when it changes.
+#
+# Factors (vary across runs):
+#   policy     granite-4.2-8b | gpt-6-luna            the model under test
+#   scaffold   schema | guided | free                   schema = YAML step documents; guided = the same steps as prose
+#                                                       guidance; free = no steps (all end with a verdict block)
+#   thinking   in_structure | free_then_reply | hidden  Granite mode C (YAML is the thinking) | Granite mode A (free
+#                                                       thinking, then the reply) | API model's hidden reasoning
+# Fixed so far (recorded, so later runs can vary them): cells (which X1 x X2 cells), traces (render version of the
+# X1 traces), equities, card_view, judge / scoring version; and max_tokens, mode_line (the appended mode instruction).
+# Known non-orthogonality: max_tokens differs (Granite C 12000, Granite A 20000, Luna 16000); Luna schema got the
+# mode-C line ("write the YAML inside your thinking", meaningless for a hidden-reasoning API model), Luna guided/free
+# the v2 mode-A line.
+
+defaults:
+  cells: pilot2            # results/transfer/pilot2/cells.json: 28 X1, 123 cells (28 self, 40 transfer, 27 flip, 28 decoy) + no case
+  traces: render.v5        # all 28 X1 traces last written 2026-11-09 22:24-22:26 UTC
+  equities: pilot2
+  card_view: full
+  scoring: allpairs-scoring-v3   # Jev Choice option translation, threshold 0.5
+  k: 8
+
+runs:
+  - run: results/transfer/pilot2
+    policy: granite-4.2-8b
+    scaffold: schema
+    thinking: in_structure
+    max_tokens: 12000
+    mode_line: v1.C
+    status: complete
+    measurement: M07
+  - run: results/transfer/pilot2-luna
+    policy: gpt-6-luna
+    scaffold: schema
+    thinking: hidden
+    max_tokens: 16000
+    mode_line: v1.C
+    status: complete
+    measurement: M06
+  - run: results/transfer/pilot2-modeA
+    policy: granite-4.2-8b
+    scaffold: schema
+    thinking: free_then_reply
+    max_tokens: 20000
+    mode_line: v1.A
+    status: complete
+    measurement: M09
+  - run: results/transfer/pilot2-luna-guided
+    policy: gpt-6-luna
+    scaffold: guided
+    thinking: hidden
+    max_tokens: 16000
+    mode_line: v2.A
+    status: complete
+    measurement: M11
+  - run: results/transfer/pilot2-luna-free
+    policy: gpt-6-luna
+    scaffold: free
+    thinking: hidden
+    max_tokens: 16000
+    mode_line: v2.A
+    status: complete
+    measurement: M11
+  - run: results/transfer/pilot2-luna-schemaA
+    policy: gpt-6-luna
+    scaffold: schema
+    thinking: hidden
+    max_tokens: 16000
+    mode_line: v2.A
+    k: 8
+    status: complete
+    measurement: M11
+    note: "2026-11-11, Peter: re-run of M06's schema scaffold with the v2 mode-A line, so schema, guided and free differ only in the format file (M06 had the v1 mode-C line plus API_START, which conflict)"
+  - run: results/transfer/pilot2-granite-guided
+    policy: granite-4.2-8b
+    scaffold: guided
+    thinking: free_then_reply
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+  - run: results/transfer/pilot2-granite-free
+    policy: granite-4.2-8b
+    scaffold: free
+    thinking: free_then_reply
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+  - run: results/transfer/pilot2-qwen35-schemaA
+    policy: qwen3.5-9b
+    scaffold: schema
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-qwen35-guided
+    policy: qwen3.5-9b
+    scaffold: guided
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-qwen35-free
+    policy: qwen3.5-9b
+    scaffold: free
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-olmo3-schemaA
+    policy: olmo-3-7b-think
+    scaffold: schema
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-olmo3-guided
+    policy: olmo-3-7b-think
+    scaffold: guided
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-olmo3-free
+    policy: olmo-3-7b-think
+    scaffold: free
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-gemma4-schemaA
+    policy: gemma-4-12b-it
+    scaffold: schema
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete   # 2026-11-14 01:02-06:05Z
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-gemma4-guided
+    policy: gemma-4-12b-it
+    scaffold: guided
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete   # 2026-11-14 01:02-06:05Z
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-gemma4-free
+    policy: gemma-4-12b-it
+    scaffold: free
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete   # 2026-11-14 01:02-06:05Z
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-ministral3-schemaA
+    policy: ministral-3-14b-reasoning
+    scaffold: schema
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-ministral3-guided
+    policy: ministral-3-14b-reasoning
+    scaffold: guided
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-ministral3-free
+    policy: ministral-3-14b-reasoning
+    scaffold: free
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  # SFT gen1 evaluation on pairs-v1 val (2026-11-14, M16 next step): scripts/sft_eval_val_chain.sh. Prompt = the SFT
+  # training prompt (scaffold v4 = format v4 + analogical prompt, modes v1, mode B: no thinking block). 384 cells over
+  # 61 val X1s + no case; per-cell keys (revised arm keyed to C'); plus the val cells of the extension arms (M18).
+  - run: results/pairs-v1/eval-val/base-v4B
+    policy: granite-4.2-8b
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val
+    k: 4
+    status: complete   # 2026-11-14 06:11-16:19Z
+    measurement: M17
+  - run: results/pairs-v1/eval-val/sft-final-v4B
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val
+    k: 4
+    status: complete   # 2026-11-14 06:11-16:19Z
+    measurement: M17
+  - run: results/pairs-v1/eval-val/sft-ckpt300-v4B
+    policy: granite-4.2-8b+sft-gen1-ckpt300
+    adapter: results/sft/run-gen1/checkpoint-300
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val
+    k: 4
+    status: complete   # 2026-11-14 16:20-21:27Z
+    measurement: M17
+  # M20 (2026-11-15, Peter): memorization check. No case on the 438 gen1 TRAINING X1s (each seen 2-9 times in SFT),
+  # base vs the final adapter; compare with the val no-case rows of M17. Cells file lists one self cell per X1
+  # (only its x1 is used: --control-only).
+  - run: results/pairs-v1/eval-train-nocase/base-v4B
+    policy: granite-4.2-8b
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-train-x1 (control only)
+    k: 2
+    status: complete   # 2026-11-15 15:21-17:22Z
+    measurement: M20
+  - run: results/pairs-v1/eval-train-nocase/sft-final-v4B
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-train-x1 (control only)
+    k: 2
+    status: complete   # 2026-11-15 15:21-17:22Z
+    measurement: M20
+  # M21 (2026-12-03, Claude; RL-readiness of SFT gen1 checkpoints): checkpoints 100 and 200 on 30 val X1s (one per family,
+  # seed 20261203) x every gen1-arm cell (177 cells, results/pairs-v1/eval-val/cells-val-rlready30.json) + no case, k = 4,
+  # T = 1.0 / top_p 0.95 (the eval policy role). Checkpoint-300 and the final adapter have the same cells in M17's runs.
+  - run: results/pairs-v1/eval-val-rlready/sft-ckpt100-v4B
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/checkpoint-100
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30
+    k: 4
+    status: complete   # 2026-12-03 19:22-22:04Z
+    measurement: M21
+  - run: results/pairs-v1/eval-val-rlready/sft-ckpt200-v4B
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/checkpoint-200
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30
+    k: 4
+    status: complete   # 2026-12-03 22:04Z to 2026-12-04 00:03Z
+    measurement: M21
+  # M24 (2026-12-03, Claude): GRPO pilot 1 (dynamics pilot, not Peter's RL run): gen1 final adapter + 24 GRPO steps
+  # (grpo.v3-tis-batch8.yaml, reward `outcome`, arms neighbor/transfer/same_domain_flip/transfer_flip/random), evaluated
+  # on the same 30-X1 val subset as M21 part B. Chain: scripts/grpo_pilot_chain.sh.
+  - run: results/pairs-v1/eval-val-rlready/grpo-pilot1-v4B
+    policy: granite-4.2-8b+sft-gen1+grpo-pilot1
+    adapter: results/grpo/pilot1-20261203/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30
+    k: 4
+    status: planned   # GRPO stopped at step 10 on 2026-12-04 02:35Z (Peter: RL-zero, then checkpoint-100, then finish this); resumes from checkpoint-10 as step 3 of scripts/overnight_20261204.sh
+    measurement: M24
+  # M26 (2026-12-03, Claude; Peter asked: RL without SFT?): can a prompt alone make BASE Granite sample `flips`?
+  # Base on the 30-X1 val subset cells (no no-case rows), k = 4, two prompt variants; baseline = M17 base-v4B on the same
+  # cells. Served by the M21 sweep's server (base alongside the LoRA).
+  - run: results/pairs-v1/eval-val-rlready/base-v4chk-B
+    policy: granite-4.2-8b
+    scaffold: v4chk
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30 (no control)
+    k: 4
+    status: complete (708/708; resumed 2026-12-04 03:47Z, both done by 08:05Z)
+    measurement: M26
+  - run: results/pairs-v1/eval-val-rlready/base-v4chkex-B
+    policy: granite-4.2-8b
+    scaffold: v4chkex
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30 (no control)
+    k: 4
+    status: complete (708/708; resumed 2026-12-04 03:47Z, both done by 08:05Z)
+    measurement: M26
+  # M27 (2026-12-03, Claude; Peter: RLVR without SFT?): base Granite + fresh LoRA, 24 GRPO steps of `outcome` on the gen1
+  # pool rebuilt with the prompt format M26 finds best for base (v4 / v4chk / v4chkex; recorded in
+  # results/grpo/rlzero1-20261203/prompt_format.txt), evaluated with that prompt on the 30-X1 subset, no no-case rows.
+  # Chain: scripts/grpo_rlzero_pilot_chain.sh. Run dir: results/pairs-v1/eval-val-rlready/rlzero1-<format>-B.
+  - run: results/pairs-v1/eval-val-rlready/rlzero1-FORMAT-B
+    policy: granite-4.2-8b+grpo-rlzero1
+    adapter: results/grpo/rlzero1-20261203/adapter
+    scaffold: chosen by M26 (v4 | v4chk | v4chkex)
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30 (no control)
+    k: 4
+    status: planned
+    measurement: M27
+  # M28 (2026-12-04, Claude; Peter: RL from checkpoint after RL-zero): gen1 checkpoint-100 + 24 GRPO steps of `outcome`
+  # (grpo.v3-tis-batch8.yaml, all 7 gen1 arms, v4 pool), evaluated like M21 part B's checkpoint-100 run (with no-case rows).
+  # Chain: scripts/grpo_ck100_pilot_chain.sh (step 2 of scripts/overnight_20261204.sh).
+  - run: results/pairs-v1/eval-val-rlready/ck100rl1-v4B
+    policy: granite-4.2-8b+sft-gen1-ckpt100+grpo-ck100rl1
+    adapter: results/grpo/ck100rl1-20261204/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30
+    k: 4
+    status: planned
+    measurement: M28

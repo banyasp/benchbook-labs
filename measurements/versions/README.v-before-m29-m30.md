@@ -1,0 +1,131 @@
+# Measurements
+
+Peter, 2026-11-10: every data finding is recorded here, with its status (complete or partial), the data it covers
+(pointers), the code that produced it, and whether an LLM was involved. This is the quantitative record; the
+qualitative interpretations live in `docs/OBSERVATIONS.md` (O-numbers) and risks in `docs/RISK-REGISTER.md`
+(R-numbers). Raw data stays on the box (no data in git); these files point to it.
+
+## How to read an entry
+
+Each `M<nn>-*.md` file answers:
+
+- **What was measured**: the metric, its unit and the population.
+- **What was observed**: the numbers.
+- **How**: the run command, the code, and every LLM in the loop. An LLM can enter in three ways, labelled in each
+  entry:
+  - **policy**: the model under test (Granite 4.2 8B or GPT-6 Luna).
+  - **judge**: an LLM used inside the measurement itself, e.g. the Jev option judge that maps a free-text verdict onto
+    the answer key.
+  - **Claude-read**: numbers or labels that Claude (the coding agent) produced by reading replies or traces, or by an
+    ad-hoc query that was not saved as a script. These are less reproducible and are marked as such.
+- **Status**:
+  - `COMPLETE`: every scheduled sample is in.
+  - `PARTIAL`: the run is still going or was stopped; the entry says how far it got and when.
+  - `ABORTED`: stopped and archived; kept for the record, not for conclusions.
+  - `SUPERSEDED`: complete, but its inputs (e.g. traces) have since changed.
+
+## Index
+
+| # | Date | Measurement | Status |
+|---|---|---|---|
+| [M01](M01-transfer-pilot1-granite-old-traces.md) | 2026-11-09 | Transfer pilot 1, Granite, old (render.v3) traces | SUPERSEDED |
+| [M02](M02-control-9pct-diagnosis.md) | 2026-11-09 | Why no-case accuracy was 8-9% in pilot 1 | COMPLETE (Claude-read) |
+| [M03](M03-transfer-pilot1-luna-old-traces.md) | 2026-11-09 | Transfer pilot 1, GPT-6 Luna, old traces | SUPERSEDED |
+| [M04](M04-rerender-outcomes-and-phrases.md) | 2026-11-09/10 | Re-render v4/v5: gate outcomes, cloned closing lines | COMPLETE |
+| [M05](M05-pilot1-new-traces-control-self.md) | 2026-11-09 | Pilot 1 X1s on re-rendered traces: no case and own case, both models | COMPLETE (Granite v4: ABORTED) |
+| [M06](M06-transfer-pilot2-luna.md) | 2026-11-09 | Transfer pilot 2, GPT-6 Luna | COMPLETE |
+| [M07](M07-transfer-pilot2-granite-modeC.md) | 2026-11-09/10 | Transfer pilot 2, Granite, YAML-only reasoning (mode C) | COMPLETE |
+| [M08](M08-flip-arm-mechanism.md) | 2026-11-10 | Flip arm: relation, via, mapping buckets, contamination | COMPLETE (pilot 2 C vs Luna) |
+| [M09](M09-transfer-pilot2-granite-modeA.md) | 2026-11-10 | Transfer pilot 2, Granite thinks first (mode A) | COMPLETE (k=8) |
+| [M10](M10-earlier-and-stopped-sets.md) | various | Earlier measurement sets and the stopped B2 grid (pointers only) | — |
+| [M11](M11-scaffold-ablation.md) | 2026-11-10 | Scaffold ablation: free vs guided vs schema; Granite, Luna, Qwen 3.5, Olmo 3, Ministral 3, Gemma 4 | COMPLETE |
+| [M12](M12-option-length-and-support-cues.md) | 2026-11-11 | Shortcut cues: gold option length and fact support in the store | COMPLETE (corrected 2026-11-11: no cue in anchors; cue in transfer sisters) |
+| [M13](M13-sft-w-experiment.md) | 2026-11-12 | SFT W experiment: Luna + Granite restate vs Granite alone vs Granite guided by Luna's notes (24 pairs-v1 cells) | COMPLETE |
+| [M14](M14-pairs-v1-full-build.md) | 2026-11-13 | pairs-v1 full build: 5,264 cells over 878 anchors, yields per arm | COMPLETE |
+| [M15](M15-sft-gen1.md) | 2026-11-13 | SFT targets at scale (gen1): 2,210 rows, all to the answer key; 88% Granite-guided, 2.9% Luna; format v4; relation-definition fix; val set 296 | COMPLETE |
+| [M16](M16-sft-run-gen1.md) | 2026-11-14 | LoRA SFT of Granite on gen1: val loss 0.465 -> 0.4134, flat in epoch 2, no overfitting; evaluate final adapter + checkpoint-300 | COMPLETE (training) |
+| [M17](M17-sft-gen1-val-eval.md) | 2026-11-14 | SFT gen1 vs base Granite on pairs-v1 val, per relationship: in-domain flip 3.8 -> 95.3, flip-transfer 18.4 -> 80.1, untrained extension arms gain too; option-judge failure on relabelled options (R98) | COMPLETE |
+| [M18](M18-pairs-v1-extension-arms.md) | 2026-11-14 | pairs-v1 extension arms: 1,381 cells (xd_neighbor 402, xd_noflip 283, flip_neighbor 696) over 729 anchors; domain checks pass | COMPLETE (build) |
+| [M19](M19-sft-autoresearch.md) | 2026-11-14 | Autoresearch on one-epoch LoRA SFT hyperparameters (proxy: quarter of gen1, validation loss; winners confirmed on full data and per-relationship evals) | PARTIAL |
+| [M20](M20-sft-gen1-train-nocase.md) | 2026-11-15 | Memorization check: SFT gen1 with no case on its 438 training X1s vs val. No-case accuracy train 53.5 → 64.8 (+11.3), val 51.6 → 57.8 (+6.1); gap +5.2 [−5.4, 16.2]; no dose-response | COMPLETE |
+| [M21](M21-rl-headroom.md) | 2026-12-03 | RL headroom after SFT: share of cells that would give GRPO a mixed group of 8, per relationship and checkpoint. Final adapter: 17.7% over gen1 arms (base 27.6); signal left in unrelated, no case, flip-transfer | COMPLETE (part B 2026-12-04: checkpoint-100 keeps the most RL signal, 35.6% vs 18.7% final, with flips mostly learned) |
+| [M22](M22-grpo-gpu-smoke.md) | 2026-12-03 | GRPO v2 on the L40S (vLLM colocated): runs end to end; ~24 prompts/h; TRL's default sequence-level IS correction discards ~70% of rollouts (R99) | COMPLETE (smoke 2: token-level IS fixes it; ~24 prompts/h either batch size) |
+| [M23](M23-cellkey-rescore-val.md) | 2026-12-03 | M17 val replies scored against full cell keys: outcome (choice ∧ relation ∧ via) per relationship; SFT maps the right fact/consideration pairs (pair F1 85-99) but disagrees with the gold on matched vs corresponding; via_consistent 98 / 86 on flips | COMPLETE |
+| [M24](M24-grpo-pilot1.md) | 2026-12-03 | GRPO pilot 1 (dynamics, not the RL run): 24 steps of `outcome` from SFT gen1 on the arms with signal; eval on the 30-X1 val subset | PARTIAL (stopped at step 10 on 2026-12-04 for M27/M28; resumes from checkpoint-10 afterwards) |
+| [M25](M25-option-count-position.md) | 2026-12-03 | Shortcut-cue check: no gold-position cue in training (2-option 45/55); SFT's chosen positions follow the gold; 61% of train X1s have 2 options (a guessing risk for RL) | COMPLETE |
+| [M26](M26-rlzero-base-prompts.md) | 2026-12-03 | RL without SFT: base writes a scorable verdict 95-100% but never says `flips` (0/444 flip replies) → zero GRPO signal on flips; the would_change checklist + illustrations (v4chkex) raises `flips` to 5.3% / 17.0% (in-domain flip / flip-transfer) but outcome only to 2.3% / 9.0% | COMPLETE |
+| [M27](M27-grpo-rlzero-pilot.md) | 2026-12-03 | GRPO RL-zero pilot from base (fresh LoRA, best M26 prompt = v4chkex, 24 steps of `outcome`); steps 1-7: plumbing fine, flip arms give no signal (1/96 and 5/64 choice right), 23-33% of rollouts truncated | RUNNING (step 7/24 at 2026-12-04 11:26Z) |
+| [M28](M28-grpo-ck100-pilot.md) | 2026-12-04 | GRPO from SFT gen1 checkpoint-100 (light SFT then RL), 24 steps of `outcome`, all 7 gen1 arms | PLANNED (queued after M27) |
+
+## Datasets, the run registry and the tensor
+
+- **Datasets.** `datasets/<name>.md` (readable) and `datasets/<name>.manifest.json` (every scenario, trace and served
+  case file, with sha256 prefixes) describe exactly which scenarios, traces, cases and answer keys an eval uses, and how
+  they were selected. Generated by `code/eval/analysis/dataset_manifest.py`. Pilot 2 (M06, M07, M09, M11):
+  [datasets/pilot2.md](datasets/pilot2.md).
+- **Run registry.** [runs.yaml](runs.yaml): one entry per run directory, i.e. per condition, with its factor values
+  (policy, scaffold, thinking, ...). Register a run before launching it.
+- **Tensor.** `code/eval/analysis/tensor.py build` turns every registered run into one table
+  (`results/tensor/replies.parquet`, one row per reply: factors + arm/x1/x2/idx + outcomes). `view`, `contrast` and
+  `standard` produce tables with family-bootstrap CIs and paired per-X1 contrasts. Generated views go in `views/`.
+
+## Shared method: the transfer pilots (M01, M03, M05-M09)
+
+- **Question.** Does a case from another domain with the same considerations (K) help an agent decide a live
+  scenario (X1), and does the agent reason from the case or copy its verdict?
+- **Arms** (one per cell, X1 fixed):
+  - `control`: no case.
+  - `self`: X1's own case.
+  - `transfer`: a cross-domain sister with the same K.
+  - `flip`: that sister with 1-2 facts changed so one of its own flip conditions holds and its verdict differs from
+    X1's gold.
+  - `decoy`: another anchor's sister (different K).
+- **Answer key.** Every arm is scored against X1's own gold verdict.
+- **Cells.** The sisters were written by `code/pipeline/transfer/build.py`:
+  - The sister and flip writer is GPT-6 Luna on Bedrock (role `transfer_writer`, temperature 0.4).
+  - A blind-solve check is GPT-6 Luna (role `transfer_checker`, temperature 0).
+  - Prompts are in `code/pipeline/transfer/prompts/`; the flip prompt is `flip.v1.md`.
+  - Builds:
+    - Pilot 1: `results/transfer/build-pilot-20261109.jsonl`, review sheet `results/transfer/PILOT-SISTERS-2026-11-09.md`.
+    - Pilot 2: `results/transfer/build-batch2-20261109.jsonl`, `results/transfer/BATCH2-SISTERS-2026-11-09.md`.
+  - The cell list per run is in `<run>/cells.json` and in `config.json`.
+- **Traces.** X1's trace comes from the trace store `data/store/traces/<X1>/trace.json`.
+  - Renderer: GPT-6 Luna (role `renderer`, temperature 0.7), prompt `code/pipeline/render/prompts/render.v*.md`.
+  - Gates (all LLM: GPT-6 Luna role `answer_leak_checker`, temperature 0): answer-leak (`pipeline.render.answer_leak`)
+    and framing (`pipeline.render.framing_check`).
+  - Each entry says which render version its traces were.
+  - Older trace versions are under `data/store/traces/_versions/`.
+- **Policy run.** `code/eval/allpairs.py run --cells ...`; settings are frozen in `<run>/config.json` at first launch.
+  - Prompt: harness equities `pilot2` + the full case card + `analogical.v1.md` + `format.v1.md`.
+  - Granite: Granite 4.2 8B, bf16, local vLLM (role `policy`, temperature 1.0).
+  - Luna: GPT-6 Luna on Bedrock (role `policy_luna`, reasoning effort medium, provider-default temperature, no prefill,
+    a start instruction instead; `API_START` in allpairs.py).
+  - Reasoning modes:
+    - C: the YAML steps are written inside `<think>`, with the prefill `kind: fact_enumeration`.
+    - A: free prose thinking, then the YAML.
+  - k replies per cell; the schedule runs sample-major, so a partial run covers every cell evenly.
+- **Scoring** (`allpairs-scoring-v3`, in each sample's `scoring` field):
+  - The reply is parsed deterministically (`bench.schema.parse_reply`, with format repairs, recorded in
+    `format_repairs`).
+  - The verdict's option is mapped to X1's options by the **Jev Choice judge**: an LLM, `openrouter/typesafe/jev-1.14`,
+    temperature 0, cached in `results/judge_cache.sqlite`, threshold 0.5.
+  - No mapping means `off_menu` (scored wrong). `correct` = mapped option == X1's gold.
+- **Report.** `code/eval/transfer_report.py --run <run>` writes `<run>/report.md`. It is deterministic given the
+  samples.
+  - Accuracy is the mean over X1 of per-X1 accuracy, with a 95% family-bootstrap CI (2,000 resamples over scenario
+    families).
+  - **Copy rate**: the share of replies whose mapped choice equals the served case's verdict, mapped back to X1's
+    option ids through the sister's `lineage.detail.option_permutation`.
+- **Cross-run comparison and flip mechanics.** `code/eval/analysis/mode_compare.py` (deterministic; M08, M09).
+
+## Data validity notes
+
+- **Pilot 2 runs saw identical traces.** All 28 pilot-2 X1 traces were last written 2026-11-09 22:24-22:26 UTC
+  (render.v5, rerender log `results/render/rerender-v5b-20261109.jsonl`). That is before M06 (Luna) started at
+  23:11, and nothing re-rendered them afterwards. So M06, M07 and M09 compare like with like.
+- **Pilot 1 runs did not all see the same traces.** M01 and M03 ran on render.v3 traces. The 10 pilot-1 X1 traces were
+  re-rendered (v4, then v5) by 22:18 UTC on 2026-11-09, before the M05 runs. M01/M03 are therefore not comparable with
+  M05; that difference is what M05 measures.
+- **Luna cost was estimated, not metered.** About $0.002 per Luna policy call, from `config/prices.yaml` list prices
+  (OpenRouter's; Bedrock's price is unconfirmed). The cost ledger `results/costs.json` was last regenerated
+  2026-10-28 and does not cover these runs.
