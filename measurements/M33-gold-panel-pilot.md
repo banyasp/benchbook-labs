@@ -92,3 +92,36 @@ Solvers reply in JSON (`choice`; S3 also `changes_outcome`). LLM: GPT-6 Luna on 
 - So removing the list item is not enough: the case's lesson states the principle. A leave-one-out row needs an LLM
   rewrite of the lesson / reasoning (plus a leak gate). At that point it is a case that never anticipated the
   difference: still valid by construction, but not free.
+
+## Local panel (2026-12-07 15:45Z; Ministral and Olmo still running)
+
+| solver | S1 blind anchors | S2 blind flips | S3 conditioned flips | S3c conditioned noflip |
+|---|---|---|---|---|
+| GPT-6 Luna | 75.3 | 74.7 | 84.7 | 94.7 |
+| Qwen3.5-9B (local) | 78.0 | 66.7 | 86.7 | 94.0 |
+| Gemma-4-12B-it (local) | 78.0 | 70.0 | 84.7 | 96.7 |
+
+**Unanimous panels** (precision vs the known gold, coverage = share of items where all members agree):
+
+| panel | S3 conditioned flips | S3c conditioned noflip | S1 blind anchors |
+|---|---|---|---|
+| Luna + Qwen + Gemma | 92.0% precision at 83.3% coverage | 97.8% at 92.0% | 86.5% at 74.0% |
+| Qwen + Gemma (local only, free) | 91.5% at 86.0% | 97.9% at 94.7% | 83.6% at 85.3% |
+
+**Errors are perfectly correlated.** On S3, whenever two solvers are both wrong they pick the same wrong option:
+Luna & Qwen 15/15, Luna & Gemma 15/15, Qwen & Gemma 11/11.
+
+**So part of the "error" is the reference gold.**
+- All three solvers unanimously reject the constructed answer on 10/150 S3 flips (7%), 21/150 S2 blind flips (14%)
+  and 3/150 S3c noflips.
+- Claude-read of 3 S3 cases. The constructed answer is the would_change `then` written by the extractor (tag
+  `flip-conditions-authored`), and the panel's alternative is defensible in each:
+  - ask State to review vs decline;
+  - defer and ask allies vs reject;
+  - discontinue and withhold vs complete and report carefully.
+  - In two of three, the constructed answer is the softer, hand-up move.
+- Implications:
+  - (a) Precision against this gold is a **lower bound**. A 95% bar may be unreachable partly because the
+    reference is noisy.
+  - (b) The same construction produced the **790 flip SFT rows**. A local-panel audit (free) could flag contested
+    flip golds for Peter's review.
