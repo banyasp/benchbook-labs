@@ -25,10 +25,20 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
   - It is a cue in 790 SFT flip rows (gen1 trains on the served case's question).
   - It is also a source of incoherent cases at eval.
   - It may also explain some of the contested flip golds in M33.
-- **Fix options:**
-  - (a) A cheap LLM check (local panel or Luna) flagging questions that contradict the case's situation or facts.
-  - (b) The flip operator regenerates the question with the realized condition, for gen2.
-  - Peter's call.
+- **Fix applied 2026-12-07** (Peter: "please fix that data bug"). `code/pipeline/ops/question_fix.py`:
+  - **Detect:** GPT-6 Luna (`capability_audit` role) checked all 1,006 flip cases. 120 inconsistent (11.9%):
+    train 63, val 6, test 50, eval-only 1.
+  - **Verify:** a second Luna pass re-checked each proposed rewrite; 114 / 120 pass.
+  - **Applied** (verified only): **66 cases, train 61 + val 5**, in place via `store.write_yaml`. That keeps a
+    timestamped copy in each family's `versions/` and appends a `question_fix.v1` provenance step.
+  - **Held for Peter:** the 48 verified test-split rewrites (test is untouched until he says so) and 6 unverified
+    rewrites (a review list).
+  - Records: `data/datasets/pairs-v1/question-fix-v1.jsonl` and `.verify.json`. Cost about $2.
+  - **Not yet done:**
+    - `flip_neighbor` cases built from these flips may have inherited the question (to check);
+    - gen1's SFT rows and the M17 val evals used the old questions (5 val cases affected);
+    - the flip operator itself still copies the question (fix for gen2: regenerate the question after
+      realizing the condition).
 - **Sources:**
   - `data/datasets/pairs-v1/cells-full.json`;
   - scenario YAMLs (X1 vs X2 `case.question`);
