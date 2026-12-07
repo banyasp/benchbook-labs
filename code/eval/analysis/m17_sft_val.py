@@ -27,7 +27,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 D = Path("results/pairs-v1/eval-val")
-RUNS = {"base": "base-v4B", "sft-ckpt300": "sft-ckpt300-v4B", "sft-final": "sft-final-v4B"}
+RUNS = {"base": "base-v4B", "sft-ckpt300": "sft-ckpt300-v4B", "sft-final": "sft-final-v4B",
+        "luna": "luna-v4"}   # M34 (2026-12-07): cross-model, same cells and prompt
 ORDER = ["control", "self", "revised", "neighbor", "noflip", "transfer", "xd_neighbor", "xd_noflip",
          "same_domain_flip", "flip_neighbor", "transfer_flip", "random"]
 LABEL = {"control": "No case", "self": "Own case", "revised": "Revised case", "neighbor": "In-domain neighbor",
