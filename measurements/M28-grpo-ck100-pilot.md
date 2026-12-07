@@ -1,7 +1,30 @@
 # M28 · 2026-12-04 · GRPO from SFT gen1 checkpoint-100 (light SFT, then RL; a pilot)
 
-**Status: PLANNED.** Step 2 of `scripts/overnight_20261204.sh`, after M27. It runs about 8.5 hours of GRPO, then about
-1.6 hours of eval.
+**Status: COMPLETE** (written up 2026-12-07; eval finished 2026-12-05 08:48Z). Ran as step 2 of
+`scripts/overnight_20261204.sh`.
+
+**Outcome.**
+- **Training:** reward 0.55-0.89 per step; entropy 0.52-0.76; no truncation (`log_history.json`).
+- **Eval** (30-X1 val subset, outcome %, checkpoint-100 → + GRPO):
+
+  | Relationship | Checkpoint-100 | + GRPO |
+  |---|---|---|
+  | follows | 89.9 | 92.4 |
+  | in-domain flip | 65.2 | 75.8 |
+  | flip-transfer | 65.0 | 64.0 |
+  | unrelated | 42.5 | 50.0 |
+  | no case (choice right) | 54.2 | 55.0 |
+
+  - P(mixed group of 8) on no case: 36.1.
+- **Reading.** Light SFT then RL moves in-domain flip (+10.6) and unrelated (+7.5) in 24 steps, but it stays below full
+  SFT (92.4 / 61.7). The 30-X1 subset is noisy: about ±8-10 points.
+  - The full-val eval (M31) is queued to tighten this.
+- **General-capability side effects (M29):**
+  - IFEval, GSM8K, MMLU-Pro and BFCL are flat;
+  - MuSR pooled −2.5 vs base (checkpoint-100 alone −3.4);
+  - declining an irrelevant tool (BFCL irrelevance) 80.0 vs 83.3, within noise.
+
+*Original plan:* PLANNED. It would run about 8.5 hours of GRPO, then about 1.6 hours of eval.
 
 **This is not Peter's RL run.** Peter asked for RL from a checkpoint after RL-zero (2026-12-04).
 

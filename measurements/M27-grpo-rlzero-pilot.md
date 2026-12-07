@@ -1,6 +1,35 @@
 # M27 · 2026-12-03 · GRPO RL-zero pilot: base Granite + fresh LoRA, no SFT (a dynamics pilot)
 
-**Status: RUNNING** (step 7 of 24 at 2026-12-04 11:26Z). Previous version:
+**Status: COMPLETE** (written up 2026-12-07). Training finished 2026-12-04 19:12Z; eval finished 21:54Z.
+
+**Outcome.**
+- **Training, steps 13-24 vs 1-12** (mean reward per arm; rollouts in `results/grpo/rlzero1-20261203/rollouts.jsonl`):
+
+  | Arm | Steps 1-12 | Steps 13-24 |
+  |---|---|---|
+  | neighbor | .750 | .906 |
+  | noflip | .913 | .769 |
+  | random | .135 | .163 |
+  | same_domain_flip | .005 | .000 (flips written 10 → 0) |
+  | self | .869 | .953 |
+  | transfer | .821 | .925 |
+  | transfer_flip | .023 | .000 |
+
+  - Truncation about 30% early, about 20% late.
+  - KL ≤ 0.0022.
+  - Entropy 0.16-0.25.
+- **Eval** (30-X1 val subset, outcome %, `eval.analysis.m26_rlzero_prompts`; base-v4 → rlzero1, each with its own
+  prompt):
+  - follows 79.8 → 80.9;
+  - in-domain flip 0.0 → 3.0;
+  - flip-transfer 0.0 → 3.0;
+  - unrelated 16.7 → 24.2.
+- **Reading.** RL-zero from base reinforces "follow the case". Base almost never samples `flips`, so the flip arms give
+  no gradient. The few flips it did write disappeared by the end. This answers Peter's RL-without-SFT question for this
+  reward and prompt: flips need SFT (or guided rollouts) first.
+- **General-capability side effects:** none measurable (M29). It is the only checkpoint with no MuSR dip.
+
+*Earlier status, kept below:* RUNNING (step 7 of 24 at 2026-12-04 11:26Z).
 `measurements/versions/M27-grpo-rlzero-pilot.v1-planned.md`.
 - The chain started GRPO at 08:12Z after M26 finished; the prompt chosen is **`v4chkex`** (M26: mean P(mixed group of
   8) 18.7, against 16.1 for v4chk and 13.4 for v4).
