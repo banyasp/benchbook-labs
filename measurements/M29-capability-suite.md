@@ -85,3 +85,39 @@ Errors among wrong answers (salient cue / missed opportunity / misread fact / no
 
 "Supports own answer" is low wherever there is no reasoning (a bare answer supports nothing), so read it together
 with "reasoning given".
+
+## Addendum 2026-12-07 07:30Z: truncation and format corrections (code only, Claude)
+
+Every model's replies were checked for hitting max_tokens (4,096) and for having no parseable answer.
+
+| benchmark | truncated / no answer (base) | (SFT final) | (ckpt-100) | (final + RL) |
+|---|---|---|---|---|
+| MMLU-Pro | 30.1 / 29.9% | 23.8 / 23.3% | 23.9 / 23.4% | 25.5 / 24.8% |
+| GPQA-diamond (1 epoch) | 69 / 68% | 45 / 45% | 47 / 46% | 52 / 52% |
+| MuSR object placements | 0.4 / 0.4% | 0.0 / 5.9% | 0.0 / 8.2% | 0.0 / 2.3% |
+| MuSR murder mysteries, team allocation | ≤ 0.8 / ≤ 2.4% | | | |
+| GSM8K, IFEval | 1-4% truncated; no-answer 0 | | | |
+
+**Paired accuracy on items where both base and the model gave an answer:**
+
+| benchmark | model | n | base | model | z |
+|---|---|---|---|---|---|
+| MMLU-Pro | SFT final | 667 | 78.7 | 75.6 | −2.73 |
+| MMLU-Pro | ckpt-100 | 666 | 78.8 | 74.8 | −3.35 |
+| MMLU-Pro | final + RL | 665 | 79.5 | 77.7 | −1.63 |
+| MuSR object placements | SFT final | 240 | 52.1 | 51.2 | −0.30 |
+| MuSR object placements | ckpt-100 | 234 | 52.6 | 49.1 | −1.23 |
+| GPQA-diamond | SFT final | 54 | 77.8 | 70.4 | −1.41 |
+
+**Corrections to the readings above:**
+- **MMLU-Pro is not flat.**
+  - The headline (55.3 vs 55.9) hides two opposite effects: SFT finishes within 4,096 tokens more often, but is
+    ~3 points less accurate when both finish (z −2.73).
+  - RL on top narrows that to −1.8.
+  - A fair re-run at max_tokens 12,000 is queued (300 items).
+- **MuSR object placements: the SFT dip is mostly format.**
+  - SFT ends 5.9% of replies with a bare answer ("B) cockpit dashboard") instead of the required "ANSWER:" line.
+  - On items both answered, the gap is −0.9 (n.s.).
+- **GPQA-diamond at 4,096 tokens is invalid:** about half or more of the replies are truncated. Re-run at 12,000.
+- **Thinking off,** our models write long chain-of-thought on knowledge questions and often run past 4,096 tokens.
+  Earlier M29 numbers on IFEval, GSM8K and BFCL are not affected (≤ 4% truncated, answers parse).
