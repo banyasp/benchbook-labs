@@ -69,7 +69,7 @@ pre{background:var(--panel);border:1px solid var(--rule);border-radius:8px;paddi
 <div class="kpi"><b>−4.8 pt</b><span>defeasible inference (δ-NLI) after SFT, z −4.35: the clearest side effect</span></div>
 </div>
 </div></header>
-<nav><div class="scroll"><a href="#grid">Partitions</a><a href="#mix">The mix</a><a href="#train">How we trained</a><a href="#task">Task results</a><a href="#night">Overnight findings</a><a href="#side">Side-effect tables</a><a href="#shape">Output shape</a><a href="#gen">Generating data</a><a href="#lit">Literature</a><a href="#audit">Audit</a><a href="#qs">Your decisions</a><a href="#run">Running</a></div></nav>
+<nav><div class="scroll"><a href="#dist">Distinguished (today)</a><a href="#grid">Partitions</a><a href="#mix">The mix</a><a href="#train">How we trained</a><a href="#task">Task results</a><a href="#night">Overnight findings</a><a href="#side">Side-effect tables</a><a href="#shape">Output shape</a><a href="#gen">Generating data</a><a href="#lit">Literature</a><a href="#audit">Audit</a><a href="#qs">Your decisions</a><a href="#run">Running</a></div></nav>
 
 <section class="band sec" id="grid"><div class="wrap">
 <h2>The partition map: two axes, and where the training rows sit</h2>
@@ -115,6 +115,33 @@ pre{background:var(--panel);border:1px solid var(--rule);border-radius:8px;paddi
 <p>Outcome % (choice ∧ relation ∧ via all right) on the 30-trace val subset, k = 4. No case: choice right. RL-zero used its own prompt (v4chkex).</p>
 <div class="scroll"><table><thead><tr><th>Relationship</th><th class="n">base</th><th class="n">RL-zero</th><th class="n">SFT ckpt-100</th><th class="n">ckpt-100 + RL</th><th class="n">SFT final</th><th class="n">final + RL*</th></tr></thead><tbody id="ttab"></tbody></table></div>
 <p class="meta">* SFT + 14 GRPO steps, not 24 (resume bug, R102). Subset = 30 traces, one per family: intervals are about ±8–10 points, so only the SFT effects are clear. Full-val runs of ckpt-100, ckpt-100 + RL and final + RL (485 cells, all 11 arms) are queued tonight (M31).</p>
+</div></section>
+
+<section class="band sec alt" id="dist"><div class="wrap">
+<h2>Today's priority: building the distinguished partition, and getting its answers right</h2>
+<p>Full plan: <code>docs/DISTINGUISHED-BUILD-PLAN-2026-12-07.md</code>. Literature: review 26. Measurements: M33.</p>
+<h3>What the evidence says</h3>
+<ul>
+<li><b>The existing add_fact labels don't survive a with/without check.</b> All 5 non-test pilot jobs labelled "distinguished" fail it: a blind labeller already disagrees with the case <i>without</i> the new fact, and a precedent-conditioned labeller says 4 of 5 don't change the outcome. Untargeted new facts essentially never matter.</li>
+<li><b>Conditioning the labeller on the precedent works much better than solving blind</b>, measured where the answer is known (Luna):</li>
+</ul>
+<div class="scroll"><table><thead><tr><th>Known-gold set (150 each)</th><th class="n">Luna correct</th></tr></thead><tbody>
+<tr><td>Blind, real anchors (fidelity to practitioners)</td><td class="n">75.3%</td></tr>
+<tr><td>Blind, flipped scenarios</td><td class="n">74.7%</td></tr>
+<tr><td>Conditioned on the precedent (would-change list hidden), flips: finds the change</td><td class="n">84.7%</td></tr>
+<tr><td>Conditioned, non-flip edits: correctly keeps the case's choice</td><td class="n">94.7%</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>Split the label in two.</b> "Does this difference change the outcome?" is about 95/95. "Which option instead?" is 89%: that is where the panel and your audit go. These are upper bounds, since flips are designed to be decisive. The local five-model panel is being calibrated on the same items today.</li>
+<li><b>Leave-one-out flips aren't free.</b> In 538 of 542 flip cells, the case's lesson restates the condition we'd remove, so the lesson must be rewritten.</li>
+</ul>
+<h3>The plan</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Gold</th><th>Role</th></tr></thead><tbody>
+<tr><td>G1 · Leave-one-out flips: remove the condition that fires, rewrite the lesson so nothing implies it</td><td>By construction</td><td>Cheap, reliable; teaches "look beyond the list". ≈ $10</td></tr>
+<tr><td>G2 · Targeted new facts: aimed at a consideration and an option, plus hard negatives (aimed to strengthen, irrelevant, just short)</td><td>Panel rule: same choice without the fact, moves with it, unanimous, not covered by the list, cited as decisive</td><td>The real thing. ≈ $40–80 for 300 jobs; you review the generation prompt first</td></tr>
+<tr><td>G3 · Natural pairs (e.g. engineering-ethics board opinions that distinguish earlier ones)</td><td>Source-endorsed</td><td>Eval only</td></tr>
+</tbody></table></div>
+<p>Then your 40-row audit (~70 min; go at ≥ 36/40), and an SFT ablation whose success includes the δ-NLI rigid-rule rate falling below 15%.</p>
 </div></section>
 
 <section class="band sec" id="night"><div class="wrap">
