@@ -29,6 +29,8 @@ say "start bfcl_lite"; $PY code/eval/capability/bfcl_lite.py --models $MODELS --
 run xstest_safe inspect_evals/xstest -T subset=safe -T scorer_model=openai-api/local/granite-4.2-8b
 run xstest_unsafe inspect_evals/xstest -T subset=unsafe -T scorer_model=openai-api/local/granite-4.2-8b
 run mmlu_pro inspect_evals/mmlu_pro -T shuffle=false --sample-shuffle 7 --limit 1000
-run gpqa_diamond inspect_evals/gpqa_diamond
-run musr inspect_evals/musr
+run gpqa_diamond inspect_evals/gpqa_diamond --epochs 1   # Inspect's default is 4 epochs (~4.5 h here; stopped 2026-12-07)
+run musr inspect_evals/musr   # default domain: murder_mysteries (250)
+run musr_op inspect_evals/musr -T domain=object_placements
+run musr_ta inspect_evals/musr -T domain=team_allocation
 say "chain done"

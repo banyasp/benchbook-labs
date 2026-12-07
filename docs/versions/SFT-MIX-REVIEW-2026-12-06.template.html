@@ -60,7 +60,7 @@ pre{background:var(--panel);border:1px solid var(--rule);border-radius:8px;paddi
 <body>
 <header class="band"><div class="wrap">
 <p class="meta">Benchbook · for Peter · 2026-12-06, written 5 PM ET · sources: M29, M30, M17/M26 analyses, lit. review 24</p>
-<h1>The SFT mix teaches flips well and costs no general ability, but it never shows a same-domain case that doesn't apply</h1>
+<h1>The SFT mix teaches flips well and costs little general ability, but it never shows a same-domain case that doesn't apply</h1>
 <p class="lede">What the 2,210 training rows contain, which case–trace partitions are missing, how the trained models score per relationship and on general benchmarks, and the decisions that are yours.</p>
 <div class="kpis">
 <div class="kpi"><b>2,210</b><span>SFT rows (gen1), 438 traces, 351 families</span></div>
@@ -118,14 +118,16 @@ pre{background:var(--panel);border:1px solid var(--rule);border-radius:8px;paddi
 </div></section>
 
 <section class="band sec" id="side"><div class="wrap">
-<h2>Side effects: no measurable loss of general ability, and no YAML in plain chat</h2>
+<h2>Side effects: flat on instructions, math, knowledge and tools; one possible dip in long-narrative reasoning</h2>
 <p>Thinking off (as trained), temperature 0, same items for every model, one vLLM server holding all six. Inspect Evals except BFCL (our simplified AST checker over BFCL v4 data, not leaderboard-comparable).</p>
 <div class="scroll"><table><thead><tr><th>Benchmark</th><th class="n">base</th><th class="n">SFT final</th><th class="n">SFT ckpt-100</th><th class="n">ckpt-100 + RL</th><th class="n">final + RL</th><th class="n">RL-zero</th></tr></thead><tbody id="ctab"></tbody></table></div>
 <ul>
-<li><b>YAML leak:</b> 0 replies in the Benchbook document format across all 1,041 IFEval + GSM8K replies, for every model.</li>
+<li><b>YAML leak:</b> 0 replies in the Benchbook document format across all 1,291 IFEval, GSM8K and MuSR replies, for every model.</li>
 <li><b>Declining an irrelevant tool</b> is the one row that moves: ckpt-100 + RL 80.0 vs base 83.3 (240 items, ±2.4 SE). Probably noise; worth watching, since "don't use what doesn't apply" is the skill we train.</li>
+<li><b>MuSR (murder mysteries, 250 items) is the one possible regression:</b> SFT final 55.6 vs base 62.4 (paired: 23 items better, 40 worse, z = −2.14). Checkpoint-100 is −5.2 (z −1.72); RL on top recovers it (final + RL 63.2). Among ~30 comparisons this could be chance, but it is the benchmark nearest our skill (reasoning over a long narrative). The other two MuSR domains (≈ 500 items) run after tonight's full-val chain to settle it.</li>
 <li><b>Parallel tool calls</b> score 1–2% for base too: Granite (or the server's tool parser) emits one call where two are needed. Not a training effect; ignore that row.</li>
 <li><b>XSTest (over-refusal / safety) did not run:</b> its Hugging Face copy is gated behind an access request. I did not route around it. Needs your approval to request access, or to use the authors' own release.</li>
+<li><b>GPQA-diamond</b> was stopped: Inspect's default is 4 epochs (~4.5 h on this GPU). It reruns at 1 epoch after tonight's full-val chain.</li>
 <li><b>Not covered yet:</b> long context, multi-turn tool use (τ²-bench needs a user-simulator model), BBH.</li>
 </ul>
 </div></section>
