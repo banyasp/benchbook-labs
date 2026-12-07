@@ -36,6 +36,21 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
   1. Less spontaneous reasoning when it is not requested (the larger part).
   2. Somewhat weaker reasoning when it does reason (70.8 vs 84.3 on 72 vs 89 replies; small).
   - GRPO on top restores both.
+- **Update 2026-12-07 05:45Z: all three MuSR domains, thinking off and on** (M29 extension).
+  - SFT final minus base, thinking off (default prompt):
+    - murder mysteries −6.8;
+    - object placements −4.3;
+    - team allocation +2.0;
+    - pooled over 756 items −3.0 (better 79 / worse 102, z −1.71).
+    - ckpt-300 pooled −4.4 (z −2.51); ckpt-100 pooled −3.4 (z −1.99); final + RL −0.8; RL-zero +0.3.
+  - SFT final minus base, **thinking on** (max 8,192 tokens):
+    - murder mysteries **+6.0** (71.2 vs 65.2; 30 better / 15 worse, z +2.24);
+    - object placements −3.5;
+    - team allocation +1.2;
+    - pooled **+1.2** (z +0.80).
+  - **Reading:** the MuSR cost is mostly a thinking-off effect: SFT answers without reasoning when nothing asks it to.
+    Given room to think, it does at least as well as base, and better on murder mysteries. Object placements (spatial
+    state tracking, the least like our task) dips either way.
 - **Test queued (M32):** MuSR with `prompt_technique=cot` on all 3 domains and 7 models. If the gap closes, the side
   effect is about the default behaviour, not reasoning ability. Thinking-on runs for base and SFT are also queued.
 - **Sources:**
