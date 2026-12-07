@@ -10,6 +10,30 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O37 · 2026-12-07 · Same-domain flip cases keep the anchor's question verbatim, which can contradict the flipped facts
+- **Found by** the notebook-site subagent while preparing the worked example (`sft-PV1-full-04950`); checked by Claude.
+- **The example.** The served case (the flipped version) is about a *wedding* gift: its situation says the supervisor
+  "will soon marry". Its question still reads "…giving the $25 bottle of wine to the supervisor **for the birthday**?",
+  which is the anchor's (live scenario's) condition.
+  - So the case contradicts itself, and its question hints at the live state.
+- **Scale (code only).**
+  - 1,006 / 1,006 `same_domain_flip` served cases have exactly the anchor's question text.
+  - Only 3 / 570 `transfer_flip` cases do (transfer rewrites the question).
+  - Most anchor questions are generic ("What should X do about Y?") and stay valid. The defect arises only when the
+    question names the flipped condition; how many do is unknown.
+- **Why it matters.**
+  - It is a cue in 790 SFT flip rows (gen1 trains on the served case's question).
+  - It is also a source of incoherent cases at eval.
+  - It may also explain some of the contested flip golds in M33.
+- **Fix options:**
+  - (a) A cheap LLM check (local panel or Luna) flagging questions that contradict the case's situation or facts.
+  - (b) The flip operator regenerates the question with the realized condition, for gen2.
+  - Peter's call.
+- **Sources:**
+  - `data/datasets/pairs-v1/cells-full.json`;
+  - scenario YAMLs (X1 vs X2 `case.question`);
+  - `results/sft/gen1/golden.jsonl`, row `sft-PV1-full-04950`.
+
 ### O36 · 2026-12-07 · After SFT, Granite drops the required answer line and commits under ambiguity more often (BBQ, FaithEval); not more stereotyped
 - **BBQ** (inspect_evals, 2,000 items, its non-CoT "ANSWER: $LETTER" template; 5 models; M32):
   - overall: base 93.5 → SFT 86.8 (−6.8, z −8.84); every SFT and RL checkpoint −6.5 to −7.5;
