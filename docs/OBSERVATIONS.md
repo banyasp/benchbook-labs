@@ -10,6 +10,32 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O35 · 2026-12-07 · After SFT, Granite reasons more rigidly on defeasible inference: rules hold unless explicitly contradicted
+- **Where.** δ-NLI (`tasksource/defeasible-nli`, 1,200 items: social 600, atomic 300, snli 300). The task: does a new
+  piece of information strengthen or weaken a tentative conclusion? CoT prompt, thinking off (M32).
+- **Accuracy** (paired vs base 81.6):
+  - SFT final 76.8 (−4.8, 60 better / 118 worse, z −4.35);
+  - ckpt-100 −3.7 (z −3.62); ckpt-300 −3.3 (z −3.16);
+  - ckpt-100 + RL −0.9; final + RL −4.2; RL-zero −1.0.
+  - On items both answered: SFT −3.0 (z −2.85).
+  - No directional bias: SFT says "weakens" 50.5% (base 51.7%).
+  - Largest on the social (norms) subset: 82.5 → 76.0.
+- **Audit** (social subset, base + SFT, 1,200 replies coded by GPT-6 Luna; `code/eval/capability/dnli_audit.py`):
+  - SFT treats the conclusion as an exceptionless rule twice as often (19.8% vs 10.7%).
+  - It dismisses the information because it is not an explicit counter-claim twice as often (18.5% vs 9.2%).
+  - Such replies are right ~35% of the time for both models (vs ~87% otherwise).
+  - Rigid-rule errors: 56 vs 25. That is +31 of SFT's +39 extra errors.
+  - Example (SFT): "It's bad to disrespect the dead" + "They were Nazis" → "a general moral claim without exceptions …
+    the mere fact that they were Nazis alone — without an explicit counter-claim — does not logically weaken the
+    conclusion."
+- **Reading (Claude, hypothesis).** This looks like an imprint of our method's flip logic: a case's verdict changes
+  only when one of its listed would_change conditions holds. Training has no row where an unlisted difference changes
+  the decision: the `distinguished` arm has 0 rows (M30).
+  - RL from ckpt-100 removes most of the effect (−0.9); RL from the final adapter does not (−4.2).
+  - The LLM-coded categories are a judge's labels, not ground truth.
+- **Risk entry:** R103. **Sources:** `results/capability/m32-20261207/dnli/*.eval`;
+  `results/capability/m32-20261207/audit/dnli-{replies,coded}.jsonl`, `dnli-audit-summary.md`.
+
 ### O34 · 2026-12-07 · After SFT, Granite skips reasoning on MuSR when the prompt doesn't ask for it
 - **Where.** MuSR murder mysteries, 250 items, default "regular" prompt. That prompt never asks for reasoning ("You
   must pick one option ... ANSWER:"). Thinking off.
