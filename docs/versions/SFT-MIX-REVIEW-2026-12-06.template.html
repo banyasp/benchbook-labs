@@ -59,17 +59,17 @@ pre{background:var(--panel);border:1px solid var(--rule);border-radius:8px;paddi
 </head>
 <body>
 <header class="band"><div class="wrap">
-<p class="meta">Benchbook · for Peter · 2026-12-06, written 5 PM ET · sources: M29, M30, M17/M26 analyses, lit. review 24</p>
-<h1>The SFT mix teaches flips well and costs little general ability, but it never shows a same-domain case that doesn't apply</h1>
+<p class="meta">Benchbook · for Peter · updated 2026-12-07 early morning ET (first version 2026-12-06 5 PM ET) · sources: M29, M30, M17/M26 analyses, lit. review 24</p>
+<h1>SFT teaches the model to use and to reject cases, with two real side effects: it reasons less when not asked, and it holds rules more rigidly</h1>
 <p class="lede">What the 2,210 training rows contain, which case–trace partitions are missing, how the trained models score per relationship and on general benchmarks, and the decisions that are yours.</p>
 <div class="kpis">
 <div class="kpi"><b>2,210</b><span>SFT rows (gen1), 438 traces, 351 families</span></div>
 <div class="kpi"><b>55 · 36 · 10</b><span>% follows · flips · does not apply</span></div>
 <div class="kpi"><b>0</b><span>rows of: distinguished, no case, same-domain unrelated, general chat</span></div>
-<div class="kpi"><b>≤ 1.4 pt</b><span>largest IFEval / GSM8K / BFCL-call change vs base, any checkpoint</span></div>
+<div class="kpi"><b>−4.8 pt</b><span>defeasible inference (δ-NLI) after SFT, z −4.35: the clearest side effect</span></div>
 </div>
 </div></header>
-<nav><div class="scroll"><a href="#grid">Partitions</a><a href="#mix">The mix</a><a href="#train">How we trained</a><a href="#task">Task results</a><a href="#side">Side effects</a><a href="#shape">Output shape</a><a href="#gen">Generating data</a><a href="#lit">Literature</a><a href="#audit">Audit</a><a href="#qs">Your decisions</a><a href="#run">Running</a></div></nav>
+<nav><div class="scroll"><a href="#grid">Partitions</a><a href="#mix">The mix</a><a href="#train">How we trained</a><a href="#task">Task results</a><a href="#night">Overnight findings</a><a href="#side">Side-effect tables</a><a href="#shape">Output shape</a><a href="#gen">Generating data</a><a href="#lit">Literature</a><a href="#audit">Audit</a><a href="#qs">Your decisions</a><a href="#run">Running</a></div></nav>
 
 <section class="band sec" id="grid"><div class="wrap">
 <h2>The partition map: two axes, and where the training rows sit</h2>
@@ -117,8 +117,38 @@ pre{background:var(--panel);border:1px solid var(--rule);border-radius:8px;paddi
 <p class="meta">* SFT + 14 GRPO steps, not 24 (resume bug, R102). Subset = 30 traces, one per family: intervals are about ±8–10 points, so only the SFT effects are clear. Full-val runs of ckpt-100, ckpt-100 + RL and final + RL (485 cells, all 11 arms) are queued tonight (M31).</p>
 </div></section>
 
+<section class="band sec" id="night"><div class="wrap">
+<h2>Overnight: what the side effects actually are</h2>
+<p>Everything below is paired against base on identical items. z is the McNemar statistic on items one model got right and the other wrong. Records: O33–O35, M17 addendum, M29 addenda, M32, R103.</p>
+<h3>1 · An irrelevant case hurts base Granite; after SFT it doesn't (adds to paper finding P1)</h3>
+<div class="scroll"><table><thead><tr><th>Model</th><th class="n">No case</th><th class="n">With an unrelated case</th><th class="n">Picks the case's option position (no-case control)</th></tr></thead><tbody>
+<tr><td>base</td><td class="n">51.6</td><td class="n">46.7</td><td class="n">24.2% (27.5%)</td></tr>
+<tr><td>SFT checkpoint-300</td><td class="n">61.5</td><td class="n">61.9</td><td class="n">29.1% (30.3%)</td></tr>
+<tr><td>SFT final</td><td class="n">57.8</td><td class="n">62.7</td><td class="n">32.8% (30.7%)</td></tr></tbody></table></div>
+<p>Val, 61 traces, k = 4, choice accuracy vs the answer key. No sign of copying. The earlier "68.6 vs 75.6 agreement" gap is not a pull from the case.</p>
+<h3>2 · MuSR: SFT reasons less when the prompt doesn't ask, not worse when it does</h3>
+<div class="scroll"><table><thead><tr><th>MuSR domain (SFT final − base)</th><th class="n">Default prompt, thinking off</th><th class="n">"Explain step by step" prompt</th><th class="n">Thinking on</th></tr></thead><tbody>
+<tr><td>Murder mysteries (250)</td><td class="n">−6.8 (z −2.14)</td><td class="n">+0.8</td><td class="n">+6.0 (z +2.24)</td></tr>
+<tr><td>Object placements (256)</td><td class="n">−4.3</td><td class="n">+1.2</td><td class="n">−3.5</td></tr>
+<tr><td>Team allocation (250)</td><td class="n">+2.0</td><td class="n">+4.4</td><td class="n">+1.2</td></tr></tbody></table></div>
+<ul><li>A Luna audit of 1,000 murder-mystery replies: SFT gives reasons in 56% of replies vs base 73%; bare-answer errors 51 vs 28. My first guess (falling for red herrings) was wrong: base does that more.</li>
+<li>Object placements: SFT's dip is mostly format: 5.9% of replies end "B) cockpit dashboard" without the required "ANSWER:" line. Paired on answered items: −0.9 (n.s.).</li>
+<li>Not general terseness: on MMLU-Pro, whose prompt asks for reasoning, SFT reasons <i>more</i> than base.</li></ul>
+<h3>3 · δ-NLI: SFT holds rules more rigidly, the clearest side effect, and it points at the missing "distinguished" arm</h3>
+<p>Does a new fact strengthen or weaken a conclusion? Base 81.6 → SFT 76.8 (−4.8, z −4.35; −3.0 on items both answered). Largest on the social-norms subset (82.5 → 76.0). A Luna audit of 1,200 social replies:</p>
+<div class="scroll"><table><thead><tr><th></th><th class="n">base</th><th class="n">SFT</th></tr></thead><tbody>
+<tr><td>Treats the conclusion as an exceptionless rule</td><td class="n">10.7%</td><td class="n">19.8%</td></tr>
+<tr><td>Dismisses the fact because it isn't an explicit counter-claim</td><td class="n">9.2%</td><td class="n">18.5%</td></tr>
+<tr><td>Rigid-rule errors (of all errors: base 105, SFT 144)</td><td class="n">25</td><td class="n">56</td></tr></tbody></table></div>
+<div class="callout red"><b>Why this matters for the mix (R103).</b> In our training a verdict only ever changes through one of the case's listed would-change conditions. No row shows an unlisted, real difference changing the decision: that is the <i>distinguished</i> relation, with 0 rows. The model appears to generalize "only listed conditions count" into ordinary defeasible reasoning. RL from checkpoint-100 mostly removes it (−0.9); RL from SFT final does not (−4.2).</div>
+<h3>4 · Correction: MMLU-Pro is not flat</h3>
+<p>At a 4,096-token cap, 30% of base replies and 24% of SFT replies were truncated. On the 667 items both answered, SFT is 75.6 vs base 78.7 (z −2.73); checkpoint-100 −4.0; SFT + RL −1.8. The flat headline hid two opposite effects (SFT finishes more often, but is less accurate). GPQA at 4,096 tokens is invalid (≈ half truncated). Both re-run at 12,000 tokens this morning.</p>
+<h3>5 · Still running</h3>
+<p>ARN (story analogy, near/far × surface distractor), LegalBench rule application, FaithEval (follow context / say unknown), BBQ (ambiguous vs clear context), CaseHOLD, QuALITY, then MMLU-Pro/GPQA at 12k, then the full-val eval of the RL checkpoints. Results go on this page as they land.</p>
+</div></section>
+
 <section class="band sec" id="side"><div class="wrap">
-<h2>Side effects: flat on instructions, math, knowledge and tools; one possible dip in long-narrative reasoning</h2>
+<h2>Side-effect tables (first pass, 4,096-token cap; see the corrections above)</h2>
 <p>Thinking off (as trained), temperature 0, same items for every model, one vLLM server holding all six. Inspect Evals except BFCL (our simplified AST checker over BFCL v4 data, not leaderboard-comparable).</p>
 <div class="scroll"><table><thead><tr><th>Benchmark</th><th class="n">base</th><th class="n">SFT final</th><th class="n">SFT ckpt-100</th><th class="n">ckpt-100 + RL</th><th class="n">final + RL</th><th class="n">RL-zero</th></tr></thead><tbody id="ctab"></tbody></table></div>
 <ul>
