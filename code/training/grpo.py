@@ -282,6 +282,24 @@ def check_reward(preset: str, n: int, judge, pool: str, sft_rows: str = "results
 
 
 # ------------------------------------------------------------------------------------------------------------ main
+
+def load_policy_adapter(model, ckpt_dir) -> dict:
+    """R102 fix (2026-12-07): restore the POLICY adapter from a checkpoint before resuming.
+
+    Our GRPO checkpoints keep the policy adapter at the checkpoint root (adapter_model.safetensors) and the frozen KL
+    reference in ref/. transformers' Trainer._load_from_checkpoint, for a PeftModel whose checkpoint has adapter
+    subdirectories, loads ONLY the subdirectories, so a resumed run restarted the policy from its init (M24). Load the
+    root weights into the "default" adapter explicitly; the Trainer still restores ref/, optimizer and scheduler.
+    Returns {"tensors": n, "norm": sum of |w|} for the log."""
+    from peft import set_peft_model_state_dict
+    from safetensors.torch import load_file
+    sd = load_file(str(Path(ckpt_dir) / "adapter_model.safetensors"))
+    res = set_peft_model_state_dict(model, sd, adapter_name="default")
+    unexpected = [k for k in getattr(res, "unexpected_keys", []) if "lora_" in k]
+    if unexpected:
+        raise RuntimeError(f"policy adapter keys not loaded: {unexpected[:5]}")
+    return {"tensors": len(sd), "norm": float(sum(v.float().abs().sum() for v in sd.values()))}
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default=str(RUN_CONFIG))
@@ -350,6 +368,10 @@ def main(argv=None):
     try:
         tr = build_trainer(cfg, model, tok, Dataset.from_list(rows), reward, str(out), peft_config=peft_config,
                            report_to=report_to, max_steps=a.max_steps)
+        if a.resume_from:   # R102: the Trainer restores only ref/; restore the policy ourselves
+            info = load_policy_adapter(tr.model, a.resume_from)
+            print(f"resume: policy adapter restored from {a.resume_from}: {info}", flush=True)
+            (out / meta_name).write_text(json.dumps({**run_meta, "policy_restored": info}, indent=1))
         tr.train(resume_from_checkpoint=a.resume_from)
         tr.save_model(str(out / "adapter"))
         (out / "log_history.json").write_text(json.dumps(tr.state.log_history, indent=1))
