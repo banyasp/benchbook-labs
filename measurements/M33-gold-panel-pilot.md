@@ -125,3 +125,21 @@ Luna & Qwen 15/15, Luna & Gemma 15/15, Qwen & Gemma 11/11.
     reference is noisy.
   - (b) The same construction produced the **790 flip SFT rows**. A local-panel audit (free) could flag contested
     flip golds for Peter's review.
+
+## + Ministral-3-14B-Reasoning (2026-12-07 15:50Z)
+
+| solver | S1 | S2 | S3 | S3c |
+|---|---|---|---|---|
+| Ministral-3-14B (local) | 74.7 | 58.0 | 86.7 | 79.3 |
+
+- Ministral finds changes as well as the others, but over-changes: 21% false change on noflips.
+- As a panel member its dissent filters out shaky items:
+
+| unanimous panel | S3 (should change) | S3c (should not) |
+|---|---|---|
+| Qwen + Gemma + Ministral (local, free) | **94.9% precision at 78.0% coverage** | **97.5% at 79.3%** |
+| + Luna | 94.7% at 76.0% | 97.4% at 77.3% |
+
+- A free local three-family panel reaches ≈ 95% precision on "which option instead" against the constructed gold,
+  which is itself contested in 7-14% of items. Luna adds nothing.
+- Olmo-3-7B is next. Base Granite is skipped (the policy model never labels its own data).
