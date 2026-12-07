@@ -29,6 +29,7 @@ defeasible updates), to understand the shape of side effects.
 | MuSR object placements, CoT | 256 | 50.8 | 52.0 | 48.8 | | | | |
 | MuSR team allocation, CoT | 250 | 59.2 | 63.6 | 62.0 | | | | |
 | δ-NLI (social 600, atomic 300, snli 300) | 1,200 | 81.6 | 76.8 (z −4.35) | 77.9 (z −3.62) | 78.2 (z −3.16) | 80.7 (z −0.86) | 77.3 (z −3.95) | 80.6 |
+| LegalBench rules (hearsay, personal jurisdiction, UCC, Abercrombie; 5 models) | 333 | 71.8 | 73.3 (z +0.66) | 76.3 (z +1.73) | | 73.9 | 76.9 (z +2.11) | |
 | ARN (story analogy) | 1,095 | 57.9 | 68.7 (z +7.99) | 67.7 | 67.3 | 67.2 | 66.7 | 59.8 |
 
 (Blank cells: the summary table was not copied for those models; see `summary.md`.)
@@ -56,4 +57,6 @@ defeasible updates), to understand the shape of side effects.
   more accurate.
   - The hardest cell (far analogy with a surface-similar distractor) does not improve. Matching on surface
     similarity is still the failure there.
+- **LegalBench rule application: no cost.** SFT +1.5 (n.s.), final + RL +5.1 (z +2.11). Balanced accuracy
+  rises on abercrombie, hearsay and personal jurisdiction. Base fails to answer 14.1% (SFT 9.3%).
 - A cross-cutting pattern (MMLU-Pro, GPQA, ARN): SFT replies finish within the budget more often than base.
