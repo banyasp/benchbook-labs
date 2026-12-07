@@ -1,0 +1,59 @@
+# M32 · 2026-12-07 · Analogy-adjacent benchmarks: the shape of SFT/RL side effects near our skill
+
+**Status: PARTIAL** (2026-12-07 12:45Z).
+- Done: MuSR × 3 with the CoT prompt (7 models), δ-NLI (7), ARN (7).
+- Running (`scripts/overnight_20261207c.sh`), on 5 models (base, sft, ck100, ck100rl, sftrl): LegalBench rules,
+  FaithEval unanswerable / counterfactual, BBQ, CaseHOLD, QuALITY.
+
+## Question
+
+Peter (2026-12-07): find benchmarks close to our analogical regimen (long narrative, analogy, precedent, context use,
+defeasible updates), to understand the shape of side effects.
+
+## Setup
+
+- Benchmarks chosen in research note 25 (`context/research/25-analogy-adjacent-benchmarks-2026-12-07.md`).
+- Tasks: `code/eval/capability/analogy_tasks.py` (Inspect). BBQ and MuSR from inspect_evals.
+- CoT multiple-choice templates ending in "ANSWER: $LETTER". Thinking off, temperature 0, max 4,096 tokens.
+- Same server as M29 + ck300.
+- Summary: `.venv-evals/bin/python code/eval/capability/m32_summarize.py` →
+  `results/capability/m32-20261207/summary.{md,json}`. Paired vs base: McNemar z on discordant items. "Both
+  answered" = items where both base and the model gave a parseable answer.
+- LLMs: policy only, except the δ-NLI audit (GPT-6 Luna judge, `code/eval/capability/dnli_audit.py`, 1,200 calls).
+
+## Results so far
+
+| benchmark | n | base | SFT final | ckpt-100 | ckpt-300 | ckpt-100+RL | final+RL | RL-zero |
+|---|---|---|---|---|---|---|---|---|
+| MuSR murder mysteries, CoT prompt | 250 | 64.0 | 64.8 | 60.4 | 65.2 | 64.0 | 63.2 | 62.4 |
+| MuSR object placements, CoT | 256 | 50.8 | 52.0 | 48.8 | | | | |
+| MuSR team allocation, CoT | 250 | 59.2 | 63.6 | 62.0 | | | | |
+| δ-NLI (social 600, atomic 300, snli 300) | 1,200 | 81.6 | 76.8 (z −4.35) | 77.9 (z −3.62) | 78.2 (z −3.16) | 80.7 (z −0.86) | 77.3 (z −3.95) | 80.6 |
+| ARN (story analogy) | 1,095 | 57.9 | 68.7 (z +7.99) | 67.7 | 67.3 | 67.2 | 66.7 | 59.8 |
+
+(Blank cells: the summary table was not copied for those models; see `summary.md`.)
+
+**Paired on items both answered:**
+- δ-NLI: SFT −3.0 (z −2.85).
+- ARN: SFT +1.9 (z +1.78, n.s.).
+  - ARN no-answer: base 17.2% (193 truncated at 4,096), SFT 2.9%.
+  - So ARN's +10.8 is mostly finishing within budget.
+  - By cell (analogy / distractor), base → SFT on both-answered items: far/high 44 → 43, far/low 62 → 65,
+    near/high 86 → 88, near/low 87 → 91.
+
+**δ-NLI audit** (social, base + SFT; full record in O35):
+- SFT treats the conclusion as an exceptionless rule 19.8% vs 10.7%.
+- It dismisses information that is not an explicit counter-claim 18.5% vs 9.2%.
+- Rigid-rule errors: 56 vs 25.
+
+## Readings (Claude, so far)
+
+- **MuSR:** with reasoning requested, SFT ≥ base on all 3 domains (+0.8 / +1.2 / +4.4). The M29 dip is a default
+  behaviour (not volunteering reasoning) plus format, not lost ability (O34).
+- **δ-NLI is the clearest real cost:** more rigid, rule-like reasoning about defeasible updates (O35, R103).
+  - RL from ckpt-100 nearly removes it; RL from the final adapter does not.
+- **ARN: SFT finishes analogy reasoning far more often** (concise, decisive). On answered items it is not measurably
+  more accurate.
+  - The hardest cell (far analogy with a surface-similar distractor) does not improve. Matching on surface
+    similarity is still the failure there.
+- A cross-cutting pattern (MMLU-Pro, GPQA, ARN): SFT replies finish within the budget more often than base.
