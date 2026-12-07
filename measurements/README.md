@@ -57,6 +57,7 @@ Each `M<nn>-*.md` file answers:
 | [M27](M27-grpo-rlzero-pilot.md) | 2026-12-03 | GRPO RL-zero pilot from base (v4chkex, 24 steps). Flip arms give no signal; RL reinforces follows. Eval: in-domain flip 0.0 → 3.0, flip-transfer 0.0 → 3.0, follows 79.8 → 80.9, unrelated 16.7 → 24.2 (outcome %) | COMPLETE |
 | [M28](M28-grpo-ck100-pilot.md) | 2026-12-04 | GRPO from SFT checkpoint-100, 24 steps. In-domain flip 65.2 → 75.8, unrelated 42.5 → 50.0, follows 89.9 → 92.4, flip-transfer 65.0 → 64.0 (outcome %); still below full SFT | COMPLETE |
 | [M29](M29-capability-suite.md) | 2026-12-06 | General-capability regression suite over base + 5 checkpoints: IFEval, GSM8K, MMLU-Pro, BFCL-lite within 1.4 pt of base; no YAML bleed; MuSR murder mysteries SFT −6.8 (z −2.14), other MuSR domains + GPQA queued; XSTest gated | PARTIAL |
+| [M33](M33-gold-panel-pilot.md) | 2026-12-07 | Gold-label pilot for the distinguished arm: Luna blind 75% on anchors / flips; conditioned on the precedent (would_change hidden) 84.7% on flips, 94.7% on noflip; 'does the outcome change' 95/95 | PARTIAL |
 | [M32](M32-analogy-adjacent-suite.md) | 2026-12-07 | Analogy-adjacent side-effect suite: δ-NLI SFT −4.8 (z −4.35; rule rigidity, O35); MuSR with CoT prompt SFT ≥ base; ARN +10.8 mostly finishing (both-answered +1.9 n.s.); more running | PARTIAL |
 | [M30](M30-sft-gen1-mix-inventory.md) | 2026-12-06 | What SFT gen1 trained on: 2,210 rows; follows 54.6%, flips 35.7%, not_governed 9.7% (all cross-domain), distinguished 0; no no-case or general rows; 60% two-option | COMPLETE |
 
