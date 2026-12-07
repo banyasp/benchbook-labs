@@ -10,6 +10,34 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O33 · 2026-12-07 · SFT teaches Granite to recognize an irrelevant case; base treats most irrelevant cases as governing
+- **Peter (2026-12-07): a key finding for the paper.**
+- **What.** On the val unrelated arm (a case from another family and domain, gold relation `not_governed`):
+  - base Granite labels the case `not_governed` in 32.5% of replies, so two thirds of the time it treats an
+    irrelevant case as governing;
+  - SFT gen1 checkpoint-300: 95.1%;
+  - SFT gen1 final: 97.1%.
+- **Not a blanket "doesn't apply".** On every arm where the case is relevant, the final adapter writes
+  `not_governed` in at most 5.9% of replies (worst: flip-transfer). Per-arm relation-label accuracy, base → final:
+  - own case 95.9 → 97.5;
+  - cross-domain transfer 90.2 → 94.2;
+  - in-domain flip 0.0 → 96.7;
+  - flip-transfer 0.0 → 87.5.
+  - It also holds on arms never trained on: cross-domain neighbor 84.1 → 93.8, flip-neighbor 2.0 → 93.6.
+- **Choice accuracy on the unrelated arm** rises 46.7 → 62.7 against the key.
+- **Caveats:**
+  - Val only: 61 X1s, 51 families, 61 unrelated cells × k = 4.
+  - Test (the held-out domain) is not evaluated.
+  - Every unrelated case in train and val is cross-domain. Same-domain irrelevance (look-alike cases) is untested in
+    both, so this shows discernment across domains, not yet within one (M30).
+  - Whether the irrelevant case still distorts the decision after it is rejected is open: agreement with the model's
+    own no-case choice is 68.6 vs a 75.6 self-consistency baseline, within the intervals. A likely cause is the
+    answer-key targets, not a pull from the case (the case's options do not map onto the live ones).
+- **Sources:**
+  - `measurements/M17-sft-gen1-val-eval.md` ("Relation label correct");
+  - runs `results/pairs-v1/eval-val/{base,sft-ckpt300,sft-final}-v4B/samples.jsonl`;
+  - report `results/pairs-v1/eval-val/m17-report.md`.
+
 ### O32 · 2026-12-03 · TRL's sequence-level vLLM correction zeroes most long GRPO rollouts
 - **Where:** GRPO with vLLM generation (TRL 1.12, default `vllm_importance_sampling_mode=sequence_mask`, cap 3).
 - **The mismatch is small per token.** Trainer and vLLM log-probs differ by 0.013-0.017 per token on average, with a
