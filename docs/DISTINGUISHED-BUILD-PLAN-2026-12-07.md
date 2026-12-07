@@ -24,7 +24,20 @@ Nothing below has been generated yet. The decisions are Peter's.*
    time (Kim et al. 2025, review 26 §2.1). A panel's precision must be *measured* on known gold, not assumed from
    independence. The local panel (Qwen 3.5, Gemma 4, Ministral 3, Olmo 3, Granite) is queued on M33's known-gold
    items today.
-5. **Leave-one-out flips are not free.** In 538 of 542 train flip cells, the case's lesson or reasoning restates the
+5. **The local panel works, and its errors are correlated** (M33, 15:45Z).
+   - Qwen3.5-9B and Gemma-4-12B, local and free, match Luna as conditioned labellers.
+   - Unanimous Qwen + Gemma: 91.5% precision at 86% coverage on conditioned flips, 97.9% on non-flips.
+   - Adding Luna: 92.0% / 97.8%.
+   - Whenever two solvers are both wrong they choose the *same* wrong option (15/15, 15/15, 11/11), so more members
+     add little.
+6. **The "known" gold is itself contested in 7-14% of flips.**
+   - All three solvers reject the constructed answer on 10/150 conditioned and 21/150 blind flips.
+   - The constructed answers come from extractor-written would_change `then` clauses.
+   - In the cases read, the panel's alternative is defensible, and often the constructed answer is the softer,
+     hand-up move.
+   - So measured precision is a lower bound, and the 95% bar may be partly unreachable because of the reference.
+   - It also bears on the 790 flip SFT rows.
+7. **Leave-one-out flips are not free.** In 538 of 542 train flip cells, the case's lesson or reasoning restates the
    condition we would remove (median 92% word overlap). A LOO row needs the case's lesson rewritten, plus a leak gate.
 
 ## The plan: three sources, one gold rule
@@ -66,7 +79,8 @@ agree.
 
 | Step | What | Cost | Needs |
 |---|---|---|---|
-| P1 | Panel calibration on M33 known gold (local panel running today; Luna done) | GPU only | — |
+| P1 | Panel calibration on M33 known gold: Luna, Qwen, Gemma done (≈ 92% unanimous precision on flips); Ministral, Olmo running | GPU only | — |
+| P1b | **Audit of the existing flip golds** (new, from M33): local panel on all ~1,100 train flip cells (conditioned + blind); flag those the panel unanimously contests (expect ~7-14%) for Peter's review sheets | GPU only (~2 h) | Peter's review of the flagged rows; decides whether contested flips stay in SFT |
 | P2 | G1 LOO: rewrite 300 served cases + leak gate; 100 controls | Bedrock ≈ $5–10 (writer) | Peter's OK (generates training data) |
 | P3 | G2 targeted add_fact v2: 300 jobs (150 aimed at a change, 50 pro-same, 50 irrelevant, 50 just-short), panel-labelled | Bedrock ≈ $40–80 (estimate) + GPU panel | Peter's OK; the intent-generation prompt reviewed by Peter first |
 | P4 | Peter's audit, 40 rows | ~70 min of Peter | — |
@@ -81,8 +95,10 @@ construction gold.
 1. Approve P2 (LOO rewrite, ≈ $10) and P3 (targeted add_fact v2, ≈ $40–80)? Or P2 first?
 2. The panel: local families only (free; quality measured today), or add Luna / another API model (more accurate,
    correlated errors)?
-3. The gold bar: is ≥ 95% choice accuracy on unanimous changes, ≤ 2% false change and 36/40 in your audit the right
-   standard?
+3. The gold bar. Unanimous local panels reach ~92% against a reference that is itself contested in 7-14% of cases.
+   Keep ≥ 95%, or measure the bar against your audit instead (36/40)? Should items where the panel unanimously
+   contests the reference go to your review instead of being dropped?
+6. Run P1b (the audit of existing flip golds) now? It is GPU only.
 4. Difference types to stratify (review 26 §3.3); any that are out of scope?
 5. Share of the mix (review 24 suggests ~8% distinguished plus an equal or larger number of unlisted-difference
    follows rows).
