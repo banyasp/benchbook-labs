@@ -63,3 +63,25 @@ Peter (2026-12-06): does SFT or RL degrade general reasoning, tool use or other 
 - Parallel calls fail for base too: the model or the tool parser emits one call. Not a training effect.
 - GPQA's first pass was stopped: Inspect defaults to 4 epochs, ~4.5 h here. The partial logs are kept as
   `gpqa_diamond-4epoch-stopped`.
+
+## Addendum 2026-12-07: MuSR audit (what the models write)
+
+Peter asked for an audit of the MuSR replies. Full record: O34. Code: `code/eval/capability/musr_audit.py`
+(export / code / summarize). Judge: GPT-6 Luna on Bedrock (`capability_audit` role), 1,000 calls (base, ck100, SFT,
+SFT+RL × 250), estimated < $2. Summary: `results/capability/m29-20261206/audit/musr-audit-summary.md`.
+
+| model | acc | reasoning given | weighs M+M+O for chosen | considers alibi | reasoning supports own answer | acc when M+M+O checked | acc when not |
+|---|---|---|---|---|---|---|---|
+| base | 62.4 | 72.8 | 35.6 | 20.0 | 73.6 | 84.3 | 50.3 |
+| ckpt-100 | 57.2 | 50.4 | 26.0 | 16.4 | 52.0 | 78.5 | 49.7 |
+| SFT final | 55.6 | 56.0 | 28.8 | 24.4 | 56.4 | 70.8 | 49.4 |
+| SFT final + RL | 63.2 | 58.0 | 34.8 | 28.4 | 59.2 | 81.6 | 53.4 |
+
+Errors among wrong answers (salient cue / missed opportunity / misread fact / no reasoning):
+- base 57 / 6 / 3 / 28;
+- ckpt-100 38 / 6 / 7 / 56;
+- SFT 46 / 5 / 9 / 51;
+- SFT+RL 38 / 8 / 7 / 38.
+
+"Supports own answer" is low wherever there is no reasoning (a bare answer supports nothing), so read it together
+with "reasoning given".

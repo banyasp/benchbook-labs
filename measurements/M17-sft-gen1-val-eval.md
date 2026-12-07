@@ -129,3 +129,24 @@ labelled `not_governed` more than 5.9% by the adapter (flip-transfer).
 - Gen2 scope (extension arms, distinguished arm) and the autoresearch result (M19) decide the next SFT run.
 - Read a sample of flip-transfer failures (the weakest arm at 80.1) and of unrelated-arm replies that disagree with
   the no-case choice.
+
+## Addendum 2026-12-07: does the unrelated case change the decision? (M17b, code only)
+
+Peter (2026-12-07) asked what "not_governed 97%" means. Follow-up: once the case is rejected, is the decision the
+same as with no case? Same saved replies, paired by X1 (61 val X1s; k = 4 each with no case and with the random-arm
+case). Code: `PYTHONPATH=code .venv/bin/python -m eval.analysis.m17b_unrelated_vs_nocase`. No LLM.
+
+| Model | Accuracy, no case | Accuracy, unrelated case | Replies = own modal no-case choice | Changed to gold | Changed away from gold | Picks the live option at the unrelated case's chosen position (no-case control) |
+|---|---|---|---|---|---|---|
+| base | 51.6 | 46.7 | 158 (64.8%) | 16 (6.6%) | 70 (28.7%) | 24.2% (27.5%) |
+| SFT ckpt-300 | 61.5 | 61.9 | 171 (70.1%) | 29 (11.9%) | 44 (18.0%) | 29.1% (30.3%) |
+| SFT final | 57.8 | 62.7 | 161 (66.0%) | 33 (13.5%) | 50 (20.5%) | 32.8% (30.7%) |
+
+Readings (Claude):
+- **An unrelated case hurts base Granite** (−4.9 points; changes go mostly away from the key). **After SFT it no
+  longer hurts** (+0.4 at ckpt-300, +4.9 at final).
+- **No sign of copying by position**: picking the live option at the unrelated case's chosen position matches the
+  no-case control within ~2 points for every model.
+- So the 68.6 vs 75.6 agreement gap (above) is not a pull from the case. The changes are as often toward the key as
+  away from it, and accuracy does not fall.
+- Small: 61 X1s, intervals not computed here.

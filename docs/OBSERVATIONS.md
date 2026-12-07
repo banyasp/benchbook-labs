@@ -10,6 +10,38 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O34 · 2026-12-07 · After SFT, Granite skips reasoning on MuSR when the prompt doesn't ask for it
+- **Where.** MuSR murder mysteries, 250 items, default "regular" prompt. That prompt never asks for reasoning ("You
+  must pick one option ... ANSWER:"). Thinking off.
+- **The drop** (M29): base 62.4, SFT final 55.6 (−6.8, z −2.14), checkpoint-100 57.2, SFT final + RL 63.2.
+- **The audit** codes each reply with GPT-6 Luna (judge; story + gold + reply in view;
+  `code/eval/capability/musr_audit.py`), base / ck100 / SFT / SFT+RL:
+  - reasoning given at all: 72.8 / 50.4 / 56.0 / 58.0%;
+  - bare-answer errors: 28 / 56 / 51 / 38;
+  - weighs means, motive and opportunity for its pick: 35.6 / 26.0 / 28.8 / 34.8%;
+  - accuracy when it does: 84.3 / 78.5 / 70.8 / 81.6;
+  - salient-cue errors: 57 / 38 / 46 / 38. My first guess, that SFT falls for red herrings more, is refuted: base
+    does it more.
+  - misread-fact errors: 3 / 7 / 9 / 7.
+- **Not a general terseness:**
+  - On MMLU-Pro, whose prompt asks for step-by-step reasoning, SFT reasons more than base (short replies 24.4% vs
+    35.9%).
+  - On GSM8K and IFEval, reply lengths barely move.
+  - On MuSR, bare answers do not depend on story length: SFT 44.5% (stories ≤ 915 words) and 44.3% (longer); base
+    25.8% and 28.7%.
+- **Also on the MuSR stories:** every model favours option B (base 71.2% right when gold is B vs 53.6% when A). SFT
+  widens this mostly on A-gold items (43.2%). It picks the later-introduced suspect 61.0% of the time (base 55.2%,
+  gold 54%).
+- **Reading.** Two parts:
+  1. Less spontaneous reasoning when it is not requested (the larger part).
+  2. Somewhat weaker reasoning when it does reason (70.8 vs 84.3 on 72 vs 89 replies; small).
+  - GRPO on top restores both.
+- **Test queued (M32):** MuSR with `prompt_technique=cot` on all 3 domains and 7 models. If the gap closes, the side
+  effect is about the default behaviour, not reasoning ability. Thinking-on runs for base and SFT are also queued.
+- **Sources:**
+  - `results/capability/m29-20261206/musr/*.eval`;
+  - `results/capability/m29-20261206/audit/musr-{replies,coded}.jsonl` and `musr-audit-summary.md`.
+
 ### O33 · 2026-12-07 · SFT teaches Granite to recognize an irrelevant case; base treats most irrelevant cases as governing
 - **Peter (2026-12-07): a key finding for the paper.**
 - **What.** On the val unrelated arm (a case from another family and domain, gold relation `not_governed`):
@@ -30,9 +62,12 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
   - Test (the held-out domain) is not evaluated.
   - Every unrelated case in train and val is cross-domain. Same-domain irrelevance (look-alike cases) is untested in
     both, so this shows discernment across domains, not yet within one (M30).
-  - Whether the irrelevant case still distorts the decision after it is rejected is open: agreement with the model's
-    own no-case choice is 68.6 vs a 75.6 self-consistency baseline, within the intervals. A likely cause is the
-    answer-key targets, not a pull from the case (the case's options do not map onto the live ones).
+  - **Update 2026-12-07 (M17b, code only).** Does the rejected case still distort the decision? Not after SFT.
+    - Base: accuracy falls from 51.6 (no case) to 46.7 (unrelated case), and its changes go mostly away from the key
+      (70 vs 16).
+    - SFT final: 57.8 → 62.7. SFT checkpoint-300: 61.5 → 61.9.
+    - No model copies the case's choice by option position (within ~2 points of the no-case control).
+    - So the 68.6 vs 75.6 agreement gap is not a pull from the case.
 - **Sources:**
   - `measurements/M17-sft-gen1-val-eval.md` ("Relation label correct");
   - runs `results/pairs-v1/eval-val/{base,sft-ckpt300,sft-final}-v4B/samples.jsonl`;

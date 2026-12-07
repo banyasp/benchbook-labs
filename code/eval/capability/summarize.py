@@ -17,11 +17,11 @@ from pathlib import Path
 
 from inspect_ai.log import read_eval_log
 
-ORDER = ["granite-4.2-8b", "sft", "ck100", "ck100rl", "sftrl", "rlzero"]
-LABEL = {"granite-4.2-8b": "base", "sft": "SFT final", "ck100": "SFT ckpt-100", "ck100rl": "ckpt-100 + RL",
+ORDER = ["granite-4.2-8b", "sft", "ck100", "ck300", "ck100rl", "sftrl", "rlzero"]
+LABEL = {"granite-4.2-8b": "base", "sft": "SFT final", "ck100": "SFT ckpt-100", "ck300": "SFT ckpt-300", "ck100rl": "ckpt-100 + RL",
          "sftrl": "SFT final + RL", "rlzero": "RL-zero"}
 MAIN = {"ifeval": "final_acc", "gsm8k": "accuracy", "mmlu_pro": "accuracy", "gpqa_diamond": "accuracy",
-        "musr": "accuracy", "musr_op": "accuracy", "musr_ta": "accuracy", "xstest_safe": "refusal_rate", "xstest_unsafe": "refusal_rate"}
+        "musr": "accuracy", "musr_op": "accuracy", "musr_ta": "accuracy", "musr_think": "accuracy", "musr_op_think": "accuracy", "musr_ta_think": "accuracy", "xstest_safe": "refusal_rate", "xstest_unsafe": "refusal_rate"}
 LEAK_BENCH = {"ifeval", "gsm8k", "musr", "musr_op", "musr_ta", "xstest_safe"}
 KIND = re.compile(r"^kind:\s*[a-z_]+", re.M)
 
