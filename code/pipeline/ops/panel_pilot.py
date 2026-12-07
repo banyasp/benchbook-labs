@@ -108,6 +108,42 @@ def build(n: int, seed: int = 7):
     print(Counter(i["set"] for i in items))
 
 
+def build_p0():
+    """Review 26 P0 (confound check): the 45 add_fact pilot jobs, each labelled on T (with the new fact) and on T' (T
+    with the new fact removed), by the blind and the practitioner-conditioned solver. add_fact's option map is the
+    identity on ids, so C's choice is directly comparable. Writes items-p0.jsonl."""
+    idx = _idx()
+    items = []
+    for p in sorted(glob.glob("data/store/partials/*.yaml")):
+        d = yaml.safe_load(open(p))
+        if d.get("intent") != "add_fact":
+            continue
+        Cs = yaml.safe_load(open(idx[d["case_scenario"]]))
+        if Cs.get("split") not in ("train", "val") or Cs.get("held_out"):
+            continue                                   # test / held-out stays untouched
+        C = Cs["case"]
+        T = yaml.safe_load(open(idx[d["trace_scenario"]]))["case"]
+        cids = {f["id"] for f in C.get("facts") or []}
+        new = [f["id"] for f in T.get("facts") or [] if f["id"] not in cids]
+        Tp = {**T, "facts": [f for f in T["facts"] if f["id"] not in new]}
+        cchoice = (C.get("verdict") or {}).get("choice") if isinstance(C.get("verdict"), dict) else None
+        job = Path(p).stem
+        meta = {"job": job, "relation_v1": d.get("relation"), "c_choice": cchoice, "new_facts": new,
+                "options": list(T["options"])}
+        for tag, scen in (("T", T), ("Tp", Tp)):
+            items.append({"item": f"P0blind|{tag}|{job}", "set": f"P0blind-{tag}", "gold": cchoice, **meta,
+                          "messages": [{"role": "system", "content": BLIND_SYS}, {"role": "user", "content": _case_text(scen, False)}]})
+            user = ("PRECEDENT (the practitioner's past decision):\n" + _case_text(C, True)
+                    + "\n\n=====\nNEW SITUATION:\n" + _case_text(scen, False))
+            items.append({"item": f"P0cond|{tag}|{job}", "set": f"P0cond-{tag}", "gold": cchoice, **meta,
+                          "messages": [{"role": "system", "content": COND_SYS}, {"role": "user", "content": user}]})
+    OUT.mkdir(parents=True, exist_ok=True)
+    with open(OUT / "items-p0.jsonl", "w") as f:
+        for it in items:
+            f.write(json.dumps(it, ensure_ascii=False) + "\n")
+    print(Counter(i["set"] for i in items))
+
+
 def _parse(txt: str, options: list[str]) -> str | None:
     m = re.findall(r'"choice"\s*:\s*"([^"]+)"', txt or "")
     if m:
@@ -116,9 +152,12 @@ def _parse(txt: str, options: list[str]) -> str | None:
     return None
 
 
-def run(solver: str, base_url: str | None, workers: int):
-    items = [json.loads(l) for l in open(OUT / "items.jsonl")]
-    dst = OUT / f"solves-{solver}.jsonl"
+def run(solver: str, base_url: str | None, workers: int, items_file: str = "items.jsonl", samples: int = 1):
+    items = [json.loads(l) for l in open(OUT / items_file)]
+    if samples > 1:
+        items = [{**it, "item": f"{it['item']}#s{k}"} for it in items for k in range(samples)]
+    tag = "" if items_file == "items.jsonl" else "-" + items_file.split(".")[0].replace("items-", "")
+    dst = OUT / f"solves{tag}-{solver}.jsonl"
     done = {json.loads(l)["item"] for l in open(dst)} if dst.exists() else set()
     todo = [i for i in items if i["item"] not in done]
     if base_url:
@@ -155,6 +194,8 @@ def report():
     items = {json.loads(l)["item"]: json.loads(l) for l in open(OUT / "items.jsonl")}
     S = {}
     for p in sorted(OUT.glob("solves-*.jsonl")):
+        if p.stem.startswith("solves-p0"):
+            continue
         name = p.stem[len("solves-"):]
         S[name] = {r["item"]: r for r in map(json.loads, open(p)) if "error" not in r}
     sets = ["S1", "S2", "S3", "S3c"]
@@ -189,7 +230,9 @@ def report():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["build", "run", "report"])
+    ap.add_argument("step", choices=["build", "build_p0", "run", "report"])
+    ap.add_argument("--items", default="items.jsonl")
+    ap.add_argument("--samples", type=int, default=1)
     ap.add_argument("--n", type=int, default=150)
     ap.add_argument("--solver", default="luna")
     ap.add_argument("--base-url", default=None)
@@ -197,7 +240,9 @@ if __name__ == "__main__":
     a = ap.parse_args()
     if a.step == "build":
         build(a.n)
+    elif a.step == "build_p0":
+        build_p0()
     elif a.step == "run":
-        run(a.solver, a.base_url, a.workers)
+        run(a.solver, a.base_url, a.workers, a.items, a.samples)
     else:
         report()

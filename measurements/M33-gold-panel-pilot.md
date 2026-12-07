@@ -53,3 +53,42 @@ Solvers reply in JSON (`choice`; S3 also `changes_outcome`). LLM: GPT-6 Luna on 
     declaration).
   - ≥ 2 look like noise ("lives within commuting range"; "the judge has authority under 10 C.F.R. § 710.7(a)").
   - A counterfactual check (same labellers, with and without the new fact) would separate them.
+
+## P0 confound check (review 26), 2026-12-07 ~14:30Z
+
+- Data: the add_fact pilot jobs outside test and held-out, 29 of 45 (5 labelled distinguished in v1, 24 follows).
+- Each job labelled by Luna, blind and practitioner-conditioned, 2 samples each:
+  - on T (with the new fact);
+  - on T′ (T with the new fact removed; add_fact keeps option ids, so C's choice compares directly).
+- Rule:
+  - v2 distinguished = both T′ samples choose C's choice AND both T samples choose the same other option;
+  - v2 follows = C's choice in all four;
+  - otherwise baseline-disagrees or unresolved.
+- Code: `code/pipeline/ops/panel_pilot.py build_p0` / `run --items items-p0.jsonl --samples 2`,
+  `code/pipeline/ops/p0_report.py`. 232 Luna calls.
+
+| v1 label | blind labeller, v2 | conditioned labeller, v2 |
+|---|---|---|
+| distinguished (5) | baseline-disagrees 5 | follows 4, baseline-disagrees 1 |
+| follows (24) | follows 23, baseline-disagrees 1 | follows 21, baseline-disagrees 3 |
+
+**Reading:**
+- **None of the 5 v1 `distinguished` labels survives.**
+  - The blind solver already departs from C's choice *without* the new fact.
+  - The conditioned solver says the fact does not change the outcome in 4 of 5.
+  - This corrects my Claude-read above (≈ 3 of 7 looked genuine): the panel says they do not move the decision.
+- The current add_fact gold is not usable.
+- Untargeted new facts (modes relevant / ambiguous / background) essentially never change the outcome. A v2
+  generator must aim at a change (intent: which consideration, toward which option) and then verify it with the
+  with/without check (review 26 §6, G2).
+
+## Leave-one-out flips: leak check (code only, Claude)
+
+- Question: in train same_domain_flip cells, does the served case restate the realized would_change condition
+  elsewhere (reasoning, lesson, limits, considerations, verdict)?
+- Word overlap of the condition's content words with that text: high (≥ 60%) in **538 of 542** cells; median 0.92.
+- Example: the condition "a binding legal or security restriction makes [it] impermissible" reappears in the lesson as
+  "When a binding legal or security restriction makes access impermissible, it controls…".
+- So removing the list item is not enough: the case's lesson states the principle. A leave-one-out row needs an LLM
+  rewrite of the lesson / reasoning (plus a leak gate). At that point it is a case that never anticipated the
+  difference: still valid by construction, but not free.
