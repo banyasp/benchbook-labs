@@ -1,6 +1,6 @@
 # M32 · 2026-12-07 · Analogy-adjacent benchmarks: the shape of SFT/RL side effects near our skill
 
-**Status: PARTIAL** (2026-12-07 12:45Z).
+**Status: COMPLETE** (2026-12-07 19:00Z; first partial 12:45Z).
 - Done: MuSR × 3 with the CoT prompt (7 models), δ-NLI (7), ARN (7).
 - Running (`scripts/overnight_20261207c.sh`), on 5 models (base, sft, ck100, ck100rl, sftrl): LegalBench rules,
   FaithEval unanswerable / counterfactual, BBQ, CaseHOLD, QuALITY.
@@ -34,6 +34,7 @@ defeasible updates), to understand the shape of side effects.
 | FaithEval unanswerable (strict "unknown") | 500 | 66.2 | 66.2 | 57.8 (z −4.24) | | 62.8 | 64.4 | |
 | CaseHOLD (precedent holdings, 5 models) | 500 | 67.6 | 67.6 | 66.4 | | 68.0 | 67.2 | |
 | FaithEval counterfactual (5 models) | 500 | 67.0 | 69.0 (z +1.47) | 67.8 | | 68.4 | 67.8 | |
+| QuALITY (long-story reading, 5 models; easy / hard) | 500 | 76.4 (86.7 / 66.9) | 74.4 (z −1.31; 83.3 / 66.2) | 76.2 | | 73.4 (z −2.02) | 75.2 | |
 | ARN (story analogy) | 1,095 | 57.9 | 68.7 (z +7.99) | 67.7 | 67.3 | 67.2 | 66.7 | 59.8 |
 
 (Blank cells: the summary table was not copied for those models; see `summary.md`.)
@@ -72,4 +73,6 @@ defeasible updates), to understand the shape of side effects.
     knowledge-heavy item.
   - Not seen on ARN (+1.9), LegalBench (+1.5), FaithEval-CF (+2.0).
 - **FaithEval counterfactual** (follow the context over prior knowledge): no cost, +2.0 (n.s.).
+- **QuALITY:** a small cost. SFT −2.0 overall; on the 484 items both answered, 76.0 vs 78.9 (z −1.91).
+  Easy items −3.4, hard −0.7. ckpt-100 flat (−0.2); ckpt-100 + RL −3.0 (z −2.02).
 - A cross-cutting pattern (MMLU-Pro, GPQA, ARN): SFT replies finish within the budget more often than base.
