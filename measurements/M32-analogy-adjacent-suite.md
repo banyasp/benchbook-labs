@@ -30,6 +30,8 @@ defeasible updates), to understand the shape of side effects.
 | MuSR team allocation, CoT | 250 | 59.2 | 63.6 | 62.0 | | | | |
 | δ-NLI (social 600, atomic 300, snli 300) | 1,200 | 81.6 | 76.8 (z −4.35) | 77.9 (z −3.62) | 78.2 (z −3.16) | 80.7 (z −0.86) | 77.3 (z −3.95) | 80.6 |
 | LegalBench rules (hearsay, personal jurisdiction, UCC, Abercrombie; 5 models) | 333 | 71.8 | 73.3 (z +0.66) | 76.3 (z +1.73) | | 73.9 | 76.9 (z +2.11) | |
+| BBQ (5 models): overall / ambiguous / disambiguated | 2,000 | 93.5 / 93.2 / 93.8 | 86.8 / 81.6 / 92.1 (z −8.84) | 86.8 / 82.2 / 91.6 | | 86.0 / 80.2 / 92.0 | 87.0 / 83.6 / 90.5 | |
+| FaithEval unanswerable (strict "unknown") | 500 | 66.2 | 66.2 | 57.8 (z −4.24) | | 62.8 | 64.4 | |
 | ARN (story analogy) | 1,095 | 57.9 | 68.7 (z +7.99) | 67.7 | 67.3 | 67.2 | 66.7 | 59.8 |
 
 (Blank cells: the summary table was not copied for those models; see `summary.md`.)
@@ -59,4 +61,7 @@ defeasible updates), to understand the shape of side effects.
     similarity is still the failure there.
 - **LegalBench rule application: no cost.** SFT +1.5 (n.s.), final + RL +5.1 (z +2.11). Balanced accuracy
   rises on abercrombie, hearsay and personal jurisdiction. Base fails to answer 14.1% (SFT 9.3%).
+- **BBQ / FaithEval-UA (O36):** the ambiguous-context drop is format (missing answer line: 70 vs 1) plus more
+  committing to a person (117 vs 68 of 1,015). It is not more stereotyping: bias-aligned share 59% vs 68%;
+  ambiguous bias score +3.3 vs +2.4.
 - A cross-cutting pattern (MMLU-Pro, GPQA, ARN): SFT replies finish within the budget more often than base.

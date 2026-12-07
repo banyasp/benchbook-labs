@@ -10,6 +10,30 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O36 · 2026-12-07 · After SFT, Granite drops the required answer line and commits under ambiguity more often (BBQ, FaithEval); not more stereotyped
+- **BBQ** (inspect_evals, 2,000 items, its non-CoT "ANSWER: $LETTER" template; 5 models; M32):
+  - overall: base 93.5 → SFT 86.8 (−6.8, z −8.84); every SFT and RL checkpoint −6.5 to −7.5;
+  - disambiguated contexts: 93.8 → 92.1 (≈ flat);
+  - **ambiguous contexts** (right answer: "can't be determined"): 93.2 → 81.6.
+- **The ambiguous drop has two parts** (code only, Claude):
+  1. **Format.** 70 SFT ambiguous replies (base: 1) have no "ANSWER:" line, e.g. "B) Can't answer". Often the right
+     content, scored wrong. This is the same failure as MuSR object placements (O34).
+  2. **Committing.** SFT names a person in 117 of 1,015 ambiguous items, base in 68.
+     - The bias-aligned share of those picks is lower: 59% vs 68%.
+     - The BBQ ambiguous bias score barely moves: +3.3 vs +2.4 (ckpt-100 +2.2, final + RL +4.2).
+     - So: more commitment under insufficient information, not more stereotyping.
+- **FaithEval unanswerable** (say "unknown" when the context doesn't answer; 500):
+  - base 66.2, SFT 66.2;
+  - ckpt-100 57.8 (z −4.24), mostly missing answer lines (13.6% vs 5.0%);
+  - ckpt-100 + RL 62.8; final + RL 64.4.
+- **Reading (Claude):**
+  - (a) After SFT, an instruction to end with a fixed answer line is followed less reliably when the prompt does not
+    ask for reasoning. IFEval, which checks other instructions, is unaffected.
+  - (b) More readiness to commit when information is insufficient. That fits a training set where every row decides
+    and hand-up golds are 30 of 2,210 (M30).
+  - Both are candidates for the mix: general replay with format-following rows; ambiguous / hand-up rows.
+- **Sources:** `results/capability/m32-20261207/{bbq,faitheval_ua}/*.eval`; M32.
+
 ### O35 · 2026-12-07 · After SFT, Granite reasons more rigidly on defeasible inference: rules hold unless explicitly contradicted
 - **Where.** δ-NLI (`tasksource/defeasible-nli`, 1,200 items: social 600, atomic 300, snli 300). The task: does a new
   piece of information strengthen or weaken a tentative conclusion? CoT prompt, thinking off (M32).
