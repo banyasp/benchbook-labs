@@ -80,7 +80,7 @@ def collect() -> list[dict]:
             rel = s.get("model_relation")
             has_v = s.get("parsed_choice") is not None
             rows.append({
-                "run": name, "arm": arm, "x1": x1, "family": s.get("x1_family"), "idx": s["idx"],
+                "run": name, "arm": arm, "x1": x1, "x2": s.get("x2"), "family": s.get("x1_family"), "idx": s["idx"],
                 "gold": s["gold_choice"], "choice": choice, "choice_t": choice_t,
                 "correct": float(choice is not None and choice == s["gold_choice"]) if s.get("correct") is not None
                 else 0.0,
