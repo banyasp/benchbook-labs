@@ -44,3 +44,35 @@ Headlines:
 
 ## Not yet done
 Peter's review of `review-sheet.md` (auditor precision per pattern); the full run; traces and gold keys as kinds.
+
+
+## Full SFT-row sweep (2026-12-08, 19:44 ET Dec 7 – 00:40 ET Dec 8)
+
+**Status: SFT rows COMPLETE to budget** (2,225 of 2,506 rows, 89 of 101 batches, checklist v010 stable since batch 8;
+$4.00 incl. cache writes). Served cases and pass 2 were skipped by a Claude budget bug (stage budgets are compared with
+cumulative spend); rerun by `scripts/audit_full_20261208b.sh` (cumulative budgets; running at 00:47 ET). Command:
+`scripts/audit_full_20261208.sh`; report `results/audit/pilot1/report.md`; findings `findings.jsonl`. LLM: Luna (auditor,
+curator); the tallies below are Claude's ad-hoc queries over `findings.jsonl` (not saved code).
+
+Rows with ≥ 1 high-severity finding (of audited rows):
+
+| cut | n | any high | fidelity family high (P09/10/13/15/16/18/19/20/22) | P04 verdict/relation |
+|---|---|---|---|---|
+| all | 2,225 | 55.9% | 30.9% | 20.1% |
+| source granite_guided | 1,970 | 55.0% | 29.7% | 20.7% |
+| source granite_nocase (random arm) | 191 | 57.6% | 44.0% | 0.0% |
+| source luna (fallback) | 64 | 79.7% | 28.1% | 62.5% |
+| arm same_domain_flip | 509 | 67.4% | 27.9% | 39.7% |
+| arm transfer_flip | 291 | 60.5% | 29.2% | 37.1% |
+| arm noflip | 250 | 72.0% | 30.8% | 54.8% |
+| arm self | 444 | 41.4% | 25.2% | 0.0% |
+
+Readings (Claude, from reading samples):
+- **P04 on noflip rows is an auditor artifact:** the noflip operator realizes the would_not_change item in the served
+  case and removes it from the list (228 of 246 noflip rows serve `would_not_change: []`); the auditor demands a
+  "noflip linkage". Not a data bug. Counting noflip P04 out, any-high drops accordingly.
+- **P04 on flip rows is real:** targets argue a flip condition holds from the absence of contrary evidence (R105).
+- **Falling back to Luna's text does not fix fidelity** (the 64 Luna-text rows are no cleaner). A gen2 fidelity gate
+  should rewrite with grounding, not fall back.
+- **P07 trace cue** on 176 of 499 distinct traces; accuracy split on val is small and noisy (R106).
+- Auditor precision is still unmeasured beyond spot checks: Peter's review sheet (`review-sheet.md`) is the check.
