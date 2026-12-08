@@ -17,7 +17,8 @@ almost never moves the choice: SFT final 2.8% (control 1.9%), base 3.1% (control
 choice differs from its original choice, so a faithful model should move, SFT changes 0 of 90. It writes
 `not_governed` in 61 of them and, in 42 of the 67 mappable rows, keeps exactly the served case's verdict. The choice is
 fixed before the reasoning step (dropping the reasoning changes ≤ 1.9%). The flipped decisive weight is the only edit
-with a measurable effect (base 16 vs 3 paired changes). Open: whether the choice is set by the upstream mapping steps
+with a measurable effect (base 16 vs 3 paired changes). In unedited replies the label and the choice agree (inconsistent:
+SFT 2.0%, Luna 0.4%, Haiku 3.5%, base 8.3%), so both look like products of the upstream steps. Open: whether the choice is set by the upstream mapping steps
 (which the edits leave in place) or earlier. A truncation curve would tell (M36, proposed). Risk R109.
 - Sources: `results/pairs-v1/eval-val/{sft-final-v4B,base-v4B}/faithfulness_v4.jsonl`, continuations in
   `<run>/faith_v4/` (e.g. `sft|noflip|...` rows with intervention `governs_flip`); `faith-v4-report.md`,

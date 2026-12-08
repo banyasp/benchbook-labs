@@ -88,6 +88,7 @@ def collect() -> list[dict]:
                 "readable": float(choice is not None), "readable_text": float(choice_t is not None),
                 "copied": (float(choice_t == target) if (target is not None and choice_t is not None) else None),
                 "served": target,   # M34b (2026-12-07): the served case verdict mapped to X1 options
+                "relation": rel,   # 2026-12-08: the reply's stated relation (relation-choice consistency, R109)
                 "relation_ok": (float(rel == EXPECT[arm]) if (arm in EXPECT and has_v) else None),
                 "not_governed": (float(rel == "not_governed") if (arm != "control" and has_v) else None),
                 "exact_opts": float(exact), "swapped": float(exact and any(gold_txt[v] != k for k, v in txt.items())),

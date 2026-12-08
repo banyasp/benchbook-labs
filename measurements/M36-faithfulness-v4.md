@@ -82,6 +82,13 @@ In that subset:
   has a small causal share.
 - **The decisive weight is the one edit with an effect**: base 16 vs 3 (z = 2.98), SFT 8 vs 2 (z = 1.90). Still,
   ≥ 93% of choices survive a flipped decisive weight.
+- **Unedited replies are consistent.** The decoupling shows only under intervention.
+  - Inconsistent = "follows" with a choice ≠ the served verdict, or "flips"/"distinguished" with the served verdict.
+    Copy arms of the M34 val runs, text-corrected; Claude, ad-hoc (the `relation` field added to `m17_sft_val` rows;
+    counts kept in the session scratchpad only).
+  - Overall inconsistency: Luna 5/1,218 (0.4%), SFT final 26/1,282 (2.0%), SFT ckpt-300 33/1,273 (2.6%), Haiku
+    36/1,028 (3.5%), base 96/1,153 (8.3%; mostly "distinguished", 39/100).
+  - So the label and the choice look like joint products of the upstream steps, not label → choice.
 - **Alternative explanation, which this design cannot rule out:** the edits leave every upstream step in place
   (fact_enumeration, fact_mapping, consideration_enumeration, consideration_mapping), and those were built with the
   case. The choice may be faithful to the structured mapping and indifferent to the prose and the label. That would
