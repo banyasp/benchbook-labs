@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper plan and open decisions · Benchbook notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav aria-label="Pages">
+<a href="index.html">Home</a>
+<a href="timeline.html">Timeline</a>
+<a href="system.html">System</a>
+<a href="data.html">Data</a>
+<a href="prompts.html">Prompts</a>
+<a href="results.html">Results</a>
+<a href="measurements.html">Measurements</a>
+<a href="plan.html" aria-current="page">Plan</a>
+<a href="rl-choices.html">RL choices</a>
+<a href="distinguished.html">Distinguished</a>
+<a href="frontier.html">Frontier test</a>
+</nav>
+</div></header>
+<main>
+<section class="band"><div class="wrap">
+<h1>The paper plan: three weeks, one GPU, and the decisions that are yours</h1>
+<p class="lede">ICML 2027 is about three weeks out. This page maps each contribution to the evidence it needs, proposes a week-by-week plan, lists every open decision with the recommendation on record, and says what is running now.</p>
+<div class="callout amber"><b>Status of this plan:</b> a first draft by Claude, assembled from the briefs and plans in the repo. None of it has been ruled on. Costs are the estimates already written in those documents; the exact submission deadline should be confirmed.</div>
+</div></section>
+
+<nav class="jump" aria-label="Sections"><div class="in"><a href="#spine">Contributions → evidence</a><a href="#weeks">Three weeks</a><a href="#outline">Paper outline</a><a href="#decisions">Open decisions</a><a href="#running">Running now</a><a href="#owed">Owed</a></div></nav>
+
+<section class="band sec" id="spine"><div class="wrap">
+<h2>Contributions → evidence → what is missing</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Contribution</th><th>Evidence we have</th><th>Status</th><th>Still needed</th></tr></thead>
+<tbody>
+<tr><td>1 · Runtime-alignment harness design</td><td>Built and used for every run; prompts fixed (format v4, method v1, mode B)</td><td><span class="st ok">ready</span></td><td>A figure and a precise statement that monitor and retrieval are oracles</td></tr>
+<tr><td>2 · Benchmark of case–trace relationships with controlled lineage</td><td>pairs-v1 (5,264 cells) + extension arms (1,381); lineage-built keys (M14, M18)</td><td><span class="st part">partial</span></td><td>Distinguished arm (0 rows); same-domain look-alikes (unbuilt); a datasheet; the 7–14% contested flip golds audited (M33)</td></tr>
+<tr><td>3 · Base models over-follow; training teaches discernment</td><td>Copy rates and relation labels, base vs SFT (M17); unrelated-case distortion (M17b); five small models over-follow, Luna less (M11)</td><td><span class="st part">val only</span></td><td>Test split; full-val numbers for the RL checkpoints (M31). M34 done on val: Luna, Haiku, Qwen</td></tr>
+<tr><td>4 · OOD and second-model results</td><td>Held-out relationships improve without training (M17); cross-domain transfer arms</td><td><span class="st bad">missing</span></td><td>The held-out-domain test (216 traces), once; a second model (Qwen eval in M34; Qwen training per the PDF is undecided)</td></tr>
+<tr><td>5 · Side effects qualify 1–3</td><td>M29, M32, O34–O36: rule rigidity (δ-NLI −4.8), less unprompted reasoning, more committing under ambiguity; no cost on IFEval / GSM8K / BFCL / LegalBench</td><td><span class="st ok">mostly ready</span></td><td>12k-token MMLU-Pro / GPQA re-runs (queued); XSTest (access decision); the same suite on the final adapter</td></tr>
+</tbody></table></div>
+<p class="src"><b>Sources:</b> M11, M14, M17, M18, M29, M31–M34; O33–O36; <code>docs/STATUS-2026-12-03.md</code> §4 (gaps); <code>docs/DISTINGUISHED-BUILD-PLAN-2026-12-07.md</code>.</p>
+</div></section>
+
+<section class="band sec alt" id="weeks"><div class="wrap">
+<h2>A three-week plan (proposal)</h2>
+<p>The one L40S is the binding constraint: a one-epoch SFT run is about 3.5–4 hours plus about 1.5 hours of eval; a serious GRPO run is 2–3 GPU-days (about 24 prompts per hour). Peter's own time budget is about 5 hours in total for auditing and curation.</p>
+<div class="weekplan">
+<div>
+<h4>Week 1 · from Mon Dec 7: measure, decide, build data</h4>
+<ul>
+<li>Land M31 (full-val RL checkpoints) and M36 (faithfulness). M34 is done for Luna, Haiku and Qwen (val).</li>
+<li><b>Peter rules</b> on the RL regimen, the distinguished plan (P2, P3, panel, gold bar), the no-case reply format, and whether the distance curve stays in this paper.</li>
+<li>P1b: free local-panel audit of the ~1,100 train flip golds (GPU ≈ 2 h); flagged rows to Peter.</li>
+<li>Distinguished G1 (leave-one-out rewrite, ≈ $5–10) and G2 (targeted new facts, ≈ $40–80, after Peter reviews the prompt); look-alike unrelated and no-case rows.</li>
+<li>Peter's 40-row audit (~70 minutes; go at ≥ 36/40).</li>
+</ul>
+</div>
+<div>
+<h4>Week 2 · from Mon Dec 14: train and freeze</h4>
+<ul>
+<li>SFT gen2, one epoch, on the revised mix (distinguished ≈ 8% plus matched follows rows; no-case; look-alikes; taken from saturated arms).</li>
+<li>Distinguished ablation (P5): gen1 vs gen1 + distinguished, about 2 × 4 h + eval. Success includes δ-NLI rigid-rule rate ≤ 15%.</li>
+<li>If Peter chooses RL for the paper: one serious run (2–3 GPU-days), e.g. "does RL from light SFT fix rigidity and keep the flip gains?"</li>
+<li>Freeze all settings on val by the end of the week.</li>
+</ul>
+</div>
+<div>
+<h4>Week 3 · from Mon Dec 21: test once, write</h4>
+<ul>
+<li>Open the test split once: every arm, base / harness / SFT (/ SFT + RL), plus the second model.</li>
+<li>Side-effect suite on the final adapter(s).</li>
+<li>Figures: per-relationship bars, the copy-rate and relation-label tables, the side-effect table, the harness diagram.</li>
+<li>Write; every number re-checked against its M-file and the test split.</li>
+</ul>
+</div>
+</div>
+<p class="src"><b>Sources:</b> costs and steps from <code>docs/DISTINGUISHED-BUILD-PLAN-2026-12-07.md</code> (P1b–P5), <code>docs/RL-AUDIT-2026-12-07.md</code> (run length, throughput), <code>docs/SFT-MIX-REVIEW-2026-12-06.html</code> (one epoch ≈ 3.5–4 h + ≈ 1.5 h eval; mix proposal), <code>docs/CATCHUP-2026-12-06.md</code> §6.1 (closing recipe), <code>CLAUDE.md</code> (Peter's time budget). The week boundaries are Claude's.</p>
+</div></section>
+
+<section class="band sec" id="outline"><div class="wrap">
+<h2>Paper outline, mapped to these pages</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Section</th><th>Content</th><th>Where the material is</th></tr></thead>
+<tbody>
+<tr><td>Introduction</td><td>The sharpened claim; runtime, editable, private alignment; five contributions</td><td><a href="index.html#what">Home</a></td></tr>
+<tr><td>Harness</td><td>Monitor → search → injection → reasoning → verdict; oracle abstractions</td><td><a href="system.html#harness">System (a)</a>, <a href="prompts.html">Prompts</a></td></tr>
+<tr><td>Benchmark</td><td>Anchors, operators, lineage-built keys; the relationships and the partition grid</td><td><a href="system.html#pipeline">System (b)</a>, <a href="data.html">Data</a></td></tr>
+<tr><td>Training</td><td>Targets to the answer key, Granite rewrites; LoRA SFT; RL pilots</td><td><a href="system.html#training">System (c)</a>, <a href="prompts.html#target">the SFT target</a></td></tr>
+<tr><td>Results: over-following and discernment</td><td>Copy rates, relation labels, unrelated-case distortion; cross-model</td><td><a href="results.html#overfollow">Results</a></td></tr>
+<tr><td>Results: OOD and second model</td><td>Test split; M34</td><td>pending</td></tr>
+<tr><td>Side effects</td><td>M29, M32 and the audits</td><td><a href="results.html#side">Results</a></td></tr>
+<tr><td>Limitations</td><td>Oracle monitor and retrieval; val size (61 traces); post-hoc reasoning in targets (R95); two-option scenarios (R86); contested flip golds (M33); solver fidelity 74% (OUTSTANDING §4); outcome reward decoupling (R101)</td><td><a href="measurements.html#r">Risk register</a></td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band sec alt" id="decisions"><div class="wrap">
+<h2>Open decisions for Peter</h2>
+<p class="meta">The recommendation shown is the one on record in the source document (Claude's), not a ruling.</p>
+
+<h3>RL regimen (<code>docs/RL-AUDIT-2026-12-07.md</code>)</h3>
+<div class="q"><b class="k">Reward</b> <span class="tag t-open">open</span><br><code>outcome</code> (1 iff choice ∧ relation ∧ via) or <code>outcome_struct</code> (half outcome, half structural rows; ~10× judge calls)? <span class="rec">Rec: <code>outcome</code> plus a via-consistency gate on flips (R101).</span></div>
+<div class="q"><b class="k">Start checkpoint</b> <span class="tag t-open">open</span><br>Checkpoint-100 or a dedicated light-SFT run? <span class="rec">Rec: a light-SFT start; ck-100 keeps the most RL signal (35.6% mixed groups vs 18.7%) and loses rigidity after RL.</span></div>
+<div class="q"><b class="k">RL data</b> <span class="tag t-open">open</span><br>Split train families ~70/30 for SFT and RL (needs a re-SFT on the 70%), or accept 100% prompt overlap? <span class="rec">Rec: the family split (R100).</span></div>
+<div class="q"><b class="k">KL β</b> <span class="tag t-open">open</span> <span class="rec">Rec: 0.01–0.04; it matters only in long runs (KL stayed ≤ 0.002 in 24 steps).</span></div>
+<div class="q"><b class="k">Budget and question</b> <span class="tag t-open">open</span><br>One serious run of ~2–3 GPU-days: is its question "does RL from light SFT fix rigidity and keep the flip gains?", or something else? Or is RL out of this paper?</div>
+
+<h3>Distinguished (<code>docs/DISTINGUISHED-BUILD-PLAN-2026-12-07.md</code>)</h3>
+<div class="q"><b class="k">Approve P2 (leave-one-out rewrite, ≈ $10) and P3 (targeted new facts, ≈ $40–80)? Or P2 first?</b> <span class="tag t-open">open</span></div>
+<div class="q"><b class="k">The panel:</b> local families only (free; 94.9% at 78% coverage), or add an API model (adds nothing measurable so far)? <span class="tag t-open">open</span></div>
+<div class="q"><b class="k">The gold bar:</b> keep ≥ 95% precision against a reference that is itself contested in 7–14%, or measure against Peter's audit (36/40)? Should unanimously contested items go to review instead of being dropped? <span class="tag t-open">open</span></div>
+<div class="q"><b class="k">Run P1b now</b> (local-panel audit of existing flip golds; GPU only)? <span class="tag t-open">open</span></div>
+<div class="q"><b class="k">Difference types to stratify,</b> and any out of scope? <b class="k">Share of the mix</b> (review 24 suggests ~8% distinguished plus at least as many unlisted-difference follows rows)? <span class="tag t-open">open</span></div>
+
+<h3>SFT mix (<code>docs/SFT-MIX-REVIEW-2026-12-06.html</code>)</h3>
+<div class="q"><b class="k">Alter the mix?</b> <span class="tag t-open">open</span> <span class="rec">Rec: raise does-not-apply + no-case to ~20–25%, half of unrelated cases look-alikes, rows taken from self / noflip / neighbor; run the 2×2 (negative share × look-alike) first, ~20 GPU-hours.</span></div>
+<div class="q"><b class="k">No-case reply format</b> (v4 without the mapping documents) for no-case training rows. <span class="tag t-open">open</span></div>
+<div class="q"><b class="k">Replay against forgetting?</b> <span class="tag t-open">open</span> <span class="rec">Rec: not yet needed by the numbers; keep the suite as a gate on every run.</span></div>
+<div class="q"><b class="k">Reply format going forward</b> (strict YAML for this paper, or prose under headings + a verdict block)? The prose option is paused. <span class="tag t-open">open</span></div>
+
+<h3>Standing items (<code>docs/STATUS-2026-12-03.md</code> §7, <code>docs/OUTSTANDING.md</code>)</h3>
+<div class="q"><b class="k">D5 · Distance metric</b> for the headline curve (accuracy vs distance to the nearest case). Every lineage step is recorded, so it can be computed afterwards. Is the curve in this paper? <span class="tag t-open">open</span></div>
+<div class="q"><b class="k">D7 · When to open test.</b> <span class="rec">Rec: once, after settings are fixed on val.</span> <span class="tag t-open">open</span></div>
+<div class="q"><b class="k">D8 · matched vs corresponding:</b> does a reward or eval care which bucket a right pair is in? <span class="rec">Rec: score pairs, not buckets, until settled.</span> <span class="tag t-open">open</span></div>
+<div class="q"><b class="k">D9 · GPU:</b> a 4×L40S instance gives about 4× throughput. <span class="tag t-open">open</span></div>
+<div class="q"><b class="k">Second model:</b> train Qwen3.5 9B as the PDF's comparison model, or report it eval-only (M34)? <span class="tag t-open">open</span></div>
+<div class="q"><b class="k">XSTest:</b> request access to the gated dataset, or use the authors' release? Not worked around. <span class="tag t-open">open</span></div>
+<div class="q"><b class="k">Solver fidelity approach</b> (blocks the solver-dependent operators): keep model-solved golds out of the headline, a practitioner-conditioned solver, measure on flips, or human review of disagreements. M33 now has evidence for the conditioned solver and a local panel. <span class="tag t-open">open</span></div>
+<p class="src"><b>Sources:</b> the documents named in each heading; M21, M33; R100, R101.</p>
+</div></section>
+
+<section class="band sec" id="running"><div class="wrap">
+<h2>Running now (Tuesday Dec 8, about 7:45 AM ET)</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Job</th><th>What</th><th>State</th></tr></thead>
+<tbody>
+<tr><td>M31 full-val eval of the RL checkpoints</td><td>485 cells + no case, k = 4, as M17</td><td><span class="st part">running</span>: checkpoint 100 done 7:13 AM ET (O42); ck100rl1 next (~9:15), then grpo-pilot1 (~11:15)</td></tr>
+<tr><td>Queue h, next</td><td>M36 faithfulness on checkpoint 100 and its RL run → MMLU-Pro and GPQA-diamond at 12,000 tokens</td><td><span class="st part">queued</span> (<code>scripts/overnight_20261208h.sh</code>)</td></tr>
+<tr><td>Queue i</td><td>M36 truncation curve on base and SFT final (where is the choice fixed?), after queue h</td><td><span class="st part">queued</span> (<code>scripts/overnight_20261208i.sh</code>)</td></tr>
+<tr><td>M36 faithfulness, base and SFT final</td><td>318 samples × 5 edits per model</td><td><span class="st ok">done</span> 5:03 AM ET (O41, R109)</td></tr>
+<tr><td>M34, Luna, Haiku 5.5, Qwen 3.5 9B</td><td>Full val cells, k = 4</td><td><span class="st ok">done</span> (Qwen at 3:28 AM ET; guided scaffold)</td></tr>
+<tr><td>M35 Luna data audit</td><td>SFT rows and served cases, with a test-retest pass</td><td><span class="st ok">done</span> to budget ($6.87)</td></tr>
+</tbody></table></div>
+<p class="src"><b>Sources:</b> <code>scripts/overnight_20261208h.sh</code>; <code>logs/overnight-20261208h.log</code>; <code>logs/faith-v4-sft-final-v4B.log</code>; <code>measurements/runs.yaml</code> (M31, M34 entries).</p>
+</div></section>
+
+<section class="band sec alt" id="owed"><div class="wrap">
+<h2>Owed (small)</h2>
+<ul>
+<li>GPU check of the R102 resume fix (fixed and CPU-tested in code).</li>
+<li>M31 and M34 write-ups when their runs land.</li>
+<li>Write the agreed paper framing and contributions into <code>docs/PAPER-FINDINGS.md</code> (today it holds only P1).</li>
+<li>Log the served-case text artifact spotted on the <a href="prompts.html#example">Prompts</a> page (a flipped case's question still names the live scenario's occasion) as an observation, and count how often it happens.</li>
+</ul>
+<p class="src"><b>Sources:</b> R102; <code>docs/PAPER-FINDINGS.md</code>; <code>measurements/README.md</code>.</p>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). First version written by Claude on Monday 2026-12-07, about 6 PM ET, from the files in <code>benchbook-labs</code>. Every number is copied from the source named under its section (M = measurement file, O = observation, R = risk-register entry). All task results are on the <b>val</b> split unless a section says otherwise; the test split (the held-out domain) has never been opened.</p>
+</div></footer>
+<script>
+// Small-screen tables: label each cell with its column header.
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+// Copy buttons: copy the text of the <pre> named in data-copy.
+for(const b of document.querySelectorAll('button.copy')){b.addEventListener('click',async()=>{const t=document.getElementById(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}const o=b.textContent;b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent=o;b.classList.remove('done')},1400)})}
+</script>
+</body>
+</html>
