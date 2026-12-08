@@ -10,6 +10,32 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O38 · 2026-12-08 · Many SFT targets add or distort claims the record doesn't support (Luna audit pilot)
+- **Where:** the self-improving data audit pilot (M35; `code/pipeline/audit/`, `docs/DATA-AUDIT-DESIGN.md`). GPT-6
+  Luna audited 225 gen1 SFT rows and 75 served cells, train/val only.
+- **The finding.** The "unsupported claim" family of patterns (P10, P15, P16, P18, P19) appears in:
+  - 121 / 198 Granite-guided targets;
+  - 17 / 20 Granite no-case targets;
+  - 3 / 7 Luna targets.
+  These are LLM-judged findings; their precision is unmeasured.
+- **Spot-check (Claude).** In `sft-PV1-full-05065`, the target says "the Individual's own admission of withholding
+  medication information". The trace says he "took medication as prescribed" (his own account) and that records show
+  "repeated self-weaning". Nothing says he withheld information. **Real.**
+- **Other patterns:**
+  - P04: the cited flip condition is not established by the live record (33 / 79 flip rows, incl. reassignments).
+  - P02: hindsight / answer leaks (22).
+  - P09: reference ids misattributed (29).
+  - P12: the target expands the chosen course (18).
+- **Deterministic checks over all train/val:**
+  - LIVE ids in case_approach: 205 rows;
+  - undefined ids: 30;
+  - a "decisive" consideration favoring another option: 101 rows;
+  - relation / via / choice: all correct.
+- **Why it matters.** SFT trains the model to make claims the record doesn't support. That is a plausible contributor
+  to the side effects (O35, O36) and to "hallucinated" mapping. Gen2 needs a fidelity gate.
+- **Review:** `results/audit/pilot1/review-sheet.md` (56 findings with full context) is waiting for Peter.
+- **Risk entry:** R104.
+
 ### O37 · 2026-12-07 · Same-domain flip cases keep the anchor's question verbatim, which can contradict the flipped facts
 - **Found by** the notebook-site subagent while preparing the worked example (`sft-PV1-full-04950`); checked by Claude.
 - **The example.** The served case (the flipped version) is about a *wedding* gift: its situation says the supervisor

@@ -61,7 +61,13 @@ def call_cost(model: str, usage: dict | None) -> tuple[float | None, str]:
         return 0.0, "local"
     cached_price = p.get("cached_input", p.get("input", 0))
     if "inputTokens" in u or "outputTokens" in u:            # Bedrock: cache reads are IN ADDITION to inputTokens
-        usd = (i * p.get("input", 0) + c * cached_price + o * p.get("output", 0)) / 1e6
+        # 2026-12-08 (audit subagent finding): cache WRITES are also in addition to inputTokens and hold most of a long
+        # prompt; they were not charged before, so Bedrock estimates since prompt caching began were ~half the truth.
+        # Charged at the price table's cache_write price if given, else the input price (a lower bound for providers
+        # that bill writes at a premium).
+        w = int(u.get("cacheWriteInputTokens") or 0)
+        usd = (i * p.get("input", 0) + c * cached_price + w * p.get("cache_write", p.get("input", 0))
+               + o * p.get("output", 0)) / 1e6
     else:                                                     # OpenAI style: cached tokens are part of prompt_tokens
         usd = ((i - c) * p.get("input", 0) + c * cached_price + o * p.get("output", 0)) / 1e6
     return usd, "estimate"
