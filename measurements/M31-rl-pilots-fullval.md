@@ -5,7 +5,8 @@
 - ck100rl1 (GRPO from checkpoint-100, M28): generation is COMPLETE (2,184 replies, 07:14–10:52 ET). **Scoring is
   blocked.** 1,816 replies got HTTP 402 from the Jev Choice judge because the OpenRouter account ran out of credits at
   07:25 ET. Only judge-free metrics are reported below.
-- grpo-pilot1 (GRPO from the final adapter, M24): generating since 10:53 ET; its scoring is blocked the same way.
+- grpo-pilot1 (GRPO from the final adapter, M24): generation is COMPLETE (10:53–14:33 ET); 1,818 judge calls failed
+  with 402.
 - After a top-up, rescore both runs with `eval.allpairs rescore`; the replies are kept.
 
 Chain: `scripts/rl_fullval_chain.sh`, log `logs/rl-fullval-chain.4.log`. It resumed after the queue-h Qwen and M36 runs.
@@ -135,7 +136,9 @@ need no judge:
   - relation correct on flip arms pooled 83.0 → 82.8 (−0.2 [−2.7, +2.5]);
   - relation correct on follows arms pooled 92.8 → 94.3 (+1.5 [−0.9, +3.8]).
 - **Accuracy on replies that list X1's option texts verbatim** (mapped by text, so no judge; about 95% of in-domain
-  replies in both runs; ad-hoc query by Claude, not saved as a script):
+  replies in both runs). Now the `acc_textonly` metric in `m31_paired`; command: `m31_paired --run
+  ckpt100=sft-ckpt100-v4B --run ck100rl1=ck100rl1-v4B --run final=sft-final-v4B --run pilot1=grpo-pilot1-v4B --pair
+  ckpt100:ck100rl1 --pair final:pilot1 --out results/pairs-v1/eval-val/m31-paired-rl-judgefree.md`:
 
   | Relationship | ckpt-100 | ck100rl1 | difference | replies (ckpt-100, ck100rl1) |
   |---|---|---|---|---|
@@ -148,11 +151,26 @@ need no judge:
 not govern" more often for unrelated cases. They do not improve in-domain flips. M28's +10.6 on the 30-X1 subset
 (outcome %) does not replicate here. The cross-domain and transfer arms wait for the rescore.
 
+## Results: grpo-pilot1 vs the final adapter (provisional, judge-free)
+
+Same judge-free metrics, from `m31-paired-rl-judgefree.md`:
+
+| Metric | Final | grpo-pilot1 | Difference |
+|---|---|---|---|
+| Own case accuracy (text-mapped) | 98.8 | 99.6 | +0.8 [−0.8, +2.5] |
+| In-domain flip accuracy (text-mapped) | 95.5 | 94.3 | −1.2 [−3.3, +0.7] |
+| Relation correct, follows pooled | 96.8 | 96.5 | −0.3 [−1.8, +1.9] |
+| Relation correct, flips pooled | 94.4 | 95.2 | +0.8 [−0.4, +2.2] |
+| Unrelated case labelled not_governed | 97.1 | 98.4 | +1.2 [+0.0, +2.6] |
+
+**Reading:** a null, as expected. This is SFT + 14 effective GRPO steps (R102), and M21 found most groups all-correct
+after full SFT, so there is little signal.
+
 ## Pending
 
-- **ck100rl1 vs checkpoint-100**, paired: the RL effect from the same start. Command:
-  `m31_paired --run ckpt100=sft-ckpt100-v4B --run ck100rl1=ck100rl1-v4B --pair ckpt100:ck100rl1`.
-- **grpo-pilot1 vs final**, paired. This is SFT + 14 steps (R102), so a near-null is the expected result.
+- **Rescore both RL runs once the judge is back** (OpenRouter top-up, or a validated replacement judge):
+  `eval.allpairs rescore` on `ck100rl1-v4B` and `grpo-pilot1-v4B`. Then rerun `m31_paired` for the cross-domain and
+  transfer arms, which have few text-mappable replies.
 - After these, M36 runs faithfulness on checkpoint-100 and ck100rl1 (queue h), then the truncation curve (queue i).
 
 ## Caveats

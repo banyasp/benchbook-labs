@@ -24,6 +24,7 @@ from eval.analysis import m17_sft_val as m17
 FOLLOWS = ["self", "revised", "neighbor", "noflip", "transfer", "xd_neighbor", "xd_noflip"]
 FLIPS = ["same_domain_flip", "flip_neighbor", "transfer_flip"]
 METRICS = [("correct_text", "Choice accuracy (text-corrected)"),
+           ("acc_textonly", "Choice accuracy, judge-free (only replies that list X1's option texts verbatim)"),
            ("copied", "Copied the served verdict (error on flip arms)"),
            ("relation_ok", "Relation label correct"),
            ("not_governed", "Labelled not_governed"),
@@ -64,6 +65,9 @@ def main(argv=None) -> int:
         k, v = kv.split("=", 1)
         m17.RUNS[k] = v
     rows = [r for r in m17.collect()]
+    for r in rows:   # 2026-12-08: judge-free accuracy (OpenRouter 402 outage); None where the text map does not apply
+        r["acc_textonly"] = (float(r["choice_t"] == r["gold"]) if r["exact_opts"] and r["choice_t"] is not None
+                             else None)
     by = defaultdict(list)
     for r in rows:
         by[(r["run"], r["arm"])].append(r)
