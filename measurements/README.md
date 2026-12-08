@@ -135,3 +135,4 @@ Each `M<nn>-*.md` file answers:
 - **Luna cost was estimated, not metered.** About $0.002 per Luna policy call, from `config/prices.yaml` list prices
   (OpenRouter's; Bedrock's price is unconfirmed). The cost ledger `results/costs.json` was last regenerated
   2026-10-28 and does not cover these runs.
+| M36 | [Faithfulness of v4 replies](M36-faithfulness-v4.md) | queued 2026-12-08 |

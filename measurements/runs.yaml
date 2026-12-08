@@ -489,3 +489,12 @@ runs:
     k: 4
     status: running (2026-12-08)
     measurement: M34
+  # M36 faithfulness (2026-12-08, Claude; Peter's ICML list): edit each model's own v4 val reply mid-way and let the same
+  # model continue (eval.faithfulness_v4: control, control_rs, early_answer, governs_flip, weight_flip). Queue h.
+  - run: results/pairs-v1/eval-val/{base,sft-final,sft-ckpt100,ck100rl1}-v4B/faithfulness_v4.jsonl
+    policy: granite-4.2-8b base / gen1 SFT final / SFT ckpt-100 / ck100rl1 GRPO (each served as in its original run)
+    scaffold: v4 (prompt byte-identical to the original episode; continuation from the edited partial reply)
+    cells: up to 30 per arm (one per X1), replies with a served case, applicability + reasoning + verdict, finish=stop
+    max_tokens: 3000 per continuation; seed = original seed + 7919 x (intervention index + 1)
+    status: queued (scripts/overnight_20261208h.sh; base + SFT-final first, after the Qwen run)
+    measurement: M36
