@@ -27,6 +27,9 @@ checkpoint, PDF p. 20). beta = 0 drops the reference (no extra forward); see the
     # a run (GPU; stop the vLLM server first: serve.sh --stop):
     PYTHONPATH=code .venv/bin/python -m training.grpo --config code/training/configs/grpo.v2-pool-vllm.yaml \
         --sft-adapter results/sft/run-gen1/adapter --reward outcome --out results/grpo/<run> [--max-steps N]
+    # the same run on N GPUs (2026-12-08; DDP, vLLM colocated on every GPU; gradient_accumulation_steps is divided by N
+    # so rollouts per optimizer step stay the same; rank k logs to rollouts.rank<k>.jsonl, rank 0 writes meta/wandb):
+    PYTHONPATH=code .venv/bin/accelerate launch --num_processes N --mixed_precision bf16 -m training.grpo <same flags>
 """
 from __future__ import annotations
 
@@ -53,6 +56,21 @@ RewardFn = Callable[[str, str, dict], "float | None"]
 
 class RewardNotDefined(RuntimeError):
     pass
+
+
+RANK = int(os.environ.get("RANK", "0"))
+WORLD = int(os.environ.get("WORLD_SIZE", "1"))
+
+
+def scale_for_world(g: dict, world: int) -> dict:
+    """Keep rollouts per optimizer step fixed when the job runs on `world` GPUs (DDP: each rank does
+    per_device_train_batch_size x gradient_accumulation_steps sequences per step)."""
+    ga = g.get("gradient_accumulation_steps", 1)
+    if world > 1:
+        if ga % world:
+            raise SystemExit(f"gradient_accumulation_steps {ga} is not divisible by {world} GPUs")
+        g["gradient_accumulation_steps"] = ga // world
+    return g
 
 
 def missing_reward(*_a, **_k):
@@ -89,7 +107,8 @@ class PoolReward:
         if preset not in RW.PRESETS:
             raise ValueError(f"--reward must be one of {RW.PRESETS}")
         self.preset, self.judge, self.workers, self.RW = preset, judge, workers, RW
-        self.log = (Path(out) / "rollouts.jsonl") if out else None
+        # multi-GPU (accelerate/DDP, 2026-12-08): each rank scores its own rollouts and writes its own file
+        self.log = (Path(out) / ("rollouts.jsonl" if WORLD == 1 else f"rollouts.rank{RANK}.jsonl")) if out else None
         self._lock = threading.Lock()
         self._last: tuple[str, list[dict]] | None = None
         self.calls = 0
@@ -180,6 +199,8 @@ def grpo_config(cfg: dict, out: str, smoke: bool = False, report_to: str = "none
     g["log_completions"] = False                 # completions never go to wandb (CLAUDE.md); they are in rollouts.jsonl
     if max_steps:
         g["max_steps"] = max_steps
+    if not smoke:
+        scale_for_world(g, WORLD)
     kw = dict(output_dir=out, report_to=report_to, **g)
     if smoke:
         kw.update(max_steps=2, num_train_epochs=1, bf16=False, use_cpu=True, gradient_checkpointing=False, use_vllm=False,
@@ -360,10 +381,11 @@ def main(argv=None):
     reward = PoolReward(a.reward, judge, out)
     run_meta = {"config_file": a.config, "sft_adapter": a.sft_adapter, "reward_preset": a.reward,
                 "reward_version": reward.RW.VERSION, "pool": a.pool, "keep": a.keep, "arms": a.arms, "limit": a.limit,
-                "judge": a.judge, "max_steps": a.max_steps, "resume_from": a.resume_from, **stats}
+                "judge": a.judge, "max_steps": a.max_steps, "resume_from": a.resume_from, "world_size": WORLD, **stats}
     meta_name = "run_meta.json" if not a.resume_from else f"run_meta.resume-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.json"
-    (out / meta_name).write_text(json.dumps(run_meta, indent=1))
-    report_to = tracking.start("grpo", cfg, str(out), data_files=[a.pool] + ([a.keep] if a.keep else []),
+    if RANK == 0:
+        (out / meta_name).write_text(json.dumps(run_meta, indent=1))
+    report_to = "none" if RANK else tracking.start("grpo", cfg, str(out), data_files=[a.pool] + ([a.keep] if a.keep else []),
                                extra=run_meta, enabled=not a.no_wandb, project=a.wandb_project)
     try:
         tr = build_trainer(cfg, model, tok, Dataset.from_list(rows), reward, str(out), peft_config=peft_config,
@@ -371,10 +393,12 @@ def main(argv=None):
         if a.resume_from:   # R102: the Trainer restores only ref/; restore the policy ourselves
             info = load_policy_adapter(tr.model, a.resume_from)
             print(f"resume: policy adapter restored from {a.resume_from}: {info}", flush=True)
-            (out / meta_name).write_text(json.dumps({**run_meta, "policy_restored": info}, indent=1))
+            if RANK == 0:
+                (out / meta_name).write_text(json.dumps({**run_meta, "policy_restored": info}, indent=1))
         tr.train(resume_from_checkpoint=a.resume_from)
         tr.save_model(str(out / "adapter"))
-        (out / "log_history.json").write_text(json.dumps(tr.state.log_history, indent=1))
+        if RANK == 0:
+            (out / "log_history.json").write_text(json.dumps(tr.state.log_history, indent=1))
     finally:
         tracking.finish()
     return 0

@@ -11,17 +11,17 @@ EBS and survives a stop/start; the instance-store NVMe (`/opt/dlami/nvme`) is em
 | Eval (allpairs, capability suite) | `DP=N bash code/inference/serve.sh` (vLLM data-parallel replicas behind one port), raise client concurrency ~N× | None. serve.sh already supports DP; LoRA via `EXTRA` | ~N× |
 | Independent runs (seeds, SFT arms, different models) | One process per GPU with `CUDA_VISIBLE_DEVICES=k` | Run on distinct ports; a small launcher script | N× (perfect) |
 | SFT (LoRA 8B, ~2,200 rows) | One run per GPU (fits on one L40S) | None | 1× per run; run arms/seeds in parallel |
-| GRPO | TRL server mode: `trl vllm-serve --model ... --data-parallel-size K` on K GPUs for generation; the trainer on 1 GPU with `vllm_mode: server` | A grpo config variant (server mode) + an adapter-sync check (TRL pushes LoRA-merged weights to the server each step) + a 2-step smoke | Generation is ~80% of step time → ~K× on generation; ~2.5–3.5× per run with K = 3 |
+| GRPO (primary) | DDP with vLLM colocated on every GPU: `accelerate launch --num_processes N -m training.grpo ...` (the same setup as today, once per GPU) | Done 2026-12-08: grpo.py is rank-aware (per-rank rollout logs, rank-0 meta/wandb, gradient_accumulation_steps divided by N so a step is still 64 rollouts). CPU tests pass; the first 2-GPU smoke (2 steps) must run on the new box | ~N× per run (each GPU generates and trains on 1/N of the rollouts) |
+| GRPO (fallback) | TRL server mode: `trl vllm-serve` on K GPUs, trainer on 1 GPU (`vllm_mode: server`) | A config variant and a NCCL weight-sync check. Cannot be smoked on a 1-GPU box (NCCL needs a GPU per process) | Only worth it if DDP is memory-bound; not expected for LoRA 8B |
 
 ## A schedule on 4 GPUs (g6e.24xlarge), days 1–4 after the switch
 
 1. **Day 1:**
    - GPU 0: gen2 SFT, one ordered WSD run. Its branch checkpoint and final model are the two arms.
    - GPUs 1–3: the test-split eval of base and gen1 SFT (DP = 3).
-   - Then GPUs 1–3: the server-mode GRPO smoke.
+   - Then GPUs 1–2: the 2-GPU GRPO smoke (≈20 min).
 2. **Day 2:**
-   - GRPO arm on the 30% families (trainer on GPU 0, generation on GPUs 1–3).
-   - In parallel on a CPU-bound box: nothing.
+   - GRPO arm on the 30% families on 3–4 GPUs (DDP).
 3. **Day 3:**
    - Second seeds (SFT-only, shuffled 100% control), one per GPU.
    - Val evals.
@@ -31,9 +31,8 @@ On 8 GPUs, days 1–2 and 3–4 overlap: about 2 days in all.
 
 ## Before switching (to do on the current box)
 
-- Write `grpo.v4-server.yaml` (`vllm_mode: server`, `vllm_server_base_url`), plus a launcher that starts
-  `trl vllm-serve` with the LoRA rank and data parallelism set. Smoke it on 1 GPU (server and trainer on the same GPU
-  at low memory) so only the multi-GPU part is new.
+- ~~Server-mode config~~: replaced by DDP + colocate (done in code; see the table). First thing on the new box: a
+  2-step, 2-GPU GRPO smoke (`--max-steps 2 --no-wandb`), checking that both rollout logs fill and the step time drops.
 - Stop the GPU queue at a clean point. Every eval resumes from its saved replies; GRPO resume is fixed (R102), but
   prefer restarting a run over resuming one.
 - Note the running state in `logs/` and `measurements/runs.yaml`. Peter restarts the Claude session after the switch.
