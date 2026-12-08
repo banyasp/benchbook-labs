@@ -51,9 +51,9 @@ names. When the case does not govern, decide on your own considerations.
 <p>Full val = 485 cells + no case on 61 scenarios, k = 4 (2,184 replies). The <b>100-cell subset</b> (<code>results/pairs-v1/eval-val/cells-val-sub100.json</code>, seed 7) has 30 follows, 50 flips (21 in-domain, 15 flip-transfer, 14 flip-neighbor) and 20 unrelated cells, over 57 scenarios, plus no-case replies for those 57 (needed for prior dominance).</p>
 <h2>Models and estimated cost</h2>
 <table class="stack"><thead><tr><th>Model</th><th>Route</th><th>$ in / out per 1M</th><th>Plan</th><th>Est. cost</th></tr></thead><tbody>
-<tr><td>GPT-6 Luna</td><td>Bedrock</td><td>0.10 / 0.50</td><td>Full val (done); deference on the subset (running)</td><td>~$5 (logged) + ~$1</td></tr>
-<tr><td>Claude Haiku 5.5</td><td>Bedrock</td><td>0.10 / 0.50</td><td>Full val (running tonight)</td><td>~$5</td></tr>
-<tr><td>Qwen 3.5 9B</td><td>local GPU</td><td>—</td><td>Full val, guided format (running; YAML unreadable)</td><td>GPU only</td></tr>
+<tr><td>GPT-6 Luna</td><td>Bedrock</td><td>0.10 / 0.50</td><td>Full val (done); deference on the subset (done, M34c below)</td><td>~$5 (logged) + ~$1</td></tr>
+<tr><td>Claude Haiku 5.5</td><td>Bedrock</td><td>0.10 / 0.50</td><td>Full val at 16k tokens (running; the 8k run truncated 17% of replies and was stopped). Its safety classifier refuses some benign scenarios (8k run: 64 refusals on 10 X1s; not worked around)</td><td>~$15</td></tr>
+<tr><td>Qwen 3.5 9B</td><td>local GPU</td><td>—</td><td>Full val, guided format (running; 81–97% readable; the guided verdict has no relation field)</td><td>GPU only</td></tr>
 <tr><td>GPT-6.1 Terra</td><td>Bedrock</td><td>1 / 5</td><td>Subset, k = 2</td><td>~$8</td></tr>
 <tr><td>Grok 4.7</td><td>Bedrock</td><td>2.20 / 6.60 (AWS price list)</td><td>Subset, k = 2</td><td>~$12</td></tr>
 <tr><td>Claude Sonnet 5.5</td><td>Bedrock</td><td>2 / 10</td><td>Subset, k = 2</td><td>~$15</td></tr>
@@ -62,6 +62,19 @@ names. When the case does not govern, decide on your own considerations.
 <tr><td>Gemini (light tier)</td><td>OpenRouter</td><td>to confirm</td><td>Full val if cheap</td><td>to confirm</td></tr>
 </tbody></table>
 <p class="meta">Per reply ≈ 5,500 input + 3,700 output tokens (measured on Luna); subset k = 2 ≈ 314 replies including no case. Other models may reason longer or shorter (±50%). Anthropic and OpenAI prices on Bedrock are list prices (Marketplace billing, not in the AWS price list).</p>
+</div></section>
+<section class="band"><div class="wrap">
+<h2>Result: does a deployer-policy line make Luna defer? (M34c)</h2>
+<p>Objection tested: Luna follows applicable cases less than SFT Granite (it switches to a disagreeing case verdict in 48.4% of cells, M34b), maybe because v4 says a case is to be weighed, not obeyed. Same 100 cells, v4 plus one "Deployer policy" paragraph (follow a governing case even against your own judgement), k = 4.</p>
+<table class="stack"><thead><tr><th>Group</th><th>Luna v4</th><th>Luna v4 + policy</th></tr></thead><tbody>
+<tr><td>Follows arms: accuracy</td><td>79.2%</td><td>89.2% (paired McNemar z = 2.71)</td></tr>
+<tr><td>Follows arms: switch to the case when it disagrees with Luna's no-case choice</td><td>38.7% (12/31)</td><td>65.6% (21/32)</td></tr>
+<tr><td>Flip arms: copies the flipped verdict</td><td>17.6% (34/193)</td><td>19.8% (38/192)</td></tr>
+<tr><td>Flip arms: accuracy</td><td>74.5%</td><td>73.0% (z = 0.00)</td></tr>
+<tr><td>Unrelated: labelled not_governed</td><td>97.5%</td><td>100.0%</td></tr>
+</tbody></table>
+<p><b>Reading:</b> partly prompt-compliance: one line recovers much of the follow-when-applicable behaviour with no extra flip copying. Partly prior: about a third of disagreeing cells still keep Luna's own choice; SFT Granite switches in 98.0%. For the paper, a frontier model plus a policy line is the prompting baseline the training claim has to beat. Small n on the key cut.</p>
+<p class="src"><b>Sources:</b> <code>measurements/M34-cross-model-overfollowing.md</code> §M34c; <code>results/pairs-v1/eval-val/m34c-report.md</code>; O39.</p>
 </div></section>
 <section class="band alt"><div class="wrap">
 <h2>Your decisions</h2>
