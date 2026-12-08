@@ -194,7 +194,7 @@ def report():
     items = {json.loads(l)["item"]: json.loads(l) for l in open(OUT / "items.jsonl")}
     S = {}
     for p in sorted(OUT.glob("solves-*.jsonl")):
-        if p.stem.startswith("solves-p0"):
+        if p.stem.startswith(("solves-p0", "solves-p1b")):   # other item sets have their own reports
             continue
         name = p.stem[len("solves-"):]
         S[name] = {r["item"]: r for r in map(json.loads, open(p)) if "error" not in r}
