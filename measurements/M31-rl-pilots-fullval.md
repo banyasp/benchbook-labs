@@ -2,8 +2,11 @@
 
 **Status: PARTIAL.**
 - SFT gen1 checkpoint-100 is COMPLETE: 2,184 replies, 05:04–07:13 ET Dec 8.
-- ck100rl1 (GRPO from checkpoint-100, M28) is running.
-- grpo-pilot1 (GRPO from the final adapter, M24) runs next.
+- ck100rl1 (GRPO from checkpoint-100, M28): generation is COMPLETE (2,184 replies, 07:14–10:52 ET). **Scoring is
+  blocked.** 1,816 replies got HTTP 402 from the Jev Choice judge because the OpenRouter account ran out of credits at
+  07:25 ET. Only judge-free metrics are reported below.
+- grpo-pilot1 (GRPO from the final adapter, M24): generating since 10:53 ET; its scoring is blocked the same way.
+- After a top-up, rescore both runs with `eval.allpairs rescore`; the replies are kept.
 
 Chain: `scripts/rl_fullval_chain.sh`, log `logs/rl-fullval-chain.4.log`. It resumed after the queue-h Qwen and M36 runs.
 
@@ -120,6 +123,30 @@ that excludes 0.
   - A partly trained model that has learned "follow the case" but not yet "read the case's weighing" can split
     between C′ and X1's original gold.
   - Not chased further.
+
+## Results: ck100rl1 vs checkpoint-100 (provisional, judge-free)
+
+As-scored and text-corrected accuracy for ck100rl1 are **invalid** until the rescore. `m31-paired-ck100rl1.md`
+shows a fake collapse (cross-domain neighbor 0.0) because unscored replies count as unreadable. Two kinds of number
+need no judge:
+
+- **Relation labels** (from the reply), paired by X1:
+  - unrelated case labelled not_governed 77.5 → 84.8, **+7.4 [+2.3, +12.7]**;
+  - relation correct on flip arms pooled 83.0 → 82.8 (−0.2 [−2.7, +2.5]);
+  - relation correct on follows arms pooled 92.8 → 94.3 (+1.5 [−0.9, +3.8]).
+- **Accuracy on replies that list X1's option texts verbatim** (mapped by text, so no judge; about 95% of in-domain
+  replies in both runs; ad-hoc query by Claude, not saved as a script):
+
+  | Relationship | ckpt-100 | ck100rl1 | difference | replies (ckpt-100, ck100rl1) |
+  |---|---|---|---|---|
+  | Own case | 95.9 | 96.3 | +0.4 [−1.6, +2.6] | 237, 239 |
+  | Revised case | 88.7 | 89.3 | +0.6 [−7.4, +9.5] | 116, 117 |
+  | Non-flip edit | 92.7 | 97.2 | +4.5 [+0.7, +8.4] | 145, 147 |
+  | In-domain flip | 79.8 | 77.9 | −1.8 [−7.4, +3.1] | 258, 259 |
+
+**Reading (provisional).** On the full val set, 24 GRPO steps from checkpoint-100 make the model say "the case does
+not govern" more often for unrelated cases. They do not improve in-domain flips. M28's +10.6 on the 30-X1 subset
+(outcome %) does not replicate here. The cross-domain and transfer arms wait for the rescore.
 
 ## Pending
 
