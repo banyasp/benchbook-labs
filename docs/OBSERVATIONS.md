@@ -10,6 +10,20 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O39 · 2026-12-08 · One line of deployer policy moves GPT-6 Luna toward applicable precedent without extra flip copying
+
+With v4 plus a "Deployer policy" paragraph (follow a governing case even against your own judgement), Luna switches to
+an applicable case's verdict when that verdict differs from its own no-case choice in 65.6% of cells (21/32), against
+38.7% (12/31) with plain v4. Follows-arm accuracy rises from 79.2% to 89.2% (paired McNemar z = 2.71). Flip arms are
+unchanged: 17.6% vs 19.8% copying, accuracy z = 0.00. So Luna's under-following (M34b) is partly instruction-
+following ("weigh, not an order"), not only fixed values. About a third of disagreeing cells still keep Luna's own
+choice; SFT Granite switches in 98.0%.
+- Sources: `measurements/M34-cross-model-overfollowing.md` §M34c; `results/pairs-v1/eval-val/m34c-report.md`; runs
+  `results/pairs-v1/eval-val/luna-v4defer-sub100/` and `luna-v4/` (raw replies under `raw/`); prompt
+  `code/harness/prompts/format.v4defer.md`.
+- For the paper: a frontier model plus a policy line is the prompting baseline the training claim has to beat.
+  Small n on the key cut.
+
 ### O38 · 2026-12-08 · Many SFT targets add or distort claims the record doesn't support (Luna audit pilot)
 - **Where:** the self-improving data audit pilot (M35; `code/pipeline/audit/`, `docs/DATA-AUDIT-DESIGN.md`). GPT-6
   Luna audited 225 gen1 SFT rows and 75 served cells, train/val only.
