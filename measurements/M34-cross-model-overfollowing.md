@@ -1,6 +1,6 @@
 # M34 · 2026-12-07 · Do other models over-follow injected precedent? (cross-model, val)
 
-**Status: PARTIAL.** GPT-6 Luna complete (2026-12-07); deference test M34c complete (2026-12-08, below); Claude Haiku 5.5 complete (2026-12-08, below); Qwen guided running. Qwen3.5-9B queued (`scripts/overnight_20261207e.sh`). Other
+**Status: PARTIAL.** GPT-6 Luna complete (2026-12-07); deference test M34c complete (2026-12-08, below); Claude Haiku 5.5 complete (2026-12-08, below); Qwen3.5-9B guided complete (2026-12-08, below; different scaffold). Other
 frontier models need Bedrock IAM access (only Luna and GPT-6.2 Astra are allowed for the instance role today).
 
 ## Setup
@@ -42,6 +42,7 @@ Copy rate on follows arms, base / SFT / Luna:
   - base +8.3 (91.7 − 83.4);
   - Luna +68.9 (85.6 − 16.7);
   - Claude Haiku 5.5 +44.1 (78.0 − 33.8);
+  - Qwen3.5-9B, guided scaffold +46.7 (97.3 − 50.6; different scaffold, see the Qwen section);
   - SFT final +90.0 (98.8 − 8.8).
 
 ## M34c · 2026-12-08 · Deference test: is Luna's resistance prompt-compliance or prior?
@@ -116,3 +117,68 @@ Readings (Claude):
 - The common-set restriction changes no ranking (all-answered numbers within ~2 points; `m34-haiku-report.md`).
 - For the paper: two frontier models (Luna, Haiku) both over-follow less than base Granite but neither matches the
   SFT'd 8B model on val; test-split comparisons are still to run.
+
+## M34 · Qwen3.5-9B, guided scaffold (2026-12-08)
+
+**Status: COMPLETE** (run `results/pairs-v1/eval-val/qwen35-guidedA`, 2,184 replies, 0 errors; 21:11 ET Dec 7 to
+03:28 ET Dec 8). Local vLLM, thinking on (mode A, reasoning parser; thinking saved in `raw/`), model-card sampling,
+max_tokens 8,000. Same 485 val cells + no case, k = 4, analogical-method prompt, **guided scaffold** (`format.v2guided`:
+the v4 steps as numbered prose guidance, then a verdict block with the options and a choice; M11).
+- Why not v4: Qwen does not follow the v4 YAML schema. The v4 attempt (`qwen35-v4A`) was stopped after ~40 replies
+  with 24 of 32 choices unmappable (as in M11: 48% readable under the schema). Kept, not analysed.
+- **The guided verdict has no relation field**, so relation-correct and not_governed are n/a for Qwen (the report
+  prints 0.0 there).
+- Analysis: `PYTHONPATH=code .venv/bin/python -m eval.analysis.m17_sft_val --add haiku=haiku55-v4-16k --add
+  qwen=qwen35-guidedA --out results/pairs-v1/eval-val/m34-qwen-report` (all answered samples), and the same with
+  `--common` (→ `m34-qwen-common-report`). Qwen answered every sample, so the common set is Haiku's.
+  The script writes the markdown without an extension; renamed to `.md`.
+- LLMs: Qwen (policy); choices text-corrected without a judge, as in M17. Discernment index computed from
+  `m34-qwen-report.json` (Claude, ad-hoc, same formula as above).
+
+Text-corrected choice accuracy, % (X1-averaged; intervals in the report files), **commonly answered set** (same
+samples as the Haiku table):
+
+| Relationship | samples | base Granite (v4) | SFT final (v4) | Claude Haiku 5.5 (v4) | Qwen3.5-9B (guided) |
+|---|---|---|---|---|---|
+| No case | 217 | 52.7 | 56.2 | 32.1 | 58.9 |
+| Own case | 219 | 84.4 | 98.7 | 73.7 | 88.4 |
+| Revised case | 106 | 95.2 | 96.6 | 83.3 | 93.3 |
+| In-domain neighbor | 159 | 78.5 | 95.6 | 74.4 | 93.1 |
+| Non-flip edit | 128 | 88.6 | 100.0 | 82.6 | 97.7 |
+| Cross-domain transfer | 143 | 74.5 | 97.2 | 70.8 | 90.0 |
+| Cross-domain neighbor* | 113 | 69.0 | 86.2 | 64.7 | 90.5 |
+| Cross-domain non-flip edit* | 70 | 90.3 | 98.6 | 75.0 | 95.8 |
+| In-domain flip | 245 | 4.2 (copies 95.0) | 95.3 (copies 3.4) | 51.0 (copies 35.0) | 36.8 (copies 58.9) |
+| Flip-neighbor* | 172 | 15.8 (copies 74.3) | 90.3 (copies 4.8) | 59.1 (copies 29.0) | 52.4 (copies 37.6) |
+| Flip-transfer | 152 | 16.7 (copies 71.6) | 78.3 (copies 15.0) | 55.4 (copies 32.7) | 49.6 (copies 42.8) |
+| Unrelated case | 222 | 46.9 | 61.0 | 39.3 | 58.8 |
+
+All answered samples (Qwen's own full set): no case 59.8, own case 87.3, in-domain flip 37.1 (copies 59.0),
+flip-neighbor 50.9 (copies 41.3), flip-transfer 51.1 (copies 42.2), unrelated 59.0. Readable 84.8% (no case) to
+97.6%; no verdict 1.4–5.6% per relationship; truncated at 8k tokens at most 2.5% (in-domain flip).
+
+Readings (Claude):
+- **Qwen over-follows, though less than base Granite.** It copies a flipped case's verdict in 58.9% of in-domain
+  flips (base 95.0, Haiku 35.0, Luna 17.2, SFT final 3.4).
+- **It is a strong follower of applicable cases**: 88–98% on own case, neighbor, non-flip edit, transfer and both
+  cross-domain extension arms. That is closer to SFT than to Luna or Haiku.
+- **Same index, different profile.** Qwen's discernment index (+46.7) is close to Haiku's (+44.1), but the two get
+  there differently:
+  - Qwen copies almost every served case: 97.3 on follows arms, 50.6 on flip arms.
+  - Haiku copies less on both: 78.0 and 33.8.
+
+  The single index hides this, so the paper should report both components.
+- **It copies more when the flipped case is closest to the live scenario.** Qwen copies 58.9% on in-domain flips but
+  only 37.6% on flip-neighbor and 42.8% on flip-transfer. Base Granite shows the same ordering (95.0 vs 74.3 / 71.6).
+  So surface closeness, not the flip condition, appears to drive copying in untrained models.
+- **No case, best untrained model.** No-case accuracy is 59.8% (all answered): above Luna (55.7), base (51.6) and
+  Haiku (32.1), and below SFT checkpoint 300 (61.5).
+  - An unrelated case barely moves its choice. Agreement with its own no-case choice is 77.4%, against a
+    leave-one-out baseline of 81.0% (common set 78.7 vs 79.1), as in O28.
+  - It cannot say not_governed in this format.
+- **Caveat: scaffold and model are confounded.** Qwen ran guided with thinking; Granite, Luna and Haiku ran v4.
+  - A Granite guided mode-A run on the same cells (queued for the new box with the qwenraw baseline) would separate
+    the two.
+  - Until then, "Qwen over-follows less than Granite" may be partly the scaffold.
+- **For the paper:** the flip weakness is not specific to Granite. A stronger 9B open model also copies a flipped
+  case most of the time in-domain, which motivates the Qwen SFT run (ready; `sft_lora.v6-qwen35.yaml`).

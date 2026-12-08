@@ -121,7 +121,8 @@ Readings (Claude, checked against code and data):
 - **The 6 gate-confirmed leaks** (for Peter; not edited): train X1s `DR-CORPUS-NS-70619a3d-E14@v1` (F7 outcome),
   `DR-CORPUS-NS-70619a3d-E6@v1` (F1 decided; borderline, Belgrade may be another body), `DR-CORPUS-NS-ecc83c1f-E13@v1`
   (trace), `DR-CORPUS-NX-7b45b55b-E2@v1` (trace); val X2s `DR-CORPUS-NX-d8099d00-pm3@v1` (F6),
-  `DR-OHA-26-0094-pm1@v1` (title; borderline).
+  `DR-OHA-26-0094-pm1@v1` (title; borderline). Reach: 23 gen1 SFT rows (16 with one as X1, 7 as X2) and 3 val cells (as X2); none
+  is a val X1.
 - **Auditor prompt v3** (`code/pipeline/audit/prompts/auditor.v3.md`; v2 kept) fixes the neighbor and revised
   descriptions, the answer-key line, and scopes P02 to what the agent sees about the live decision. Not rerun.
 
