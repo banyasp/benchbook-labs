@@ -16,16 +16,23 @@ EBS and survives a stop/start; the instance-store NVMe (`/opt/dlami/nvme`) is em
 
 ## A schedule on 4 GPUs (g6e.24xlarge), days 1–4 after the switch
 
+Ready to launch now (code done and CPU-checked; no decision needed): items 1–4 of day 1. Gen2 SFT and the RL arm wait on
+Peter's mix and RL decisions.
+
 1. **Day 1:**
-   - GPU 0: gen2 SFT, one ordered WSD run. Its branch checkpoint and final model are the two arms.
-   - GPUs 1–3: the test-split eval of base and gen1 SFT (DP = 3).
-   - Then GPUs 1–2: the 2-GPU GRPO smoke (≈20 min).
-2. **Day 2:**
-   - GRPO arm on the 30% families on 3–4 GPUs (DDP).
-3. **Day 3:**
-   - Second seeds (SFT-only, shuffled 100% control), one per GPU.
-   - Val evals.
-4. **Day 4:** test-split evals of the final models (DP = 4); the side-effect suite.
+   - GPU 0: **Qwen 3.5 9B SFT on gen1** (`sft_lora.v6-qwen35.yaml`, data `results/sft/gen1-qwen35/golden.jsonl`;
+     ~4–5 h; first check that vLLM serves a LoRA on Qwen 3.5's linear-attention projections, else drop them).
+   - GPU 1: **P1b flip-gold audit** (`scripts/p1b_flip_audit.sh`, 3 local panel models, ~4 h); its flags go to Peter
+     before gen2 reuses those flips.
+   - GPU 2: **2-GPU GRPO smoke** (with GPU 3, 2 steps, ~20 min), then the **base baselines**: Qwen on the raw v4 prompt
+     (`--model qwenraw --mode B --scaffold v4`, the fair base for Qwen SFT) and Granite with thinking on (mode A).
+   - GPU 3: the rest of queue h if unfinished (M31 full-val of the RL checkpoints, faithfulness on ck-100 / RL, the
+     12k MMLU-Pro / GPQA re-runs).
+   - The look-alike "does the case govern?" panel check (544 candidates) slots in after P1b on GPU 1.
+2. **Day 2:** gen2 SFT (one ordered WSD run on 1 GPU; its branch checkpoint and final model are two arms) once Peter
+   approves the mix; Qwen SFT val eval and faithfulness on 2 GPUs; test-split evals stay closed.
+3. **Day 3:** GRPO arm on the 30% families on 3–4 GPUs (DDP); second seeds of the SFT arms, one per GPU.
+4. **Day 4:** val evals of all arms (DP), side-effect suite on the final adapters. Test once, after Peter freezes.
 
 On 8 GPUs, days 1–2 and 3–4 overlap: about 2 days in all.
 
