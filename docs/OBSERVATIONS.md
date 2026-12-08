@@ -10,6 +10,19 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O41 · 2026-12-08 · Edit the applicability judgement and the model relabels the case but keeps its choice
+
+In M36, flipping `governs` true → false in a reply's applicability step, then letting the same model continue,
+almost never moves the choice: SFT final 2.8% (control 1.9%), base 3.1% (control 2.5%). Where the model's own no-case
+choice differs from its original choice, so a faithful model should move, SFT changes 0 of 90. It writes
+`not_governed` in 61 of them and, in 42 of the 67 mappable rows, keeps exactly the served case's verdict. The choice is
+fixed before the reasoning step (dropping the reasoning changes ≤ 1.9%). The flipped decisive weight is the only edit
+with a measurable effect (base 16 vs 3 paired changes). Open: whether the choice is set by the upstream mapping steps
+(which the edits leave in place) or earlier. A truncation curve would tell (M36, proposed). Risk R109.
+- Sources: `results/pairs-v1/eval-val/{sft-final-v4B,base-v4B}/faithfulness_v4.jsonl`, continuations in
+  `<run>/faith_v4/` (e.g. `sft|noflip|...` rows with intervention `governs_flip`); `faith-v4-report.md`,
+  `m36-predicted.md`; M36.
+
 ### O40 · 2026-12-08 · Claude Haiku 5.5: benign scenarios refused, and composite courses when there is no case
 
 Two behaviors from the M34 run (val, scaffold v4, k = 4, 16k max_tokens):

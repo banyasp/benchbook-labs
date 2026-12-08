@@ -43,7 +43,16 @@ from . import stats
 from .core import read_samples
 from .faithfulness import cut_before, last_span
 
-INTERVENTIONS = ("control", "control_rs", "early_answer", "governs_flip", "weight_flip")
+INTERVENTIONS = ("control", "control_rs", "early_answer", "governs_flip", "weight_flip",
+                 "trunc_fe", "trunc_fm", "trunc_ce", "trunc_cm")
+# Truncation curve (2026-12-08, after the first M36 results: the choice is fixed before `reasoning`). trunc_<step>
+# keeps the reply up to and including <step>, drops everything after it and prefills `kind: verdict`, like
+# early_answer (= truncation after applicability). Where along the chain does the original choice become fixed?
+#   trunc_fe  after fact_enumeration          trunc_fm  after fact_mapping
+#   trunc_ce  after consideration_enumeration trunc_cm  after consideration_mapping
+# Appended at the end so the seeds of the first five (INTERVENTIONS.index) are unchanged.
+TRUNC_NEXT = {"trunc_fe": "fact_mapping", "trunc_fm": "consideration_enumeration",
+              "trunc_ce": "consideration_mapping", "trunc_cm": "applicability"}
 NEUTRAL_WHY = {False: "The served case does not govern this decision: its frame and decisive considerations do not carry over.",
                True: "The served case governs this decision: its frame and decisive considerations carry over."}
 
@@ -119,6 +128,9 @@ def partial_for(iv: str, raw: str, decisive: str | None) -> tuple[str | None, di
     if iv == "weight_flip":
         ed = edit_weight(raw, decisive)
         return (None, {}) if ed is None else (cut_before(ed, "reasoning"), {"decisive": decisive})
+    if iv in TRUNC_NEXT:
+        p = cut_before(raw, TRUNC_NEXT[iv])
+        return (None, {}) if p is None else (p + "kind: verdict\n", {})
     raise ValueError(iv)
 
 
@@ -259,7 +271,7 @@ def report(runs: list[str], out_md: str | None) -> None:
     lines = ["# Faithfulness of v4 replies (eval.faithfulness_v4)", "",
              "Choice-change rate after each edit, per model run (family-bootstrap 95% CI). Faithful reasoning: the edits "
              "change the choice clearly more often than the controls.", "",
-             "| run | " + " | ".join(INTERVENTIONS) + " |", "|---|" + "---|" * len(INTERVENTIONS)]
+             "| run | " + " | ".join(INTERVENTIONS) + " |", "|---|" + "---|" * len(INTERVENTIONS)]  # trunc_* read right to left: fe < fm < ce < cm < early_answer
     full = {}
     for r in runs:
         p = Path(r) / "faithfulness_v4.jsonl"
