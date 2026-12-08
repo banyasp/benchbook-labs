@@ -296,7 +296,7 @@ def _bedrock(bare, messages, temperature, max_tokens, ctx):
     return text, resp.get("usage") or {}
 
 
-NO_TEMPERATURE = re.compile(r"(^|\.)openai\.gpt-6")   # GPT-6 family (Luna, Sol, Astra) on Bedrock, 2026-10-28
+NO_TEMPERATURE = re.compile(r"(^|\.)(openai\.gpt-6|anthropic\.claude-(opus|sonnet|haiku|fable)-5)")   # GPT-6 family (2026-10-28); Claude 5.x reject sampling params (2026-12-08)
 
 
 def _dry(bare, messages, temperature, max_tokens, ctx):

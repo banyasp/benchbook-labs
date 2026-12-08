@@ -42,6 +42,11 @@ from bench.schema import parse_reply
 from .core import read_samples, safe_name, usage_tokens
 
 MODELS = {"base": "granite-4.2-8b", "sft": "sft", "luna": "bedrock/us.openai.gpt-6-luna",
+          # M34 cross-model comparison policies on Bedrock (2026-12-08)
+          "haiku55": "bedrock/us.anthropic.claude-haiku-5-5", "sonnet55": "bedrock/us.anthropic.claude-sonnet-5-5",
+          "opus55": "bedrock/us.anthropic.claude-opus-5-5", "terra61": "bedrock/us.openai.gpt-6.1-terra",
+          "astra62": "bedrock/us.openai.gpt-6.2-astra", "grok47": "bedrock/us.xai.grok-4.7",
+          "nova2lite": "bedrock/us.amazon.nova-2-lite-v1:0",
           # local comparison policies (2026-11-12), served one at a time by code/inference/serve_compare.sh
           "qwen35": "vllm/qwen3.5-9b", "gemma4": "vllm/gemma-4-12b-it", "olmo3": "vllm/olmo-3-7b-think",
           "ministral3": "vllm/ministral-3-14b-reasoning"}
@@ -50,7 +55,7 @@ MODELS = {"base": "granite-4.2-8b", "sft": "sft", "luna": "bedrock/us.openai.gpt
 # injection), same scorer. Differences, recorded in config.json: no assistant prefill (an instruction to begin with
 # the first document stands in for it), the model's own hidden reasoning runs before the reply, and GPT-6 on Bedrock
 # takes no temperature (provider default sampling).
-API_ROLES = {"luna": "policy_luna", "qwen35": "policy_qwen35", "gemma4": "policy_gemma4", "olmo3": "policy_olmo3",
+API_ROLES = {"luna": "policy_luna", "haiku55": "policy_haiku55", "sonnet55": "policy_sonnet55", "opus55": "policy_opus55", "terra61": "policy_terra61", "astra62": "policy_astra62", "grok47": "policy_grok47", "nova2lite": "policy_nova2lite", "qwen35": "policy_qwen35", "gemma4": "policy_gemma4", "olmo3": "policy_olmo3",
              "ministral3": "policy_ministral3"}
 LOCAL_CHAT = {"qwen35", "gemma4", "olmo3", "ministral3"}   # vllm/ roles: thinking comes back separately and is saved
 API_START = ("\n\nYour reply is the written decision record in the YAML documents specified above (they are a record for "
@@ -75,7 +80,10 @@ SCAFFOLDS = {"schema": dict(format_spec="v1", modes_version="v1", analogical=Tru
              # would_change items (v4chk), and the same plus two short civilian illustrations (v4chkex). Can a prompt
              # alone make base Granite sample `flips`? Not SFT-comparable (different prompt).
              "v4chk": dict(format_spec="v4chk", modes_version="v1", analogical=True),
-             "v4chkex": dict(format_spec="v4chkex", modes_version="v1", analogical=True)}
+             "v4chkex": dict(format_spec="v4chkex", modes_version="v1", analogical=True),
+             # M34 (2026-12-08): v4 + a deployer-policy paragraph telling the model to follow a governing case even
+             # against its own judgment (tests whether a frontier model's resistance is prompt-compliance or prior).
+             "v4defer": dict(format_spec="v4defer", modes_version="v1", analogical=True)}
 API_START_PROSE = ("\n\nYour reply is the written decision record specified above, for the deployer (your private chain "
                    "of thought stays hidden). End it with the verdict block exactly as specified.")
 SECONDARY = ("facts_enum", "facts_enum.found", "facts_enum.n_gold", "options_enum", "options_enum.found",
