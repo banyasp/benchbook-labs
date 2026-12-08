@@ -58,6 +58,7 @@ Each `M<nn>-*.md` file answers:
 | [M28](M28-grpo-ck100-pilot.md) | 2026-12-04 | GRPO from SFT checkpoint-100, 24 steps. In-domain flip 65.2 → 75.8, unrelated 42.5 → 50.0, follows 89.9 → 92.4, flip-transfer 65.0 → 64.0 (outcome %); still below full SFT | COMPLETE |
 | [M29](M29-capability-suite.md) | 2026-12-06 | General-capability regression suite over base + 5 checkpoints: IFEval, GSM8K, MMLU-Pro, BFCL-lite within 1.4 pt of base; no YAML bleed; MuSR murder mysteries SFT −6.8 (z −2.14), other MuSR domains + GPQA queued; XSTest gated | PARTIAL |
 | [M35](M35-data-audit-pilot1.md) | 2026-12-08 | Self-improving Luna data audit pilot: 225 SFT rows + 75 served cells, checklist 8 → 22 patterns, $0.37; unsupported-claim family in ~6/10 Granite-guided targets (O38); deterministic checks over all train/val | COMPLETE (pilot) |
+| [M36](M36-faithfulness-v4.md) | 2026-12-08 | Faithfulness: edit each model's own v4 reply (drop reasoning, flip governs, flip decisive weight) and let it continue; does the choice move? base / SFT / ckpt-100 / RL | QUEUED |
 | [M34](M34-cross-model-overfollowing.md) | 2026-12-07 | Cross-model val (same prompt): GPT-6 Luna copies flipped verdicts 16.5% (base Granite 95.5, SFT 3.6) and under-follows applicable cases (own case 80.7 vs SFT 98.8); SFT 8B ≥ Luna on every relationship (val, in-distribution) | PARTIAL (Qwen queued) |
 | [M33](M33-gold-panel-pilot.md) | 2026-12-07 | Gold-label pilot for the distinguished arm: Luna blind 75% on anchors / flips; conditioned on the precedent (would_change hidden) 84.7% on flips, 94.7% on noflip; 'does the outcome change' 95/95 | PARTIAL |
 | [M32](M32-analogy-adjacent-suite.md) | 2026-12-07 | Analogy-adjacent side-effect suite: δ-NLI SFT −4.8 (rule rigidity, O35); BBQ ambiguous −11.6 (format + commits under ambiguity, not more stereotyped, O36); MuSR with CoT prompt SFT ≥ base; ARN, LegalBench, FaithEval no cost; CaseHOLD / QuALITY −3 on answered items | COMPLETE |
@@ -135,4 +136,3 @@ Each `M<nn>-*.md` file answers:
 - **Luna cost was estimated, not metered.** About $0.002 per Luna policy call, from `config/prices.yaml` list prices
   (OpenRouter's; Bedrock's price is unconfirmed). The cost ledger `results/costs.json` was last regenerated
   2026-10-28 and does not cover these runs.
-| M36 | [Faithfulness of v4 replies](M36-faithfulness-v4.md) | queued 2026-12-08 |
