@@ -49,7 +49,11 @@ MODELS = {"base": "granite-4.2-8b", "sft": "sft", "luna": "bedrock/us.openai.gpt
           "nova2lite": "bedrock/us.amazon.nova-2-lite-v1:0",
           # local comparison policies (2026-11-12), served one at a time by code/inference/serve_compare.sh
           "qwen35": "vllm/qwen3.5-9b", "gemma4": "vllm/gemma-4-12b-it", "olmo3": "vllm/olmo-3-7b-think",
-          "ministral3": "vllm/ministral-3-14b-reasoning"}
+          "ministral3": "vllm/ministral-3-14b-reasoning",
+          # Qwen through the RAW harness (2026-12-08): the same rendered prompt as Granite's, with Qwen's chat template;
+          # `qwenraw` = base Qwen 3.5 9B, `qwensft` = a Qwen LoRA served under that name. Comparable to Qwen SFT.
+          "qwenraw": "qwen3.5-9b", "qwensft": "qwensft"}
+TOKENIZERS = {"qwenraw": "Qwen/Qwen3.5-9B", "qwensft": "Qwen/Qwen3.5-9B"}   # harness render; others use Granite's
 # Comparison policies called through a chat API instead of the local vLLM raw-completions harness (2026-11-09, Peter:
 # is the no-case weakness specific to the 8B model?). Same episode messages (system prompt + flattened trace with the
 # injection), same scorer. Differences, recorded in config.json: no assistant prefill (an instruction to begin with
@@ -342,7 +346,8 @@ async def run_one(ctx: Ctx, it: dict, done: set) -> dict | None:
         seed = sample_seed(ctx.run_seed, sid)
         sc = SCAFFOLDS[ctx.scaffold]
         settings = ctx.Settings(mode=ctx.mode, analogical_prompt=sc["analogical"], max_tokens=ctx.max_tokens, seed=seed,
-                                model=MODELS[ctx.model], format_spec=sc["format_spec"], modes_version=ctx.modes_version or sc["modes_version"])
+                                model=MODELS[ctx.model], format_spec=sc["format_spec"], modes_version=ctx.modes_version or sc["modes_version"],
+                                **({"tokenizer": TOKENIZERS[ctx.model]} if ctx.model in TOKENIZERS else {}))
         ep = await asyncio.to_thread(ctx.build, pair, ctx.store, settings, ar_prompt=sc["analogical"])   # the pair says True
         async with ctx.sem:
             if ctx.model in API_ROLES:

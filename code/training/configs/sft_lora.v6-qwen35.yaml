@@ -1,0 +1,55 @@
+# LoRA SFT, v6-qwen35 (2026-12-08, Claude; Peter 2026-12-07: "we need to SFT Qwen" -- the PDF's comparison model). Same
+# recipe as v4 (one epoch, cosine, lr 1e-4, r16/a32, checkpoints every 50 steps) on Qwen 3.5 9B, with:
+#   - data re-rendered with Qwen's chat template (training.retemplate: identical messages, tools and completions;
+#     mode B = thinking off, Qwen's opener "<think>\n\n</think>\n\n");
+#   - the vision-language checkpoint class (model.auto_class: image_text_to_text) so parameter names match the
+#     checkpoint and vLLM; LoRA restricted to the language model by a regex.
+#   - LoRA targets: PEFT target_modules regex over the language model's attention (full-attention layers: q/k/v/o;
+#     linear-attention layers: in_proj_qkv, in_proj_z, out_proj) and MLP (gate/up/down). Qwen 3.5 is hybrid (24 of 32
+#     layers linear attention), so Granite's name list alone would leave most attention layers untrained. OPEN for
+#     Peter: whether vLLM can serve LoRA on the linear-attention projections must be checked on the GPU; if not, drop
+#     them (then the adapter covers MLP everywhere + full-attention layers only).
+#
+#   PYTHONPATH=code .venv/bin/python -m training.sft_lora --config code/training/configs/sft_lora.v6-qwen35.yaml \
+#       --data results/sft/gen1-qwen35/golden.jsonl --out results/sft/run-gen1-qwen35
+policy_role: policy_qwen35
+hf_ids:
+  qwen3.5-9b: Qwen/Qwen3.5-9B
+
+model:
+  attn_implementation: sdpa
+  auto_class: image_text_to_text
+
+data:
+  path: null                   # pass --data
+  eval_path: results/sft/gen-val-qwen35/golden.jsonl
+  require_mode: B
+  max_length: 16000
+  verify_format: true
+  drop_report_share_fail: 0.02
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: '.*language_model.*\.(q_proj|k_proj|v_proj|o_proj|in_proj_qkv|in_proj_z|out_proj|gate_proj|up_proj|down_proj)$'
+
+train:
+  learning_rate: 1.0e-4
+  num_train_epochs: 1          # one pass over the data (Peter, 2026-11-14)
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 8
+  warmup_steps: 0.05
+  lr_scheduler_type: cosine
+  weight_decay: 0.0
+  bf16: true
+  gradient_checkpointing: true
+  use_liger_kernel: false
+  logging_steps: 5
+  eval_strategy: steps
+  eval_steps: 50
+  save_strategy: steps
+  save_steps: 50
+  save_total_limit: null   # keep every checkpoint (Peter, 2026-11-14)
+  seed: 0

@@ -125,7 +125,7 @@ def main(argv=None):
         ap.error("--data is required (or --smoke)")
     import torch
     from transformers import AutoModelForCausalLM
-    name = common.policy_hf_id(cfg)
+    name = common.policy_hf_id(cfg, cfg.get("policy_role", "policy"))
     tok = common.load_tokenizer(name)
     recs = sft_data.load_jsonl(data)
     need = cfg["data"].get("require_mode")
@@ -183,7 +183,13 @@ def main(argv=None):
                                extra={"config_file": a.config, "n_train": len(ex), "n_eval": len(ev or []),
                                       "train_tokens": sum(e.n_completion for e in ex)},
                                enabled=not a.no_wandb, project=a.wandb_project)
-    model = AutoModelForCausalLM.from_pretrained(name, **kw)
+    if (cfg.get("model") or {}).get("auto_class") == "image_text_to_text":
+        # Qwen3.5 checkpoints are vision-language (Qwen3_5ForConditionalGeneration); load that class so parameter names
+        # match the checkpoint and vLLM, and restrict LoRA to language-model modules with a target_modules regex
+        from transformers import AutoModelForImageTextToText
+        model = AutoModelForImageTextToText.from_pretrained(name, **kw)
+    else:
+        model = AutoModelForCausalLM.from_pretrained(name, **kw)
     try:
         tr = train(cfg, ex, model, tok, a.out, eval_examples=ev, report_to=report_to)
         (Path(a.out) / "log_history.json").write_text(json.dumps(tr.state.log_history, indent=1))

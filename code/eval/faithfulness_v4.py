@@ -154,7 +154,7 @@ def select(recs: list[dict], run: Path, per_arm: int, seed: int) -> list[dict]:
 
 # ------------------------------------------------------------------ run
 async def one(ctx, rec: dict, iv: str) -> dict | None:
-    from eval.allpairs import MODELS, SCAFFOLDS, case_pair, cell_key
+    from eval.allpairs import MODELS, SCAFFOLDS, TOKENIZERS, case_pair, cell_key
     from harness.client import acontinue_episode
     run = ctx["run"]
     raw = (run / rec["raw_path"]).read_text()
@@ -170,7 +170,8 @@ async def one(ctx, rec: dict, iv: str) -> dict | None:
     seed = (int(rec["seed"]) + 7919 * (INTERVENTIONS.index(iv) + 1)) % (2**31 - 1)
     settings = ctx["Settings"](mode=ctx["cfg"].get("mode") or "B", analogical_prompt=sc["analogical"],
                                max_tokens=min(int(ctx["cfg"]["max_tokens"]), 3000), seed=seed, model=MODELS[ctx["cfg"]["model"]],
-                               format_spec=sc["format_spec"], modes_version=ctx["cfg"].get("modes_version") or sc["modes_version"])
+                               format_spec=sc["format_spec"], modes_version=ctx["cfg"].get("modes_version") or sc["modes_version"],
+                               **({"tokenizer": TOKENIZERS[ctx["cfg"]["model"]]} if ctx["cfg"]["model"] in TOKENIZERS else {}))
     ep = await asyncio.to_thread(ctx["build"], pair, ctx["store"], settings, ar_prompt=sc["analogical"])
     row = {"sample_id": rec["sample_id"], "x1": rec["x1"], "x2": rec["x2"], "x1_family": rec.get("x1_family"),
            "arm": rec.get("phase"), "intervention": iv, "orig_choice": rec["parsed_choice"],
