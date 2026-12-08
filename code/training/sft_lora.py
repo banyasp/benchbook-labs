@@ -55,8 +55,19 @@ def train(cfg: dict, examples, model, tokenizer, out: str, smoke: bool = False, 
     args = sft_args(cfg, out, smoke, report_to=report_to)
     if ev is None:
         args.eval_strategy = "no"
+    callbacks = []
+    branch_step = cfg.get("_branch_save_step")       # set by main(--branch-save): save at the 70/30 branch point
+    if branch_step:
+        from transformers import TrainerCallback
+
+        class SaveAtStep(TrainerCallback):
+            def on_step_end(self, args, state, control, **kw):
+                if state.global_step == branch_step:
+                    control.should_save = True
+                return control
+        callbacks.append(SaveAtStep())
     trainer = SFTTrainer(model=model, args=args, train_dataset=ds, eval_dataset=ev, processing_class=tokenizer,
-                         peft_config=lora_config(cfg["lora"]))
+                         peft_config=lora_config(cfg["lora"]), callbacks=callbacks or None)
     trainer.train()
     return trainer
 
@@ -100,6 +111,10 @@ def main(argv=None):
     ap.add_argument("--no-wandb", action="store_true", help="do not log to Weights & Biases (default: log metrics)")
     ap.add_argument("--wandb-project", help="wandb project (default WANDB_PROJECT or benchbook)")
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--branch-save", action="store_true",
+                    help="data ordered by training.order_for_branch: save a checkpoint where meta.part 'second' begins "
+                         "(needs train_sampling_strategy: sequential); with warmup_stable_decay and no num_decay_steps, "
+                         "decay over the last 10%% of steps (2026-12-08)")
     a = ap.parse_args(argv)
     cfg = common.load_config(a.config)
     if a.smoke:
@@ -121,6 +136,27 @@ def main(argv=None):
                              f"(re-export with `python -m pipeline.project --mode {need}`)")
     max_len = cfg["data"]["max_length"]
     ex, rej = sft_data.build_examples(recs, tok, cfg["data"]["verify_format"], max_len)
+    if a.branch_save:
+        import math
+        t = cfg["train"]
+        if t.get("train_sampling_strategy") != "sequential":
+            raise SystemExit("--branch-save needs train_sampling_strategy: sequential in the config")
+        dropped = {r.get("id") for r in rej}
+        parts = [((r.get("meta") or {}).get("part")) for r in recs if r.get("id") not in dropped]
+        n_first = sum(p == "first" for p in parts)
+        if not n_first or parts[:n_first] != ["first"] * n_first:
+            raise SystemExit("--branch-save: rows are not ordered first/second (run training.order_for_branch)")
+        per_step = t.get("per_device_train_batch_size", 1) * t.get("gradient_accumulation_steps", 1)
+        cfg["_branch_save_step"] = math.ceil(n_first / per_step)
+        total = math.ceil(len(parts) / per_step) * int(t.get("num_train_epochs", 1))
+        if t.get("lr_scheduler_type") == "warmup_stable_decay":
+            kw = dict(t.get("lr_scheduler_kwargs") or {})
+            kw.setdefault("num_decay_steps", max(1, round(0.1 * total)))
+            if kw["num_decay_steps"] > total - cfg["_branch_save_step"]:
+                raise SystemExit("decay would start before the branch point; shorten num_decay_steps")
+            t["lr_scheduler_kwargs"] = kw
+        print(f"branch: save at step {cfg['_branch_save_step']} of {total} (first part {n_first} rows); "
+              f"scheduler kwargs {t.get('lr_scheduler_kwargs')}", flush=True)
     Path(a.out).mkdir(parents=True, exist_ok=True)
     (Path(a.out) / "rejects.json").write_text(json.dumps(rej, indent=1))
     drops = sft_data.report_drops(rej, len(recs), max_len)          # explicit, logged: never a silent drop
