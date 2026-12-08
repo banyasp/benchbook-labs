@@ -171,8 +171,21 @@ def report(rows) -> tuple[str, dict]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(D / "m17-report.md"))
+    ap.add_argument("--add", action="append", default=[], metavar="NAME=DIR",
+                    help="add a run (2026-12-08: Haiku 5.5 = haiku55-v4-16k)")
+    ap.add_argument("--common", action="store_true",
+                    help="keep only samples (arm, x1, x2, idx) that every run answered (e.g. Haiku refusals)")
     a = ap.parse_args(argv)
+    for kv in a.add:
+        k, v = kv.split("=", 1)
+        RUNS[k] = v
     rows = collect()
+    if a.common:
+        keys = defaultdict(set)
+        for r in rows:
+            keys[r["run"]].add((r["arm"], r["x1"], r["x2"], r["idx"]))
+        both = set.intersection(*keys.values())
+        rows = [r for r in rows if (r["arm"], r["x1"], r["x2"], r["idx"]) in both]
     md, S = report(rows)
     Path(a.out).write_text(md)
     Path(a.out).with_suffix(".json").write_text(json.dumps(S, indent=1))

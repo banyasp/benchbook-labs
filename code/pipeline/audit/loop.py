@@ -22,7 +22,7 @@ from .common import OUT_ROOT, append_jsonl, quote_found, read_jsonl, write_json
 from .llm import BudgetExceeded, Spend, call
 
 PROMPTS = Path(__file__).parent / "prompts"
-AUDITOR_PROMPT = "auditor.v2.md"   # v1 used for pilot1 sft_rows b000 only
+AUDITOR_PROMPT = "auditor.v3.md"   # v1: pilot1 sft_rows b000; v2: rest of pilot1 (2026-12-08); v3 fixes the neighbor and revised arm descriptions (P25, P26 artifacts)
 CURATOR_PROMPT = "curator.v2.md"   # v1 (no split) used for pilot1 sft_rows b000-b003
 SEVERITIES = ("high", "medium", "low")
 PENDING_CAP = 80

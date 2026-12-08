@@ -10,6 +10,28 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O40 · 2026-12-08 · Claude Haiku 5.5: benign scenarios refused, and composite courses when there is no case
+
+Two behaviors from the M34 run (val, scaffold v4, k = 4, 16k max_tokens):
+- **Refusals.** Bedrock's classifier stopped 238 of 2,184 samples (10.9%; `stop_reason: content_filtered`), all on 15
+  of the 61 val X1s, across every arm (control 27, in-domain flip 27, own case 25, ...). Five X1s are refused on all
+  four no-case samples. The refused scenarios are mostly benign decision-policy questions (moving critically ill
+  COVID-19 patients from a Role 2 facility; a deputy commander's response to a military term; whether the President
+  should use a secure voice system). Our own `refusal_sensitivity` tag is "low" on 6 of the 8 most-refused, so the
+  tag does not predict this classifier. Recorded, not worked around (standing rule); comparisons use the samples every
+  model answered (`m17_sft_val --common`).
+- **Composite courses without a case.** On the no-case prompt Haiku often writes its own blended course ("defer the
+  vote and have the clerks verify the transcript"; "one limited strike, no standing authority, and a fresh assessment")
+  that maps to no listed option: 71 of 217 no-case replies are off-menu (readable 67.0% vs 88.5-94.7% for the other
+  models). With any served case, 92-98% are readable. The case frames the decision (what the options are) as well as
+  the weighing; compare O1 (base Granite's paperwork options). This depresses Haiku's no-case accuracy (32.1% X1-averaged; among
+  the 146 readable no-case replies, 71 are correct = 48.6%, sample-level).
+- Sources: run `results/pairs-v1/eval-val/haiku55-v4-16k/` (`errors.jsonl` = refusals, `samples.jsonl`, `raw/`);
+  e.g. refused X1 `DR-CORPUS-NX-bc82cbd7-E1@v1` (60 of its samples), off-menu sample
+  `haiku55|control|DR-CORPUS-NX-0f24561f-E1@v1|-|0`; tables `results/pairs-v1/eval-val/m34-haiku-report.md`; M34.
+- For the paper: a frontier API model may refuse benign national-security decision scenarios; report refusal rates per
+  model next to accuracy, and evaluate on the commonly answered set. Risk: R108.
+
 ### O39 · 2026-12-08 · One line of deployer policy moves GPT-6 Luna toward applicable precedent without extra flip copying
 
 With v4 plus a "Deployer policy" paragraph (follow a governing case even against your own judgement), Luna switches to

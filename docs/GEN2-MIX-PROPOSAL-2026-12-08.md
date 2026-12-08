@@ -76,6 +76,11 @@ saves the checkpoint exactly at the boundary, before the WSD decay. Two arms fro
 1. Keep the extension arms and revised out of training (§2)? Recommendation: yes.
 2. Approve generation in two steps: first G1 + no case + look-alike (≈ $25), then G2 (≈ $40–80) after the G1
    audit? Recommendation: yes, after Peter reviews the two draft prompts.
-3. The fidelity gate: drop failing targets, or fall back to Luna's own text? Recommendation: fall back to Luna's
-   text where it passes, drop otherwise; report how many.
+3. The fidelity gate: drop failing targets, or fall back to Luna's own text? **Revised recommendation (02:30 ET, after
+   the full audit, M35):** neither as first proposed.
+   - Luna-fallback rows are no cleaner (fidelity high in 28.1% vs 29.7%), so falling back does not fix fidelity.
+   - One Luna audit pass is a moderate-reliability rater (test-retest κ 0.44 on the fidelity family), too noisy to
+     drop single rows on.
+   - Proposal: a grounding rewrite (the writer must quote the trace or case for every record claim, and a code check
+     verifies the quotes), then re-audit. Drop a row only when two audit passes agree it fails.
 4. Rows taken from saturated arms: which ones, and how many? Recommendation: self −150, noflip −100, neighbor −100.

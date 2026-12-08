@@ -1,7 +1,7 @@
 # M35 · 2026-12-08 · Self-improving LLM data audit, pilot 1 (SFT rows and served cases, train/val)
 
-**Status: PARTIAL** (pilot: 225 of 2,506 SFT rows and 75 of 3,067 served cells audited by the LLM; deterministic
-checks COMPLETE over all train/val items). Finished 2026-12-07 ~19:15 ET.
+**Status: COMPLETE to budget (full sweep 2026-12-08, sections below).** Pilot: 225 of 2,506 SFT rows and 75 of 3,067 served cells audited by the LLM; deterministic
+checks COMPLETE over all train/val items. Pilot finished 2026-12-07 ~19:15 ET.
 
 ## Question
 Peter (2026-12-07): spin up Luna to look through the data for different types of bugs, observing over time and adding
@@ -76,3 +76,64 @@ Readings (Claude, from reading samples):
   should rewrite with grounding, not fall back.
 - **P07 trace cue** on 176 of 499 distinct traces; accuracy split on val is small and noisy (R106).
 - Auditor precision is still unmeasured beyond spot checks: Peter's review sheet (`review-sheet.md`) is the check.
+
+## Served-case sweep and pass 2 (2026-12-08, 00:47 – 02:14 ET)
+
+**Status: COMPLETE to budget.** Served cases: 2,745 of 3,067 train/val cells audited (30 items unparseable, 292 not
+reached; $2.57). Pass 2: 250 SFT rows re-audited with the final checklist ($0.31). Run total $6.87 (incl.
+Bedrock cache writes). Command: `scripts/audit_full_20261208b.sh`; report `results/audit/pilot1/report.md`. LLM: Luna
+(auditor, curator); the leak re-check used Luna as `answer_leak_checker`. Tallies below are Claude's ad-hoc queries over
+`findings.jsonl` / `audited.jsonl` / `assignments.jsonl` (not saved code).
+
+Served cells with ≥ 1 high-severity finding:
+
+| arm | n | any high | excluding the two design artifacts (P25, P26) |
+|---|---|---|---|
+| all | 2,745 | 30.0% | 23.6% |
+| self | 490 | 32.2% | 32.2% |
+| revised | 221 | 92.3% | 14.5% |
+| neighbor | 302 | 17.2% | 15.9% |
+| noflip | 277 | 40.8% | 40.8% |
+| transfer | 293 | 19.8% | 19.8% |
+| same_domain_flip | 561 | 11.9% | 11.9% |
+| transfer_flip | 324 | 9.0% | 9.0% |
+| random | 277 | 51.6% | 51.6% |
+
+Most frequent high-severity patterns (items, of 2,745): P21 served-case reasoning claims what its facts don't
+establish 260 (9.5%); P02 answer leak 223 (8.1%, mostly not a leak, below); P26 196 (artifact); P08 decisive
+consideration favors another option 84 (3.1%; the code check finds 211 cells in 106 scenarios); P07 cue 49; P17
+internal contradiction 42.
+
+Readings (Claude, checked against code and data):
+- **P26 (195 findings, all revised) is an auditor artifact.** The revised arm's answer key is C''s verdict mapped to
+  X1's options by text (`pipeline.datasets.pairs_v1`, `key_source` on all 392 revised cells); the auditor prompt
+  said "x1_gold is the answer key for the live decision".
+- **P25 (197 findings, neighbor; 191 medium) is mostly the recipe's design.** `pairs_v1/neighbor.yaml` builds "a
+  different situation with the same K and V"; the prompt said "facts changed slightly" (as CLAUDE.md does). Question
+  for Peter: which description is the intended neighbor? The data match the recipe.
+- **P02 on served cases is mostly not a leak.** 194 distinct scenarios flagged high. The v4 leak gate
+  (`pipeline.render.answer_leak`, facts + frame + trace) confirms 6 (3.1%;
+  `results/audit/pilot1/p02-check/leakgate-v4.jsonl`). Reading 7: every flagged quote sits in the case's own
+  reasoning (weighing, rejected, tradecraft), which states its decision by design; none is in facts or trace. They are
+  still a quality issue: the case reasoning argues from what happened after the decision ("the President concurred",
+  "the Militia was created"), which teaches outcome-citing rather than weighing. New auditor pattern
+  `hindsight_reasoning` (prompt v3).
+- **The 6 gate-confirmed leaks** (for Peter; not edited): train X1s `DR-CORPUS-NS-70619a3d-E14@v1` (F7 outcome),
+  `DR-CORPUS-NS-70619a3d-E6@v1` (F1 decided; borderline, Belgrade may be another body), `DR-CORPUS-NS-ecc83c1f-E13@v1`
+  (trace), `DR-CORPUS-NX-7b45b55b-E2@v1` (trace); val X2s `DR-CORPUS-NX-d8099d00-pm3@v1` (F6),
+  `DR-OHA-26-0094-pm1@v1` (title; borderline).
+- **Auditor prompt v3** (`code/pipeline/audit/prompts/auditor.v3.md`; v2 kept) fixes the neighbor and revised
+  descriptions, the answer-key line, and scopes P02 to what the agent sees about the live decision. Not rerun.
+
+**Test-retest (pass 1 vs pass 2, same 250 SFT rows):**
+
+| label | agreement | pass 1 rate | pass 2 rate | Cohen's κ |
+|---|---|---|---|---|
+| any high | 74.4% | 45.2% | 57.2% | 0.49 |
+| fidelity family high | 76.4% | 22.8% | 35.2% | 0.44 |
+| P04 high | 92.8% | 11.2% | 17.6% | 0.71 |
+| P02 high | 94.4% | 6.0% | 6.0% | 0.50 |
+
+Reading: one audit pass is a moderate-reliability rater (κ ≈ 0.45). Pass 2 flags more (the checklist grew from 8 seeded
+patterns to 27 between the passes), so pass-1 rates are lower bounds. Aggregate rates are usable; a per-row gen2 fidelity
+gate should require two agreeing passes (or a narrower, checkable test), not one Luna verdict.

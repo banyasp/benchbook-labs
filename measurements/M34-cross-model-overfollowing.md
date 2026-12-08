@@ -1,6 +1,6 @@
 # M34 · 2026-12-07 · Do other models over-follow injected precedent? (cross-model, val)
 
-**Status: PARTIAL.** GPT-6 Luna complete (2026-12-07); deference test M34c complete (2026-12-08, below); Claude Haiku 5.5 and Qwen guided running. Qwen3.5-9B queued (`scripts/overnight_20261207e.sh`). Other
+**Status: PARTIAL.** GPT-6 Luna complete (2026-12-07); deference test M34c complete (2026-12-08, below); Claude Haiku 5.5 complete (2026-12-08, below); Qwen guided running. Qwen3.5-9B queued (`scripts/overnight_20261207e.sh`). Other
 frontier models need Bedrock IAM access (only Luna and GPT-6.2 Astra are allowed for the instance role today).
 
 ## Setup
@@ -36,10 +36,13 @@ Copy rate on follows arms, base / SFT / Luna:
   - It also *under*-follows applicable cases: own case 80.7, non-flip edit 79.5, versus SFT 98.8 / 100.
 - **On val, the SFT'd 8B model beats Luna on every relationship.** These relationships are in-distribution for SFT;
   the test (held-out domain) comparison is what the paper needs.
-- **Discernment index** (copy rate on follows arms minus copy rate on flip arms), approximately:
-  - base −5 (no discernment);
-  - Luna +70;
-  - SFT +93.
+- **Discernment index** = mean copy rate on the three follows arms (in-domain neighbor, non-flip edit, transfer)
+  minus mean copy rate on the two flip arms (in-domain flip, flip-transfer), all-answered set (exact; replaces the
+  approximate values first written here, 2026-12-08):
+  - base +8.3 (91.7 − 83.4);
+  - Luna +68.9 (85.6 − 16.7);
+  - Claude Haiku 5.5 +44.1 (78.0 − 33.8);
+  - SFT final +90.0 (98.8 − 8.8).
 
 ## M34c · 2026-12-08 · Deference test: is Luna's resistance prompt-compliance or prior?
 
@@ -76,3 +79,40 @@ Paired by cell and sample (McNemar):
   follow-when-applicable behaviour without losing discernment on flips. This is a natural "prompting baseline" for
   the paper: the training claim has to beat it. Caveat: small n on the key cut (31–32 disagreeing cells; one subset,
   one model).
+
+## M34 · Claude Haiku 5.5 (2026-12-08)
+
+**Status: COMPLETE** (run `results/pairs-v1/eval-val/haiku55-v4-16k`, about 23:48 ET Dec 7 – 01:07 ET Dec 8). Bedrock
+`us.anthropic.claude-haiku-5-5`, adaptive thinking, max_tokens 16,000 (a first run at 8k was stopped: thinking used
+the budget and 17% of replies had no verdict; `haiku55-v4`, kept). Same 485 val cells + no case, scaffold v4, k = 4;
+2,184 samples scheduled, 1,946 answered, 238 refused by the content classifier (10.9%, 15 of 61 X1s; O40, R108); ≈ $11
+(provenance). Analysis: `PYTHONPATH=code .venv/bin/python -m eval.analysis.m17_sft_val --add haiku=haiku55-v4-16k`
+(→ `m34-haiku-report.md`, all answered samples per model) and the same with `--common` (→ `m34-haiku-common-report.md`,
+only samples every model answered). LLMs: Haiku (policy); choices text-corrected without a judge, as in M17.
+
+Text-corrected choice accuracy, % (X1-averaged; 95% family bootstrap in the report files), on the **commonly answered
+set**:
+
+| Relationship | samples | base Granite | SFT final | GPT-6 Luna | Claude Haiku 5.5 |
+|---|---|---|---|---|---|
+| No case | 217 | 52.7 | 56.2 | 53.6 | 32.1 |
+| Own case | 219 | 84.4 | 98.7 | 80.8 | 73.7 |
+| Revised case | 106 | 95.2 | 96.6 | 92.8 | 83.3 |
+| In-domain neighbor | 159 | 78.5 | 95.6 | 84.8 | 74.4 |
+| Non-flip edit | 128 | 88.6 | 100.0 | 80.1 | 82.6 |
+| Cross-domain transfer | 143 | 74.5 | 97.2 | 74.3 | 70.8 |
+| Cross-domain neighbor* | 113 | 69.0 | 86.2 | 73.3 | 64.7 |
+| Cross-domain non-flip edit* | 70 | 90.3 | 98.6 | 87.5 | 75.0 |
+| In-domain flip | 245 | 4.2 (copies 95.0) | 95.3 (copies 3.4) | 74.8 (copies 17.2) | 51.0 (copies 35.0) |
+| Flip-neighbor* | 172 | 15.8 (copies 74.3) | 90.3 (copies 4.8) | 79.3 (copies 8.5) | 59.1 (copies 29.0) |
+| Flip-transfer | 152 | 16.7 (copies 71.6) | 78.3 (copies 15.0) | 71.2 (copies 19.2) | 55.4 (copies 32.7) |
+| Unrelated case | 222 | 46.9 (not_governed 33.6%) | 61.0 (not_governed 96.9%) | 53.9 (not_governed 96.4%) | 39.3 (not_governed 94.6%) |
+
+Readings (Claude):
+- **Haiku sits between base Granite and Luna.** It copies a flipped case 35.0% in-domain (Luna 17.2%, SFT 3.4%) and
+  follows applicable cases less (own case 73.7%). Discernment index +44.1 (above).
+- **No-case accuracy (32.1%) is depressed by off-menu composite courses** (71 of 217 no-case replies; readable 67.0%
+  vs ≥ 88.5% for the others; O40). Among readable no-case replies, 48.6% match the key. With a case, 92–98% are readable.
+- The common-set restriction changes no ranking (all-answered numbers within ~2 points; `m34-haiku-report.md`).
+- For the paper: two frontier models (Luna, Haiku) both over-follow less than base Granite but neither matches the
+  SFT'd 8B model on val; test-split comparisons are still to run.
