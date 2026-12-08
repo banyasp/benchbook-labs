@@ -10,6 +10,18 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O42 · 2026-12-08 · SFT learns to follow a case fast and to reject a flipped one slowly
+
+On the full val cells (M31), SFT gen1 checkpoint-100 (0.36 epoch) already follows applicable cases at 92.0% pooled,
+against 96.3% for the final adapter. On the flip arms it is at 77.0%, against 91.4%. The gain from checkpoint-300 to
+the final adapter (epoch 2) is all on the flip arms: pooled +5.9 [+3.2, +8.7] paired by X1, and +11.3 on
+flip-neighbor, an arm gen1 never trained on. Follows move −0.3. Not over-following a flipped precedent is the slow
+skill. That matters for:
+- the one-epoch rule (M16 read epoch 2 as refitting the training rows; on flips it also generalizes);
+- where RL should start.
+Sources: `results/pairs-v1/eval-val/m31-sft-trajectory.md`, `m31-report.md`; runs `sft-ckpt100-v4B`,
+`sft-ckpt300-v4B`, `sft-final-v4B`. Measurement: M31.
+
 ### O41 · 2026-12-08 · Edit the applicability judgement and the model relabels the case but keeps its choice
 
 In M36, flipping `governs` true → false in a reply's applicability step, then letting the same model continue,

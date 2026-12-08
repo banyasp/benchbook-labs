@@ -109,6 +109,9 @@ labelled `not_governed` more than 5.9% by the adapter (flip-transfer).
   second epoch bought a little flip performance at no measurable cost. This does not overturn Peter's one-epoch
   decision (M16): checkpoint-300 was taken mid-schedule (learning rate still ~half its peak), and a one-epoch run whose
   schedule decays to zero should end at or above it. The gen2 run will show.
+  - *Correction (2026-12-08, M31):* overlapping independent intervals are not a test. Paired by X1, epoch 2's flip
+    gain is real: flip arms pooled +5.9 [+3.2, +8.7], flip-neighbor* +11.3 [+5.6, +17.5]; follows −0.3, no case −3.7
+    (both within noise). See `M31-rl-pilots-fullval.md`.
 - **Scoring artifact (R98, O30):** the adapter copies X1's option list verbatim from in-domain served cases and
   numbers it in the case's order; the judge fails on about a third of those. As-scored numbers understate the adapter
   by up to 19 points (revised).
