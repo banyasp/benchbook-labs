@@ -1,6 +1,6 @@
 # M36: Is the structured reasoning load-bearing? (faithfulness of v4 replies)
 
-**Status:** QUEUED at 23:40 ET Dec 7; expected start about 03:30 ET Dec 8, after the M34 Qwen run. Queue `scripts/overnight_20261208h.sh`:
+**Status:** RUNNING since 03:29 ET Dec 8 (SFT final: 318 samples × 5 interventions = 1,590 continuations; then base). Queued at 23:40 ET Dec 7. Queue `scripts/overnight_20261208h.sh`:
 base and SFT-final first, then ckpt-100 and ck100rl1 after M31.
 
 **Question (paper):** when a model cites a case and says "governs / flips / not_governed", does that stated

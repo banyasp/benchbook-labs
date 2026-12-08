@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchbook research notebook · Benchbook notebook</title>
+<meta name="claude:search" content="A research notebook for a machine-learning project on reasoning from precedent cases: project summary, current status, recent results and links to the other pages. Reads like a lab notebook's front page with dated entries and tagged status lists.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav aria-label="Pages">
+<a href="index.html" aria-current="page">Home</a>
+<a href="timeline.html">Timeline</a>
+<a href="system.html">System</a>
+<a href="data.html">Data</a>
+<a href="prompts.html">Prompts</a>
+<a href="results.html">Results</a>
+<a href="measurements.html">Measurements</a>
+<a href="plan.html">Plan</a>
+<a href="rl-choices.html">RL choices</a>
+<a href="distinguished.html">Distinguished</a>
+<a href="frontier.html">Frontier test</a>
+</nav>
+</div></header>
+<main>
+<section class="band"><div class="wrap">
+<p class="meta">Benchbook · research notebook · for Peter · first version 2026-12-07, about 6 PM ET</p>
+<h1>Base models follow injected precedent too much. Analogical training keeps the steerability and adds discernment.</h1>
+<p class="lede">One place for the project's choices, findings, systems, prompts, examples and results, so nothing gets lost and the ICML 2027 paper (about three weeks out) is easier to write. Every number on these pages is copied from a file in the repo, and each section says which.</p>
+<div class="kpis">
+<div class="kpi a"><b>3.8 → 95.3%</b><span>in-domain flip, base → SFT gen1 (val, M17)</span></div>
+<div class="kpi b"><b>32.5 → 97.1%</b><span>unrelated case labelled <code>not_governed</code>, base → SFT (val, M17, O33)</span></div>
+<div class="kpi g"><b>15.9 → 90.9%</b><span>flip-neighbor, a relationship SFT never trained on (val, M17)</span></div>
+<div class="kpi r"><b>0</b><span>test-split results: the held-out domain is untouched by design</span></div>
+</div>
+<p class="src"><b>Sources:</b> <code>measurements/M17-sft-gen1-val-eval.md</code> (61 val traces, 51 families, k = 4); <code>docs/OBSERVATIONS.md</code> O33; <code>docs/CATCHUP-2026-12-06.md</code> §2 (test: 216 traces, untouched).</p>
+</div></section>
+
+<section class="band sec alt" id="what"><div class="wrap">
+<h2>What the project is</h2>
+<p><b>The Benchbook: Alignment at the Edge.</b> A harness watches an AI agent at work. When the agent nears a consequential decision, the harness pauses it and injects a short list of the deployer's <i>equities</i> (the values at stake) and one <i>reference case</i>: an expert's worked decision, with its facts, considerations, weighing, verdict and the conditions that would flip it. The agent reasons from the case by analogy, writes a structured reply, and decides. Because the cases live in the deployer's own casebook, alignment becomes something a deployer can steer at runtime, edit at any time and keep private, instead of something fixed in a lab's training data. The policy model is IBM Granite 4.2 8B with one LoRA adapter; the data are national-security decision-ethics and policy cases (decision practice only).</p>
+<p class="claim"><b>The sharpened claim (agreed 2026-12-07).</b> Base models already follow injected precedent, too much: they copy a flipped case's verdict and treat irrelevant cases as governing. Analogical training keeps the steerability but adds discernment: the model follows a case when it applies, departs when a decisive condition differs, and ignores it when it is irrelevant. That makes runtime, editable, private alignment workable.</p>
+<h3>Contributions</h3>
+<ol>
+<li><b>A runtime-alignment harness design:</b> monitor → casebook search → injection → analogical reasoning → verdict. In the paper the monitor and the retrieval are oracles (<a href="system.html">System</a>).</li>
+<li><b>A benchmark of case–trace relationships with controlled lineage:</b> each served case is derived from the live scenario by recorded operators, so the right relation (follows, flips, not governed) is known by construction (<a href="data.html">Data</a>).</li>
+<li><b>The finding:</b> base models over-follow (they copy flipped cases and accept irrelevant ones), and training teaches discernment (<a href="results.html">Results</a>).</li>
+<li><b>Out-of-distribution and second-model results</b> (the held-out domain; Luna and Qwen on the same cells) — <i>pending</i>.</li>
+<li><b>Side effects</b> that qualify 1–3: rule rigidity on defeasible inference, less unprompted reasoning, more committing under ambiguity.</li>
+</ol>
+<p class="src"><b>Sources:</b> <code>CLAUDE.md</code> (project paragraph); paper framing and contributions as agreed on 2026-12-07 (not yet written into a repo file; <code>docs/PAPER-FINDINGS.md</code> holds P1).</p>
+</div></section>
+
+<section class="band sec" id="status"><div class="wrap">
+<h2>Where things stand (2026-12-08, 03:00 ET)</h2>
+<div class="grid2">
+<div>
+<h3>Done</h3>
+<ul class="tight">
+<li><span class="tag t-result">result</span> SFT gen1 (2,210 rows, 2 epochs) fixes the flip in-distribution and generalizes to three relationships it never trained on (M16, M17).</li>
+<li><span class="tag t-result">result</span> SFT teaches recognizing an irrelevant case without becoming dismissive of relevant ones (O33, paper finding P1).</li>
+<li><span class="tag t-result">result</span> Base models over-follow: on pilot 2, the five small models copy a flipped case's verdict in 22–69% of replies, depending on model and scaffold; GPT-6 Luna in 10–11% (M11).</li>
+<li>Side-effect suites over base and five checkpoints (M29, M32): IFEval, GSM8K, BFCL flat; δ-NLI rule rigidity is the clearest cost (O35, R103).</li>
+<li>Three GRPO pilots (M24, M27, M28): RL infrastructure works; RL from base cannot learn flips.</li>
+<li>Gold-panel pilot for the distinguished arm (M33): a three-family local panel reaches 94.9% precision on known flips.</li>
+<li><span class="tag t-result">result</span> Frontier models over-follow less than base Granite but are not immune (M34): flipped-verdict copy rate in-domain is base Granite 95.0, Claude Haiku 5.5 35.0, GPT-6 Luna 17.2, SFT 3.4 (val, commonly answered samples). Discernment index: base +8.3, Haiku +44.1, Luna +68.9, SFT +90.0.</li>
+<li>Full Luna data audit (M35, $6.87): 30.9% of SFT rows carry a high-severity invented or overstated record claim; the auditor's test-retest κ is 0.44–0.49, so aggregate rates hold but single-row gating needs two passes.</li>
+</ul>
+</div>
+<div>
+<h3>Open or missing</h3>
+<ul class="tight">
+<li><span class="tag t-open">open</span> <b>Test split never opened</b> (216 traces, held-out domain). Contribution 4 depends on it.</li>
+<li><span class="tag t-open">open</span> <b>Distinguished arm:</b> 0 training rows; plan written, generation waits on Peter's approval.</li>
+<li><span class="tag t-open">open</span> <b>RL regimen:</b> reward, start checkpoint, data split and KL are Peter's calls (RL audit sheet).</li>
+<li><span class="tag t-open">open</span> Distance metric (the headline curve) undecided; XSTest access undecided. Qwen 3.5 9B SFT is built and CPU-checked; it runs on the multi-GPU box.</li>
+<li><span class="tag t-claude">running</span> M34: Qwen 3.5 9B (guided scaffold) on the full val cells; then M36 faithfulness (does the stated reasoning drive the choice?), then M31 (full-val eval of the RL pilots).</li>
+</ul>
+</div>
+</div>
+<p class="src"><b>Sources:</b> M11, M16, M17, M24, M27–M29, M32–M35; O33, O35, O38–O40; R103–R108; <code>docs/RL-AUDIT-2026-12-07.md</code>; <code>docs/DISTINGUISHED-BUILD-PLAN-2026-12-07.md</code>; <code>measurements/runs.yaml</code> (M31, M34 entries).</p>
+</div></section>
+
+<section class="band sec alt" id="recent"><div class="wrap">
+<h2>What changed recently</h2>
+<p class="meta">Newest first. Full log on the <a href="timeline.html">Timeline</a>.</p>
+<div class="ev find"><div class="d">Dec 8</div><p class="w"><span class="k">M34 Claude Haiku 5.5:</span> copies a flipped case 35.0% in-domain, between base Granite and Luna; refuses 10.9% of samples, mostly benign scenarios (O40, R108); invents composite courses when it has no case.</p></div>
+<div class="ev find"><div class="d">Dec 8</div><p class="w"><span class="k">M35 full data audit:</span> 2,225 SFT rows and 2,745 served cells. Fidelity is the main problem (R104); flip targets argue from silence (R105); case reasoning cites hindsight (R107). Three auditor-prompt artifacts found and fixed (prompt v3).</p></div>
+<div class="ev find"><div class="d">Dec 8</div><p class="w"><span class="k">M34c deference test:</span> one deployer-policy line lifts Luna's switch-to-applicable-case rate 38.7 → 65.6% with no extra flip copying (O39).</p></div>
+<div class="ev"><div class="d">Dec 8</div><p class="w"><span class="k">Built, no Bedrock generation:</span> multi-GPU GRPO (DDP), Qwen 3.5 SFT data and config, 212 no-case rows, 544 look-alike candidates, the P1b flip-gold audit, faithfulness v4 (M36). Gen2 mix proposal for Peter.</p></div>
+<div class="ev find"><div class="d">Dec 7</div><p class="w"><span class="k">Paper framing agreed:</span> base models over-follow; training adds discernment (above).</p></div>
+<div class="ev"><div class="d">Dec 7</div><p class="w"><span class="k">M34 started:</span> GPT-6 Luna on the full val cells finished generating at 5:41 PM ET (2,184 replies, 0 errors); report pending. Qwen 3.5 9B queued. Peter's question: is over-following broadly true or Granite-specific?</p></div>
+<div class="ev"><div class="d">Dec 7</div><p class="w"><span class="k">RL audit sheet</span> for Peter: every GRPO component, who set it, the evidence, the open choice (<code>docs/RL-AUDIT-2026-12-07.md</code>).</p></div>
+<div class="ev find"><div class="d">Dec 7</div><p class="w"><span class="k">M33 gold panel:</span> labelling conditioned on the precedent beats blind solving (84.7 vs 74.7% on known flips, Luna); a free three-family local panel is 94.9% precise at 78% coverage; 7–14% of constructed flip golds are unanimously contested.</p></div>
+<div class="ev dec"><div class="d">Dec 7</div><p class="w"><span class="k">Peter: the distinguished partition is the top priority, "including the answers".</span> Build plan written (G1 leave-one-out flips, G2 targeted new facts with panel gold, G3 natural pairs).</p></div>
+<div class="ev find"><div class="d">Dec 7</div><p class="w"><span class="k">Side effects mapped (M32):</span> δ-NLI −4.8 (rule rigidity, O35/R103); BBQ ambiguous −11.6 (missing answer lines and committing, not stereotyping, O36); MuSR with a reasoning prompt SFT ≥ base (O34); LegalBench, FaithEval-CF no cost.</p></div>
+<div class="ev find"><div class="d">Dec 7</div><p class="w"><span class="k">O33 marked a key paper finding by Peter:</span> <code>not_governed</code> on unrelated cases 32.5 → 97.1%; an unrelated case lowers base accuracy (51.6 → 46.7) but not SFT's (57.8 → 62.7) (M17b).</p></div>
+<div class="ev"><div class="d">Dec 7</div><p class="w"><span class="k">R102 fixed in code:</span> GRPO resume now restores the policy adapter (CPU-tested; one GPU check owed).</p></div>
+<div class="ev find"><div class="d">Dec 6</div><p class="w"><span class="k">M30 mix inventory:</span> gen1 = follows 54.6%, flips 35.7%, not_governed 9.7%, distinguished 0, no-case 0. <span class="k">M29:</span> IFEval, GSM8K, BFCL within 1.4 points of base.</p></div>
+<div class="ev"><div class="d">Dec 6</div><p class="w"><span class="k">Catch-up brief</span> (<code>docs/CATCHUP-2026-12-06.md</code>) and literature reviews 23 and 24.</p></div>
+<div class="ev find"><div class="d">Dec 4</div><p class="w"><span class="k">GRPO pilots:</span> RL from base never learns flips (M27); RL from SFT checkpoint-100 moves in-domain flip 65.2 → 75.8 in 24 steps (M28).</p></div>
+<div class="ev find"><div class="d">Dec 3</div><p class="w"><span class="k">RL infrastructure:</span> GRPO v2 on the GPU (M22, R99 fixed); RL headroom after SFT is small (M21); structure scored against full keys (M23).</p></div>
+<p class="src"><b>Sources:</b> git log of 2026-12-03 to 2026-12-08; <code>docs/MORNING-2026-12-08.md</code>; M34, M35; O39, O40; R104–R108; <code>logs/m34-luna.log</code>; M21–M33; O33–O36; R102, R103.</p>
+</div></section>
+
+<section class="band sec" id="pages"><div class="wrap">
+<h2>Pages</h2>
+<div class="cards">
+<a class="card" href="timeline.html"><b>Timeline</b><span>Every decision and finding, 2026-10-25 to 2026-12-07, by week, with who decided.</span></a>
+<a class="card" href="system.html"><b>System</b><span>Diagrams: the runtime harness, the data pipeline, training, evaluation.</span></a>
+<a class="card" href="data.html"><b>Data</b><span>The case–trace relationships, the partition grid, the SFT mix, what is missing.</span></a>
+<a class="card" href="prompts.html"><b>Prompts</b><span>The exact harness prompt sections, copyable, and one full gifts-and-ethics training row.</span></a>
+<a class="card" href="results.html"><b>Results</b><span>Per-relationship results, the RL pilots, the cross-model table, side effects, audits.</span></a>
+<a class="card" href="measurements.html"><b>Measurements</b><span>Index of M01–M34, observations O1–O36 and risks R1–R103.</span></a>
+<a class="card" href="plan.html"><b>Plan</b><span>The three-week paper plan, open decisions for Peter, what is running.</span></a>
+<a class="card soon" href="rl-choices.html"><b>RL choices</b><span>Coming next: a teaching page on the RL design choices.</span></a>
+<a class="card soon" href="distinguished.html"><b>Distinguished</b><span>Coming next: the generation system and its prompts, for review.</span></a>
+</div>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). First version written by Claude on Monday 2026-12-07, about 6 PM ET, from the files in <code>benchbook-labs</code>. Every number is copied from the source named under its section (M = measurement file, O = observation, R = risk-register entry). All task results are on the <b>val</b> split unless a section says otherwise; the test split (the held-out domain) has never been opened.</p>
+</div></footer>
+<script>
+// Small-screen tables: label each cell with its column header.
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+// Copy buttons: copy the text of the <pre> named in data-copy.
+for(const b of document.querySelectorAll('button.copy')){b.addEventListener('click',async()=>{const t=document.getElementById(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}const o=b.textContent;b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent=o;b.classList.remove('done')},1400)})}
+</script>
+</body>
+</html>
