@@ -1,7 +1,7 @@
 # M40 · 2026-12-11 · gen2 SFT: data, training, val grid (minimal prompt)
 
-**Status: PARTIAL.** Data, training and the main val eval are complete. The prompt-vs-data ablation
-(`scripts/gen2_ablation.sh`) is running from 2026-12-11 18:40Z (13:40 ET).
+**Status: COMPLETE.** Data, training, the main val eval and the cross-prompt ablation (`scripts/gen2_ablation.sh`,
+18:36–20:29Z, 13:36–15:29 ET) are done. The cross-prompt ablation cannot separate prompt from data (below).
 
 ## Question
 gen2 trains with a one-line prompt instead of the full method and format instructions (DA-style). The targets are
@@ -106,11 +106,28 @@ existing runs `base-v4B` and `sft-final-v4B` (gen1), both with the full v4 promp
   distinguished rows, gen2 may have learned to treat a weighing that does not match the live facts as a decisive
   difference.
 
-## Ablation (running)
+## Ablation: each adapter with the other's prompt
 Both runs use the follows-type arms only: `results/pairs-v1/eval-val/cells-val-followsarms.json` (self, neighbor,
 transfer, revised, noflip; 212 cells, k = 4).
 - `sft-gen2-v4B-followsarms`: the gen2 adapter with the full v4 prompt.
 - `sft-final-v4minB-followsarms`: the gen1 adapter with the one-liner.
+
+| arm | gen1, v4 (trained prompt) | gen1, v4min | gen2, v4 | gen2, v4min (trained prompt) |
+|---|---|---|---|---|
+| self | 241/244 98.8% | 0/244 0.0% (u244) | 205/244 84.0% | 229/244 93.9% |
+| neighbor | 171/180 95.0% | 0/180 0.0% (u180) | 145/180 80.6% | 155/180 86.1% |
+| transfer | 152/156 97.4% | 0/156 0.0% (u156) | 131/156 84.0% | 138/156 88.5% |
+| revised | 115/120 95.8% | 0/120 0.0% (u120) | 61/120 50.8% | 91/120 75.8% |
+| noflip | 148/148 100.0% | 0/148 0.0% (u148) | 116/148 78.4% | 138/148 93.2% |
+| all five | 827/848 97.5% | 0/848 0.0% | 658/848 77.6% | 751/848 88.6% |
+
+- **gen1 with the one-liner writes no record.** Of 848 replies, 7 contain any `kind:` document; the other 841 act
+  directly (tool call or prose), as in M37.
+- **gen2 with the full prompt is worse than with its own one-liner:** 77.6% vs 88.6%. Of its 190 errors, 98 are
+  labelled `distinguished`.
+- **So each adapter is tied to its training prompt.** Swapping prompts does not tell the data's effect apart from the
+  prompt's. The clean test needs a training run: gen1's rows with the one-line prompt, or gen2's rows without the
+  distinguished/hardneg/lookalike arms. That is Peter's call; not run.
 
 ## LLMs in the loop
 - Writer: Luna (Bedrock).
