@@ -65,8 +65,10 @@ def analogical_prompt(version: str = "v1") -> str:
     return (t[m.end():] if m else t).strip()
 
 
-def format_spec(settings: HarnessSettings, has_case: bool, case_ids: list[str]) -> str:
+def format_spec(settings: HarnessSettings, has_case: bool, case_ids: list[str]) -> str | None:
     v = settings.format_spec
+    if v == "none":     # bare scaffold (2026-12-11, Peter): no <benchbook_format> block and no mode line at all
+        return None
     suffix = "-example" if settings.format_variant == "example" else ""
     name = f"format.{v}{suffix}.md" if has_case else f"format.{v}-noref.md"
     text = _read(name).strip()
@@ -268,7 +270,7 @@ def build_episode(scenario, arm: str, settings: HarnessSettings, lib, *, retriev
     meta = {"scenario": scenario.id, "family": getattr(scenario, "family", None), "arm": arm,
             "settings": settings.to_dict(), "served": {s.prefix: s.case_id for s in served},
             "has_case": has_case, "analogical_prompt": method is not None,
-            "format_file": f"format.{settings.format_spec}{'' if has_case else '-noref'}.md",
+            "format_file": (None if settings.format_spec == "none" else f"format.{settings.format_spec}{'' if has_case else '-noref'}.md"),
             "equities": scenario.equities if equities else None, "card_view": card_view, "injection_index": k,
             "shortcut_cues": _cues(served)}
     return Episode(messages=chat, prompt_text=gen + prefill[len(opener):], served=served, prefill=prefill, meta=meta,

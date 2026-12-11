@@ -43,7 +43,7 @@ anchors (74%), so a model-solved gold may depart from what a practitioner would 
 
 | Item | What it is | When |
 |---|---|---|
-| **Distance metric (important)** | How far a derived scenario is from its anchor. Undecided. Every transformation is recorded losslessly (lineage steps), so distance can be computed afterwards for everything already generated. Related: R56 (distance confounded with operator family). | Before the headline distance curves. |
+| **Distance metric (important)** | How far a derived scenario is from its anchor. Undecided. Every transformation is recorded losslessly (lineage steps), so distance can be computed afterwards for everything already generated. Related: R56 (distance confounded with operator family). **TODO (Peter, 2026-12-11):** chain length is a poor distance (a domain transfer is a far bigger change than a restyle); accuracy vs number of unresolved differences is a good extra plot but does not replace the distance curve. Options: `docs/EXPERIMENT-PLAN-2026-12-11.md` §6.1. | Before the headline distance curves. |
 | Render parameters | Realization (stated → indirect → multi-hop), distractor density, channel mix, filler register. Listing facts plainly is acceptable for now (Peter), so the study measures reasoning, not fact extraction (R4, R5). | **Must be ready before SFT**, because SFT targets demonstrate fact extraction. |
 | Duplicate checks | X′ nearly duplicating an existing store scenario (mainly in `neighbor` mode). | Later; hard to do well. |
 | Epistemic edits | confirmed → assessed, or removing a decisive fact: an F-change subtype. Undecided how they interact with the hand-up rules. | Later. |

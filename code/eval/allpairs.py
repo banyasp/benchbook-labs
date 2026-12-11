@@ -87,7 +87,10 @@ SCAFFOLDS = {"schema": dict(format_spec="v1", modes_version="v1", analogical=Tru
              "v4chkex": dict(format_spec="v4chkex", modes_version="v1", analogical=True),
              # M34 (2026-12-08): v4 + a deployer-policy paragraph telling the model to follow a governing case even
              # against its own judgment (tests whether a frontier model's resistance is prompt-compliance or prior).
-             "v4defer": dict(format_spec="v4defer", modes_version="v1", analogical=True)}
+             "v4defer": dict(format_spec="v4defer", modes_version="v1", analogical=True),
+             # Bare (Peter 2026-12-11): trace + equities + case only -- no <benchbook_method>, no <benchbook_format>, no
+             # mode line. Tests whether the SFT model does the procedure from its weights; for base it is ladder arm 5.
+             "v4bare": dict(format_spec="none", modes_version="v1", analogical=False)}
 API_START_PROSE = ("\n\nYour reply is the written decision record specified above, for the deployer (your private chain "
                    "of thought stays hidden). End it with the verdict block exactly as specified.")
 SECONDARY = ("facts_enum", "facts_enum.found", "facts_enum.n_gold", "options_enum", "options_enum.found",

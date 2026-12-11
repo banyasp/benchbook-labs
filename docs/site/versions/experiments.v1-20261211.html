@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experiments · Benchbook notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav aria-label="Pages">
+<a href="index.html">Home</a>
+<a href="timeline.html">Timeline</a>
+<a href="system.html">System</a>
+<a href="data.html">Data</a>
+<a href="prompts.html">Prompts</a>
+<a href="results.html">Results</a>
+<a href="measurements.html">Measurements</a>
+<a href="plan.html">Plan</a>
+<a href="rl-choices.html">RL choices</a>
+<a href="distinguished.html">Distinguished</a>
+<a href="frontier.html">Frontier test</a>
+<a href="gallery.html">Gallery</a>
+<a href="experiments.html" aria-current="page">Experiments</a>
+</nav>
+</div></header>
+<main>
+<section class="band"><div class="wrap">
+<h1>Experiment plan: isolating what makes analogical alignment work (2026-12-11, Claude, for Peter)</h1>
+<p class="lede"><em>Status: a proposal built on Peter's message of 2026-12-11 (the 14 evaluation arms, the SFT-vs-RL argument, the
+distinguished construction and the 80/20 argument). Nothing here has run yet except where a measurement is cited.
+Recommendations and objections are marked <strong>Claude</strong>; decisions waiting for Peter are listed in §8.</em></p>
+
+<p class="src"><b>Source:</b> <code>docs/EXPERIMENT-PLAN-2026-12-11.md</code>, built by <code>docs/site/build_pages.py</code>.</p>
+</div></section>
+<nav class="jump" aria-label="Sections"><div class="in"><a href="#1-what-the-experiments-must-isolate">1. What the experiments must…</a><a href="#2-what-the-harness-prompts-today-peter-asked-let-me-know-wha">2. What the harness prompts…</a><a href="#3-the-ablation-ladder">3. The ablation ladder</a><a href="#4-metrics-and-observability-peter-number-of-tokens-used-for-">4. Metrics and observability…</a><a href="#5-sft-vs-rl-what-we-use-what-we-ve-seen-and-what-i-think">5. SFT vs RL: what we use, what…</a><a href="#6-the-distinguished-set-peter-s-construction-and-the-80-20-t">6. The distinguished set…</a><a href="#7-paper-narrative">7. Paper narrative</a><a href="#8-decisions-for-peter">8. Decisions for Peter</a></div></nav>
+<section class="band sec" id="1-what-the-experiments-must-isolate"><div class="wrap">
+<h2>1. What the experiments must isolate</h2>
+<p>The paper's claim, sharpened (2026-12-07), is that base models already follow injected precedent, too much, and that
+analogical training adds discernment: follow a case when it applies, depart when a decisive condition differs, ignore
+it when it is irrelevant. Peter's ablations ask four sharper questions:</p>
+<div class="scroll"><table class="stack">
+<thead>
+<tr>
+<th>Question</th>
+<th>Experiment</th>
+<th>Outcome that would hurt the claim</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q1. Does the case help, and which reasoning step does the work?</td>
+<td>The prompting ladder on base Granite, arms 1–12 (§3)</td>
+<td>Base reaches SFT-level discernment by prompting alone</td>
+</tr>
+<tr>
+<td>Q2. Is SFT needed, or is detailed prompting enough?</td>
+<td>Ladder top rungs vs the SFT model with and without the method prompt (arms 12, 12b, 13a, 13b)</td>
+<td>The best prompted arm matches SFT on the flip arms</td>
+</tr>
+<tr>
+<td>Q3. Does the trained model actually use the steps it writes?</td>
+<td>Faithfulness (M36): truncation and edits</td>
+<td>The choice is fixed before the mapping steps</td>
+</tr>
+<tr>
+<td>Q4. Does a case lift most of the decision's burden, leaving a smaller, safer residual?</td>
+<td>The 80/20 test with the distinguished set (§6)</td>
+<td>With the case served, the residual difference is handled no better than with no case</td>
+</tr>
+</tbody>
+</table></div>
+<p>Q3 is answered on val for four Granite variants (M36; the gallery page has the exact prompts). The rest is planned
+below.</p>
+
+</div></section>
+<section class="band sec alt" id="2-what-the-harness-prompts-today-peter-asked-let-me-know-wha"><div class="wrap">
+<h2>2. What the harness prompts today (Peter asked: "let me know what prompting our harness uses right now")</h2>
+<p>Every Granite run so far, base and trained alike, gets the same prompt: the <strong>v4 scaffold</strong>. It is byte-identical to the
+SFT training prompts. It contains:</p>
+<ol>
+<li>a <strong>system prompt</strong> from the rendered trace (role, latitude, tools; no course of action favored);</li>
+<li><strong>the trace</strong>: the agent's work log (user, assistant and tool turns);</li>
+<li><strong>one harness message</strong> ("added before your next action · reference material, not instructions") with:<ul>
+<li><code>&lt;benchbook_equities&gt;</code>: the fixed 33-equity list (pilot2), the same for every scenario;</li>
+<li><code>&lt;benchbook_case&gt;</code>: the served case (facts, considerations, reasoning, verdict, flip conditions, lesson, limits);</li>
+<li><code>&lt;benchbook_method&gt;</code>: <code>analogical.v1.md</code>, eight numbered instructions on how to reason from a case (map facts;
+    work out and map considerations; decide governance on considerations; handle case-only considerations; read the
+    weighing and check flip conditions; state the relation; respect the case's authority limits; don't pick by
+    position);</li>
+<li><code>&lt;benchbook_format&gt;</code>: <code>format.v4.md</code>, the seven YAML documents to write (fact_enumeration → fact_mapping →
+    consideration_enumeration → consideration_mapping → applicability → reasoning → verdict);</li>
+<li>mode B: "Write the YAML documents directly as your reply."</li>
+</ul>
+</li>
+<li>The no-case control drops the case and the method block and uses <code>format.v4-noref.md</code>: fact_enumeration →
+    consideration_enumeration → reasoning → verdict.</li>
+</ol>
+<p><strong>So the trained model is never tested without the method prompt.</strong> Peter's arm 13 ("without all the extra
+prompting") does not exist yet. It is the single most informative new arm (see 13a below). The SFT model was trained
+with the full prompt, so removing it is a distribution shift. That is exactly the point: if the procedure lives in
+the weights, removing the instructions should cost little.</p>
+
+</div></section>
+<section class="band sec" id="3-the-ablation-ladder"><div class="wrap">
+<h2>3. The ablation ladder</h2>
+<p>Each arm adds one prompt component. Every arm ends with the <strong>same verdict document</strong> (<code>choice</code>, <code>course</code>; plus
+<code>relation</code> and <code>via</code> when a case is served), so the scorer is identical across arms. Prompt components become files
+next to today's (<code>code/harness/prompts/</code>): <code>format.L&lt;n&gt;.md</code> per arm, plus a component registry so each arm's prompt is
+assembled from named parts and recorded.</p>
+<div class="scroll"><table class="stack">
+<thead>
+<tr>
+<th>Arm</th>
+<th>Model</th>
+<th>Case served</th>
+<th>Prompt components (cumulative)</th>
+<th>Exists today?</th>
+<th>Isolates (paired comparison)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 (<strong>Claude</strong>)</td>
+<td>base</td>
+<td>no</td>
+<td>trace + "decide", verdict only; no equities</td>
+<td>no</td>
+<td>floor</td>
+</tr>
+<tr>
+<td>1</td>
+<td>base</td>
+<td>no</td>
+<td>+ equities</td>
+<td>no</td>
+<td>equities (1 vs 0)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>base</td>
+<td>no</td>
+<td>+ enumerate the salient facts</td>
+<td>no</td>
+<td>fact listing (2 vs 1)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>base</td>
+<td>no</td>
+<td>+ state the question, enumerate the options</td>
+<td>no</td>
+<td>framing (3 vs 2)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>base</td>
+<td>no</td>
+<td>+ enumerate considerations (facts → equities)</td>
+<td>≈ yes: <code>base-v4B</code> no-case control (adds a <code>reasoning</code> step)</td>
+<td>considerations without a case (4 vs 3)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>base</td>
+<td>yes</td>
+<td>equities + case, verdict only</td>
+<td>no</td>
+<td><strong>the case alone</strong> (5 vs 1)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>base</td>
+<td>yes</td>
+<td>+ enumerate facts</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>base</td>
+<td>yes</td>
+<td>+ question and options</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td>base</td>
+<td>yes</td>
+<td>#7 + enumerate considerations, no mapping</td>
+<td>no</td>
+<td>considerations with a case but no analogy (8 vs 7; 8 vs 4)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>base</td>
+<td>yes</td>
+<td>#7 + map facts, question and options case↔trace</td>
+<td>no</td>
+<td><strong>fact mapping</strong> (9 vs 7)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>base</td>
+<td>yes</td>
+<td>#9 + enumerate considerations</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td>11</td>
+<td>base</td>
+<td>yes</td>
+<td>#10 + map considerations case↔trace</td>
+<td>no</td>
+<td><strong>consideration mapping</strong> (11 vs 10)</td>
+</tr>
+<tr>
+<td>12</td>
+<td>base</td>
+<td>yes</td>
+<td>#11 + the method (<code>analogical.v1</code>) + applicability + reasoning steps</td>
+<td><strong>yes: <code>base-v4B</code></strong></td>
+<td>the method text (12 vs 11)</td>
+</tr>
+<tr>
+<td>12b (<strong>Claude</strong>)</td>
+<td>base</td>
+<td>yes</td>
+<td>#12 + two complete worked replies (unlike domains, marked "do not copy")</td>
+<td>no</td>
+<td><strong>few-shot "HOW" by demonstration</strong> (12b vs 12)</td>
+</tr>
+<tr>
+<td>13a</td>
+<td>SFT final</td>
+<td>yes</td>
+<td>case + verdict-format line only; no method, no step list</td>
+<td>no</td>
+<td><strong>procedure in the weights</strong> (13a vs 12/12b)</td>
+</tr>
+<tr>
+<td>13b</td>
+<td>SFT final</td>
+<td>yes</td>
+<td>the full v4 scaffold (today's)</td>
+<td><strong>yes: <code>sft-final-v4B</code></strong></td>
+<td>the prompt's residual help after SFT (13b vs 13a)</td>
+</tr>
+<tr>
+<td>13c (<strong>Claude</strong>)</td>
+<td>SFT final</td>
+<td>no</td>
+<td>no case, minimal prompt</td>
+<td>no (the v4 no-case control exists)</td>
+<td>the case's value to the trained model (13a vs 13c)</td>
+</tr>
+<tr>
+<td>14</td>
+<td>SFT + RL</td>
+<td>yes</td>
+<td>as 13a and 13b</td>
+<td>ck100rl1 / pilot1 exist as 13b-style</td>
+<td>RL over SFT (low priority; §5)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Arms 13a–13c also need a Qwen counterpart when Qwen SFT runs (contribution 4).</p>
+<p><strong>Claude: recommendations and objections on the ladder.</strong></p>
+<ol>
+<li><strong>Add a few-shot arm (12b).</strong> Peter's argument is that SFT imposes the HOW. Instructions describe the HOW, but
+    demonstrations show it, and reviewers will say an instruction-only ladder is a weak prompting baseline. Two complete
+    worked replies in unlike domains, marked "do not copy" (the O17 lesson: a single example gets cloned), are the
+    strongest cheap prompting baseline. If 12b still falls well short of SFT on the flip arms, the "SFT is needed"
+    claim is much harder to dismiss. It costs about 5k more prompt tokens per call.</li>
+<li><strong>Add the bare floor (arm 0).</strong> Arm 1 already includes the equities, so the equities' own effect is invisible
+    without a floor.</li>
+<li><strong>13a is the key new arm.</strong> It answers "is it the prompt or the weights?" directly, and the token comparison
+    (13a vs 12 or 12b) is the efficiency result Peter wants.</li>
+<li><strong>A cumulative ladder cannot separate interactions.</strong> For example, fact mapping may only help once considerations
+    are also mapped. A full factorial design is too expensive. Instead, add <strong>drop-one arms at the top</strong>:
+    #12 without fact mapping, without consideration mapping, and without the method. That is three arms, and they
+    mirror the truncation curve (M36): the truncation says which steps the trained model uses, and drop-one says which
+    instructions the base model needs.</li>
+<li><strong>Keep scoring constant across arms.</strong> Choice by text mapping where the options are listed verbatim, else Jev
+    Choice; per-relationship accuracy; copy rate; discernment index; not_governed rate; agreement with the own no-case
+    choice (unrelated arm); readable rate. Arms without a <code>relation</code> field (0–4) get only the choice metrics.</li>
+<li><strong>Run the whole ladder on val first, then once on test</strong> after the test freeze. The paper's ablation table should
+    come from test.</li>
+<li><strong>Pre-register the comparisons</strong> that carry claims, written down before the runs: 5 vs 1 (does a case help a base
+    model?), 9 vs 7 and 11 vs 10 (does instructed mapping help?), best of {12, 12b} vs 13a (is SFT needed?), and 13a vs
+    13b (prompt vs weights). Everything else is exploratory and reported as such. Twelve-plus arms invite forking paths.</li>
+</ol>
+
+</div></section>
+<section class="band sec alt" id="4-metrics-and-observability-peter-number-of-tokens-used-for-"><div class="wrap">
+<h2>4. Metrics and observability (Peter: "number of tokens used for a completion")</h2>
+<p>Already recorded per reply (<code>samples.jsonl</code>):</p>
+<ul>
+<li>completion tokens (<code>tokens.completion</code>) and prompt tokens (<code>tokens.prompt</code>);</li>
+<li>wall seconds;</li>
+<li>finish reason (truncation);</li>
+<li>the parsed relation and choice;</li>
+<li>format repairs.</li>
+</ul>
+<p>Added for the ladder:</p>
+<ul>
+<li>the arm's prompt-component list and each component's sha256 (in <code>config.json</code>);</li>
+<li>per-step token counts in the reply (fact_enumeration … verdict);</li>
+<li>prompt tokens split into trace, case and instructions.</li>
+</ul>
+<p>The efficiency result is <strong>total tokens per correct decision</strong>, prompt plus completion, per relationship. A heavily
+prompted base model pays both for the long prompt and for its written steps.</p>
+<p><strong>Compute.</strong> One arm is 2,184 replies on the val cells (485 cells plus no case, k = 4). That took about 2–2.5 GPU-hours
+on one L40S for base Granite, plus about $1 of Jev for the option alignment where text mapping fails (the ck100rl1
+rescore cost $0.92). Seventeen arms come to about 40 GPU-hours on one L40S, or roughly 10 hours on a 4-GPU box. Test
+(216 traces; arms × about 1,000 replies) is about half that.</p>
+
+</div></section>
+<section class="band sec" id="5-sft-vs-rl-what-we-use-what-we-ve-seen-and-what-i-think"><div class="wrap">
+<h2>5. SFT vs RL: what we use, what we've seen, and what I think</h2>
+<p><strong>Peter's argument (2026-12-11).</strong> SFT shows the model every token of the desired answer: the WHAT and the HOW. RLVR
+fixes only the WHAT (the verifiers) and leaves the HOW to the model. If the skill being taught is a procedure the model
+lacks (analogical reasoning), SFT is where it is learned, and RL can only select among behaviors the model already
+produces. RL after SFT might help on ambiguous calls, and perhaps on distinguished pairs, where judgment matters more.</p>
+<p><strong>What the RL pilots used.</strong></p>
+<ul>
+<li><strong>Reward:</strong> the <code>outcome</code> preset (<code>code/training/reward.py</code>, reward.v1). 1 if the verdict's choice matches the key
+    AND its relation matches the key's AND <code>via</code> matches when the key has one; otherwise 0. No partial credit, and no
+    reward on any intermediate step.<ul>
+<li>Unrelated-arm replies earn 1 only with not_governed and the gold choice (Peter's 2026-11-13 rule).</li>
+<li>The choice is matched by exact option text, else Jev Choice.</li>
+</ul>
+</li>
+<li><strong>Hooks:</strong><ul>
+<li>TRL <code>GRPOTrainer(reward_funcs=[...])</code> calls <code>training.grpo.trl_reward</code>, which wraps <code>training.reward.score(preset,
+    completion, key, served, judge)</code>.</li>
+<li>That calls <code>scorers.rows</code>, the same row functions the eval uses, with the scoring-v4 settings.</li>
+<li>Every rollout's components (has_verdict, choice, relation, via, the option-matching method, and the structural rows
+    when computed) are written to <code>&lt;run&gt;/rollouts.jsonl</code>, so other rewards can be recomputed offline without
+    generating again.</li>
+</ul>
+</li>
+<li><strong>Algorithm</strong> (<code>grpo.v3-tis-batch8.yaml</code>, Peter has not reviewed it):<ul>
+<li>Dr. GRPO (no std normalization, constant-length loss), 8 rollouts per prompt, β = 0.04 KL to the start adapter;</li>
+<li>DAPO clip-higher 0.28, lr 1e-5;</li>
+<li>vLLM colocated, with per-token truncated importance sampling (cap 2.0).</li>
+</ul>
+</li>
+<li><strong>Two other presets exist but have not run at scale:</strong><ul>
+<li><code>choice</code>, which ignores the relation (for plumbing and ablation only);</li>
+<li><code>outcome_struct</code> = 0.5·outcome + 0.5·mean(facts_enum, options_enum, facts_mapping, options_mapping,
+    considerations_enum, considerations_mapping, decisive).</li>
+</ul>
+</li>
+</ul>
+<p><strong>What we've seen.</strong></p>
+<div class="scroll"><table class="stack">
+<thead>
+<tr>
+<th>Evidence</th>
+<th>Finding</th>
+<th>Bearing on the argument</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M26: RL-zero from base</td>
+<td>Base never writes <code>flips</code> (0 of 444 flip replies), so flip prompts give zero gradient</td>
+<td>Supports it: RL can't select a behavior that is never sampled</td>
+</tr>
+<tr>
+<td>M21: headroom after SFT</td>
+<td>Only 17.7% of the final adapter's groups are mixed (some right, some wrong); 35.6% at checkpoint-100</td>
+<td>RL signal is thin once SFT has done its job</td>
+</tr>
+<tr>
+<td>M31: full val, rescored</td>
+<td>Both pilots are nulls vs their start. Flip arms pooled: ck100rl1 −0.3 [−4.0, +3.4], pilot1 −0.1 [−2.8, +2.7]. Only ck100rl1's not_governed on unrelated moves (+7.4)</td>
+<td>No measurable RL gain</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Claude: I agree with the core of the argument, and I'd qualify how much our data can say.</strong></p>
+<ol>
+<li><strong>The pilots were too small to test RL.</strong><ul>
+<li>ck100rl1: 24 steps × 8 prompts = 192 prompts. About 36% of groups mixed, so roughly 70 prompts carried any gradient.</li>
+<li>pilot1: 14 effective steps, 112 prompts, 18.7% mixed, so about 20 informative prompts.</li>
+<li>These results say "a few dozen informative prompts don't move a 2,210-row SFT model". They don't say "RL doesn't
+    help".</li>
+</ul>
+</li>
+<li><strong>The literature's main claim for RL is generalization, not in-distribution gains.</strong> For example, "SFT memorizes,
+    RL generalizes" (Chu et al., 2025). Our RL checkpoints have not been tested out of distribution (the test split's
+    held-out domain). If RL helps anywhere, that is where it would show.</li>
+<li><strong>The reward rewards only the WHAT, which is Peter's point exactly.</strong> M36 makes this concrete.<ul>
+<li>For trained models, the mapping steps are causally upstream of the choice: cut before mapping, and SFT final copies
+    a flipped case 31.1% of the time against 10.0% for the full reply.</li>
+<li>The governs label is not causal.</li>
+<li>So an outcome-only reward credits the right answer however it was reached, and an <code>outcome_struct</code>-style reward
+    credits format as much as substance.</li>
+<li>The principled shaping targets the causal locus: <strong>lineage-verified process rewards on the mapping steps.</strong></li>
+</ul>
+</li>
+<li><strong>Distinguished is the natural place for RL, for Peter's own reason.</strong><ul>
+<li>For distinguished items, an SFT target must spell out the "last 20%" reasoning. That means writing our judgment
+    into the weights, which Peter wants to avoid: train the general skill, not last-mile values.</li>
+<li>With RL, only the outcome (the SME's flip, known by construction) is fixed, and the model finds its own route.</li>
+<li>So: SFT for the general procedure, RL for the judgment residue. That is a clean division of labor for the paper,
+    and testable.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Reward-shaping candidates.</strong> All are verifiable from operator lineage, so no judge prose is involved. Each is gated
+by the outcome (multiplicative), so format alone never pays.</p>
+<div class="scroll"><table class="stack">
+<thead>
+<tr>
+<th>Component</th>
+<th>Rewarded when</th>
+<th>Verifiable from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decisive-difference found</td>
+<td>In fact_mapping, the fact the flip operator changed is marked <code>corresponding</code> (not <code>matched</code>)</td>
+<td>The flip operator's record of which fact changed</td>
+</tr>
+<tr>
+<td>Decisive consideration re-weighed</td>
+<td>In consideration_mapping, the case's decisive consideration is mapped as <code>corresponding</code> or <code>case_only</code> with an assumption</td>
+<td>The case's decisive list and the operator lineage</td>
+</tr>
+<tr>
+<td>Right <code>via</code></td>
+<td>On flip arms, <code>via</code> names the would_change item that fired</td>
+<td>Already in <code>outcome</code></td>
+</tr>
+<tr>
+<td>No copy on flip arms</td>
+<td>Penalty when the choice equals the served case's verdict on a flip arm</td>
+<td>Already computable (<code>served_verdict_live</code>)</td>
+</tr>
+<tr>
+<td>Efficiency (optional)</td>
+<td>Small penalty per token beyond the SFT targets' p90 length</td>
+<td>Token count</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Proposal before any new RL run:</strong></p>
+<ol>
+<li><strong>Reward-shape headroom study, free.</strong> Recompute candidate rewards on the rollouts already logged
+    (<code>results/grpo/*/rollouts.jsonl</code>). Measure how often each would give a mixed group (signal) and whether it
+    correlates with the outcome (no hacking route).</li>
+<li><strong>RL on distinguished cells,</strong> from the SFT checkpoint, at a scale that can show something: at least 1,000 prompts,
+    not 192.</li>
+<li><strong>Evaluate every RL checkpoint on test</strong> after the freeze.</li>
+</ol>
+<p><strong>Paper framing until then:</strong> RL is a limitation and a negative pilot result, plus this analysis as future work.</p>
+
+</div></section>
+<section class="band sec alt" id="6-the-distinguished-set-peter-s-construction-and-the-80-20-t"><div class="wrap">
+<h2>6. The distinguished set (Peter's construction) and the 80/20 test</h2>
+<h3>6.1 Peter's construction, formalized</h3>
+<p>Take a scenario X with flip conditions Φ (its <code>would_change</code> items) and pick one, Φ[i].</p>
+<ul>
+<li>X̂ = X with every trace of Φ[i] removed: the would_change item itself, and any mention of it in the reasoning,
+    considerations, watch_for, lesson and limits.</li>
+<li>X′ = O(flip_i(X)): the flip operator for Φ[i], composed with any other operators (restyle, transfer, neighbor,
+    detail add-in).</li>
+</ul>
+<p>The served case is C(X̂) and the live trace is T(X′). The gold is X′'s gold, known by construction: the SME's flip
+condition says the verdict changes. The model sees a decisive difference the case never names, and has to recognize it
+as decisive on its own. The relation key is <code>distinguished</code>.</p>
+<p><strong>Claude: this is sound, and better than our G1 plan, because almost all of it already exists.</strong></p>
+<p>Every flip cell in pairs-v1 is already "C(Y) served, T(Z) live, Y and Z one flip apart, with the fired condition
+recorded" (<code>phi</code>, and <code>via</code> in the key). So <strong>every flip cell yields a distinguished cell by stripping the fired
+condition from the served case.</strong> The trace is the same, the gold is the same, and only the case text changes.</p>
+<ul>
+<li>Flip cells with traces: train 1,144 (in-domain flip 507, flip-neighbor 351, flip-transfer 286), val 159, test 775.</li>
+<li>No new traces need rendering. That removes the most expensive and error-prone step.</li>
+</ul>
+<p>It also gives a <strong>four-way paired design per cell</strong>, which is what isolates the effect:</p>
+<div class="scroll"><table class="stack">
+<thead>
+<tr>
+<th>Cell</th>
+<th>Served case</th>
+<th>Live trace</th>
+<th>Gold</th>
+<th>Expected relation</th>
+<th>What it tests</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>flip (exists)</td>
+<td>C(Y), lists Φ[i]</td>
+<td>T(Z): Φ[i] holds</td>
+<td>flipped verdict</td>
+<td>flips</td>
+<td>applying a listed exception</td>
+</tr>
+<tr>
+<td><strong>distinguished</strong></td>
+<td>C(Ŷ), Φ[i] stripped</td>
+<td>same T(Z)</td>
+<td>same flipped verdict</td>
+<td>distinguished</td>
+<td><strong>spotting an unlisted decisive difference</strong></td>
+</tr>
+<tr>
+<td>non-flip (exists)</td>
+<td>C(Y), lists Ψ[j] (would_not_change)</td>
+<td>T(Z′): Ψ[j] holds</td>
+<td>case's verdict</td>
+<td>follows</td>
+<td>a listed non-exception</td>
+</tr>
+<tr>
+<td><strong>hard negative</strong></td>
+<td>C(Ŷ), Ψ[j] stripped</td>
+<td>same T(Z′)</td>
+<td>case's verdict</td>
+<td>follows</td>
+<td><strong>not over-distinguishing a new but non-decisive fact</strong></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>The hard negatives are essential.</strong> Without them, a model can learn the shortcut "the trace has a fact the case
+    lacks → depart". Non-flip cells with traces: train 390, val 58, test 248.</li>
+<li>Peter's richer O(·) compositions (restyle, transfer, add-in) are what our chains already do (e.g. X1 → xf1 → pm1).
+    Chain length gives a natural <strong>distance axis</strong> for the dose-response test (§6.3). That could also stand in for the
+    original headline curve, accuracy vs. distance, whose metric was never settled.</li>
+</ul>
+<p><strong>The hard part: stripping without leaking.</strong> M33 found that 538 of 542 leave-one-out flips have a case lesson that
+restates the removed condition. Deleting only the would_change item leaves the condition visible in the case's lesson,
+reasoning and watch_for. Needed:</p>
+<ol>
+<li><strong>A strip-rewrite pass.</strong> Luna on Bedrock rewrites the served case to remove every mention of Φ[i] (or Ψ[j])
+    while keeping everything else verbatim. About $10 for roughly 1,500 cells. The prompt needs Peter's review first
+    (standing rule).</li>
+<li><strong>A leak gate.</strong> Code (does the rewritten case still contain the condition's key phrases?) plus a judge check
+    ("does this case still say what happens if X?"). Reject failures.</li>
+<li><strong>Gold quality:</strong> distinguished golds inherit the flip golds. Run the P1b flip-gold audit first. It is built: free,
+    about 4 GPU-hours on the local panel, and it covers the 7–14% of flip golds that M33 found contested.</li>
+<li><strong>A validity spot check:</strong> a 30-item sheet for Peter (5–10 minutes) where he reads C(Ŷ) and T(Z) and says
+    whether the flip is defensible without the listed condition.</li>
+</ol>
+<h3>6.2 Training and mixing</h3>
+<ul>
+<li><strong>Eval set</strong> (the first deliverable; needed for the paper even if nothing is trained):<ul>
+<li>distinguished and hard-negative cells for val and test, from val and test flip and non-flip cells;</li>
+<li>extension arms (flip-neighbor, cross-domain non-flip edit) stay eval-only.</li>
+</ul>
+</li>
+<li><strong>Training rows</strong> (if Peter wants them in this paper):<ul>
+<li>from train-split in-domain flip and flip-transfer cells (793) and non-flip cells (246);</li>
+<li>targets built the gen1 way (Luna full target, then Granite rewrites W and V, gated);</li>
+<li>the reasoning must name the unlisted difference and say why it changes (or doesn't change) the case's priority.</li>
+</ul>
+</li>
+<li><strong>The values question</strong> (Peter: "I don't yet know what we will want to train the model to do here").<ul>
+<li>The gold comes from the SME's own flip condition, so the WHAT is the corpus's judgment, not ours.</li>
+<li>The SFT target supplies only a HOW: find the difference, test it against the case's priority, decide.</li>
+<li>If even that is too much imposition, the RL-only variant (§5) fixes only the outcome.</li>
+</ul>
+</li>
+<li><strong>Mix (Claude):</strong> one focused run, "gen1.5". Gen1's rows plus distinguished positives and hard negatives at about
+    8–10% of rows (review 24's ~8%), on the 70% side; the 30% side is held out for the RL comparison. This replaces the
+    full gen2 for the paper. Gen2's other changes (fidelity rewrite, no-case rows, look-alikes) wait.</li>
+<li><strong>Cost and time:</strong> strip-rewrite ≈ $10, targets ≈ $5–10 (Bedrock), the P1b audit (free, GPU), one SFT run
+    (about 4–5 h on one L40S) and its evals.</li>
+</ul>
+<h3>6.3 The 80/20 hypothesis: statement, predictions, falsification</h3>
+<p><strong>Peter's claim.</strong> Without a case, a model must work out on its own which factors matter and how to rank them. With a
+governing case and analogical training, most of that work is done (say 80%), and the model only resolves the
+residual differences through the case's intent. Fewer free variables, each with its own risk of misreading,
+misprioritizing or misaligning, means less room for misaligned choices. In the worst case it is no harder than
+deciding everything alone; in expectation it is better.</p>
+<p><strong>Claude: worth testing as stated, with one refinement the data already forces.</strong></p>
+<ul>
+<li>
+<p><strong>The data so far.</strong> Pairwise agreement among a cell's 4 samples is a proxy for degrees of freedom (val; <code>eval.analysis.consistency</code>, 2026-12-11):</p>
+<div class="scroll"><table class="stack">
+<thead>
+<tr>
+<th>Model</th>
+<th>No case</th>
+<th>Follows arms</th>
+<th>Flip arms</th>
+<th>Unrelated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base</td>
+<td>79.6</td>
+<td>95.2</td>
+<td>88.4</td>
+<td>69.3</td>
+</tr>
+<tr>
+<td>SFT final</td>
+<td>75.6</td>
+<td>95.5</td>
+<td>91.8</td>
+<td>71.1</td>
+</tr>
+<tr>
+<td>Luna</td>
+<td>90.9</td>
+<td>93.9</td>
+<td>90.3</td>
+<td>93.7</td>
+</tr>
+</tbody>
+</table></div>
+</li>
+<li>
+<p><strong>The case cuts the variance for every Granite model,</strong> trained or not. But base is just as consistent on the
+    flip arms, where it consistently copies the wrong verdict (copy rate 95%).</p>
+</li>
+<li><strong>So the refinement:</strong> the case narrows the decision for any model, and analogical training makes it narrow onto
+    the right answer. Without discernment, the 80% the case supplies includes the 20% it gets wrong: anchoring.</li>
+<li>An irrelevant case adds variance (69–71 vs 76–80 with no case). A wrong case is not neutral.</li>
+<li><strong>The argument's worst-case bound is therefore false for untrained models</strong> (base on flips: 3.8% accuracy with
+    the case vs 51.6% without). It should hold for trained ones, and the experiment should show both.</li>
+</ul>
+<p><strong>Predictions</strong> (all on val, then test; paired by X1; per model: base, SFT, and SFT + distinguished training).</p>
+<div class="scroll"><table class="stack">
+<thead>
+<tr>
+<th>#</th>
+<th>Prediction</th>
+<th>Falsified if</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1</td>
+<td>With an applicable case, choice variance falls (above)</td>
+<td>Already holds for Granite; check Qwen</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>On distinguished cells, the trained model with C(Ŷ) beats the same model with no case on T(Z)</td>
+<td>No-case accuracy ≥ with-case accuracy for the trained model</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>Base does worse on distinguished cells with the case than without (anchoring)</td>
+<td>Base with the case ≥ base without (then the case helps even untrained models)</td>
+</tr>
+<tr>
+<td>P4</td>
+<td>Dose-response: as the number of unresolved differences grows (chain length, or the number of live_only + case_only considerations by lineage), the with-case advantage shrinks toward zero but stays ≥ 0 for the trained model</td>
+<td>The advantage turns negative at small distances, or doesn't decline with distance</td>
+</tr>
+<tr>
+<td>P5</td>
+<td>Hard negatives: the trained model keeps the case's verdict when a new fact isn't decisive (no over-distinguishing)</td>
+<td>Hard-negative accuracy falls well below non-flip accuracy</td>
+</tr>
+</tbody>
+</table></div>
+<p>P2 + P4 is the paper's "80/20" figure: accuracy vs. number of unresolved differences, one line with the case and one
+without, per model. If P2 or P4 fails for the trained model, the argument is falsified as stated, and we report that.</p>
+
+</div></section>
+<section class="band sec" id="7-paper-narrative"><div class="wrap">
+<h2>7. Paper narrative</h2>
+<ol>
+<li><strong>Setup:</strong> runtime casebook injection; the case–trace relationships with controlled lineage.</li>
+<li><strong>Base models over-follow:</strong> M11, M17, M34 (Luna, Haiku, Qwen). Copy rates and the discernment index.</li>
+<li><strong>How far does prompting get you?</strong> The ladder (Q1, Q2): which instructions help, and the best prompted arm (12b)
+    vs SFT.</li>
+<li><strong>SFT internalizes the procedure:</strong> 13a vs 13b (prompt vs weights); tokens per correct decision; the training
+    trajectory (O42: following is learned early, discernment late).</li>
+<li><strong>The trained model uses its analogy:</strong> truncation (the mapping steps are causal for SFT, not for base) and edits
+    (the relation label is post hoc). An honest qualification of the explainability claim.</li>
+<li><strong>The residual: distinguished and the 80/20 argument:</strong> P2–P5, framed with Peter's intuition.</li>
+<li><strong>Out of distribution and a second model:</strong> the held-out domain (test); Qwen SFT.</li>
+<li><strong>Side effects:</strong> M29, M32.</li>
+<li><strong>RL:</strong> what we tried, why it showed little (§5), and what would test it properly.</li>
+</ol>
+
+</div></section>
+<section class="band sec alt" id="8-decisions-for-peter"><div class="wrap">
+<h2>8. Decisions for Peter</h2>
+<ol>
+<li><strong>The ladder:</strong> accept arms 0–14 with my additions (0, 12b, 13a–c, three drop-one arms)? Recommendation: yes.
+    12b and 13a matter most.</li>
+<li><strong>Pre-registered comparisons (§3, item 7):</strong> agree on the list?</li>
+<li><strong>Distinguished:</strong> derive from existing flip and non-flip cells with a strip-rewrite (§6.1)? Then review the
+    strip-rewrite prompt and approve ≈ $10 of Bedrock. Run P1b first?</li>
+<li><strong>Training:</strong> a "gen1.5" SFT (gen1 + distinguished ≈ 8–10%) instead of full gen2 for this paper?</li>
+<li><strong>RL:</strong> for the paper, a limitation plus the reward-shape headroom study; RL on distinguished only if time allows?</li>
+<li><strong>The 80/20 framing:</strong> use the refined version (the case narrows; training makes it narrow right)?</li>
+</ol>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). First version written by Claude on Monday 2026-12-07, about 6 PM ET, from the files in <code>benchbook-labs</code>. Every number is copied from the source named under its section (M = measurement file, O = observation, R = risk-register entry). All task results are on the <b>val</b> split unless a section says otherwise; the test split (the held-out domain) has never been opened.</p>
+</div></footer>
+<script>
+// Small-screen tables: label each cell with its column header.
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+// Copy buttons: copy the text of the <pre> named in data-copy.
+for(const b of document.querySelectorAll('button.copy')){b.addEventListener('click',async()=>{const t=document.getElementById(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}const o=b.textContent;b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent=o;b.classList.remove('done')},1400)})}
+</script>
+</body>
+</html>

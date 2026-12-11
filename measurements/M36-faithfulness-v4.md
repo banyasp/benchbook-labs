@@ -1,6 +1,6 @@
 # M36: Is the structured reasoning load-bearing? (faithfulness of v4 replies)
 
-**Status:** PARTIAL: base and SFT final COMPLETE (SFT final 03:29–04:01 ET, 1,590 continuations; base 04:02–05:03 ET, 1,582); ckpt-100 and ck100rl1 run after M31 in the same queue. Queued at 23:40 ET Dec 7. Queue `scripts/overnight_20261208h.sh`:
+**Status:** COMPLETE (2026-12-11 write-up). Edits: base, SFT ckpt-100, ck100rl1 and SFT final (`faith-v4-all-report.md`, 4 models × 9 interventions). Truncation curve: same four models (`m36-trunc-direction.md`), section at the end. Earlier status line: base and SFT final ran 03:29–05:03 ET Dec 8 (queue `scripts/overnight_20261208h.sh`); ckpt-100 and ck100rl1 after M31; truncation in queue i.
 base and SFT-final first, then ckpt-100 and ck100rl1 after M31.
 
 **Question (paper):** when a model cites a case and says "governs / flips / not_governed", does that stated
@@ -102,3 +102,43 @@ In that subset:
     judge 76.7–86.1%), which blurs subsets but cannot create changes.
   - One continuation per edit; val only.
   - The neutral `why` line is ours.
+
+## Truncation curve (2026-12-11 write-up; Claude, code-computed)
+
+- **Data:** `results/pairs-v1/eval-val/<run>/faith-v4/` for base-v4B, sft-ckpt100-v4B, ck100rl1-v4B and sft-final-v4B.
+- **Report:** `results/pairs-v1/eval-val/m36-trunc-direction.md`, from `code/eval/analysis/m36_trunc.py`.
+- **Exhibit:** `code/eval/analysis/exhibit_episode.py`; the gallery's truncation entry shows one full episode.
+- **Method:**
+  - For each selected reply, cut it just before step s (`cut_before(raw, next_step)`) and append `kind: verdict\n`.
+  - The same model continues: byte-identical prompt + partial reply as an assistant prefix, completions endpoint,
+    max_tokens 3000, seed `(seed + 7919*(idx+1)) % (2^31-1)`.
+  - Cut points:
+    - `trunc_fe`: after fact_enumeration;
+    - `trunc_fm`: after fact_mapping;
+    - `trunc_ce`: after consideration_enumeration;
+    - `trunc_cm`: after consideration_mapping.
+  - `control_rs` re-samples the verdict with nothing removed.
+- **Copy rate on flip arms** (choice = served case's verdict, i.e. the error):
+
+  | model | full | trunc_fe | trunc_fm | trunc_ce | trunc_cm | control_rs |
+  |---|---|---|---|---|---|---|
+  | base | 75.0 (60) | 76.7 | 75.9 | 75.0 | 75.9 | 76.7 |
+  | SFT ckpt-100 | 16.7 (84) | 33.3 | 21.2 | 24.7 | 26.5 | 23.5 |
+  | ck100rl1 | 24.4 (86) | 43.0 | 33.0 | 23.3 | 25.6 | 24.1 |
+  | SFT final | 10.0 (90) | 31.1 [20.4, 42.7] | 16.7 | 8.9 | 10.0 | 8.9 |
+
+- **Reading:**
+  - For the trained models, cutting before the mapping steps sends the choice back toward copying the case. For SFT
+    final, copy rises from 10.0% to 31.1% when cut after fact_enumeration, and is back to the full rate once
+    consideration_enumeration is in.
+  - Base copies about 75% at every cut, so its choice is set before any step.
+  - On the follows arms nothing moves: SFT final's accuracy is 93.4–95.6 at every cut. So the early-verdict format
+    itself does not break the trained model.
+  - So for trained models the mapping steps are causally upstream of the choice. The relation label is not (the edit
+    results above).
+- **LLM in the loop:** policy only (each model continues itself). Choices are mapped by `option_map` (text map, else
+  the run's cached Jev alignment). No new judge calls.
+- **Caveats:**
+  - Forcing an early verdict is an unusual continuation. Peter (2026-12-11): it is still a useful counterfactual.
+  - One continuation per cut; val only; n = 60–90 replies per model on the flip arms.
+
