@@ -597,3 +597,36 @@ runs:
     k: 4
     status: complete (20:00-20:29Z, 848 replies; 841 act directly, no record)
     measurement: M40
+  # 2026-12-11 (Peter: "retrain on Gen 1's rows with a one-line prompt"): gen1-min, the prompt-only ablation for M40's
+  # follows-arm drop. Exactly gen1's 2,210 rows and targets (no trims, no new arms, no no-case rows, no grounding);
+  # prompt v4min; gen2's recipe (v5-wsd-branch, one epoch, family branch order). Measurement M41.
+  - run: results/sft/run-gen1-min
+    policy: granite-4.2-8b + LoRA r16
+    config: code/training/configs/sft_lora.v5-wsd-branch.yaml (--branch-save)
+    data: results/sft/gen1-min/golden.jsonl; eval results/sft/gen2/val/golden.jsonl
+    status: running
+    measurement: M41
+  - run: results/pairs-v1/eval-val/sft-gen1min-v4minB-followsarms
+    policy: granite-4.2-8b+sft-gen1-min
+    adapter: results/sft/run-gen1-min/adapter
+    scaffold: v4min
+    cells: results/pairs-v1/eval-val/cells-val-followsarms.json (212; no control)
+    k: 4
+    status: queued (after run-gen1-min)
+    measurement: M41
+  - run: results/pairs-v1/eval-val/sft-gen1min-v4minB-gen2dist
+    policy: granite-4.2-8b+sft-gen1-min
+    adapter: results/sft/run-gen1-min/adapter
+    scaffold: v4min
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: queued (after the follows-arm eval)
+    measurement: M41
+  - run: results/pairs-v1/eval-val/sft-gen1min-v4minB
+    policy: granite-4.2-8b+sft-gen1-min
+    adapter: results/sft/run-gen1-min/adapter
+    scaffold: v4min
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: queued (last; optional, cancel freely)
+    measurement: M41

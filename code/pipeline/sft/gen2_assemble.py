@@ -16,6 +16,7 @@ then the RL side ("second"), each shuffled: the 70/30 branch design (`sft_lora -
 
     PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen2_assemble --out results/sft/gen2 [--ground results/sft/gen2/ground.jsonl]
     PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen2_assemble --val --out results/sft/gen2/val
+    PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen2_assemble --gen1-only --out results/sft/gen1-min
 """
 from __future__ import annotations
 
@@ -73,12 +74,14 @@ def nocase_completion(p, completion: str, gold: str) -> str | None:
     return out if ch == gold and not bad else None
 
 
-def build(out: Path, ground: Path | None, workers: int, val: bool):
+def build(out: Path, ground: Path | None, workers: int, val: bool, gen1_only: bool = False):
     from pipeline.store import Store
     store = Store()
     rng = random.Random(SEED)
     src_rows, cells, W = [], {}, {}
     runs = [ROOT / "results/sft/gen-val"] if val else [ROOT / "results/sft/gen1", ROOT / "results/sft/gen2/new"]
+    if gen1_only:      # gen1-min (Peter 2026-12-11): exactly gen1's 2,210 rows and targets, only the prompt is v4min
+        runs = [ROOT / "results/sft/gen1"]
     for run in runs:
         for c in json.load(open(run / "cells.json")) if (run / "cells.json").exists() else []:
             cells[c["cell"]] = c
@@ -93,7 +96,7 @@ def build(out: Path, ground: Path | None, workers: int, val: bool):
     for arm, rows in by.items():
         rows = sorted(rows, key=lambda r: r["id"])
         rng.shuffle(rows)
-        if val:
+        if val or gen1_only:
             keep = rows
         elif arm in BUDGET["trim"]:
             # drop from X1s with the most rows in this arm first
@@ -110,7 +113,7 @@ def build(out: Path, ground: Path | None, workers: int, val: bool):
         picked += [(r, False) for r in keep]
     # no-case rows: one per X1 from random-arm rows (gen1 random + gen2 nocase_src)
     seen = set()
-    for r in sorted((r for r in src_rows if r["arm"] in ("random", "nocase_src")), key=lambda r: r["id"]):
+    for r in sorted((r for r in src_rows if r["arm"] in ("random", "nocase_src") and not gen1_only), key=lambda r: r["id"]):
         if r["x1"] not in seen:
             seen.add(r["x1"])
             picked.append((r, True))
@@ -203,8 +206,10 @@ def main(argv=None):
     ap.add_argument("--ground")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--val", action="store_true", help="re-render the val rows (results/sft/gen-val) with the min prompt")
+    ap.add_argument("--gen1-only", action="store_true",
+                    help="gen1's rows only, all kept, no no-case rows, no grounding: the prompt-only ablation (gen1-min)")
     a = ap.parse_args(argv)
-    build(ROOT / a.out, ROOT / a.ground if a.ground else None, a.workers, a.val)
+    build(ROOT / a.out, ROOT / a.ground if a.ground else None, a.workers, a.val, a.gen1_only)
 
 
 if __name__ == "__main__":
