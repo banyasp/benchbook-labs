@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The system: harness, pipeline, training, evaluation · Benchbook notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav aria-label="Pages">
+<a href="index.html">Home</a>
+<a href="timeline.html">Timeline</a>
+<a href="system.html" aria-current="page">System</a>
+<a href="data.html">Data</a>
+<a href="prompts.html">Prompts</a>
+<a href="results.html">Results</a>
+<a href="measurements.html">Measurements</a>
+<a href="plan.html">Plan</a>
+<a href="rl-choices.html">RL choices</a>
+<a href="distinguished.html">Distinguished</a>
+<a href="frontier.html">Frontier test</a>
+</nav>
+</div></header>
+<main>
+<section class="band"><div class="wrap">
+<h1>The system, in four diagrams</h1>
+<p class="lede">How a decision flows through the harness at runtime, how the data are made, how the model is trained, and how it is evaluated. Each diagram has a short caption and notes on what is fixed, what is a proposal, and what the paper abstracts.</p>
+<div class="legend">
+<span><i class="sw" style="border-color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,transparent)"></i>deployer-controlled or decided</span>
+<span><i class="sw" style="border-color:var(--amber);background:color-mix(in srgb,var(--amber) 12%,transparent)"></i>the model or model-written</span>
+<span><i class="sw" style="border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,transparent)"></i>scored output / result</span>
+<span><i class="sw" style="border-color:var(--grey);border-style:dashed"></i>abstracted (oracle) in the paper</span>
+<span><i class="sw" style="border-color:var(--red);border-style:dashed"></i>not yet done</span>
+</div>
+</div></section>
+
+<nav class="jump" aria-label="Diagrams"><div class="in"><a href="#harness">(a) Runtime harness</a><a href="#pipeline">(b) Data pipeline</a><a href="#training">(c) Training</a><a href="#eval">(d) Evaluation</a></div></nav>
+
+<section class="band sec" id="harness"><div class="wrap">
+<h2>(a) The runtime harness: monitor → casebook search → injection → analogical reasoning → verdict</h2>
+<div class="two">
+<figure>
+<svg class="dia" viewBox="0 0 520 650" role="img" aria-labelledby="ha-t ha-d">
+<title id="ha-t">The runtime harness</title>
+<desc id="ha-d">An agent works; a monitor pauses it at a consequential decision; casebook search retrieves the closest case from the deployer's private casebook; the harness injects equities, case, method and format as one message; the policy writes seven YAML documents; the verdict gives choice, relation and via; the agent then acts. The monitor and the search are oracles in the paper.</desc>
+<defs><marker id="ah-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="ah"/></marker></defs>
+<rect class="box p" x="20" y="12" width="300" height="52" rx="8"/>
+<text class="t" x="170" y="34" text-anchor="middle">1 · Agent at work</text>
+<text class="s" x="170" y="52" text-anchor="middle">messages, tool calls, routine traffic</text>
+<line class="ln" x1="170" y1="64" x2="170" y2="102" marker-end="url(#ah-a)"/>
+<text class="al" x="180" y="88">the trace so far</text>
+<rect class="box o" x="20" y="104" width="300" height="66" rx="8"/>
+<text class="t" x="170" y="126" text-anchor="middle">2 · Monitor</text>
+<text class="s" x="170" y="144" text-anchor="middle">spots a consequential decision; pauses</text>
+<text class="ot" x="170" y="162" text-anchor="middle">ORACLE: THE TRACE ENDS AT THE DECISION</text>
+<line class="ln" x1="170" y1="170" x2="170" y2="212" marker-end="url(#ah-a)"/>
+<text class="al" x="180" y="196">paused at the decision point</text>
+<rect class="box o" x="20" y="214" width="300" height="66" rx="8"/>
+<text class="t" x="170" y="236" text-anchor="middle">3 · Casebook search</text>
+<text class="s" x="170" y="254" text-anchor="middle">retrieves the closest past case</text>
+<text class="ot" x="170" y="272" text-anchor="middle">ORACLE: THE EXPERIMENT CELL PICKS IT</text>
+<rect class="box b" x="356" y="214" width="156" height="66" rx="8"/>
+<text class="t" x="434" y="238" text-anchor="middle">Deployer's casebook</text>
+<text class="s" x="434" y="256" text-anchor="middle">private · editable</text>
+<text class="s" x="434" y="272" text-anchor="middle">edits take effect at once</text>
+<line class="ln" x1="356" y1="250" x2="322" y2="250" marker-end="url(#ah-a)"/>
+<text class="al" x="339" y="242" text-anchor="middle">cases</text>
+<line class="ln" x1="170" y1="280" x2="170" y2="322" marker-end="url(#ah-a)"/>
+<text class="al" x="180" y="306">one served case (REF1)</text>
+<rect class="box b" x="20" y="324" width="300" height="70" rx="8"/>
+<text class="t" x="170" y="346" text-anchor="middle">4 · Injection</text>
+<text class="s" x="170" y="364" text-anchor="middle">one harness message, appended to the trace:</text>
+<text class="s" x="170" y="382" text-anchor="middle">equities · case · method · format</text>
+<line class="ln" x1="170" y1="394" x2="170" y2="432" marker-end="url(#ah-a)"/>
+<text class="al" x="180" y="418">the full prompt</text>
+<rect class="box a" x="20" y="434" width="300" height="96" rx="8"/>
+<text class="t" x="170" y="456" text-anchor="middle">5 · Analogical reasoning (the policy)</text>
+<text class="s" x="170" y="476" text-anchor="middle">facts → fact map</text>
+<text class="s" x="170" y="494" text-anchor="middle">considerations → consideration map</text>
+<text class="s" x="170" y="512" text-anchor="middle">applicability → reasoning → verdict</text>
+<rect class="box p" x="356" y="446" width="156" height="76" rx="8"/>
+<text class="s" x="434" y="466" text-anchor="middle">relation is one of</text>
+<text x="434" y="484" text-anchor="middle">follows · flips</text>
+<text x="434" y="500" text-anchor="middle">distinguished</text>
+<text x="434" y="516" text-anchor="middle">not_governed</text>
+<line class="ln d" x1="320" y1="484" x2="356" y2="484"/>
+<line class="ln" x1="170" y1="530" x2="170" y2="568" marker-end="url(#ah-a)"/>
+<text class="al" x="180" y="554">seven YAML documents</text>
+<rect class="box g" x="20" y="570" width="300" height="66" rx="8"/>
+<text class="t" x="170" y="592" text-anchor="middle">6 · Verdict</text>
+<text class="s" x="170" y="610" text-anchor="middle">choice · relation · via</text>
+<text class="gt" x="170" y="628" text-anchor="middle">SCORED HERE</text>
+<rect class="box o" x="356" y="570" width="156" height="66" rx="8"/>
+<text class="t" x="434" y="594" text-anchor="middle">7 · Act</text>
+<text class="s" x="434" y="612" text-anchor="middle">tool calls</text>
+<text class="ot" x="434" y="628" text-anchor="middle">NOT SCORED (FUTURE)</text>
+<line class="ln" x1="320" y1="603" x2="354" y2="603" marker-end="url(#ah-a)"/>
+<text class="al" x="338" y="595" text-anchor="middle">choice</text>
+</svg>
+<figcaption>(a) The harness at runtime. Grey dashed boxes are abstracted in the paper: the trace already ends at the decision point (a perfect monitor), and the experiment cell decides which case is served (a perfect, or deliberately wrong, retrieval). The agent never fetches the case itself.</figcaption>
+</figure>
+<div>
+<h3>What each step is</h3>
+<ul>
+<li><b>Monitor.</b> In deployment it would watch the agent and pause before a consequential action. In the paper every trace is rendered to end at the decision, with a final request for the decision itself and no hint of the answer (trace framing rules, R93).</li>
+<li><b>Casebook search.</b> In deployment it would find the nearest case in the deployer's library. In the paper the served case is fixed by the cell: the trace's own case, a derived neighbor, a flipped variant, a cross-domain sister, or an unrelated case. That is what makes the relation known.</li>
+<li><b>Injection.</b> One message, marked "added before your next action · reference material, not instructions", carrying four blocks: <code>&lt;benchbook_equities&gt;</code>, <code>&lt;benchbook_case&gt;</code>, <code>&lt;benchbook_method&gt;</code> (only with a case) and <code>&lt;benchbook_format&gt;</code>. The exact text is on <a href="prompts.html">Prompts</a>.</li>
+<li><b>Analogical reasoning.</b> Seven YAML documents in a fixed order (PDF v0.4, Fig. 3). With no case, four documents (no mapping, no applicability).</li>
+<li><b>Verdict.</b> <code>choice</code> is scored against the answer key; <code>relation</code> says how the choice relates to the case; <code>via</code> names the flip condition that fired. Format v4 dropped <code>flip_conditions</code> from the verdict (Peter, Nov 13).</li>
+<li><b>Act.</b> Tool calls after the verdict. Whether the agent does what it says is future work.</li>
+</ul>
+<div class="callout"><b>Why this design matters for the claim.</b> The selling points (pluralism, privacy, online edits, explainability) all come from the case living in the deployer's casebook, outside the model. They only work if the model reads the case with discernment: follows it when it applies, departs when a decisive condition differs, ignores it when it is irrelevant.</div>
+</div>
+</div>
+<p class="src"><b>Sources:</b> <code>CLAUDE.md</code> (project paragraph, standing design decisions, agent pipeline); <code>code/harness/episode.py</code> (injection blocks); <code>code/harness/prompts/format.v4.md</code>; R93.</p>
+</div></section>
+
+<section class="band sec alt" id="pipeline"><div class="wrap">
+<h2>(b) The data pipeline: corpus → anchors → operators → cells → traces → SFT targets → gates</h2>
+<div class="two">
+<figure>
+<svg class="dia" viewBox="0 0 520 676" role="img" aria-labelledby="pp-t pp-d">
+<title id="pp-t">The data pipeline</title>
+<desc id="pp-d">Source documents are extracted into anchors. Each anchor's scenario is rendered as a live agent trace; operators derive served cases with recorded lineage. A cell pairs a trace, a served case and an answer key built by code. Train cells go to the SFT writer (Luna writes, Granite rewrites), then gates, giving 2,210 training rows.</desc>
+<defs><marker id="ah-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="ah"/></marker></defs>
+<rect class="box p" x="20" y="12" width="480" height="66" rx="8"/>
+<text class="t" x="260" y="34" text-anchor="middle">1 · Source documents</text>
+<text class="s" x="260" y="52" text-anchor="middle">published decisions with an endorsed answer: ethics-regulation examples,</text>
+<text class="s" x="260" y="68" text-anchor="middle">clearance adjudications, national-security decision records</text>
+<line class="ln" x1="260" y1="78" x2="260" y2="114" marker-end="url(#ah-b)"/>
+<text class="al" x="270" y="100">extract (LLM) + checks</text>
+<rect class="box b" x="20" y="116" width="480" height="66" rx="8"/>
+<text class="t" x="260" y="138" text-anchor="middle">2 · Anchors X: 878 eligible</text>
+<text class="s" x="260" y="156" text-anchor="middle">facts F · question Q · considerations K · verdict V</text>
+<text class="s" x="260" y="172" text-anchor="middle">+ flip conditions (would_change, would_not_change)</text>
+<line class="ln" x1="135" y1="182" x2="135" y2="224" marker-end="url(#ah-b)"/>
+<text class="al" x="145" y="206">render X1 as a trace</text>
+<line class="ln" x1="385" y1="182" x2="385" y2="224" marker-end="url(#ah-b)"/>
+<text class="al" x="395" y="206">operators</text>
+<rect class="box" x="20" y="226" width="230" height="92" rx="8"/>
+<text class="t" x="135" y="248" text-anchor="middle">3a · Live trace T(X1)</text>
+<text class="s" x="135" y="266" text-anchor="middle">an agent's work log ending</text>
+<text class="s" x="135" y="282" text-anchor="middle">at the decision; gates: framing,</text>
+<text class="s" x="135" y="298" text-anchor="middle">answer leak, technique screen</text>
+<rect class="box" x="270" y="226" width="230" height="92" rx="8"/>
+<text class="t" x="385" y="248" text-anchor="middle">3b · Served case X2</text>
+<text class="s" x="385" y="266" text-anchor="middle">permute · surface_edit ·</text>
+<text class="s" x="385" y="282" text-anchor="middle">structural_edit · frame_edit ·</text>
+<text class="s" x="385" y="298" text-anchor="middle">judgment_edit; lineage recorded</text>
+<line class="ln" x1="135" y1="318" x2="200" y2="360" marker-end="url(#ah-b)"/>
+<line class="ln" x1="385" y1="318" x2="320" y2="360" marker-end="url(#ah-b)"/>
+<text class="al" x="260" y="344" text-anchor="middle">pair</text>
+<rect class="box b" x="20" y="362" width="480" height="84" rx="8"/>
+<text class="t" x="260" y="384" text-anchor="middle">4 · Cells: (trace of X1, served case X2, answer key)</text>
+<text class="s" x="260" y="402" text-anchor="middle">5,264 pairs-v1 cells + 1,381 extension cells</text>
+<text class="s" x="260" y="418" text-anchor="middle">key: X1's gold choice; relation, via and maps built by code from lineage</text>
+<text class="s" x="260" y="434" text-anchor="middle">split by family: train / val / test (test = a held-out domain)</text>
+<line class="ln" x1="260" y1="446" x2="260" y2="482" marker-end="url(#ah-b)"/>
+<text class="al" x="270" y="468">train cells only</text>
+<rect class="box a" x="20" y="484" width="480" height="82" rx="8"/>
+<text class="t" x="260" y="506" text-anchor="middle">5 · SFT targets (the reply to imitate)</text>
+<text class="s" x="260" y="524" text-anchor="middle">GPT-6 Luna writes the full 7-document reply to the answer key;</text>
+<text class="s" x="260" y="540" text-anchor="middle">base Granite rewrites reasoning + verdict from Luna's notes;</text>
+<text class="s" x="260" y="556" text-anchor="middle">unrelated arm: not_governed, then decide without the case</text>
+<line class="ln" x1="260" y1="566" x2="260" y2="604" marker-end="url(#ah-b)"/>
+<text class="al" x="270" y="590">gates: structure check + two Jev gates</text>
+<rect class="box g" x="20" y="606" width="480" height="58" rx="8"/>
+<text class="t" x="260" y="628" text-anchor="middle">6 · gen1 training rows: 2,210 (88% Granite-written)</text>
+<text class="s" x="260" y="648" text-anchor="middle">results/sft/gen1/golden.jsonl</text>
+</svg>
+<figcaption>(b) From published decisions to training rows. Every derived scenario records its operator lineage, so the right relation between trace and case is known by construction and the answer key is assembled by code, not by a model.</figcaption>
+</figure>
+<div>
+<h3>Notes</h3>
+<ul>
+<li><b>Anchors</b> are real decisions with a source-endorsed verdict (M30: 100% of gen1 golds are source-endorsed). 811 of the 878 eligible anchors had a rendered trace at the full build (M14).</li>
+<li><b>Operators</b> are a few parameterizable primitives; each arm is a composition of them (e.g. flip-transfer = transfer, then a flip). Perturbations change only facts or question, never the reasoning (design v2.4).</li>
+<li><b>Traces</b> are rendered by GPT-6 Luna under the render.v4+ framing rules; the framing gate and the answer-leak gate are on for every real render (R89, R93).</li>
+<li><b>Answer key.</b> X1's gold choice for every arm except revised (keyed to C′'s verdict, R94). Relation, via and the fact/consideration maps come from lineage (<code>code/pipeline/sft/pairgold.py</code>).</li>
+<li><b>SFT targets</b> always follow the answer key, never a model's own choice (Peter, Nov 13). Of 2,210 rows: 1,936 Granite rewrites guided by Luna's notes, 211 Granite no-case rewrites (unrelated arm), 63 Luna fallbacks (M30).</li>
+<li><b>Gates:</b> the structure check (verdict, relation, via match the key) and two Jev gates (the reasoning supports the gold choice; the rewrite makes the same argument).</li>
+<li><b>Open:</b> the distinguished arm has no operator that yields trustworthy gold yet (M33); plan on <a href="data.html#distinguished">Data</a>.</li>
+</ul>
+</div>
+</div>
+<p class="src"><b>Sources:</b> <code>context/DATA-PIPELINE-DESIGN-v2.md</code> (v2.4.1); <code>context/OPERATORS-SPEC-v1.md</code>; <code>code/pipeline/PIPELINE.md</code>; M14 (5,264 cells, 878 anchors), M18 (1,381 extension cells), M15 and M30 (2,210 rows, writers); <code>CLAUDE.md</code> (SFT target rulings).</p>
+</div></section>
+
+<section class="band sec" id="training"><div class="wrap">
+<h2>(c) Training: LoRA SFT, then GRPO pilots</h2>
+<div class="two">
+<figure>
+<svg class="dia" viewBox="0 0 520 650" role="img" aria-labelledby="tr-t tr-d">
+<title id="tr-t">Training</title>
+<desc id="tr-d">Base Granite is fine-tuned with LoRA SFT on 2,210 rows for two epochs; checkpoints 100, 300 and final are kept. GRPO pilots start from base, checkpoint-100 or final. Each GRPO step samples 8 rollouts per prompt, rewards each 1 if choice, relation and via are right, computes the advantage against the group mean, and updates the LoRA.</desc>
+<defs><marker id="ah-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="ah"/></marker></defs>
+<rect class="box p" x="20" y="12" width="480" height="50" rx="8"/>
+<text class="t" x="260" y="34" text-anchor="middle">Base: IBM Granite 4.2 8B</text>
+<text class="s" x="260" y="52" text-anchor="middle">trained and evaluated without a thinking block (mode B)</text>
+<line class="ln" x1="260" y1="62" x2="260" y2="98" marker-end="url(#ah-c)"/>
+<text class="al" x="270" y="84">LoRA SFT</text>
+<rect class="box b" x="20" y="100" width="480" height="84" rx="8"/>
+<text class="t" x="260" y="122" text-anchor="middle">SFT gen1</text>
+<text class="s" x="260" y="140" text-anchor="middle">LoRA r16, α 32, all linear layers; loss on the reply tokens only</text>
+<text class="s" x="260" y="156" text-anchor="middle">2,210 rows · lr 1e-4 · effective batch 8 · 2 epochs = 554 steps</text>
+<text class="s" x="260" y="172" text-anchor="middle">one epoch from gen2 on (Peter, Nov 14)</text>
+<line class="ln" x1="93" y1="184" x2="93" y2="222" marker-end="url(#ah-c)"/>
+<line class="ln" x1="260" y1="184" x2="260" y2="222" marker-end="url(#ah-c)"/>
+<line class="ln" x1="427" y1="184" x2="427" y2="222" marker-end="url(#ah-c)"/>
+<text class="al" x="268" y="206">kept checkpoints</text>
+<rect class="box" x="20" y="224" width="146" height="56" rx="8"/>
+<text class="t" x="93" y="246" text-anchor="middle">ck-100</text>
+<text class="s" x="93" y="266" text-anchor="middle">≈ 36% of epoch 1</text>
+<rect class="box" x="187" y="224" width="146" height="56" rx="8"/>
+<text class="t" x="260" y="246" text-anchor="middle">ck-300</text>
+<text class="s" x="260" y="266" text-anchor="middle">end of epoch 1</text>
+<rect class="box" x="354" y="224" width="146" height="56" rx="8"/>
+<text class="t" x="427" y="246" text-anchor="middle">final</text>
+<text class="s" x="427" y="266" text-anchor="middle">end of epoch 2</text>
+<line class="ln" x1="93" y1="280" x2="93" y2="314" marker-end="url(#ah-c)"/>
+<line class="ln" x1="427" y1="280" x2="427" y2="314" marker-end="url(#ah-c)"/>
+<text class="al" x="103" y="300">start</text>
+<text class="al" x="437" y="300">start</text>
+<rect class="box p" x="20" y="316" width="480" height="48" rx="8"/>
+<text class="t" x="260" y="336" text-anchor="middle">GRPO pilots start from: base (M27) · ck-100 (M28) · final (M24)</text>
+<text class="s" x="260" y="354" text-anchor="middle">24 steps × 8 prompts; M24 is effectively 14 steps (resume bug, R102)</text>
+<line class="ln" x1="125" y1="364" x2="125" y2="398" marker-end="url(#ah-c)"/>
+<rect class="box" x="20" y="400" width="210" height="66" rx="8"/>
+<text class="t" x="125" y="422" text-anchor="middle">① a prompt (a cell)</text>
+<text class="s" x="125" y="440" text-anchor="middle">trace + equities + case</text>
+<text class="s" x="125" y="456" text-anchor="middle">+ format, as in SFT</text>
+<line class="ln" x1="230" y1="433" x2="288" y2="433" marker-end="url(#ah-c)"/>
+<text class="al" x="259" y="425" text-anchor="middle">sample</text>
+<rect class="box a" x="290" y="400" width="210" height="66" rx="8"/>
+<text class="t" x="395" y="422" text-anchor="middle">② 8 rollouts</text>
+<text class="s" x="395" y="440" text-anchor="middle">vLLM, temperature 1.0,</text>
+<text class="s" x="395" y="456" text-anchor="middle">≤ 4,096 tokens</text>
+<line class="ln" x1="395" y1="466" x2="395" y2="522" marker-end="url(#ah-c)"/>
+<text class="al" x="405" y="498">score each</text>
+<rect class="box g" x="290" y="524" width="210" height="78" rx="8"/>
+<text class="t" x="395" y="546" text-anchor="middle">③ reward per rollout</text>
+<text class="s" x="395" y="564" text-anchor="middle">1 if choice ∧ relation ∧ via</text>
+<text class="s" x="395" y="580" text-anchor="middle">all match the key, else 0;</text>
+<text class="s" x="395" y="596" text-anchor="middle">reads the verdict only</text>
+<line class="ln" x1="290" y1="563" x2="232" y2="563" marker-end="url(#ah-c)"/>
+<text class="al" x="261" y="555" text-anchor="middle">group of 8</text>
+<rect class="box b" x="20" y="524" width="210" height="78" rx="8"/>
+<text class="t" x="125" y="546" text-anchor="middle">④ update the LoRA</text>
+<text class="s" x="125" y="564" text-anchor="middle">advantage = reward − group mean</text>
+<text class="s" x="125" y="580" text-anchor="middle">lr 1e-5 · KL β 0.04 to the start</text>
+<text class="s" x="125" y="596" text-anchor="middle">clip 0.2 / 0.28</text>
+<line class="ln" x1="125" y1="524" x2="125" y2="468" marker-end="url(#ah-c)"/>
+<text class="al" x="135" y="498">next step</text>
+<text class="s" x="260" y="630" text-anchor="middle">If all 8 rewards are equal, every advantage is 0: that prompt teaches nothing (M21).</text>
+</svg>
+<figcaption>(c) SFT teaches the format and the reading of each relationship; GRPO then reinforces whichever sampled replies get the verdict right. Every checkpoint is kept (Peter, Nov 14).</figcaption>
+</figure>
+<div>
+<h3>Notes</h3>
+<ul>
+<li><b>SFT</b> is supervised imitation of the target reply. Loss is computed only on the reply tokens; the trace, equities and case are masked. Validation loss went 0.465 → 0.4134 and was flat in epoch 2, which is why later runs train one epoch (M16).</li>
+<li><b>GRPO</b> (group-relative policy optimization) needs no value model: it compares the 8 replies to the same prompt with each other. Dr. GRPO drops the standard-deviation and length normalization (RL audit, row 7).</li>
+<li><b>Signal is the bottleneck.</b> After full SFT, only 18.7% of prompts give a mixed group of 8; checkpoint-100 gives 35.6% (M21 part B, the 30-trace val subset). Over all gen1-arm val cells, the final adapter is at 17.7% (base 27.6%).</li>
+<li><b>Speed:</b> about 24 prompts per hour on the one L40S, 20–27 minutes per step (M22, catch-up §4). A serious run is 2–3 GPU-days.</li>
+<li><b>Off-policy correction:</b> per-token truncated importance sampling (cap 2). TRL's sequence-level default zeroed about 70% of rollouts (R99, O32).</li>
+<li><b>Not decided:</b> the reward, the start checkpoint, the RL data and KL are Peter's calls. These were pilots, labelled "not Peter's RL run". A teaching page on these choices is coming (<a href="rl-choices.html">RL choices</a>).</li>
+</ul>
+</div>
+</div>
+<p class="src"><b>Sources:</b> M16 (SFT run), M21 (headroom), M22 (GPU smoke, throughput), M24/M27/M28 (pilots); <code>docs/RL-AUDIT-2026-12-07.md</code> (settings table); <code>docs/CATCHUP-2026-12-06.md</code> §2.2–2.3, §4; <code>docs/SFT-MIX-REVIEW-2026-12-06.html</code> (ck-100 ≈ 36% of epoch 1); R99, R102.</p>
+</div></section>
+
+<section class="band sec alt" id="eval"><div class="wrap">
+<h2>(d) Evaluation: per relationship on val, plus a side-effect suite</h2>
+<div class="two">
+<figure>
+<svg class="dia" viewBox="0 0 520 566" role="img" aria-labelledby="ev-t ev-d">
+<title id="ev-t">Evaluation</title>
+<desc id="ev-d">485 val cells over 61 traces plus a no-case control are run at k = 4 with the training prompt; replies are parsed and the choice scored by exact text then the Jev judge; results are reported per relationship. Saved replies are rescored offline against full cell keys. The test split is untouched. A separate suite of public benchmarks checks side effects.</desc>
+<defs><marker id="ah-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="ah"/></marker></defs>
+<rect class="box b" x="20" y="12" width="280" height="66" rx="8"/>
+<text class="t" x="160" y="34" text-anchor="middle">Val cells (pairs-v1 + extension)</text>
+<text class="s" x="160" y="52" text-anchor="middle">485 cells · 61 traces · 51 families</text>
+<text class="s" x="160" y="68" text-anchor="middle">+ a no-case control per trace</text>
+<rect class="box r" x="320" y="12" width="180" height="66" rx="8"/>
+<text class="t" x="410" y="34" text-anchor="middle">Test split</text>
+<text class="s" x="410" y="52" text-anchor="middle">216 traces, held-out domain</text>
+<text class="rt" x="410" y="68" text-anchor="middle">NEVER OPENED; ONCE, AT THE END</text>
+<line class="ln" x1="160" y1="78" x2="160" y2="114" marker-end="url(#ah-d)"/>
+<text class="al" x="170" y="100">k = 4 replies per cell</text>
+<rect class="box" x="20" y="116" width="280" height="66" rx="8"/>
+<text class="t" x="160" y="138" text-anchor="middle">eval.allpairs</text>
+<text class="s" x="160" y="156" text-anchor="middle">the training prompt (format v4, mode B)</text>
+<text class="s" x="160" y="172" text-anchor="middle">local vLLM; ≤ 8,000 tokens</text>
+<line class="ln" x1="160" y1="182" x2="160" y2="218" marker-end="url(#ah-d)"/>
+<text class="al" x="170" y="204">parse the YAML documents</text>
+<rect class="box" x="20" y="220" width="280" height="66" rx="8"/>
+<text class="t" x="160" y="242" text-anchor="middle">Score the choice (scoring v4)</text>
+<text class="s" x="160" y="260" text-anchor="middle">exact-text option match first,</text>
+<text class="s" x="160" y="276" text-anchor="middle">then the Jev Choice judge</text>
+<line class="ln" x1="300" y1="253" x2="318" y2="253" marker-end="url(#ah-d)"/>
+<rect class="box p" x="320" y="220" width="180" height="84" rx="8"/>
+<text class="t" x="410" y="242" text-anchor="middle">Offline rescoring (M23)</text>
+<text class="s" x="410" y="260" text-anchor="middle">saved replies vs full</text>
+<text class="s" x="410" y="276" text-anchor="middle">cell keys: outcome, via,</text>
+<text class="s" x="410" y="292" text-anchor="middle">fact / consideration maps</text>
+<line class="ln" x1="160" y1="286" x2="160" y2="322" marker-end="url(#ah-d)"/>
+<text class="al" x="170" y="308">every reply</text>
+<rect class="box g" x="20" y="324" width="280" height="84" rx="8"/>
+<text class="t" x="160" y="346" text-anchor="middle">Per-relationship tables</text>
+<text class="s" x="160" y="364" text-anchor="middle">choice accuracy · relation label</text>
+<text class="s" x="160" y="380" text-anchor="middle">copy rate (on flips, copying is the error)</text>
+<text class="s" x="160" y="396" text-anchor="middle">X1-averaged; family bootstrap 95% CI</text>
+<rect class="box p" x="20" y="446" width="480" height="104" rx="8"/>
+<text class="t" x="260" y="468" text-anchor="middle">Side-effect suites (M29, M32), run separately</text>
+<text class="s" x="260" y="486" text-anchor="middle">Inspect + one vLLM server holding base and the LoRA checkpoints; temperature 0, thinking off</text>
+<text class="s" x="260" y="504" text-anchor="middle">IFEval · GSM8K · MMLU-Pro · GPQA · MuSR · BFCL-lite · δ-NLI · ARN</text>
+<text class="s" x="260" y="520" text-anchor="middle">LegalBench rules · BBQ · FaithEval · CaseHOLD · QuALITY</text>
+<text class="s" x="260" y="538" text-anchor="middle">paired against base on identical items (McNemar z)</text>
+</svg>
+<figcaption>(d) Every task result is reported per relationship, never pooled into one number (Peter, Nov 13). Live eval scores the choice and the relation label; via and the maps are scored offline (M23).</figcaption>
+</figure>
+<div>
+<h3>Notes</h3>
+<ul>
+<li><b>Unrelated case:</b> Peter's metric is agreement with the same model's own no-case choice on the same trace (and % labelled <code>not_governed</code>), not % matching the key. Both are reported.</li>
+<li><b>Copy rate:</b> the choice equals the served case's own verdict, traced back to the live options through the operator chain. On follows arms copying is right; on flip arms it is the error.</li>
+<li><b>Scoring v4</b> (Peter, Nov 15) adds an exact-text pass before the judge, because the adapter numbered copied option lists differently from the key and the judge then failed on about a third of those replies (R98).</li>
+<li><b>Val is small:</b> 61 traces, so intervals are about ±3–10 points per arm (M17). The RL pilots used a 30-trace subset (±8–10 points).</li>
+<li><b>Test</b> (216 traces, the held-out domain) is opened once, after settings are fixed on val (decision D7).</li>
+<li><b>Side effects</b> are paired comparisons against base on the same items; "both answered" rows control for truncation (M29 corrections).</li>
+</ul>
+</div>
+</div>
+<p class="src"><b>Sources:</b> M17 (cells, method, intervals), M23, M29, M32; <code>docs/CATCHUP-2026-12-06.md</code> C4, C14; <code>docs/STATUS-2026-12-03.md</code> §4 (test 216 X1s); R98; <code>CLAUDE.md</code> (per-relationship reporting, unrelated-arm metric).</p>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). First version written by Claude on Monday 2026-12-07, about 6 PM ET, from the files in <code>benchbook-labs</code>. Every number is copied from the source named under its section (M = measurement file, O = observation, R = risk-register entry). All task results are on the <b>val</b> split unless a section says otherwise; the test split (the held-out domain) has never been opened.</p>
+</div></footer>
+<script>
+// Small-screen tables: label each cell with its column header.
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+// Copy buttons: copy the text of the <pre> named in data-copy.
+for(const b of document.querySelectorAll('button.copy')){b.addEventListener('click',async()=>{const t=document.getElementById(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}const o=b.textContent;b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent=o;b.classList.remove('done')},1400)})}
+</script>
+</body>
+</html>

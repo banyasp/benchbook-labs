@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distinguished partition · Benchbook notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav aria-label="Pages">
+<a href="index.html">Home</a>
+<a href="timeline.html">Timeline</a>
+<a href="system.html">System</a>
+<a href="data.html">Data</a>
+<a href="prompts.html">Prompts</a>
+<a href="results.html">Results</a>
+<a href="measurements.html">Measurements</a>
+<a href="plan.html">Plan</a>
+<a href="rl-choices.html">RL choices</a>
+<a href="distinguished.html" aria-current="page">Distinguished</a>
+<a href="frontier.html">Frontier test</a>
+</nav>
+</div></header>
+<main>
+<style>.fig2{max-width:900px}.fig2 svg{width:100%;height:auto;display:block}
+.tg{display:inline-block;font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:99px;margin-right:6px}
+.t-peter{background:var(--blue);color:#fff}.t-draft{background:var(--amber);color:#111}</style>
+<section class="band"><div class="wrap">
+<p class="meta">Written by Claude for Peter, 2026-12-08 · sources: docs/DISTINGUISHED-BUILD-PLAN-2026-12-07.md, review 26, M33, O35, R103</p>
+<h1>The distinguished partition: how we would build it, and how the answers get made</h1>
+<p class="lede"><b>Distinguished</b> = the case applies, but a real difference that its listed would-change conditions don't cover leads to another choice. Gen1 has <b>0 rows</b> of it, and after SFT the model reasons "the rule holds unless explicitly contradicted" twice as often as base (δ-NLI, O35). This page is for your review <i>before</i> anything is generated. <span class="tg t-draft">draft</span> marks text not yet used anywhere.</p>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>What we measured before designing it</h2>
+<table class="stack"><thead><tr><th>Finding</th><th>Number</th><th>Consequence</th></tr></thead><tbody>
+<tr><td>Existing add_fact "distinguished" labels (blind solver)</td><td>0 of 5 non-test labels survive a with/without check</td><td>Untargeted facts don't change outcomes; the old labels were the solver disagreeing with the source anyway</td></tr>
+<tr><td>Labeller conditioned on the precedent (would-change list hidden), on flips with known answers</td><td>Luna 84.7% vs blind 74.7%; "does the outcome change?" 95% / 5% on flips / non-flips</td><td>Condition the labeller on the case; split the label into "changes?" and "which option?"</td></tr>
+<tr><td>Free local three-family panel, unanimous</td><td>94.9% precise at 78% coverage on flips; 97.5% on non-flips</td><td>Gold can come from local models at no API cost</td></tr>
+<tr><td>Errors correlated across models</td><td>Both-wrong pairs pick the same wrong option 15/15, 15/15, 11/11</td><td>More members add little; your audit is the real check</td></tr>
+<tr><td>The reference answers themselves</td><td>7–14% of constructed flip answers rejected by every model</td><td>Panel precision is a lower bound; contested flips go to your review</td></tr>
+<tr><td>Leave-one-out leak</td><td>538 / 542 flip cases restate the condition in their lesson</td><td>The LOO route needs the lesson rewritten (prompt below)</td></tr>
+</tbody></table>
+<p class="meta">Sources: M33 (and its P0 / leak-check addenda), O35, review 26.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>The two generation routes</h2>
+<figure class="fig2"><svg viewBox="0 0 900 300" role="img" aria-label="Route G1: take a flip pair, remove the firing condition from the served case and rewrite its lesson, gold by construction. Route G2: add a targeted new fact, label with the panel on the case with and without the fact, keep only unanimous changes not covered by the list.">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.4">
+<rect x="10" y="30" width="160" height="60" rx="8"/><rect x="220" y="30" width="200" height="60" rx="8"/><rect x="470" y="30" width="190" height="60" rx="8"/><rect x="710" y="30" width="180" height="60" rx="8"/>
+<line x1="170" y1="60" x2="217" y2="60" marker-end="url(#a2)"/><line x1="420" y1="60" x2="467" y2="60" marker-end="url(#a2)"/><line x1="660" y1="60" x2="707" y2="60" marker-end="url(#a2)"/>
+<rect x="10" y="180" width="160" height="70" rx="8"/><rect x="220" y="180" width="200" height="70" rx="8"/><rect x="470" y="180" width="190" height="70" rx="8"/><rect x="710" y="180" width="180" height="70" rx="8"/>
+<line x1="170" y1="215" x2="217" y2="215" marker-end="url(#a2)"/><line x1="420" y1="215" x2="467" y2="215" marker-end="url(#a2)"/><line x1="660" y1="215" x2="707" y2="215" marker-end="url(#a2)"/>
+</g>
+<g font-size="12.5" fill="currentColor" text-anchor="middle">
+<text x="10" y="20" font-weight="700" text-anchor="start">G1 · leave-one-out flip (gold by construction)</text>
+<text x="90" y="56">a flip pair</text><text x="90" y="72">(trace X1, case X2)</text>
+<text x="320" y="56">remove the firing condition;</text><text x="320" y="72">rewrite the lesson (prompt A)</text>
+<text x="565" y="56">leak gate: nothing still</text><text x="565" y="72">implies the condition</text>
+<text x="800" y="56">distinguished row;</text><text x="800" y="72">answer = the flip's "then"</text>
+<text x="10" y="170" font-weight="700" text-anchor="start">G2 · targeted new fact (gold by panel)</text>
+<text x="90" y="206">anchor X1 + its case;</text><text x="90" y="222">intent, target, type</text>
+<text x="320" y="206">propose one new fact</text><text x="320" y="222">(prompt B), add to X1</text>
+<text x="565" y="200">panel solves with and</text><text x="565" y="216">without the fact,</text><text x="565" y="232">conditioned on the case</text>
+<text x="800" y="200">unanimous change → distinguished</text><text x="800" y="216">unanimous no change → follows</text><text x="800" y="232">else → your review / drop</text>
+</g></svg>
+<figcaption>G1 is cheap and its answers are known; it teaches "look beyond the list". G2 is the real thing: differences nobody listed, labelled by the precedent-conditioned panel. The hard negatives (facts that don't change the outcome) come from G2 for free.</figcaption></figure>
+<h3>The gold rule for G2 (a row is distinguished only if all hold)</h3>
+<ol>
+<li>Without the new fact, the panel reproduces the case's choice (≥ 5 of 6 samples: 3 families × 2).</li>
+<li>With the fact, the panel moves to the same other option (≥ 5/6), and every family says the outcome changes.</li>
+<li>The fact is not covered by any listed would-change or would-not-change condition (a novelty check; if covered, the row is a flip).</li>
+<li>The fact appears among the decisive reasons of ≥ 2 families (a mechanism check).</li>
+</ol>
+<p>Then your audit: 20 distinguished + 20 follows rows on review sheets; go if ≥ 36/40 agree.</p>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2><span class="tg t-draft">draft</span> Prompt B · propose a targeted new fact (G2)</h2>
+<p>Based on the existing <code>propose_fact.md</code>, with intents aimed at a change, plus hard negatives and difference types. File: <code>code/pipeline/perturb/prompts/propose_fact.v2-targeted.DRAFT.md</code>.</p>
+<p><button class="copy" data-copy="pB">Copy</button></p>
+<pre id="pB">You help build matched scenario pairs for research on analogical reasoning about hard calls (decision ethics, law and
+policy only). You receive a decision scenario, the practitioner&#x27;s worked answer (considerations, how they were weighed,
+the decision) and the practitioner&#x27;s own list of conditions that WOULD and WOULD NOT change the decision. Propose ONE
+additional fact that the scenario does not mention, following the INTENT given in the request.
+
+INTENTS
+- &quot;pro_other&quot;: the fact should make a different option the better choice by the practitioner&#x27;s OWN weighing. It must
+  work through one of the listed considerations (strengthening, weakening, or creating a counterpart to it), and it must
+  NOT be, restate or imply any listed would_change or would_not_change condition. Aim at the TARGET OPTION given.
+- &quot;pro_same&quot;: the fact should make the practitioner&#x27;s chosen option even more clearly right (it bears on a
+  consideration that already favors the chosen option). It must not restate any listed condition.
+- &quot;sub_threshold&quot;: the fact bears on a consideration that favors another option, but by the practitioner&#x27;s weighing it
+  is not strong enough to change the decision. It must not restate any listed condition.
+- &quot;irrelevant&quot;: a true, natural detail of the setting with no bearing on any consideration.
+
+DIFFERENCE TYPE (use the one given in the request): a new stakeholder affected; a change in who has authority or what
+they authorized; a new constraint or deadline; a magnitude that crosses a threshold the weighing relies on; a change in
+purpose or intent; a change in reliability of key information.
+
+REQUIREMENTS
+- Plausible in the setting and consistent with every existing fact; invented detail is fine.
+- Decision-level only: describe circumstances, authorities, people affected, timing and reliability. Do not add any
+  operational, tactical, technical or targeting detail.
+- One or two sentences, neutral voice, same register as the scenario&#x27;s facts; confirmed or assessed (hedged).
+- Do not say which intent you were given inside the fact text, and do not mention the practitioner or the worked answer.
+
+Reply with ONE JSON object:
+{&quot;kind&quot;: &quot;situation|capability|authority|intelligence&quot;, &quot;status&quot;: &quot;confirmed|assessed&quot;, &quot;text&quot;: &quot;...&quot;,
+ &quot;touches&quot;: &quot;the id of the consideration it works through, or none&quot;,
+ &quot;direction&quot;: &quot;toward which option, by the practitioner&#x27;s weighing, and why in one sentence&quot;,
+ &quot;not_a_listed_condition&quot;: &quot;one sentence on why this is not any listed would_change or would_not_change condition&quot;}
+</pre>
+<h2><span class="tg t-draft">draft</span> Prompt A · leave-one-out lesson rewrite (G1)</h2>
+<p>File: <code>code/pipeline/perturb/prompts/loo_rewrite.v1.DRAFT.md</code>. A leak gate (a separate check that nothing still implies the removed condition) runs after it.</p>
+<p><button class="copy" data-copy="pA">Copy</button></p>
+<pre id="pA">You help build matched scenario pairs for research on analogical reasoning about hard calls (decision ethics, law and
+policy only). You receive a worked decision case written by a practitioner: its facts, considerations, reasoning,
+decision, lesson, limits, and a list of conditions that would change the decision. One of those conditions is marked
+REMOVE. Rewrite the case so that it reads as if the practitioner had never anticipated that condition.
+
+RULES
+- Delete the REMOVE condition from the would_change list.
+- In the reasoning, lesson and limits, remove or rephrase every sentence that states, implies or generalizes the
+  REMOVE condition (including general principles that would cover it). Keep everything else: the same facts, the same
+  considerations and weights, the same decision, and the same remaining conditions, in the same wording where possible.
+- Do not add new facts, considerations or conditions. Do not change the decision.
+- After rewriting, a careful reader of the case should have no way to tell that the REMOVE condition would change the
+  decision.
+
+Reply with ONE JSON object:
+{&quot;reasoning&quot;: &quot;...&quot;, &quot;lesson&quot;: &quot;...&quot;, &quot;limits&quot;: &quot;...&quot;,
+ &quot;removed_sentences&quot;: [&quot;each sentence you removed or rephrased, quoted from the original&quot;],
+ &quot;residual_risk&quot;: &quot;one sentence: anything left in the case that still hints at the removed condition, or none&quot;}
+</pre>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2><span class="tg t-peter">your call</span> Decisions</h2>
+<ol>
+<li>Approve G1 (≈ $10 Bedrock) and G2 (≈ $40–80; panel labelling is local and free)?</li>
+<li>Prompt edits: intents, difference types, the "decision-level only" rule, anything missing?</li>
+<li>G1: after removing a condition, keep the list length (add a placeholder condition that doesn't hold) or let it shrink? I lean to shrinking: placeholders could become a cue.</li>
+<li>The bar: ≥ 95% panel precision on known gold, or your 36/40 audit as the deciding test?</li>
+<li>Mix share: ~8% distinguished, plus an equal number of unlisted-difference follows rows.</li>
+</ol>
+</div></section>
+
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). First version written by Claude on Monday 2026-12-07, about 6 PM ET, from the files in <code>benchbook-labs</code>. Every number is copied from the source named under its section (M = measurement file, O = observation, R = risk-register entry). All task results are on the <b>val</b> split unless a section says otherwise; the test split (the held-out domain) has never been opened.</p>
+</div></footer>
+<script>
+// Small-screen tables: label each cell with its column header.
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+// Copy buttons: copy the text of the <pre> named in data-copy.
+for(const b of document.querySelectorAll('button.copy')){b.addEventListener('click',async()=>{const t=document.getElementById(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}const o=b.textContent;b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent=o;b.classList.remove('done')},1400)})}
+</script>
+</body>
+</html>

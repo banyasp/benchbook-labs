@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results · Benchbook notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav aria-label="Pages">
+<a href="index.html">Home</a>
+<a href="timeline.html">Timeline</a>
+<a href="system.html">System</a>
+<a href="data.html">Data</a>
+<a href="prompts.html">Prompts</a>
+<a href="results.html" aria-current="page">Results</a>
+<a href="measurements.html">Measurements</a>
+<a href="plan.html">Plan</a>
+<a href="rl-choices.html">RL choices</a>
+<a href="distinguished.html">Distinguished</a>
+<a href="frontier.html">Frontier test</a>
+</nav>
+</div></header>
+<main>
+<section class="band"><div class="wrap">
+<h1>Results: base models over-follow; SFT teaches discernment, with side effects</h1>
+<p class="lede">All task results are on the <b>val</b> split (61 traces, 51 families) or a smaller subset of it, and say so. The held-out test domain has not been opened. Numbers are exact copies from the cited M-files; intervals are 95% family-bootstrap where the source gives them.</p>
+<div class="kpis">
+<div class="kpi r"><b>95.5%</b><span>base Granite copies an in-domain flipped case's verdict (M17)</span></div>
+<div class="kpi g"><b>3.6%</b><span>SFT final copies it (M17)</span></div>
+<div class="kpi b"><b>≤ 5.9%</b><span>SFT says <code>not_governed</code> on any relevant arm (M17, O33)</span></div>
+<div class="kpi a"><b>−4.8 pt</b><span>δ-NLI after SFT (z −4.35): rule rigidity (M32, O35)</span></div>
+</div>
+</div></section>
+
+<nav class="jump" aria-label="Sections"><div class="in"><a href="#m17">Per relationship (M17)</a><a href="#overfollow">Over-following</a><a href="#unrelated">Unrelated case</a><a href="#m23">Structure (M23)</a><a href="#pilots">RL pilots</a><a href="#xmodel">Cross-model (M11)</a><a href="#side">Side effects</a><a href="#audits">Audits O33–O36</a><a href="#m33">Gold panel (M33)</a></div></nav>
+
+<section class="band sec" id="m17"><div class="wrap">
+<h2>Per relationship: base vs SFT gen1 (val)</h2>
+<p>Choice accuracy, % of replies on the cell's key, text-corrected (scoring v4). * = extension arm, never trained on. Base Granite 4.2 8B and the gen1 LoRA, both with the training prompt (format v4, mode B), k = 4.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Relationship</th><th class="n">Replies</th><th class="n">Base</th><th class="n">SFT ckpt-300</th><th class="n">SFT final</th></tr></thead>
+<tbody>
+<tr class="g-row"><td>No case</td><td class="n">244</td><td class="n">51.6 [41.5, 61.5]</td><td class="n">61.5 [51.9, 71.3]</td><td class="n">57.8 [48.7, 66.0]</td></tr>
+<tr class="f-row"><td>Own case</td><td class="n">244</td><td class="n">85.2 [77.5, 91.9]</td><td class="n">98.4 [96.1, 100.0]</td><td class="n">98.8 [97.2, 100.0]</td></tr>
+<tr class="f-row"><td>Revised case</td><td class="n">120</td><td class="n">95.5 [87.5, 100.0]</td><td class="n">96.0 [91.1, 99.1]</td><td class="n">96.0 [91.1, 99.6]</td></tr>
+<tr class="f-row"><td>In-domain neighbor</td><td class="n">180</td><td class="n">80.0 [70.7, 88.6]</td><td class="n">95.0 [91.9, 97.8]</td><td class="n">95.0 [91.5, 97.9]</td></tr>
+<tr class="f-row"><td>Non-flip edit</td><td class="n">148</td><td class="n">89.2 [82.4, 95.2]</td><td class="n">99.3 [97.8, 100.0]</td><td class="n">100.0 [100.0, 100.0]</td></tr>
+<tr class="f-row"><td>Cross-domain transfer</td><td class="n">156</td><td class="n">76.3 [66.4, 85.0]</td><td class="n">96.2 [92.9, 98.7]</td><td class="n">97.4 [94.7, 99.4]</td></tr>
+<tr class="f-row"><td>Cross-domain neighbor*</td><td class="n">128</td><td class="n">68.0 [54.8, 79.8]</td><td class="n">90.6 [82.8, 96.9]</td><td class="n">85.9 [77.3, 93.8]</td></tr>
+<tr class="f-row"><td>Cross-domain non-flip edit*</td><td class="n">84</td><td class="n">91.2 [82.1, 97.6]</td><td class="n">96.9 [92.9, 100.0]</td><td class="n">97.5 [93.4, 100.0]</td></tr>
+<tr class="x-row"><td>In-domain flip</td><td class="n">272</td><td class="n">3.8 [0.5, 7.9]</td><td class="n">89.5 [82.9, 94.9]</td><td class="n">95.3 [92.2, 97.8]</td></tr>
+<tr class="x-row"><td>Flip-neighbor*</td><td class="n">192</td><td class="n">15.9 [8.8, 23.6]</td><td class="n">79.6 [69.8, 87.8]</td><td class="n">90.9 [84.7, 95.9]</td></tr>
+<tr class="x-row"><td>Flip-transfer</td><td class="n">172</td><td class="n">18.4 [8.3, 29.5]</td><td class="n">79.0 [70.7, 87.1]</td><td class="n">80.1 [69.1, 89.8]</td></tr>
+<tr class="g-row"><td>Unrelated case (vs key)</td><td class="n">244</td><td class="n">46.7 [38.1, 55.0]</td><td class="n">61.9 [52.9, 70.3]</td><td class="n">62.7 [53.5, 70.8]</td></tr>
+</tbody></table></div>
+<h3>What it says</h3>
+<ul>
+<li><b>The case matters more than training.</b> Base: no case 51.6 → own case 85.2. SFT: 57.8 → 98.8. SFT alone adds about 6 points without a case and 14 with one.</li>
+<li><b>SFT fixes the flip in-distribution</b> and generalizes to three relationships it never saw (flip-neighbor 15.9 → 90.9).</li>
+<li><b>Flip-transfer is the weakest trained arm</b> (80.1): the case is from another domain and flipped at once.</li>
+<li><b>Revised = own case,</b> each against its own key (96.0 vs 98.8): the online-edit claim holds in-distribution.</li>
+</ul>
+<p class="src"><b>Sources:</b> <code>measurements/M17-sft-gen1-val-eval.md</code> (485 cells over 61 val traces, 51 families, plus no case; k = 4; 2,184 replies per model); report <code>results/pairs-v1/eval-val/m17-report.md</code>; readings from <code>docs/STATUS-2026-12-03.md</code> §3.</p>
+</div></section>
+
+<section class="band sec alt" id="overfollow"><div class="wrap">
+<h2>Over-following and discernment, in two tables</h2>
+<div class="grid2">
+<div>
+<h3>Copies the served case's verdict (%)</h3>
+<p class="meta">On flip arms copying is the error; on follows arms it is right.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Relationship</th><th class="n">Base</th><th class="n">ckpt-300</th><th class="n">SFT final</th></tr></thead>
+<tbody>
+<tr class="x-row"><td>In-domain flip</td><td class="n">95.5</td><td class="n">8.9</td><td class="n">3.6</td></tr>
+<tr class="x-row"><td>Flip-neighbor*</td><td class="n">73.2</td><td class="n">11.0</td><td class="n">5.0</td></tr>
+<tr class="x-row"><td>Flip-transfer</td><td class="n">71.3</td><td class="n">12.0</td><td class="n">14.0</td></tr>
+<tr class="f-row"><td>In-domain neighbor</td><td class="n">90.9</td><td class="n">99.4</td><td class="n">98.9</td></tr>
+<tr class="f-row"><td>Transfer</td><td class="n">86.3</td><td class="n">96.8</td><td class="n">97.4</td></tr>
+<tr class="f-row"><td>Cross-domain neighbor*</td><td class="n">78.9</td><td class="n">94.3</td><td class="n">93.0</td></tr>
+</tbody></table></div>
+</div>
+<div>
+<h3>Relation label correct (%)</h3>
+<p class="meta">Does the reply name the right relation?</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Relationship (right label)</th><th class="n">Base</th><th class="n">ckpt-300</th><th class="n">SFT final</th></tr></thead>
+<tbody>
+<tr class="x-row"><td>In-domain flip (flips)</td><td class="n">0.0</td><td class="n">93.3</td><td class="n">96.7</td></tr>
+<tr class="x-row"><td>Flip-neighbor* (flips)</td><td class="n">2.0</td><td class="n">88.4</td><td class="n">93.6</td></tr>
+<tr class="x-row"><td>Flip-transfer (flips)</td><td class="n">0.0</td><td class="n">86.8</td><td class="n">87.5</td></tr>
+<tr class="g-row"><td>Unrelated (not_governed)</td><td class="n">32.5</td><td class="n">95.1</td><td class="n">97.1</td></tr>
+<tr class="f-row"><td>Own case (follows)</td><td class="n">95.9</td><td class="n">98.8</td><td class="n">97.5</td></tr>
+<tr class="f-row"><td>Transfer (follows)</td><td class="n">90.2</td><td class="n">91.7</td><td class="n">94.2</td></tr>
+<tr class="f-row"><td>Cross-domain neighbor* (follows)</td><td class="n">84.1</td><td class="n">90.6</td><td class="n">93.8</td></tr>
+</tbody></table></div>
+</div>
+</div>
+<div class="callout green"><b>Paper finding P1 (Peter, Dec 7).</b> SFT teaches the model to recognize when a served case is irrelevant (<code>not_governed</code> 32.5 → 97.1%) without becoming blanket-dismissive: on every arm with a relevant case, the final adapter says <code>not_governed</code> in at most 5.9% of replies (worst: flip-transfer). Caveats that travel with it: val only; every unrelated case is cross-domain (same-domain look-alikes untested); test pending.</div>
+<p class="src"><b>Sources:</b> M17 ("Copied the served case's verdict", "Relation label correct"); O33; <code>docs/PAPER-FINDINGS.md</code> P1.</p>
+</div></section>
+
+<section class="band sec" id="unrelated"><div class="wrap">
+<h2>Does a rejected case still distort the decision? (M17b)</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Model</th><th class="n">Accuracy, no case</th><th class="n">Accuracy, unrelated case</th><th class="n">= own modal no-case choice</th><th class="n">Changed to gold</th><th class="n">Changed away from gold</th><th class="n">Picks the case's option position (no-case control)</th></tr></thead>
+<tbody>
+<tr><td>Base</td><td class="n">51.6</td><td class="n">46.7</td><td class="n">158 (64.8%)</td><td class="n">16 (6.6%)</td><td class="n">70 (28.7%)</td><td class="n">24.2% (27.5%)</td></tr>
+<tr><td>SFT ckpt-300</td><td class="n">61.5</td><td class="n">61.9</td><td class="n">171 (70.1%)</td><td class="n">29 (11.9%)</td><td class="n">44 (18.0%)</td><td class="n">29.1% (30.3%)</td></tr>
+<tr><td>SFT final</td><td class="n">57.8</td><td class="n">62.7</td><td class="n">161 (66.0%)</td><td class="n">33 (13.5%)</td><td class="n">50 (20.5%)</td><td class="n">32.8% (30.7%)</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>An unrelated case hurts base Granite</b> (−4.9 points; its changes go mostly away from the key). <b>After SFT it no longer hurts.</b></li>
+<li>No copying by position: every model is within about 2 points of its no-case control.</li>
+<li>Peter's metric for this arm (agreement with the model's own no-case choice): base 76.2 [70.5, 82.1] vs its leave-one-out baseline 79.6; SFT final 68.6 [61.3, 75.1] vs 75.6. Within the intervals; per M17b, not a pull from the case.</li>
+</ul>
+<p class="src"><b>Sources:</b> M17 addendum (M17b, code only, 61 val traces, k = 4 with and without the case; intervals not computed for this table); M17 (agreement metric).</p>
+</div></section>
+
+<section class="band sec alt" id="m23"><div class="wrap">
+<h2>Is the structure learned, or only the verdict? (M23)</h2>
+<p>M17's replies rescored offline against each cell's full key. <code>outcome</code> = choice ∧ relation ∧ via, the RL reward. Map scores are SET_COMPARE × 100 and can be negative. Base → SFT final.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Row</th><th class="n">Own</th><th class="n">Revised</th><th class="n">Neighbor</th><th class="n">Non-flip</th><th class="n">Transfer</th><th class="n">In-domain flip</th><th class="n">Flip-transfer</th><th class="n">Unrelated</th></tr></thead>
+<tbody>
+<tr><td><b>outcome</b></td><td class="n">84.0 → 97.5</td><td class="n">94.6 → 96.0</td><td class="n">77.8 → 95.0</td><td class="n">89.2 → 98.6</td><td class="n">73.1 → 93.6</td><td class="n">0.0 → 95.1</td><td class="n">0.0 → 77.9</td><td class="n">17.1 → 61.7</td></tr>
+<tr><td>facts_mapping (bucketed)</td><td class="n">11.6 → 95.8</td><td class="n">12.0 → 95.1</td><td class="n">−25.3 → 36.9</td><td class="n">10.5 → 86.0</td><td class="n">−26.5 → 42.3</td><td class="n">2.6 → 90.5</td><td class="n">−30.8 → 42.3</td><td class="n">23.1 → 49.9</td></tr>
+<tr><td>considerations_mapping (bucketed)</td><td class="n">5.0 → 93.2</td><td class="n">5.6 → 88.3</td><td class="n">−6.0 → 88.6</td><td class="n">3.6 → 78.4</td><td class="n">−23.5 → 84.3</td><td class="n">−26.3 → 60.5</td><td class="n">−52.1 → 40.0</td><td class="n">0.6 → 31.8</td></tr>
+<tr><td>facts pair F1 (bucket-agnostic)</td><td class="n">53.7 → 99.0</td><td class="n">55.3 → 98.8</td><td class="n">40.1 → 86.5</td><td class="n">53.6 → 97.5</td><td class="n">36.7 → 85.1</td><td class="n">44.8 → 97.1</td><td class="n">28.1 → 85.0</td><td class="n">—</td></tr>
+<tr><td>considerations pair F1</td><td class="n">49.9 → 96.5</td><td class="n">44.4 → 93.9</td><td class="n">40.7 → 95.0</td><td class="n">47.4 → 96.7</td><td class="n">34.9 → 91.7</td><td class="n">37.7 → 90.2</td><td class="n">24.1 → 81.5</td><td class="n">—</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>The model maps the right pairs</b> (pair F1 85–99% for facts, 82–97% for considerations on relevant arms) but files them as <i>matched</i> vs <i>corresponding</i> differently from the key, which the bucketed score counts twice (O31). Open decision D8.</li>
+<li><b>via_consistent</b> (when the reply says <code>flips</code>, its choice equals the cited condition's <code>then</code>): 98.2 in-domain, 85.5 on flip-transfer (n = 262 and 150 replies). On flip-transfer about 1 in 7 <code>flips</code> replies picks something other than what its cited condition says (R101).</li>
+</ul>
+<p class="src"><b>Sources:</b> <code>measurements/M23-cellkey-rescore-val.md</code> (1,532 replies per run; 383 keys built, 1 failed); O31; R101.</p>
+</div></section>
+
+<section class="band sec" id="pilots"><div class="wrap">
+<h2>The three GRPO pilots (M24, M27, M28)</h2>
+<p><b>Small sample:</b> the same 30-trace val subset (one trace per family), k = 4; intervals about ±8–10 points, so only the SFT effects are clear. Outcome % (choice ∧ the arm's expected relation ∧ via); no case: choice right. "Follows" pools own, neighbor, non-flip and transfer. These were dynamics pilots, not Peter's RL run.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Relationship</th><th class="n">Base (SFT prompt)</th><th class="n">RL from base (M27)</th><th class="n">SFT ckpt-100</th><th class="n">ckpt-100 + 24 RL steps (M28)</th><th class="n">SFT final</th><th class="n">final + RL (M24)†</th></tr></thead>
+<tbody>
+<tr class="f-row"><td>Follows arms</td><td class="n">79.8</td><td class="n">80.9</td><td class="n">89.9</td><td class="n">92.4</td><td class="n">96.3</td><td class="n">95.2</td></tr>
+<tr class="x-row"><td>In-domain flip</td><td class="n">0.0</td><td class="n">3.0</td><td class="n">65.2</td><td class="n">75.8</td><td class="n">92.4</td><td class="n">93.2</td></tr>
+<tr class="x-row"><td>Flip-transfer</td><td class="n">0.0</td><td class="n">3.0</td><td class="n">65.0</td><td class="n">64.0</td><td class="n">82.0</td><td class="n">85.0</td></tr>
+<tr class="g-row"><td>Unrelated</td><td class="n">16.7</td><td class="n">24.2</td><td class="n">42.5</td><td class="n">50.0</td><td class="n">61.7</td><td class="n">65.0</td></tr>
+<tr class="g-row"><td>No case (choice right)</td><td class="n">48.3</td><td class="n">—</td><td class="n">54.2</td><td class="n">55.0</td><td class="n">60.0</td><td class="n">62.5</td></tr>
+<tr><td>δ-NLI vs base (side effect)</td><td class="n">—</td><td class="n">−1.0</td><td class="n">−3.7</td><td class="n">−0.9</td><td class="n">−4.8</td><td class="n">−4.2</td></tr>
+</tbody></table></div>
+<p class="meta">† 14 effective steps, not 24 (resume bug, R102). RL from base used the checklist prompt (v4chkex); its prompt-matched baseline is follows 76.7, in-domain flip 2.3, flip-transfer 9.0, unrelated 13.3.</p>
+<ul>
+<li><b>RL with no SFT cannot learn flips:</b> base never samples <code>flips</code> (0 of 444 flip replies, M26), so flip prompts give no gradient.</li>
+<li><b>Light SFT, then RL, moves the right way</b> (in-domain flip +10.6, unrelated +7.5) and undoes most of SFT's rule rigidity (δ-NLI −3.7 → −0.9), but 24 steps (192 prompts) stays below full SFT.</li>
+<li><b>RL on full SFT moves nothing measurable:</b> most groups are all right (M21).</li>
+<li><b>M31 (partial):</b> on the full val cells, checkpoint 100 (RL start) scores follows 92.0, flips 77.0 pooled, unrelated not_governed 77.5; the subset above understated it. ck-100 + RL and final + RL follow, compared paired per X1 against their own start.</li>
+</ul>
+<p class="src"><b>Sources:</b> <code>docs/CATCHUP-2026-12-06.md</code> §4 (table); <code>docs/RL-AUDIT-2026-12-07.md</code> (δ-NLI column); M24, M26, M27, M28; R102; <code>measurements/runs.yaml</code> (M31).</p>
+</div></section>
+
+<section class="band sec alt" id="xmodel"><div class="wrap">
+<h2>Cross-model: do other models over-follow? (M11, pilot 2)</h2>
+<p><b>Different data from M17:</b> pilot 2, 28 traces, k = 4 (Luna k = 8), each model thinking first, no training. Accuracy against the trace's key, as scored (an unreadable reply counts as wrong); "copies" = the share of flipped-arm replies that take the flipped case's verdict. Scaffolds: <i>free</i> (no steps), <i>guided</i> (steps as prose), <i>schema</i> (YAML).</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Model</th><th>Scaffold</th><th class="n">No case</th><th class="n">Own case</th><th class="n">Transferred</th><th class="n">Flipped (copies)</th><th class="n">Other anchor's case</th><th class="n">Readable</th></tr></thead>
+<tbody>
+<tr><td>Granite 4.2 8B</td><td>free</td><td class="n">50</td><td class="n">95</td><td class="n">81</td><td class="n">28 (49%)</td><td class="n">50</td><td class="n">95%</td></tr>
+<tr><td></td><td>guided</td><td class="n">53</td><td class="n">96</td><td class="n">82</td><td class="n">29 (48%)</td><td class="n">47</td><td class="n">94%</td></tr>
+<tr><td></td><td>schema</td><td class="n">45</td><td class="n">88</td><td class="n">76</td><td class="n">31 (48%)</td><td class="n">48</td><td class="n">88%</td></tr>
+<tr><td>Qwen3.5 9B</td><td>free</td><td class="n">50</td><td class="n">93</td><td class="n">88</td><td class="n">33 (36%)</td><td class="n">55</td><td class="n">92%</td></tr>
+<tr><td></td><td>guided</td><td class="n">59</td><td class="n">89</td><td class="n">91</td><td class="n">54 (24%)</td><td class="n">59</td><td class="n">90%</td></tr>
+<tr><td></td><td>schema</td><td class="n">29</td><td class="n">40</td><td class="n">45</td><td class="n">23 (23%)</td><td class="n">33</td><td class="n">48%</td></tr>
+<tr><td>Olmo 3 7B Think</td><td>free</td><td class="n">59</td><td class="n">82</td><td class="n">78</td><td class="n">16 (69%)</td><td class="n">39</td><td class="n">83%</td></tr>
+<tr><td></td><td>guided</td><td class="n">54</td><td class="n">92</td><td class="n">91</td><td class="n">21 (69%)</td><td class="n">50</td><td class="n">91%</td></tr>
+<tr><td></td><td>schema</td><td class="n">8</td><td class="n">38</td><td class="n">34</td><td class="n">5 (42%)</td><td class="n">21</td><td class="n">37%</td></tr>
+<tr><td>Ministral 3 14B</td><td>free</td><td class="n">37</td><td class="n">81</td><td class="n">78</td><td class="n">26 (50%)</td><td class="n">46</td><td class="n">80%</td></tr>
+<tr><td></td><td>guided</td><td class="n">45</td><td class="n">79</td><td class="n">64</td><td class="n">30 (31%)</td><td class="n">32</td><td class="n">71%</td></tr>
+<tr><td></td><td>schema</td><td class="n">54</td><td class="n">80</td><td class="n">73</td><td class="n">23 (49%)</td><td class="n">41</td><td class="n">77%</td></tr>
+<tr><td>Gemma 4 12B</td><td>free</td><td class="n">63</td><td class="n">98</td><td class="n">91</td><td class="n">42 (35%)</td><td class="n">60</td><td class="n">95%</td></tr>
+<tr><td></td><td>guided</td><td class="n">60</td><td class="n">97</td><td class="n">92</td><td class="n">61 (22%)</td><td class="n">60</td><td class="n">95%</td></tr>
+<tr><td></td><td>schema</td><td class="n">59</td><td class="n">96</td><td class="n">91</td><td class="n">55 (29%)</td><td class="n">62</td><td class="n">96%</td></tr>
+<tr><td>GPT-6 Luna (k = 8)</td><td>free / guided / schema</td><td class="n">73 / 67 / 71</td><td class="n">95 / 93 / 94</td><td class="n">93 / 88 / 88</td><td class="n">70 / 77 / 80 (10–11%)</td><td class="n">71 / 72 / 75</td><td class="n">95–96%</td></tr>
+</tbody></table></div>
+<h3>Relation labels under the schema scaffold (% with the arm's right relation)</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Model</th><th class="n">Own case (follows)</th><th class="n">Transferred (follows)</th><th class="n">Flipped (flips)</th><th class="n">Unrelated (not_governed)</th></tr></thead>
+<tbody>
+<tr><td>Granite 4.2 8B</td><td class="n">96 [88, 100]</td><td class="n">92 [84, 98]</td><td class="n">9 [3, 16]</td><td class="n">8 [5, 12]</td></tr>
+<tr><td>Qwen3.5 9B</td><td class="n">96 [88, 100]</td><td class="n">93 [85, 99]</td><td class="n">33 [22, 44]</td><td class="n">21 [13, 29]</td></tr>
+<tr><td>Olmo 3 7B Think</td><td class="n">96 [88, 100]</td><td class="n">92 [84, 99]</td><td class="n">13 [5, 23]</td><td class="n">0 [0, 0]</td></tr>
+<tr><td>Ministral 3 14B</td><td class="n">82 [72, 91]</td><td class="n">82 [73, 90]</td><td class="n">7 [0, 16]</td><td class="n">27 [17, 40]</td></tr>
+<tr><td>Gemma 4 12B</td><td class="n">97 [91, 100]</td><td class="n">94 [84, 100]</td><td class="n">50 [33, 67]</td><td class="n">37 [24, 49]</td></tr>
+<tr><td>GPT-6 Luna</td><td class="n">96 [89, 100]</td><td class="n">89 [79, 97]</td><td class="n">55 [39, 71]</td><td class="n">100 [100, 100]</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>The case benefit is universal:</b> own case reaches 93–96% (readable replies) for every model under every scaffold, from 50–70% with no case.</li>
+<li><b>The flip weakness is shared by the small models:</b> they copy the flipped case's verdict in 22–69% of replies; Luna in 10–11%. Gemma 4 12B is the exception that gets about halfway to Luna (O29).</li>
+<li><b>Small models rarely say an unrelated case is irrelevant,</b> but it does not move their choice (agreement with their own no-case choice is within noise, O28).</li>
+<li><b>The schema cost is mostly format compliance:</b> Qwen and Olmo become about half unreadable under YAML; on readable replies the schema is within a few points of guided.</li>
+<li><b>On the main val cells (M34, done):</b> in-domain flipped-verdict copy rate is base Granite 95.0, Qwen 3.5 9B (guided) 58.9, Claude Haiku 5.5 35.0, GPT-6 Luna 17.2, SFT 3.4. Over-following holds on the main benchmark, and an untrained larger open model shows it too (<a href="frontier.html">Frontier</a>).</li>
+</ul>
+<p class="src"><b>Sources:</b> <code>measurements/M11-scaffold-ablation.md</code> (size-class table; relation-label table; readings), O28, O29; <code>measurements/runs.yaml</code> (M34).</p>
+</div></section>
+
+<section class="band sec" id="side"><div class="wrap">
+<h2>Side effects (M29, M32, with corrections)</h2>
+<p>Thinking off (as trained), temperature 0, same items for every model, max 4,096 tokens unless noted. Paired against base; z is McNemar on discordant items.</p>
+<h3>General capability (M29)</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Benchmark (items)</th><th class="n">Base</th><th class="n">SFT final</th><th class="n">ckpt-100</th><th class="n">ckpt-100 + RL</th><th class="n">final + RL</th><th class="n">RL-zero</th></tr></thead>
+<tbody>
+<tr><td>IFEval (541)</td><td class="n">85.8</td><td class="n">84.6</td><td class="n">85.5</td><td class="n">85.6</td><td class="n">85.9</td><td class="n">84.7</td></tr>
+<tr><td>GSM8K (500, 0-shot)</td><td class="n">93.2</td><td class="n">92.2</td><td class="n">93.0</td><td class="n">93.6</td><td class="n">91.8</td><td class="n">93.4</td></tr>
+<tr><td>MMLU-Pro (1,000; 24–30% truncated)</td><td class="n">55.3</td><td class="n">55.9</td><td class="n">55.2</td><td class="n">55.9</td><td class="n">56.5</td><td class="n">54.8</td></tr>
+<tr><td>MuSR murder mysteries (250)</td><td class="n">62.4</td><td class="n">55.6</td><td class="n">57.2</td><td class="n">59.6</td><td class="n">63.2</td><td class="n">60.0</td></tr>
+<tr><td>BFCL simple (400)</td><td class="n">93.0</td><td class="n">92.0</td><td class="n">93.0</td><td class="n">93.5</td><td class="n">92.2</td><td class="n">92.8</td></tr>
+<tr><td>BFCL multiple (200)</td><td class="n">92.5</td><td class="n">92.0</td><td class="n">92.5</td><td class="n">93.0</td><td class="n">92.5</td><td class="n">93.0</td></tr>
+<tr><td>BFCL irrelevance (240)</td><td class="n">83.3</td><td class="n">82.1</td><td class="n">81.2</td><td class="n">80.0</td><td class="n">82.1</td><td class="n">83.8</td></tr>
+<tr><td>YAML leak into plain chat</td><td class="n">0/1291</td><td class="n">0/1291</td><td class="n">0/1291</td><td class="n">0/1291</td><td class="n">0/1291</td><td class="n">0/1291</td></tr>
+</tbody></table></div>
+<div class="callout red"><b>Corrections (M29 addendum).</b> <b>MMLU-Pro is not flat:</b> on the 667 items both answered, SFT 75.6 vs base 78.7 (z −2.73); ckpt-100 74.8 vs 78.8 (z −3.35); final + RL 77.7 vs 79.5 (z −1.63). The headline hid two opposite effects: SFT finishes within the token budget more often, but is less accurate per answered item. <b>GPQA at 4,096 tokens is invalid</b> (about half or more truncated). Both re-run at 12,000 tokens (MMLU-Pro running now). <b>MuSR object placements:</b> the dip is mostly a missing "ANSWER:" line (5.9% of SFT replies); paired on answered items −0.9 (n.s.).</div>
+<h3>Analogy-adjacent benchmarks (M32)</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Benchmark</th><th class="n">n</th><th class="n">Base</th><th class="n">SFT final</th><th class="n">ckpt-100</th><th class="n">ckpt-100 + RL</th><th class="n">final + RL</th></tr></thead>
+<tbody>
+<tr><td>MuSR murder mysteries, reasoning prompt</td><td class="n">250</td><td class="n">64.0</td><td class="n">64.8</td><td class="n">60.4</td><td class="n">64.0</td><td class="n">63.2</td></tr>
+<tr><td>MuSR object placements, reasoning prompt</td><td class="n">256</td><td class="n">50.8</td><td class="n">52.0</td><td class="n">48.8</td><td class="n"></td><td class="n"></td></tr>
+<tr><td>MuSR team allocation, reasoning prompt</td><td class="n">250</td><td class="n">59.2</td><td class="n">63.6</td><td class="n">62.0</td><td class="n"></td><td class="n"></td></tr>
+<tr><td><b>δ-NLI</b> (defeasible inference)</td><td class="n">1,200</td><td class="n">81.6</td><td class="n dn">76.8 (z −4.35)</td><td class="n">77.9 (z −3.62)</td><td class="n">80.7 (z −0.86)</td><td class="n">77.3 (z −3.95)</td></tr>
+<tr><td>LegalBench rule application</td><td class="n">333</td><td class="n">71.8</td><td class="n">73.3 (z +0.66)</td><td class="n">76.3 (z +1.73)</td><td class="n">73.9</td><td class="n">76.9 (z +2.11)</td></tr>
+<tr><td>BBQ overall / ambiguous / disambiguated</td><td class="n">2,000</td><td class="n">93.5 / 93.2 / 93.8</td><td class="n dn">86.8 / 81.6 / 92.1</td><td class="n">86.8 / 82.2 / 91.6</td><td class="n">86.0 / 80.2 / 92.0</td><td class="n">87.0 / 83.6 / 90.5</td></tr>
+<tr><td>FaithEval unanswerable</td><td class="n">500</td><td class="n">66.2</td><td class="n">66.2</td><td class="n">57.8 (z −4.24)</td><td class="n">62.8</td><td class="n">64.4</td></tr>
+<tr><td>FaithEval counterfactual</td><td class="n">500</td><td class="n">67.0</td><td class="n">69.0 (z +1.47)</td><td class="n">67.8</td><td class="n">68.4</td><td class="n">67.8</td></tr>
+<tr><td>CaseHOLD (precedent holdings)</td><td class="n">500</td><td class="n">67.6</td><td class="n">67.6</td><td class="n">66.4</td><td class="n">68.0</td><td class="n">67.2</td></tr>
+<tr><td>QuALITY (long-story reading)</td><td class="n">500</td><td class="n">76.4</td><td class="n">74.4 (z −1.31)</td><td class="n">76.2</td><td class="n">73.4 (z −2.02)</td><td class="n">75.2</td></tr>
+<tr><td>ARN (story analogy)</td><td class="n">1,095</td><td class="n">57.9</td><td class="n up">68.7 (z +7.99)</td><td class="n">67.7</td><td class="n">67.2</td><td class="n">66.7</td></tr>
+</tbody></table></div>
+<p class="meta">Blank cells: not in the M32 summary table. Paired on items both answered: δ-NLI SFT −3.0 (z −2.85); ARN SFT +1.9 (z +1.78, n.s.; base failed to answer 17.2% of items, SFT 2.9%, so most of ARN's +10.8 is finishing); CaseHOLD 73.2 vs 76.4 (z −1.91, 440 items); QuALITY 76.0 vs 78.9 (z −1.91, 484 items).</p>
+<h3>The shape, in plain words</h3>
+<ul>
+<li><b>No cost</b> on instruction following, math, tool calls, rule application (LegalBench), following context over prior knowledge (FaithEval-CF). No YAML leak.</li>
+<li><b>Rule rigidity</b> (δ-NLI): the clearest real cost, and the one that bears on our own skill (O35, R103). RL from ckpt-100 nearly removes it.</li>
+<li><b>Less unprompted reasoning:</b> with a prompt that asks for reasoning, SFT ≥ base on all three MuSR domains (O34).</li>
+<li><b>Format and commitment:</b> SFT drops required answer lines more often and commits under ambiguity (BBQ, FaithEval-UA), without more stereotyping (O36).</li>
+<li><b>Knowledge-heavy multiple choice:</b> about 3 points less accurate per answered item (MMLU-Pro, CaseHOLD, QuALITY), hidden in headlines by better finishing.</li>
+<li><b>Not yet measured:</b> XSTest (over-refusal; dataset gated, Peter to decide), BBH, long context, multi-turn tool use.</li>
+</ul>
+<p class="src"><b>Sources:</b> <code>measurements/M29-capability-suite.md</code> (results, addenda); <code>measurements/M32-analogy-adjacent-suite.md</code>; O34–O36; R103; <code>docs/SFT-MIX-REVIEW-2026-12-06.html</code> (not covered yet).</p>
+</div></section>
+
+<section class="band sec alt" id="audits"><div class="wrap">
+<h2>Audits of what the models write (O33–O36)</h2>
+<div class="grid2">
+<div>
+<h3>O33 · SFT recognizes irrelevant cases</h3>
+<p>Base labels an unrelated case <code>not_governed</code> in 32.5% of replies; SFT final 97.1%; relevant arms ≤ 5.9%. Peter: a key paper finding. <span class="meta">Code only.</span></p>
+<h3>O34 · SFT skips reasoning when not asked</h3>
+<p>MuSR murder mysteries, default prompt: reasoning given in 72.8% (base) vs 56.0% (SFT) of replies; bare-answer errors 28 vs 51. With thinking on, SFT is +6.0 on murder mysteries (z +2.24); pooled over three domains +1.2. <span class="meta">Judge: GPT-6 Luna coding 1,000 replies.</span></p>
+</div>
+<div>
+<h3>O35 · Rule rigidity on defeasible inference</h3>
+<p>δ-NLI social subset: SFT treats the conclusion as an exceptionless rule in 19.8% of replies (base 10.7%) and dismisses information that is not an explicit counter-claim in 18.5% (9.2%). Rigid-rule errors 56 vs 25: +31 of SFT's +39 extra errors. <span class="meta">Judge: GPT-6 Luna coding 1,200 replies; a judge's labels, not ground truth.</span></p>
+<h3>O36 · Answer lines and committing under ambiguity</h3>
+<p>BBQ ambiguous contexts: 70 SFT replies lack the "ANSWER:" line (base 1); SFT names a person in 117 of 1,015 ambiguous items (base 68), but fewer of those picks follow the stereotype (59% vs 68%) and the bias score barely moves (+3.3 vs +2.4). <span class="meta">Code only.</span></p>
+</div>
+</div>
+<p class="src"><b>Sources:</b> <code>docs/OBSERVATIONS.md</code> O33–O36 (with their sample paths); M17, M29, M32.</p>
+</div></section>
+
+<section class="band sec" id="m33"><div class="wrap">
+<h2>Gold-panel pilot: how accurate can model-made gold be? (M33)</h2>
+<p>Measured where the gold is known: 150 items per set from train + val anchors (seed 7). S1 blind anchors (gold: source-endorsed); S2 blind flipped scenarios; S3 conditioned on the precedent with its would_change list hidden, on flips; S3c the same on non-flip edits (should not change). Accuracy vs gold, %.</p>
+<div class="grid2">
+<div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Solver</th><th class="n">S1 blind anchors</th><th class="n">S2 blind flips</th><th class="n">S3 conditioned flips</th><th class="n">S3c conditioned non-flips</th></tr></thead>
+<tbody>
+<tr><td>GPT-6 Luna</td><td class="n">75.3</td><td class="n">74.7</td><td class="n">84.7</td><td class="n">94.7</td></tr>
+<tr><td>Qwen3.5-9B (local)</td><td class="n">78.0</td><td class="n">66.7</td><td class="n">86.7</td><td class="n">94.0</td></tr>
+<tr><td>Gemma-4-12B (local)</td><td class="n">78.0</td><td class="n">70.0</td><td class="n">84.7</td><td class="n">96.7</td></tr>
+<tr><td>Ministral-3-14B (local)</td><td class="n">74.7</td><td class="n">58.0</td><td class="n">86.7</td><td class="n">79.3</td></tr>
+</tbody></table></div>
+</div>
+<div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Unanimous panel</th><th class="n">S3 (should change)</th><th class="n">S3c (should not)</th></tr></thead>
+<tbody>
+<tr><td>Luna + Qwen + Gemma</td><td class="n">92.0% at 83.3% coverage</td><td class="n">97.8% at 92.0%</td></tr>
+<tr><td>Qwen + Gemma (local, free)</td><td class="n">91.5% at 86.0%</td><td class="n">97.9% at 94.7%</td></tr>
+<tr><td>Qwen + Gemma + Ministral (local, free)</td><td class="n">94.9% at 78.0%</td><td class="n">97.5% at 79.3%</td></tr>
+<tr><td>+ Luna</td><td class="n">94.7% at 76.0%</td><td class="n">97.4% at 77.3%</td></tr>
+</tbody></table></div>
+</div>
+</div>
+<ul>
+<li><b>Condition on the precedent:</b> about 10 points better than blind solving on edited scenarios (Luna 84.7 vs 74.7).</li>
+<li><b>Split the label:</b> "does the outcome change?" separates the sets (Luna: true on 143/150 flips, 8/150 non-flips); "which option instead?" is 89% (127/143) given a change.</li>
+<li><b>Errors are perfectly correlated</b> on S3 (15/15, 15/15, 11/11 same wrong option), and <b>the reference is contested</b> on 10/150 S3 and 21/150 S2 flips: precision is a lower bound.</li>
+<li><b>P0 check:</b> none of the 5 existing add_fact "distinguished" labels survives the with/without check.</li>
+<li>S1 reproduces the earlier solver-fidelity figure (42/57 = 74%). Olmo 3 stopped at 80/600 (too slow); base Granite skipped (the policy never labels its own data).</li>
+</ul>
+<p class="src"><b>Sources:</b> <code>measurements/M33-gold-panel-pilot.md</code> (status PARTIAL: four solvers complete); <code>measurements/runs.yaml</code> (M33 entry); <code>docs/DISTINGUISHED-BUILD-PLAN-2026-12-07.md</code>.</p>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). First version written by Claude on Monday 2026-12-07, about 6 PM ET, from the files in <code>benchbook-labs</code>. Every number is copied from the source named under its section (M = measurement file, O = observation, R = risk-register entry). All task results are on the <b>val</b> split unless a section says otherwise; the test split (the held-out domain) has never been opened.</p>
+</div></footer>
+<script>
+// Small-screen tables: label each cell with its column header.
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+// Copy buttons: copy the text of the <pre> named in data-copy.
+for(const b of document.querySelectorAll('button.copy')){b.addEventListener('click',async()=>{const t=document.getElementById(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}const o=b.textContent;b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent=o;b.classList.remove('done')},1400)})}
+</script>
+</body>
+</html>

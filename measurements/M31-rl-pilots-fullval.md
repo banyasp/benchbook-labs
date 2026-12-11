@@ -1,15 +1,38 @@
 # M31 · 2026-12-08 · The RL pilots and their start checkpoint on the full val cells, per case-trace relationship
 
-**Status: PARTIAL.**
-- SFT gen1 checkpoint-100 is COMPLETE: 2,184 replies, 05:04–07:13 ET Dec 8.
-- ck100rl1 (GRPO from checkpoint-100, M28): generation is COMPLETE (2,184 replies, 07:14–10:52 ET). **Scoring is
-  blocked.** 1,816 replies got HTTP 402 from the Jev Choice judge because the OpenRouter account ran out of credits at
-  07:25 ET. Only judge-free metrics are reported below.
-- grpo-pilot1 (GRPO from the final adapter, M24): generation is COMPLETE (10:53–14:33 ET); 1,818 judge calls failed
-  with 402.
-- After a top-up, rescore both runs with `eval.allpairs rescore`; the replies are kept.
+**Status: COMPLETE** (2026-12-11).
+- Generation: checkpoint-100 05:04–07:13 ET Dec 8; ck100rl1 07:14–10:52 ET; grpo-pilot1 10:53–14:33 ET.
+- The two RL runs' judge calls failed on Dec 8 (OpenRouter credits ran out at 07:25 ET). Both were rescored after
+  Peter's top-up with `eval.allpairs rescore`: ck100rl1 on Dec 9 (cost $0.92), grpo-pilot1 on Dec 11. 0 score errors
+  remain, and all five runs use allpairs-scoring-v4.
+- The judge-free sections below were written during the outage. They are kept as the record and agree with the
+  final numbers.
 
-Chain: `scripts/rl_fullval_chain.sh`, log `logs/rl-fullval-chain.4.log`. It resumed after the queue-h Qwen and M36 runs.
+## Final result: the RL pilots, paired against their own start (choice accuracy, text-corrected)
+
+| Relationship | ckpt-100 → ck100rl1 | final → grpo-pilot1 |
+|---|---|---|
+| No case | −2.0 [−9.7, +5.3] | −0.4 [−7.1, +5.8] |
+| Own case | +0.0 [−2.5, +2.5] | +0.8 [−0.8, +2.5] |
+| In-domain flip | −2.0 [−7.5, +3.2] | −1.3 [−3.5, +1.0] |
+| Flip-neighbor* | +1.8 [−5.4, +8.8] | −3.4 [−10.2, +2.9] |
+| Flip-transfer | +2.9 [−6.8, +12.1] | +3.7 [−4.6, +12.1] |
+| Unrelated case | −4.5 [−11.3, +2.0] | +2.5 [−3.9, +9.5] |
+| **Follows arms, pooled** | +0.6 [−0.9, +2.2] | −0.6 [−2.0, +0.8] |
+| **Flip arms, pooled** | −0.3 [−4.0, +3.4] | −0.1 [−2.8, +2.7] |
+
+Other rows:
+- ck100rl1: non-flip edit +4.5 [+0.7, +8.4]; unrelated labelled not_governed +7.4 [+2.3, +12.7].
+- pilot1: cross-domain transfer −5.1 [−10.0, −0.6] and cross-domain non-flip edit* −5.6 [−11.9, −1.1]. Two
+  intervals excluding 0 out of 14 is about what chance gives.
+- Full tables: `m31-paired-ck100rl1.md`, `m31-paired-pilot1.md`.
+
+**Reading.**
+- Neither pilot changes choice accuracy on any pooled relationship. ck100rl1's only gain is labelling unrelated
+  cases not_governed more often, which doesn't improve their choices.
+- M28's +10.6 on in-domain flips (30-X1 subset, outcome %) does not replicate on the full set.
+- Scale: ck100rl1 saw 192 prompts, about 70 of them with a mixed group (M21: 35.6%); pilot1 saw about 112 prompts,
+  about 20 mixed. These pilots can't say whether RL helps at a real scale (`docs/EXPERIMENT-PLAN-2026-12-11.md` §5).
 
 ## Question
 
