@@ -10,6 +10,42 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O45 · 2026-12-11 · gen1 SFT gets unlisted flips right but cites the case's "would NOT change" item as the trigger
+On the val distinguished cells (M39: the fired `would_change` item stripped from the served case), gen1 SFT final picks
+the gold in 202 of 260 replies (77.7%; 86.9% on the same pairs with the item listed; base 8.1%) and still follows on
+hard negatives (95.3%). But it labels 193 of 260 `flips`, and 146 of 260 (56.2%) name as `via` the case's
+`would_not_change` item, the one condition the case says would not change its verdict (136 of these cases have
+exactly one such item, the only conditional item left). The choice tracks a real difference in the trace; the
+analogical label is pattern-filled ("relation flips needs a via id; take the conditional item"). Same family as O41 /
+M36: the choice is made apart from the stated reasoning.
+- Examples (raw replies under `results/pairs-v1/eval-val/sft-final-v4B-gen2dist/raw/`): cells G2VD-PV1-full-00734
+  (PCS moves; cites noflip1 "HRC remains involved"), G2VD-PV1-full-05179 (cites noflip1 "single, isolated incident"),
+  G2VD-PV1-full-02474 (cites noflip1 "plausibility alone").
+- For gen2: its 300 distinguished targets say `relation: distinguished, via: null`. Watch whether the gen2 adapter
+  learns the label or keeps citing a leftover item. Risk: R109 (faithfulness). Claude-read (ad-hoc query).
+
+### O44 · 2026-12-11 · The grounder's "flip condition not established" flags are mostly its own literal standard
+The gen2 grounding rewrite (M38 prompt v2, full run) judged the fired `via` condition "partly" or "no" established in
+the live trace for 563 of 619 flip rows (90.95%; first 1,750 rows). A Claude audit of 15 flagged rows (seed 20261211,
+stratified by arm x flag) against trace, served case and construction metadata found the flip gold defensible in 12,
+debatable in 2, not defensible in 1; the flag itself was wrong in 10, debatable in 2, right in 3.
+- Mechanism: in flip rows the live trace is the unedited corpus original and the served case is the flipped variant,
+  so the via condition is the flip edit reversed, usually a negation ("did not establish ..."). The original satisfies
+  it by silence (ABSENCE 6/15) or by implication (INDIRECT 6/15); the grounder wants positive proof, twice reads the
+  negation backwards, and in transfer rows wants the other domain's wording. Negated via conditions are judged "yes"
+  in 22 of 439 rows (5.0%) vs 34 of 180 (18.9%) positive ones (keyword split; rough).
+- The real gold problems (3/15) share one pattern: the original was already at or near the flip condition. Twice it
+  left the question open ("whether ...", "raised as a question") and the flip settled it, so "flips via" overclaims
+  (sft-PV1-full-01306, -01607); once the original's own facts already fit its own flip condition, so the flip changes
+  nothing (sft-PV1-full-00801; gold not defensible).
+- Refines R105: arguing from absence is right when the via condition is itself a negation, wrong when it needs a fact
+  established. M35's P04 counted both.
+- Incidental: sft-PV1-full-04182's trace render adds a fact not in the original (a map key marking two territories
+  on the defended side) that pulls toward the wrong option; render to be checked.
+- Sources: `results/sft/gen2/ground-full/flip-flag-audit-claude.md` (table, selection, examples);
+  `results/sft/gen2/ground-full/ground.jsonl` (`flip_condition`, `flip_gold_flag`). Handling: flagged flip rows keep
+  their original target text in gen2 (`pipeline.sft.ground_map`); nothing dropped. Risk: R105. Claude-read (n = 15).
+
 ### O43 · 2026-12-11 · Without the instructions, the gen1 SFT model does not reason from the case at all
 
 Served the same trace, equities and case but no `<benchbook_method>` and no `<benchbook_format>`, SFT gen1 final writes

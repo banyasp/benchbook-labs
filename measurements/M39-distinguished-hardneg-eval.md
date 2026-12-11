@@ -1,7 +1,7 @@
 # M39 · 2026-12-11 · Unlisted differences: distinguished and hard-negative val cells
 
-**Status: PARTIAL.** Base Granite: 275 of 536 replies, 2026-12-11 05:51–08:15Z (00:51–03:15 ET); the rest of the run
-is in progress. gen1 SFT final and the gen2 adapter are queued (`scripts/gen2_train_eval.sh`). This file is updated as
+**Status: PARTIAL.** Base Granite complete: 536 of 536 replies, 2026-12-11 05:51–09:44Z (00:51–04:44 ET). gen1 SFT
+final complete: 536 of 536, 09:46–10:45Z (04:46–05:45 ET). The gen2 adapter is queued (`scripts/gen2_train_eval.sh`). This file is updated as
 each run completes.
 
 ## Question
@@ -39,22 +39,35 @@ PYTHONPATH=code .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eva
 - LLMs: Granite 4.2 8B is the policy. Jev is the strip leak gate and the option aligner, run at cell build time.
 - **Claude-read:** the tallies below come from an unsaved ad-hoc query over `samples.jsonl` (counted by phase).
 
-## Results (partial, base only)
+## Results (base and gen1 SFT complete; gen2 queued)
 
 | arm | model | replies | correct | accuracy | model said follows | said distinguished | same pairs, condition listed (source arms) |
 |---|---|---|---|---|---|---|---|
-| distinguished | base | 133 | 11 | 8.3% | 112 | 11 | base 6.2% (260 replies); gen1 SFT 86.9% (260) |
-| hardneg | base | 142 | 114 | 80.3% | 122 | 5 | base 83.7% (276); gen1 SFT 97.8% (276) |
+| distinguished | base | 260 | 21 | 8.1% | 223 | 24 | base 6.2% (260 replies) |
+| hardneg | base | 276 | 235 | 85.1% | 243 | 11 | base 83.7% (276 replies) |
+| distinguished | gen1 SFT final (v4) | 260 | 202 | 77.7% | 61 (and 193 "flips") | 1 | gen1 SFT 86.9% (260) |
+| hardneg | gen1 SFT final (v4) | 276 | 263 | 95.3% | 271 | 0 | gen1 SFT 97.8% (276) |
 
 - Base copies the served case whether or not the condition is listed. On these pairs it gets 6.2% when the condition
-  is listed and 8.3% when it is unlisted, so stripping costs base nothing it had.
-- The informative comparison is gen1 SFT. It gets 86.9% on the listed version. If that drops toward base level once
+  is listed and 8.1% when it is unlisted, so stripping costs base nothing it had.
+- **gen1 SFT keeps most of its flip accuracy without the listed item**: 77.7% (202/260) unlisted vs 86.9% listed,
+  while still following on hardneg (95.3%, 263/276). It separates the two arms, which base cannot.
+- **But its stated reason is wrong.** It labels 193 of 260 distinguished replies `flips` (1 says `distinguished`), and
+  146 of 260 (56.2%) give as `via` the served case's `would_not_change` item: the condition the case says would NOT
+  change its verdict. In 136 of those the case has exactly one such item, the only conditional item left after the
+  strip. The model has learned "the trace differs, so pick the other option, and cite the case's conditional item".
+  The choice is right; the analogical label is not (O45). Choice by option count: 2 options 117/132 (88.6%), 3 options
+  81/124 (65.3%), 4 options 4/4.
+- Earlier expectation, kept for the record: gen1 SFT gets 86.9% on the listed version. If that drops toward base level once
   the item is unlisted, gen1 SFT learned "find the listed item that fired", not "spot the decisive difference". That
   is the gen2 motivation.
 
 ## Caveats
 - **Gold depends on flip realization in the live trace.** The gen2 grounding rewrite judged the fired condition "not"
   or "partly" established in most train flip targets (R105, M40). Where the trace realizes the condition only
-  indirectly, a distinguished cell is harder than its listed twin for a reason other than the missing item.
+  indirectly, a distinguished cell is harder than its listed twin for a reason other than the missing item. A 15-row
+  audit (O44) found most of those flags are the grounder's literal standard: the via condition is usually a negation
+  satisfied by the original's silence, and 12 of 15 flip golds hold up. About 1 in 5 may overclaim; distinguished
+  cells built on such rows inherit that.
 - k = 4 samples per cell, so replies are not independent; 65 / 69 cells.
-- 6 distinguished and 14 hardneg base replies had no parsed choice; they count as wrong.
+- 7 distinguished and 20 hardneg base replies had no parsed choice; they count as wrong.
