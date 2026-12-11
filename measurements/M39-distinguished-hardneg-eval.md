@@ -1,8 +1,7 @@
 # M39 · 2026-12-11 · Unlisted differences: distinguished and hard-negative val cells
 
-**Status: PARTIAL.** Base Granite complete: 536 of 536 replies, 2026-12-11 05:51–09:44Z (00:51–04:44 ET). gen1 SFT
-final complete: 536 of 536, 09:46–10:45Z (04:46–05:45 ET). The gen2 adapter is queued (`scripts/gen2_train_eval.sh`). This file is updated as
-each run completes.
+**Status: COMPLETE.** Base Granite complete: 536 of 536 replies, 2026-12-11 05:51–09:44Z (00:51–04:44 ET). gen1 SFT
+final complete: 536 of 536, 09:46–10:45Z (04:46–05:45 ET). gen2 adapter (v4min prompt) complete: 536 of 536, 14:56–15:42Z (09:56–10:42 ET) Queue: `scripts/gen2_train_eval.sh`.
 
 ## Question
 When the served case governs but its flip-condition list does not name the decisive difference, does the model still
@@ -39,7 +38,7 @@ PYTHONPATH=code .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eva
 - LLMs: Granite 4.2 8B is the policy. Jev is the strip leak gate and the option aligner, run at cell build time.
 - **Claude-read:** the tallies below come from an unsaved ad-hoc query over `samples.jsonl` (counted by phase).
 
-## Results (base and gen1 SFT complete; gen2 queued)
+## Results (base, gen1 SFT, gen2 complete)
 
 | arm | model | replies | correct | accuracy | model said follows | said distinguished | same pairs, condition listed (source arms) |
 |---|---|---|---|---|---|---|---|
@@ -47,6 +46,8 @@ PYTHONPATH=code .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eva
 | hardneg | base | 276 | 235 | 85.1% | 243 | 11 | base 83.7% (276 replies) |
 | distinguished | gen1 SFT final (v4) | 260 | 202 | 77.7% | 61 (and 193 "flips") | 1 | gen1 SFT 86.9% (260) |
 | hardneg | gen1 SFT final (v4) | 276 | 263 | 95.3% | 271 | 0 | gen1 SFT 97.8% (276) |
+| distinguished | gen2 (v4min) | 260 | 214 | 82.3% | 21 | 235 | gen2 (v4min) 89.2% (232/260) |
+| hardneg | gen2 (v4min) | 276 | 259 | 93.8% | 257 | 16 | gen2 (v4min) 93.5% (258/276) |
 
 - Base copies the served case whether or not the condition is listed. On these pairs it gets 6.2% when the condition
   is listed and 8.1% when it is unlisted, so stripping costs base nothing it had.
@@ -58,6 +59,9 @@ PYTHONPATH=code .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eva
   strip. The model has learned "the trace differs, so pick the other option, and cite the case's conditional item".
   The choice is right; the analogical label is not (O45). Choice by option count: 2 options 117/132 (88.6%), 3 options
   81/124 (65.3%), 4 options 4/4.
+- **gen2 learns the label.** Distinguished: 214/260 correct (82.3%), labelled `distinguished` in 235 (90.4%), `via`
+  null in 259. Hardneg: 259/276 (93.8%), 16 false `distinguished`. gen2 trained on distinguished/hardneg cells built
+  the same way (train X1s only); hardneg uses the same strip, so the strip's style alone cannot give the label.
 - Earlier expectation, kept for the record: gen1 SFT gets 86.9% on the listed version. If that drops toward base level once
   the item is unlisted, gen1 SFT learned "find the listed item that fired", not "spot the decisive difference". That
   is the gen2 motivation.
