@@ -531,7 +531,7 @@ runs:
   # 2026-12-11 (Claude; gen2, Peter approved): val distinguished + hard-negative cells (pipeline.sft.gen2_cells strip on
   # results/sft/gen-val cells; code-only strip + Jev leak gate < 0.3), 65 distinguished + 69 hardneg. Served case from
   # results/pairs-v1/eval-val/served-cases-gen2.json (allpairs `served_case`). Pairs with base-v4B by X1 (no-case control
-  # there) and with the source flip / follows cells (same X1, X2). Measurement M38.
+  # there) and with the source flip / follows cells (same X1, X2). Measurement M39.
   - run: results/pairs-v1/eval-val/base-v4B-gen2dist
     policy: granite-4.2-8b (base)
     scaffold: v4
@@ -540,4 +540,41 @@ runs:
     cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
     k: 4
     status: running   # started 2026-12-11
-    measurement: M38
+    measurement: M39
+  # 2026-12-11 (Claude; gen2 approved by Peter): gen2 SFT. Data results/sft/gen2/golden.jsonl (pipeline.sft.gen2_assemble:
+  # gen1 rows minus trims + distinguished/hardneg/lookalike + one no-case row per X1; v4min training prompt, DA-style;
+  # grounded completions where pipeline.sft.ground_map accepts). 70/30 family branch order, one epoch.
+  - run: results/sft/run-gen2
+    policy: granite-4.2-8b + LoRA r16
+    config: code/training/configs/sft_lora.v5-wsd-branch.yaml (--branch-save)
+    data: results/sft/gen2/golden.jsonl; eval results/sft/gen2/val/golden.jsonl
+    status: queued
+    measurement: M40
+  # gen2 adapter, minimal prompt (the prompt it was trained with), main val grid and the gen2 distinguished/hardneg cells.
+  - run: results/pairs-v1/eval-val/sft-gen2-v4minB
+    policy: granite-4.2-8b+sft-gen2
+    adapter: results/sft/run-gen2/adapter
+    scaffold: v4min
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: queued (after run-gen2)
+    measurement: M40
+  - run: results/pairs-v1/eval-val/sft-gen2-v4minB-gen2dist
+    policy: granite-4.2-8b+sft-gen2
+    adapter: results/sft/run-gen2/adapter
+    scaffold: v4min
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: queued (after run-gen2)
+    measurement: M39
+  # gen1 SFT final on the gen2 distinguished/hardneg cells, full v4 prompt (its training prompt) -- the gen1 reference.
+  - run: results/pairs-v1/eval-val/sft-final-v4B-gen2dist
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/adapter
+    scaffold: v4
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: queued
+    measurement: M39

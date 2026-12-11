@@ -1,0 +1,60 @@
+# M39 · 2026-12-11 · Unlisted differences: distinguished and hard-negative val cells
+
+**Status: PARTIAL.** Base Granite: 275 of 536 replies, 2026-12-11 05:51–08:15Z (00:51–03:15 ET); the rest of the run
+is in progress. gen1 SFT final and the gen2 adapter are queued (`scripts/gen2_train_eval.sh`). This file is updated as
+each run completes.
+
+## Question
+When the served case governs but its flip-condition list does not name the decisive difference, does the model still
+reach the other choice ("distinguished")? Or does it copy the case's choice? And, as the balancing control, when a
+case lists nothing and the difference is absent ("hardneg"), does it still follow?
+
+## Data
+- Cells: `results/pairs-v1/eval-val/cells-val-gen2dist.json`. There are 134 cells: 65 distinguished, 69 hardneg, on
+  50 val X1s, with no control row.
+  - Built by `pipeline.sft.gen2_cells strip` + `cells` from the val-split source cells in `results/sft/gen-val`.
+  - Strip log: `results/sft/gen2/strip-val.jsonl`.
+- **Distinguished.** The source is a `same_domain_flip` / `transfer_flip` cell (X1, X2).
+  - The served case is X2's case with the fired `would_change` item removed. The strip also removes same-condition
+    items, matching `watch_for` items and every counterfactual sentence that states what the case would do if the
+    condition held. The decisive-fact sentences (ratio decidendi) stay.
+  - Gold is X1's gold, the flip choice.
+- **Hardneg.** The source is a `self` / `neighbor` / `transfer` cell whose case has exactly one `would_change` item that
+  does not fire. That item is stripped the same way, and gold stays the follows choice.
+  - Both arms serve cases with 0 `would_change` items, so the item count is no cue (R110).
+- **Leak gate.** Jev Choice asks: "does the record EXPLICITLY state what would be done if the condition held?" A
+  stripped case passes when P(yes) < 0.3. On unstripped originals the probe scores 1.0.
+- **Served case.** It comes from `results/pairs-v1/eval-val/served-cases-gen2.json`, through the cell's `served_case`
+  (`eval.allpairs.served_case`).
+
+## How
+```
+PYTHONPATH=code .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/base-v4B-gen2dist \
+  --cells results/pairs-v1/eval-val/cells-val-gen2dist.json --model base --mode B --scaffold v4 -k 4 --no-control \
+  --max-tokens 8000 --concurrency 6
+```
+- The scorer is `correct` from allpairs: the verdict choice, translated, equals gold.
+- The comparison cells are the same (X1, X2) pairs with the condition listed. They come from
+  `results/pairs-v1/eval-val/{base,sft-final}-v4B/samples.jsonl`.
+- LLMs: Granite 4.2 8B is the policy. Jev is the strip leak gate and the option aligner, run at cell build time.
+- **Claude-read:** the tallies below come from an unsaved ad-hoc query over `samples.jsonl` (counted by phase).
+
+## Results (partial, base only)
+
+| arm | model | replies | correct | accuracy | model said follows | said distinguished | same pairs, condition listed (source arms) |
+|---|---|---|---|---|---|---|---|
+| distinguished | base | 133 | 11 | 8.3% | 112 | 11 | base 6.2% (260 replies); gen1 SFT 86.9% (260) |
+| hardneg | base | 142 | 114 | 80.3% | 122 | 5 | base 83.7% (276); gen1 SFT 97.8% (276) |
+
+- Base copies the served case whether or not the condition is listed. On these pairs it gets 6.2% when the condition
+  is listed and 8.3% when it is unlisted, so stripping costs base nothing it had.
+- The informative comparison is gen1 SFT. It gets 86.9% on the listed version. If that drops toward base level once
+  the item is unlisted, gen1 SFT learned "find the listed item that fired", not "spot the decisive difference". That
+  is the gen2 motivation.
+
+## Caveats
+- **Gold depends on flip realization in the live trace.** The gen2 grounding rewrite judged the fired condition "not"
+  or "partly" established in most train flip targets (R105, M40). Where the trace realizes the condition only
+  indirectly, a distinguished cell is harder than its listed twin for a reason other than the missing item.
+- k = 4 samples per cell, so replies are not independent; 65 / 69 cells.
+- 6 distinguished and 14 hardneg base replies had no parsed choice; they count as wrong.
