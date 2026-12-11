@@ -241,7 +241,7 @@ def report(run: Path) -> str:
             "src_granite_nocase", "src_None", "wv_error", "choice_is_gold"]
     lines = ["| arm | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
     tot = Counter()
-    for a in ARMS:
+    for a in ARMS + [x for x in by if x not in ARMS]:      # gen2 arms (distinguished, hardneg, lookalike, nocase_src)
         if a in by:
             lines.append(f"| {a} | " + " | ".join(str(by[a][k]) for k in cols) + " |")
             tot.update(by[a])
@@ -260,8 +260,11 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--follow", action="store_true", help="wv: keep picking up new writes until write.done")
     ap.add_argument("--limit", type=int, help="select: keep only the first N cells per arm (smoke test)")
+    ap.add_argument("--writer", default="v2", help="writer prompt version (gen2: v3, distinguished guidance)")
     a = ap.parse_args(argv)
     run = ROOT / a.run
+    from pipeline.sft import targets as T
+    T.WRITER_PROMPT = T.PROMPTS / f"writer.{a.writer}.md"
     if a.stage == "select":
         out = select(run, a.cells, a.splits.split(","))
         if a.limit:

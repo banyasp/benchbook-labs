@@ -69,6 +69,8 @@ def format_spec(settings: HarnessSettings, has_case: bool, case_ids: list[str]) 
     v = settings.format_spec
     if v == "none":     # bare scaffold (2026-12-11, Peter): no <benchbook_format> block and no mode line at all
         return None
+    if v == "min":      # gen2 (Peter 2026-12-11): one line that says "reason analogically" and cues the structured
+        return _read("format.min.md" if has_case else "format.min-noref.md").strip()     # record; no mode line
     suffix = "-example" if settings.format_variant == "example" else ""
     name = f"format.{v}{suffix}.md" if has_case else f"format.{v}-noref.md"
     text = _read(name).strip()

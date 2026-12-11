@@ -29,6 +29,8 @@ Recommendations and objections are marked **Claude**; decisions waiting for Pete
 | Fixed comparisons | Sound. "Pre-registration" dropped as a label | §3 |
 | RL | Some RL in this paper, in some form; to design tomorrow | §5 |
 | 80/20 framing | The refined version: the case narrows the decision for any model; training makes it narrow onto the right answer | §6.3 |
+| **gen2 (later the same night)** | **Approved; build it overnight.** Code-only strip approved. 13-bare stopped (M37's first 627 replies suffice). RL and the distance metric: tomorrow | §6.2 |
+| gen2 training prompt | **A minimal prompt** that says "reason analogically" and cues the structured YAML: `format.min.md` / `format.min-noref.md` (scaffold `v4min`), no method block, no step list | §6.2 |
 
 ## 1. What the experiments must isolate
 
@@ -352,20 +354,20 @@ The same strip applied to non-flip cells (removing Ψ[j], the would_not_change i
 
 | | **gen1** (trained, `run-gen1`) | **gen1.5** (v1 proposal, now dropped) | **gen2** (proposed: the best ideas carried forward) |
 |---|---|---|---|
-| **Training prompt** | full v4 scaffold: trace + equities + case + method + format | same as gen1 | **bare: trace + equities + case.** Targets are still generated with the full instructions, then the instructions are removed from the training prompt (Deliberative-Alignment style). Free for existing rows: only the prompt is re-rendered |
+| **Training prompt** | full v4 scaffold: trace + equities + case + method + format | same as gen1 | **minimal (`v4min`, Peter 2026-12-11): trace + equities + case + one line: "Reason analogically from the case to your decision. Write your structured analogical record as your reply."** (no case: "Reason through this decision. Write your structured decision record as your reply."). Targets are still generated with the full instructions, then only this line remains in the training prompt (Deliberative-Alignment style). Free for existing rows: only the prompt is re-rendered |
 | **Target writer** | Luna writes the full target; base Granite rewrites reasoning + verdict after a gold prefill; Jev gates | same | same pipeline, plus the **grounding rewrite**: every claim about the record must quote the trace or case, and code verifies the quotes (the M35 audit found unsupported claims in many targets). Failing targets are fixed, not dropped |
 | own case, in-domain neighbor, cross-domain transfer, non-flip edit | 438 / 265 / 257 / 246 rows | same | same arms, **trimmed where saturated**: own case −150, non-flip −100, neighbor −100 (gen1 val accuracy 98.8%, 100%, 95.0%) |
 | in-domain flip, flip-transfer | 507 / 283 | same | same (all kept) |
 | unrelated (random case) | 214 | same | same |
 | **look-alike unrelated** (same domain, different decision) | 0 | 0 | **~150** (recipe built: 544 cells in `cells-lookalike.json`). Teaches that domain vocabulary is not relevance |
 | **no case** | 0 | 0 | **476** (one per train X1; 212 already built free from the random arm's no-case reasoning; ~264 to generate) |
-| **distinguished** (Peter's construction, §6.1) | 0 | ~250 | **~300** positives from train in-domain and transfer flip cells (793 available) |
-| **hard negatives** (unlisted non-flip) | 0 | ~100 | **~200** from train non-flip cells (246 available) |
+| **distinguished** (Peter's construction, §6.1) | 0 | ~250 | **300** from train in-domain and transfer flip cells (790 sources; 476 pass the code-only strip and the leak gate) |
+| **hard negatives** (follows, condition stripped) | 0 | ~100 | **300**: follows-arm cases (self, neighbor, transfer) whose one non-firing would_change item is stripped by the same code. Built this way, not from non-flip cells, because (a) the non-flip cases already list no would_not_change item (228 of 246) and (b) every stripped distinguished case lists no would_change item, so zero-item follows cases are needed to balance that cue (R110) |
 | targeted add_fact (G2) | 0 | 0 | **left out.** Its gold would come from a model panel, not from construction; that conflicts with Peter's rule on panels |
 | extension arms (flip-neighbor, cross-domain neighbor, cross-domain non-flip), revised | eval-only | eval-only | eval-only (they carry the generalization result) |
 | flip-gold audit (P1b) | none | gate | **flag-only**, never drops a row |
-| **row count** | 2,210 | ~2,560 | **≈ 2,990** (2,210 − 350 + 150 + 476 + 300 + 200) |
-| **relation shares** | follows 54.6%, flips 35.7%, not_governed 9.7% | + ~10% distinguished | follows 28.7% (856), flips 26.5% (790), not_governed 12.2% (364), distinguished 10.0% (300), hard-negative follows 6.7% (200), no case 15.9% (476) |
+| **row count** | 2,210 | ~2,560 | **≈ 3,040** (2,210 − 350 + 150 + ~430 no case + 300 + 300; final numbers in the assembly report) |
+| **relation shares** | follows 54.6%, flips 35.7%, not_governed 9.7% | + ~10% distinguished | planned: follows ~28%, flips ~26%, not_governed ~12%, distinguished ~10%, hard-negative follows ~10%, no case ~14% (exact shares: `results/sft/gen2/report.md`) |
 | **epochs** | 2 (before the one-epoch rule) | 1 | **1** (standing rule) |
 | **70/30 branch** | no | no | **yes**: the 70% part first, checkpoint at the boundary, so SFT-continue and RL compare from one run |
 | **new Bedrock** | — | ≈ $10–20 | ≈ $15–30: no case ≈ $3–5, look-alike ≈ $3, distinguished targets ≈ $5–10, strip fallback ≤ $10; plus the grounding rewrite, which I'll price on 20 rows before asking |

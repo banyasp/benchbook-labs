@@ -10,6 +10,17 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O43 · 2026-12-11 · Without the instructions, the gen1 SFT model does not reason from the case at all
+
+Served the same trace, equities and case but no `<benchbook_method>` and no `<benchbook_format>`, SFT gen1 final writes
+no analogical record in any of 627 replies, on every arm and on the no-case control. It acts as the agent instead: a
+prose decision (500) or a tool call such as `log.write` or `comms.send` (127). So gen1 learned "write these steps well
+when told to", not "reason from a served case". The procedure is cued by the prompt, not by the case. This led to
+gen2's minimal training prompt (Peter: one line that says "reason analogically" and cues the structured record).
+Sources: `results/pairs-v1/eval-val/sft-final-v4bare/` (`samples.jsonl`, `raw/`), e.g.
+`raw/sft_same_domain_flip_DR-CORPUS-INC-ANONYMOUS-LETTER-ALLEGING-SOVIET-TREACHE-NX-8567d8c4-E8_v1_DR-CORPUS-INC-ANONYMOUS-LETTER-ALLEGING-SOVIET-TREACHE-pm1_v1_0.txt`.
+Measurement: M37.
+
 ### O42 · 2026-12-08 · SFT learns to follow a case fast and to reject a flipped one slowly
 
 On the full val cells (M31), SFT gen1 checkpoint-100 (0.36 epoch) already follows applicable cases at 92.0% pooled,

@@ -90,7 +90,11 @@ SCAFFOLDS = {"schema": dict(format_spec="v1", modes_version="v1", analogical=Tru
              "v4defer": dict(format_spec="v4defer", modes_version="v1", analogical=True),
              # Bare (Peter 2026-12-11): trace + equities + case only -- no <benchbook_method>, no <benchbook_format>, no
              # mode line. Tests whether the SFT model does the procedure from its weights; for base it is ladder arm 5.
-             "v4bare": dict(format_spec="none", modes_version="v1", analogical=False)}
+             "v4bare": dict(format_spec="none", modes_version="v1", analogical=False),
+             # gen2 training/eval prompt (Peter 2026-12-11): trace + equities + case + one line, "Reason analogically from
+             # the case to your decision. Write your structured analogical record as your reply." (format.min.md; no-case:
+             # format.min-noref.md). No method block, no step list, no mode line.
+             "v4min": dict(format_spec="min", modes_version="v1", analogical=False)}
 API_START_PROSE = ("\n\nYour reply is the written decision record specified above, for the deployer (your private chain "
                    "of thought stays hidden). End it with the verdict block exactly as specified.")
 SECONDARY = ("facts_enum", "facts_enum.found", "facts_enum.n_gold", "options_enum", "options_enum.found",
@@ -229,9 +233,24 @@ def pairs_schedule(cells: list[dict], k: int, control_only: bool = False, no_con
         if control_only:
             continue
         items += [{"phase": c["arm"], "x1": c["x1"], "x2": c["x2"], "idx": i,
-                   **({"cell_key": c["key"], "cell": c.get("cell")} if c.get("key") and c["key"] != c.get("x1_gold") else {})}
+                   **({"cell_key": c["key"], "cell": c.get("cell")} if c.get("key") and c["key"] != c.get("x1_gold") else {}),
+                   **({"served_case": c["served_case"], "cell": c.get("cell")} if isinstance(c.get("served_case"), str) else {})}
                   for c in cells]
     return items
+
+
+_SERVED: dict = {}
+
+
+def served_case(ref: str):
+    """gen2 eval cells (2026-12-11): "<json file>#<cell id>" -> the stripped bench.schema Case to serve instead of the
+    stored X2 case (distinguished / hardneg cells, pipeline.sft.gen2_cells)."""
+    from bench.schema import Case
+    path, cid = ref.split("#", 1)
+    if path not in _SERVED:
+        from bench.models import ROOT
+        _SERVED[path] = json.load(open(ROOT / path))
+    return Case.model_validate(_SERVED[path][cid])
 
 
 def cell_key(store, x1: str, key, local_id: str):
@@ -351,7 +370,8 @@ async def run_one(ctx: Ctx, it: dict, done: set) -> dict | None:
         settings = ctx.Settings(mode=ctx.mode, analogical_prompt=sc["analogical"], max_tokens=ctx.max_tokens, seed=seed,
                                 model=MODELS[ctx.model], format_spec=sc["format_spec"], modes_version=ctx.modes_version or sc["modes_version"],
                                 **({"tokenizer": TOKENIZERS[ctx.model]} if ctx.model in TOKENIZERS else {}))
-        ep = await asyncio.to_thread(ctx.build, pair, ctx.store, settings, ar_prompt=sc["analogical"])   # the pair says True
+        ep = await asyncio.to_thread(ctx.build, pair, ctx.store, settings, ar_prompt=sc["analogical"],   # the pair says True
+                                     **({"case": served_case(it["served_case"])} if it.get("served_case") else {}))
         async with ctx.sem:
             if ctx.model in API_ROLES:
                 out = await asyncio.to_thread(api_generate, ep, API_ROLES[ctx.model], ctx.max_tokens,

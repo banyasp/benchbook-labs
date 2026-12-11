@@ -44,6 +44,7 @@ from .pairgold import Built, pair_gold
 HERE = Path(__file__).parent
 PROMPTS = HERE / "prompts"          # every prompt of the SFT operator is a file here (console /prompts)
 WRITER_PROMPT = PROMPTS / "writer.v2.md"      # v2 (2026-11-13): no flip_conditions; not_governed gets W+V to gold
+# gen2 (2026-12-11): pipeline.sft.generate --writer v3 sets PROMPTS / "writer.v3.md" (distinguished + zero-item follows)
 ORDER = ["fact_enumeration", "fact_mapping", "consideration_enumeration", "consideration_mapping", "applicability",
          "reasoning", "verdict"]
 GRANITE = "granite-4.2-8b"
@@ -184,6 +185,10 @@ def writer_messages(p: Prep) -> list[dict]:
     if p.g.pair.relation == "not_governed":
         brief["note"] = ("The case does not govern: after `applicability`, write the reasoning without case_approach, "
                          "weighing the live considerations on their own, and the verdict with the gold choice (A3).")
+    if p.g.pair.relation == "distinguished":       # gen2 (2026-12-11)
+        brief["note"] = ("Relation distinguished: the case governs but does not list the decisive difference (the "
+                         "TOUCHED condition, which holds in the live situation; it has no served id). via is null. "
+                         "Follow the distinguished rule in the instructions.")
     fixed = emit(list(fixed_docs(p.g).values()))
     user = ("STUDENT PROMPT (everything the student sees)\n<student_prompt>\n" + student + "\n</student_prompt>\n\n"
             "GOLD STRUCTURE (fixed; the student does not see it)\n<gold>\n"

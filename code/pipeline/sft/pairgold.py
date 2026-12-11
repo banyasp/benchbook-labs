@@ -196,9 +196,20 @@ def _with_A(X1, Cp):
     return X1.model_copy(update={"case": Case.model_validate(d)})
 
 
+GEN2_ARMS = {"distinguished", "hardneg", "lookalike", "nocase_src"}     # gen2 (2026-12-11): built on a source arm
+
+
 def pair_gold(store, cell: dict, equities: str = "pilot2", call=None, aligned: dict | None = None) -> Built:
-    """aligned: a stored aligner output to reuse instead of calling the aligner again."""
-    arm, x1, x2, chain = cell["arm"], cell["x1"], cell["x2"], cell["chain"]
+    """aligned: a stored aligner output to reuse instead of calling the aligner again.
+    gen2 arms (pipeline.sft.gen2_cells): the gold of the source arm (cell["src_arm"]), then
+      distinguished  served case = cell["served_case"] (back-flip item stripped); relation distinguished, via null;
+                     touched = the stripped condition (no served id: the case no longer lists it)
+      hardneg        served case = cell["served_case"] (its one non-firing would_change item stripped); follows
+      lookalike, nocase_src   the random arm (not_governed)"""
+    arm_in = cell["arm"]
+    arm = cell["src_arm"] if arm_in in GEN2_ARMS else arm_in
+    aligned = aligned if aligned is not None else cell.get("aligned")
+    x1, x2, chain = cell["x1"], cell["x2"], cell["chain"]
     X1, X2 = store.scenario(x1), store.scenario(x2)
     notes, strategy, aligner = [], {}, None
     g1, g2 = X1.case.global_id, X2.case.global_id
@@ -287,5 +298,16 @@ def pair_gold(store, cell: dict, equities: str = "pilot2", call=None, aligned: d
         fact_map=_gold_map(fm, T, X2, "F"), consideration_map=_gold_map(cm, T, X2, "C"),
         governs=governs, relation=relation, via=via, choice=choice, acceptable=[],
         gold_tier=(X1.verdict_tier if X1.verdict_tier in ("by-construction", "source-endorsed", "model-solved") else "by-construction"), touched=touched, trace_ref=x1,
-        tags=["sft-pairgold", f"pv1-arm:{arm}"] + [f"{k}:{v}" for k, v in strategy.items()])
-    return Built(pair=pair, T=T, C=X2, strategy=strategy, notes=notes, aligner=aligner)
+        tags=["sft-pairgold", f"pv1-arm:{arm_in}"] + [f"{k}:{v}" for k, v in strategy.items()])
+    C = X2
+    if arm_in in ("distinguished", "hardneg"):
+        from bench.schema import Case
+        C = X2.model_copy(update={"case": Case.model_validate(cell["served_case"])})
+        if arm_in == "distinguished":
+            pair = pair.model_copy(update={"relation": "distinguished", "via": None, "touched": Touched(
+                item=None, condition=cell["strip_cond"],
+                how="this condition holds in the live situation; the case relied on it not holding but does not list it")})
+        else:
+            pair = pair.model_copy(update={"touched": None})
+        notes.append(f"{arm_in}: served case stripped of {cell.get('stripped')} (pipeline.sft.strip)")
+    return Built(pair=pair, T=T, C=C, strategy=strategy, notes=notes, aligner=aligner)

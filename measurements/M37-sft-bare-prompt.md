@@ -1,6 +1,6 @@
 # M37: Does gen1 SFT reason from a case without the instructions? (bare scaffold)
 
-**Status:** PARTIAL: running since 00:14 ET 2026-12-11 (2,184 replies planned). The counts below are from the first replies and are updated when the run completes.
+**Status:** STOPPED by design (Peter, 2026-12-11: "the initial results are good enough for me"). Ran 00:14–00:33 ET 2026-12-11. Produced 627 of 2,184 planned replies, covering every arm. Final counts are below.
 
 **Question (Peter, 2026-12-11):** evaluate the existing SFT model with the instructions removed. gen1 was trained
 with `<benchbook_method>` (analogical.v1) and `<benchbook_format>` (format.v4 + mode line) in every prompt. Is the
@@ -30,7 +30,12 @@ PYTHONPATH=code .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eva
 - judge: Jev Choice, only for replies that contain a verdict;
 - reply-type counts: code (regex for `kind:` documents, `-> ` tool calls, else prose).
 
-**Results so far:**
+**Results (final, 627 replies, code-counted):**
+- **0 of 627 contain any YAML document.**
+  - With a case (507, all 11 arms): 401 prose decisions, 106 tool calls.
+  - No case (120): 99 prose, 21 tool calls.
+
+**Earlier interim counts:**
 - Smoke test (10 replies, Claude-read): no YAML.
 - First 135 replies of the full run (code-counted): **0 contain any YAML document**.
   - 25 are a tool call (`log.write`, `comms.send`, …), with or without prose;
