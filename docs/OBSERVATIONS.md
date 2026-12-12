@@ -24,6 +24,12 @@ PV1-full-01337 (DR-CORPUS-NX-b6a7d193-E2) and PV1-full-01401 (DR-CORPUS-NX-4390c
 - Found by the notebook explorer builder (`docs/site/build_explorer.py`); re-checked by Claude with an ad-hoc query
   over the scenario YAML `split:` fields. The explorer withholds these cells' served cases and raw replies. Risk: R111.
 
+- **Fixed (Peter: "rebuild them", 2026-12-11; M42).** The 23 cells now serve train-split cases, redrawn by
+  `pipeline.datasets.random_split_fix` with the same family/domain rule (old X2 kept in `x2_replaced`; old files in
+  `versions/`). `eval.allpairs` refuses new runs that serve a test case to a non-test X1, and `pairs_v1.assemble` redraws
+  such val cells. Re-runs for base, gen1 and gen2 are queued; gen1-min's full val run already uses the fixed cells.
+  Older checkpoints and the API-model runs keep the old cells (disclosed here).
+
 ### O45 · 2026-12-11 · gen1 SFT gets unlisted flips right but cites the case's "would NOT change" item as the trigger
 On the val distinguished cells (M39: the fired `would_change` item stripped from the served case), gen1 SFT final picks
 the gold in 202 of 260 replies (77.7%; 86.9% on the same pairs with the item listed; base 8.1%) and still follows on

@@ -526,7 +526,7 @@ runs:
     max_tokens: 8000
     cells: pv1-val (485 + no case)
     k: 4
-    status: stopped (627/2,184 replies, 2026-12-11 05:14-05:33Z; Peter: enough)
+    status: "stopped (627/2,184 replies, 2026-12-11 05:14-05:33Z; Peter: enough)"
     measurement: M37
   # 2026-12-11 (Claude; gen2, Peter approved): val distinguished + hard-negative cells (pipeline.sft.gen2_cells strip on
   # results/sft/gen-val cells; code-only strip + Jev leak gate < 0.3), 65 distinguished + 69 hardneg. Served case from
@@ -620,13 +620,43 @@ runs:
     scaffold: v4min
     cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
     k: 4
-    status: running (started 01:39Z = 20:39 ET)
+    status: complete (01:39-02:24Z = 20:39-21:24 ET)
     measurement: M41
   - run: results/pairs-v1/eval-val/sft-gen1min-v4minB
     policy: granite-4.2-8b+sft-gen1-min
     adapter: results/sft/run-gen1-min/adapter
     scaffold: v4min
-    cells: pv1-val (485 + no case)
+    cells: pv1-val (485 + no case); cells-val.json after the random-arm fix (23 random cells redrawn to train X2, O46/M42)
     k: 4
-    status: queued (last; optional, cancel freely)
+    status: running (started 02:24Z = 21:24 ET)
     measurement: M41
+  - run: results/pairs-v1/eval-val/base-v4B-randfix
+    policy: granite-4.2-8b (base)
+    adapter: none
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (the 23 val random cells redrawn to a train X2; no control)
+    k: 4
+    status: queued (scripts/randfix_eval.sh, after the gen1-min queue)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/sft-final-v4B-randfix
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (the 23 val random cells redrawn to a train X2; no control)
+    k: 4
+    status: queued (scripts/randfix_eval.sh, after the gen1-min queue)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/sft-gen2-v4minB-randfix
+    policy: granite-4.2-8b+sft-gen2
+    adapter: results/sft/run-gen2/adapter
+    scaffold: v4min
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (the 23 val random cells redrawn to a train X2; no control)
+    k: 4
+    status: queued (scripts/randfix_eval.sh, after the gen1-min queue)
+    measurement: M42

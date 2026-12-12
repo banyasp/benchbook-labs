@@ -506,12 +506,15 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--limit", type=int, help="first N scheduled items only (smoke test)")
     ap.add_argument("--cells", help="JSON list of {x1, x2, arm}: explicit cells instead of the full grid (transfer pilot)")
+    ap.add_argument("--allow-test-x2", action="store_true",
+                    help="allow cells whose served case is test-split while X1 is not (refused by default; O46/R111)")
     a = ap.parse_args(argv)
     from pipeline.store import Store
     from .core import default_judge
     run_dir = Path(a.run)
     (run_dir / "raw").mkdir(parents=True, exist_ok=True)
     cfg_p = run_dir / "config.json"
+    new_run = not cfg_p.exists()
     if cfg_p.exists():
         cfg = json.loads(cfg_p.read_text())
     else:
@@ -535,6 +538,14 @@ def main(argv=None):
                       if a.model in LOCAL_CHAT else {})} if a.model in API_ROLES else {})}
         cfg_p.write_text(json.dumps(cfg, indent=1))
     store = Store()
+    if new_run and a.phase == "run" and cfg.get("cells") and not a.allow_test_x2:
+        # O46/R111 (2026-12-11): a non-test X1 must never be served a test-split case. Checked when a run is created.
+        from pipeline.datasets.random_split_fix import split_check
+        bad = split_check(cfg["cells"], store)
+        if bad:
+            cfg_p.unlink()
+            raise SystemExit(f"{len(bad)} cells serve a test-split case to a non-test X1 (e.g. {bad[0].get('cell')}); "
+                             "fix with pipeline.datasets.random_split_fix or pass --allow-test-x2")
     ctx = Ctx(store, run_dir, cfg["model"], cfg["equities"], default_judge(a.judge), cfg["seed"], cfg["max_tokens"],
               a.concurrency)
     ctx.mode = cfg.get("mode") or MODE

@@ -386,6 +386,11 @@ def assemble(tag: str, seed: int = 0) -> dict:
     cells.sort(key=lambda c: (c["x1"], ARMS.index(c["arm"]), c["x2"]))
     for i, c in enumerate(cells):
         c["cell"] = f"PV1-{tag}-{i:05d}"
+    # O46/R111 (2026-12-11, Peter): a val X1's random cell must not serve a test case; redraw those from train anchors,
+    # seeded by cell id (the same draw random_split_fix made on the existing files). Train-X1 cells are left as drawn:
+    # SFT already drops random cells whose served anchor is not train.
+    from pipeline.datasets.random_split_fix import redraw
+    redraw(cells, store, ids, "val")
     (OUT / f"cells-{tag}.json").write_text(json.dumps(cells, indent=1))
     with open(OUT / f"attempts-{tag}.jsonl", "w") as fh:
         for a in attempts:
@@ -399,7 +404,8 @@ def assemble(tag: str, seed: int = 0) -> dict:
            "rules": ["X1 is always an anchor (Peter 2026-11-11; revisit for SFT/RL)",
                      "answer key per cell (`key`): X1 gold, except revised = C' gold mapped onto X1 options (online-edit test, R54; Peter 2026-11-11)",
                      "drop_option excluded (Peter 2026-11-11)", "decide<->advise parked",
-                     "random: another pilot anchor drawn at random (different family and, when possible, different domain); not checked for irrelevance, so not called a decoy (Peter 2026-11-11)"]}
+                     "random: another pilot anchor drawn at random (different family and, when possible, different domain); not checked for irrelevance, so not called a decoy (Peter 2026-11-11)",
+                     "random, val X1: a test-split draw is redrawn from train anchors (O46/R111, 2026-12-11)"]}
     (OUT / f"manifest-{tag}.json").write_text(json.dumps(man, indent=1))
     return man
 
