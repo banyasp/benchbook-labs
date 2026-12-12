@@ -1,9 +1,10 @@
 # M42 · 2026-12-11 · Val random arm rebuilt with train-only served cases (O46 / R111)
 
-**Status: COMPLETE** (2026-12-12 01:01 ET). The cells are rebuilt, the guards are in, and the re-runs for base, gen1
+**Status: COMPLETE** (2026-12-12 01:01 ET; part 2, the older checkpoints and API models, 12:11 ET). The cells are rebuilt, the guards are in, and the re-runs for base, gen1
 and gen2 are done. gen1-min's full val run (M41) used the fixed cells from the start.
 
-**Result.** The fix moves the unrelated-case numbers by at most 4.1 points. No conclusion drawn from the old cells
+**Result.** The fix moves the unrelated-case numbers by at most 3.3 points, for every model re-run (part 2, below,
+covers the older checkpoints and the API models). No conclusion drawn from the old cells
 changes.
 - On the eval metric (agreement with the model's own no-case choice), the SFT models are at 59.8% (gen1) and 60.7%
   (gen2), against base at 54.9%.
@@ -104,15 +105,48 @@ gen1-min (fixed cells from the start) on the same 23 cells: answer key 50/92 54.
 `analogical.v1.md` edit (2026-12-11 00:24 ET). Their re-runs use the edited prompt, so on the v4 scaffold the 23
 re-run cells differ from the original 38 by those three words.
 
-## Not re-run (still on the old cells)
-- the older local checkpoints and pilots: `sft-ckpt100-v4B`, `sft-ckpt300-v4B`, `ck100rl1-v4B`, `grpo-pilot1-v4B`;
-- the API models: `luna-v4`, `haiku55-v4`, `qwen35-*`.
+## Re-runs, part 2: older checkpoints and API models
+Peter (2026-12-12): "sure proceed". `scripts/randfix_eval2.sh` ran the same 23 cells (k = 4, no control), each model
+with its original mode, scaffold and max_tokens (log `logs/randfix2-queue.log`, 11:03–12:11 ET).
+- **Bedrock, in parallel:** Luna v4 (A, 8k) and Haiku 5.5 v4 (A, 16k). Luna v4defer covers the 4 rebuilt cells of sub100.
+- **GPU:** SFT ckpt-100, ckpt-300, ckpt-100 + RL and final + RL pilot1 (Granite LoRAs, mode B, v4), then Qwen3.5-9B
+  (guided, A).
+- **Haiku 5.5 refused 11 of 92** (`RefusalError`, `content_filtered`, in `haiku55-v4-16k-randfix/errors.jsonl`). The
+  refusals are recorded, not worked around (O40). Its numbers are over the 81 answered replies, and over 215 of 244 on
+  the fixed 61 cells.
+- **Luna v4defer has no no-case replies.** Only its answer-key rate exists. `runs.yaml` used to say it had no-case
+  replies for its 57 X1s; corrected.
 
-Their random-arm numbers still include the 23 test-served cells, and O46 discloses this. Re-run them if any enters the
-paper's random-arm table.
+Table: `cd code && ../.venv-evals/bin/python -m eval.analysis.m42_randfix_all` (saved script; same rules as above).
+
+| model | fixed 61: % answer key | fixed 61: % agree with own no-case | fixed 61: % not_governed | old 61: key / agree |
+|---|---|---|---|---|
+| base Granite (v4) | 110/244 45.1% | 134/244 54.9% | 30.3% | 46.7% / 58.2% |
+| SFT gen1 ckpt-100 (v4) | 138/244 56.6% | 124/244 50.8% | 76.6% | 59.4% / 51.2% |
+| SFT gen1 ckpt-300 (v4) | 149/244 61.1% | 159/244 65.2% | 96.3% | 61.9% / 67.2% |
+| SFT gen1 final (v4) | 148/244 60.7% | 146/244 59.8% | 98.4% | 62.7% / 59.4% |
+| ckpt-100 + RL (v4) | 139/244 57.0% | 118/244 48.4% | 86.9% | 54.9% / 48.0% |
+| final + RL pilot1 (v4) | 159/244 65.2% | 147/244 60.2% | 99.6% | 65.2% / 60.2% |
+| SFT gen2 (v4min) | 161/244 66.0% | 148/244 60.7% | 99.6% | 66.0% / 59.0% |
+| Qwen3.5-9B (guided, A) | 137/244 56.1% | 140/244 57.4% | n/a (no relation field) | 59.0% / 60.7% |
+| GPT-6 Luna (v4, A) | 140/244 57.4% | 192/244 78.7% | 97.1% | 56.1% / 77.0% |
+| Claude Haiku 5.5 (v4, A, 16k) | 90/215 41.9% | 120/215 55.8% | 94.4% | 39.6% / 55.0% (of 222) |
+| GPT-6 Luna (v4defer, sub100: 20 cells) | 43/80 53.8% | n/a | 100.0% | 53.8% / n/a |
+
+- **No conclusion changes.** The largest moves are −3.3 points of agreement (base, Qwen) and −2.9 on the answer key
+  (Qwen). Everything else moves by 2.8 points or less.
+- **Ranking on the eval metric.** Luna agrees with its own no-case choice far more than any Granite model (78.7%). The
+  Granite SFT models sit at 59.8–65.2%, ckpt-100 and ckpt-100 + RL below base (50.8%, 48.4% vs 54.9%).
+- **Not re-run, and why:**
+  - `haiku55-v4`: stopped, superseded by the 16k run.
+  - `qwen35-v4A`: 35 replies, no random cells.
+  - `sft-final-v4bare`: stopped, and it writes no YAML (M37).
+  - The `eval-val-rlready` pilots (30 X1s, `cells-val-rlready30.json`, 8 rebuilt cells): superseded by M31's full val.
+    Their random-arm numbers still include test-served cases.
 
 ## LLMs in the loop
 - None for the rebuild (code only).
+- Part 2 policies: the Granite LoRAs above, Qwen3.5-9B (local vLLM), GPT-6 Luna and Claude Haiku 5.5 (Bedrock).
 - The re-runs use Granite 4.2 8B (base and LoRA) as the policy.
 - Scoring is `eval.allpairs` (allpairs-scoring-v4). A reply's options are matched to the key by exact text when every
   one repeats a key option. Otherwise the judge (Jev Choice) aligns them.

@@ -66,6 +66,9 @@ PV1-full-01337 (DR-CORPUS-NX-b6a7d193-E2) and PV1-full-01401 (DR-CORPUS-NX-4390c
   - Agreement with own no-case choice, on the fixed 61 cells: base 54.9%, gen1 59.8%, gen2 60.7%. On the old cells it
     was 58.2%, 59.4% and 59.0%.
   - The change is within decoding noise. There is no sign that the test-split cases helped or hurt (M42).
+  - Part 2 (2026-12-12, Peter: "sure proceed"): the older checkpoints, the RL pilots, Qwen, Luna and Haiku re-ran on
+    the rebuilt cells too. The largest move for any model is 3.3 points, so no reported random-arm conclusion changes.
+    Only the 30-X1 rlready pilots and stopped or abandoned runs keep test-served cells (M42).
   Older checkpoints and the API-model runs keep the old cells (disclosed here).
 
 ### O45 · 2026-12-11 · gen1 SFT gets unlisted flips right but cites the case's "would NOT change" item as the trigger
