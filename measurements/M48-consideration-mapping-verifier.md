@@ -1,6 +1,6 @@
 # M48 · 2026-12-12 · Consideration-mapping verifier: where each served case sits relative to the live decision
 
-**Status: COMPLETE** for the verifier: round 1, 15:45–16:05 ET; round 2, 16:08–16:30 ET; 3,444 mappings, all parsed, 0 errors. The gen3 data build is below; it is PARTIAL until its section says otherwise.
+**Status: COMPLETE** for the verifier: round 1, 15:45–16:05 ET; round 2, 16:08–16:30 ET; 3,444 mappings, all parsed, 0 errors. The gen3-ng data build is also COMPLETE: write 16:33–16:40 ET, on-policy targets 16:40–17:00 ET, assembled 17:01 ET. Nothing has been trained on it.
 
 Peter (2026-12-12), after M47, asked for a judge that sees both full cases and decides governance by a rule. He gave
 the go-ahead to "proceed with the mapping verifier and calibration. Build the scatters, and if I'm not back yet, then
@@ -113,3 +113,24 @@ Figure: `docs/figures/m48-kspace-scatter.png` (`code/eval/analysis/m48_scatter.p
   - Left out: 63 gen2 rows with no far candidate (49 lookalike, 14 random), listed in `left_out.json`.
   - Lookalikes prefer a far candidate that shares a decisive equity label, to stay hard negatives (R116). Rows sharing
     a label: lookalike 50 of 92 (gen2: 90 of 141), random 48 of 200 (gen2: 74 of 214).
+
+### gen3-ng build results (`results/sft/gen3-ng/report.md`)
+- **Write** (Luna `sft_writer` + `sft_aligner`): 143 of the 144 replaced cells were accepted. G3-G2L-0007 was skipped
+  because the aligner's fact map was not one-to-one. 148 cells reused their stored writes.
+- **On-policy reasoning and verdict** (base Granite on vLLM, full v4 no-case prompt, prefilled with X1's fixed F and
+  K): all 291 cells got an accepted sample. The policy's own choice equals the answer key in **227 of 291 (78%)**; the
+  other 64 rows now train a choice the key does not, by Peter's ruling.
+- **Rows:** 2,537, against gen2's 3,030.
+  - Dropped from gen2: 429 no-case, 141 lookalike and 214 random rows.
+  - Added: 291 new not_governed rows (91 lookalike, 200 random), 143 of them with a replaced served case.
+  - Every other arm is unchanged, with gen2's exact rows: distinguished 300, hardneg 300, neighbor 165, noflip 146,
+    same_domain_flip 507, self 288, transfer 257, transfer_flip 283.
+  - Order as gen2: 1,783 "first" (SFT side) rows, then 754 "second" (RL side) rows.
+- **The mixture shifts as a side effect.** not_governed plus no-case rows were 784 of 3,030 (26%) in gen2; gen3-ng has
+  291 of 2,537 (11.5%) not_governed rows. Mixture and start checkpoint are Peter's decisions.
+- **Spot check (Claude-read, one row):** sft-G3-PV1-full-04080, random arm, replaced served case, on-policy choice O1
+  where the key is O2.
+  - It has the seven documents in order, applicability `governs: false`, reasoning with no case_approach, and a
+    verdict with `relation: not_governed`.
+  - The prompt is v4min with the new served case.
+- **Revert:** do not point training at `results/sft/gen3-ng/`. Nothing else changed.
