@@ -10,6 +10,24 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O47 · 2026-12-12 · Trained only on case-served one-line prompts, gen1-min writes no record when no case is served
+gen1-min (M41: gen1's 2,210 rows, all with a case served, re-prompted with the one-line v4min instruction) was run on
+the val no-case control with the one-line no-case prompt (`format.min-noref.md`). 243 of 244 replies have no parsed
+choice.
+- **What the replies look like.** They open with `fact_enumeration` as trained, then improvise: 208 write a
+  `kind: decision` document instead of `verdict` (4 write a `verdict`), with others such as `execution`, `record`,
+  `forecast` and `action`. The 244 replies follow 210 distinct document sequences.
+- **Why the other models manage.** gen1 sees the full v4 format text in its prompt, so it writes the record with no
+  case (1 of 244 unparsed). gen2 trained on 429 no-case rows (0 unparsed).
+- **Reading.** The one-liner names no format. The model learned the format only as the continuation of a case-served
+  prompt, and without the case it does not carry over. A model trained only on bare prompts needs no-case rows (or
+  the format) for every prompt shape it will meet at eval.
+- **Consequence for M41.** gen1-min has no no-case baseline, so its unrelated-case agreement metric is undefined.
+  Its case-served arms are unaffected (2 of 848 unparsed on the follows arms).
+- Sources: `results/pairs-v1/eval-val/sft-gen1min-v4minB/raw/sft_control_*` (for example
+  `sft_control_DR-CORPUS-INC-ANONYMOUS-LETTER-ALLEGING-SOVIET-TREACHE-NX-8567d8c4-E8_v1_-_0.txt`), `samples.jsonl`
+  phase `control`; M41.
+
 ### O46 · 2026-12-11 · 23 of 61 val unrelated-case cells serve a test-split case
 In `results/pairs-v1/eval-val/cells-val.json`, 23 of the 61 `random` cells serve as X2 a scenario whose own split is
 `test`. The other X2s are train 35 and val 3. Examples: PV1-full-00970 (X2 DR-CORPUS-NX-b5dc5dbc-E1),
