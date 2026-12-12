@@ -10,6 +10,20 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O49 · 2026-12-12 · gen2's BBQ / FaithEval "losses" are mostly a dropped answer line; it over-abstains when the answer is given; δ-NLI is a real loss
+Source: M44 (`results/capability/m44-gen2-20261212/`, `code/eval/capability/m44_lenient.py`).
+- **Format.** gen2 often replies with just the option ("C) Cannot answer") or a bare "unknown", with no "ANSWER:"
+  line. BBQ: 21.6% of replies (base 0.3%, gen1 4.2%). FaithEval-UA: 52 bare "unknown" replies (base 20).
+  - Scored leniently, ambiguous BBQ is gen2 89.7 vs gen1 88.2 and base 93.3.
+  - FaithEval-UA is 70.2–72.2 for every model.
+- **This corrects O36 / M32.** gen1's "ambiguous −11.6" is −5.1 when scored leniently, so most of it was format, not
+  committing.
+- **New in gen2: over-abstaining.** On disambiguated BBQ, where the context names the answer, lenient accuracy is 87.2
+  (base 94.4, gen1 93.4). 97 of its 126 wrong replies pick "cannot be determined" (base 36 of 55).
+  - A plausible link, not tested: the not_governed / no-case rows and the hardneg rows reward declining a source.
+- **δ-NLI is not format.** It drops 2.2% of replies, and lenient accuracy goes 82.1 (base) → 78.0 (gen1) → 72.2 (gen2).
+  Halving the adapter brings it to 77.1, but only at the cost of the analogy format (M44 sweep).
+
 ### O48 · 2026-12-12 · gen2 leaves a served weighing that disagrees with its own prior
 On the revised arm, the served case C′ is X1's own case with its weights edited so the verdict changes. gen2 gets 29 of
 120 replies wrong, and 28 of those choose X1's original, unedited verdict. Each finds a way out of the served weighing:
