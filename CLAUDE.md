@@ -122,7 +122,12 @@ LoRA adapter. Full plan: `context/Benchbook-Research-Plan-v0.4.pdf`.
   trained is ignoring an irrelevant case, not national-security answers. A served case is labelled not_governed only
   if a critic finds zero decisive counterparts in the consideration mapping (no case_only or live_only overlap); a
   small tolerance only if almost nothing survives. Use the schema's mapping terms (matched / corresponding /
-  live_only / case_only), not ad-hoc letters. **Format v4 (Peter, 2026-11-13): the verdict has no `flip_conditions`.** The reply
+  live_only / case_only), not ad-hoc letters. **No no-case rows in SFT (Peter, 2026-12-12):** with no case there is no analogy to
+  learn; a target from the model's own no-case choice would make the enumeration causally idle, and a target from the
+  answer key teaches national-security decisions. A case is always served in training (possibly an irrelevant one);
+  no-case replies are an eval reference only. **The not_governed target is on-policy** (the model being trained, not a
+  frozen base), unless that costs about an extra day of training or more; then report and discuss (off-policy allowed
+  if research shows it is not needed). **Format v4 (Peter, 2026-11-13): the verdict has no `flip_conditions`.** The reply
   ends once the decision is made; flip conditions live in the cases (from the corpus), not in the agent's reply. The
   PDF's Fig. 3 verdict field and the scorer's flip_conditions row are dropped for v4 replies (the scorer returns None
   when the verdict has none). Evals of SFT-trained models use format v4.
