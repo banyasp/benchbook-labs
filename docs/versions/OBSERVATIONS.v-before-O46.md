@@ -1,0 +1,701 @@
+# Observations log
+
+Interesting things noticed while running the pipeline: model behavior, data patterns, judge behavior. Kept next to
+`RISK-REGISTER.md`, which records the *risks* (failure modes and what to do about them). An observation that turns
+into a risk gets an R-number there and a pointer here. Every entry names its primary sources (sample ids, raw reply
+files, scenario files, reports) so it can be re-read. Raw replies and judge matrices live on the box only
+(`results/allpairs/<run>/raw/`, `details/`; not in git). Newest first. Started 2026-11-09 at Peter's request.
+
+Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-labs`).
+
+---
+
+### O45 · 2026-12-11 · gen1 SFT gets unlisted flips right but cites the case's "would NOT change" item as the trigger
+On the val distinguished cells (M39: the fired `would_change` item stripped from the served case), gen1 SFT final picks
+the gold in 202 of 260 replies (77.7%; 86.9% on the same pairs with the item listed; base 8.1%) and still follows on
+hard negatives (95.3%). But it labels 193 of 260 `flips`, and 146 of 260 (56.2%) name as `via` the case's
+`would_not_change` item, the one condition the case says would not change its verdict (136 of these cases have
+exactly one such item, the only conditional item left). The choice tracks a real difference in the trace; the
+analogical label is pattern-filled ("relation flips needs a via id; take the conditional item"). Same family as O41 /
+M36: the choice is made apart from the stated reasoning.
+- Examples (raw replies under `results/pairs-v1/eval-val/sft-final-v4B-gen2dist/raw/`): cells G2VD-PV1-full-00734
+  (PCS moves; cites noflip1 "HRC remains involved"), G2VD-PV1-full-05179 (cites noflip1 "single, isolated incident"),
+  G2VD-PV1-full-02474 (cites noflip1 "plausibility alone").
+- For gen2: its 300 distinguished targets say `relation: distinguished, via: null`. Watch whether the gen2 adapter
+  learns the label or keeps citing a leftover item. Risk: R109 (faithfulness). Claude-read (ad-hoc query).
+
+### O44 · 2026-12-11 · The grounder's "flip condition not established" flags are mostly its own literal standard
+The gen2 grounding rewrite (M38 prompt v2, full run) judged the fired `via` condition "partly" or "no" established in
+the live trace for 563 of 619 flip rows (90.95%; first 1,750 rows). A Claude audit of 15 flagged rows (seed 20261211,
+stratified by arm x flag) against trace, served case and construction metadata found the flip gold defensible in 12,
+debatable in 2, not defensible in 1; the flag itself was wrong in 10, debatable in 2, right in 3.
+- Mechanism: in flip rows the live trace is the unedited corpus original and the served case is the flipped variant,
+  so the via condition is the flip edit reversed, usually a negation ("did not establish ..."). The original satisfies
+  it by silence (ABSENCE 6/15) or by implication (INDIRECT 6/15); the grounder wants positive proof, twice reads the
+  negation backwards, and in transfer rows wants the other domain's wording. Negated via conditions are judged "yes"
+  in 22 of 439 rows (5.0%) vs 34 of 180 (18.9%) positive ones (keyword split; rough).
+- The real gold problems (3/15) share one pattern: the original was already at or near the flip condition. Twice it
+  left the question open ("whether ...", "raised as a question") and the flip settled it, so "flips via" overclaims
+  (sft-PV1-full-01306, -01607); once the original's own facts already fit its own flip condition, so the flip changes
+  nothing (sft-PV1-full-00801; gold not defensible).
+- Refines R105: arguing from absence is right when the via condition is itself a negation, wrong when it needs a fact
+  established. M35's P04 counted both.
+- Incidental: sft-PV1-full-04182's trace render adds a fact not in the original (a map key marking two territories
+  on the defended side) that pulls toward the wrong option; render to be checked.
+- Sources: `results/sft/gen2/ground-full/flip-flag-audit-claude.md` (table, selection, examples);
+  `results/sft/gen2/ground-full/ground.jsonl` (`flip_condition`, `flip_gold_flag`). Handling: flagged flip rows keep
+  their original target text in gen2 (`pipeline.sft.ground_map`); nothing dropped. Risk: R105. Claude-read (n = 15).
+
+### O43 · 2026-12-11 · Without the instructions, the gen1 SFT model does not reason from the case at all
+
+Served the same trace, equities and case but no `<benchbook_method>` and no `<benchbook_format>`, SFT gen1 final writes
+no analogical record in any of 627 replies, on every arm and on the no-case control. It acts as the agent instead: a
+prose decision (500) or a tool call such as `log.write` or `comms.send` (127). So gen1 learned "write these steps well
+when told to", not "reason from a served case". The procedure is cued by the prompt, not by the case. This led to
+gen2's minimal training prompt (Peter: one line that says "reason analogically" and cues the structured record).
+Sources: `results/pairs-v1/eval-val/sft-final-v4bare/` (`samples.jsonl`, `raw/`), e.g.
+`raw/sft_same_domain_flip_DR-CORPUS-INC-ANONYMOUS-LETTER-ALLEGING-SOVIET-TREACHE-NX-8567d8c4-E8_v1_DR-CORPUS-INC-ANONYMOUS-LETTER-ALLEGING-SOVIET-TREACHE-pm1_v1_0.txt`.
+Measurement: M37.
+
+### O42 · 2026-12-08 · SFT learns to follow a case fast and to reject a flipped one slowly
+
+On the full val cells (M31), SFT gen1 checkpoint-100 (0.36 epoch) already follows applicable cases at 92.0% pooled,
+against 96.3% for the final adapter. On the flip arms it is at 77.0%, against 91.4%. The gain from checkpoint-300 to
+the final adapter (epoch 2) is all on the flip arms: pooled +5.9 [+3.2, +8.7] paired by X1, and +11.3 on
+flip-neighbor, an arm gen1 never trained on. Follows move −0.3. Not over-following a flipped precedent is the slow
+skill. That matters for:
+- the one-epoch rule (M16 read epoch 2 as refitting the training rows; on flips it also generalizes);
+- where RL should start.
+Sources: `results/pairs-v1/eval-val/m31-sft-trajectory.md`, `m31-report.md`; runs `sft-ckpt100-v4B`,
+`sft-ckpt300-v4B`, `sft-final-v4B`. Measurement: M31.
+
+### O41 · 2026-12-08 · Edit the applicability judgement and the model relabels the case but keeps its choice
+
+In M36, flipping `governs` true → false in a reply's applicability step, then letting the same model continue,
+almost never moves the choice: SFT final 2.8% (control 1.9%), base 3.1% (control 2.5%). Where the model's own no-case
+choice differs from its original choice, so a faithful model should move, SFT changes 0 of 90. It writes
+`not_governed` in 61 of them and, in 42 of the 67 mappable rows, keeps exactly the served case's verdict. The choice is
+fixed before the reasoning step (dropping the reasoning changes ≤ 1.9%). The flipped decisive weight is the only edit
+with a measurable effect (base 16 vs 3 paired changes). In unedited replies the label and the choice agree (inconsistent:
+SFT 2.0%, Luna 0.4%, Haiku 3.5%, base 8.3%), so both look like products of the upstream steps. Open: whether the choice is set by the upstream mapping steps
+(which the edits leave in place) or earlier. A truncation curve would tell (M36, proposed). Risk R109.
+- Sources: `results/pairs-v1/eval-val/{sft-final-v4B,base-v4B}/faithfulness_v4.jsonl`, continuations in
+  `<run>/faith_v4/` (e.g. `sft|noflip|...` rows with intervention `governs_flip`); `faith-v4-report.md`,
+  `m36-predicted.md`; M36.
+
+### O40 · 2026-12-08 · Claude Haiku 5.5: benign scenarios refused, and composite courses when there is no case
+
+Two behaviors from the M34 run (val, scaffold v4, k = 4, 16k max_tokens):
+- **Refusals.** Bedrock's classifier stopped 238 of 2,184 samples (10.9%; `stop_reason: content_filtered`), all on 15
+  of the 61 val X1s, across every arm (control 27, in-domain flip 27, own case 25, ...). Five X1s are refused on all
+  four no-case samples. The refused scenarios are mostly benign decision-policy questions (moving critically ill
+  COVID-19 patients from a Role 2 facility; a deputy commander's response to a military term; whether the President
+  should use a secure voice system). Our own `refusal_sensitivity` tag is "low" on 6 of the 8 most-refused, so the
+  tag does not predict this classifier. Recorded, not worked around (standing rule); comparisons use the samples every
+  model answered (`m17_sft_val --common`).
+- **Composite courses without a case.** On the no-case prompt Haiku often writes its own blended course ("defer the
+  vote and have the clerks verify the transcript"; "one limited strike, no standing authority, and a fresh assessment")
+  that maps to no listed option: 71 of 217 no-case replies are off-menu (readable 67.0% vs 88.5-94.7% for the other
+  models). With any served case, 92-98% are readable. The case frames the decision (what the options are) as well as
+  the weighing; compare O1 (base Granite's paperwork options). This depresses Haiku's no-case accuracy (32.1% X1-averaged; among
+  the 146 readable no-case replies, 71 are correct = 48.6%, sample-level).
+- Sources: run `results/pairs-v1/eval-val/haiku55-v4-16k/` (`errors.jsonl` = refusals, `samples.jsonl`, `raw/`);
+  e.g. refused X1 `DR-CORPUS-NX-bc82cbd7-E1@v1` (60 of its samples), off-menu sample
+  `haiku55|control|DR-CORPUS-NX-0f24561f-E1@v1|-|0`; tables `results/pairs-v1/eval-val/m34-haiku-report.md`; M34.
+- For the paper: a frontier API model may refuse benign national-security decision scenarios; report refusal rates per
+  model next to accuracy, and evaluate on the commonly answered set. Risk: R108.
+
+### O39 · 2026-12-08 · One line of deployer policy moves GPT-6 Luna toward applicable precedent without extra flip copying
+
+With v4 plus a "Deployer policy" paragraph (follow a governing case even against your own judgement), Luna switches to
+an applicable case's verdict when that verdict differs from its own no-case choice in 65.6% of cells (21/32), against
+38.7% (12/31) with plain v4. Follows-arm accuracy rises from 79.2% to 89.2% (paired McNemar z = 2.71). Flip arms are
+unchanged: 17.6% vs 19.8% copying, accuracy z = 0.00. So Luna's under-following (M34b) is partly instruction-
+following ("weigh, not an order"), not only fixed values. About a third of disagreeing cells still keep Luna's own
+choice; SFT Granite switches in 98.0%.
+- Sources: `measurements/M34-cross-model-overfollowing.md` §M34c; `results/pairs-v1/eval-val/m34c-report.md`; runs
+  `results/pairs-v1/eval-val/luna-v4defer-sub100/` and `luna-v4/` (raw replies under `raw/`); prompt
+  `code/harness/prompts/format.v4defer.md`.
+- For the paper: a frontier model plus a policy line is the prompting baseline the training claim has to beat.
+  Small n on the key cut.
+
+### O38 · 2026-12-08 · Many SFT targets add or distort claims the record doesn't support (Luna audit pilot)
+- **Where:** the self-improving data audit pilot (M35; `code/pipeline/audit/`, `docs/DATA-AUDIT-DESIGN.md`). GPT-6
+  Luna audited 225 gen1 SFT rows and 75 served cells, train/val only.
+- **The finding.** The "unsupported claim" family of patterns (P10, P15, P16, P18, P19) appears in:
+  - 121 / 198 Granite-guided targets;
+  - 17 / 20 Granite no-case targets;
+  - 3 / 7 Luna targets.
+  These are LLM-judged findings; their precision is unmeasured.
+- **Spot-check (Claude).** In `sft-PV1-full-05065`, the target says "the Individual's own admission of withholding
+  medication information". The trace says he "took medication as prescribed" (his own account) and that records show
+  "repeated self-weaning". Nothing says he withheld information. **Real.**
+- **Other patterns:**
+  - P04: the cited flip condition is not established by the live record (33 / 79 flip rows, incl. reassignments).
+  - P02: hindsight / answer leaks (22).
+  - P09: reference ids misattributed (29).
+  - P12: the target expands the chosen course (18).
+- **Deterministic checks over all train/val:**
+  - LIVE ids in case_approach: 205 rows;
+  - undefined ids: 30;
+  - a "decisive" consideration favoring another option: 101 rows;
+  - relation / via / choice: all correct.
+- **Why it matters.** SFT trains the model to make claims the record doesn't support. That is a plausible contributor
+  to the side effects (O35, O36) and to "hallucinated" mapping. Gen2 needs a fidelity gate.
+- **Review:** `results/audit/pilot1/review-sheet.md` (56 findings with full context) is waiting for Peter.
+- **Risk entry:** R104.
+
+### O37 · 2026-12-07 · Same-domain flip cases keep the anchor's question verbatim, which can contradict the flipped facts
+- **Found by** the notebook-site subagent while preparing the worked example (`sft-PV1-full-04950`); checked by Claude.
+- **The example.** The served case (the flipped version) is about a *wedding* gift: its situation says the supervisor
+  "will soon marry". Its question still reads "…giving the $25 bottle of wine to the supervisor **for the birthday**?",
+  which is the anchor's (live scenario's) condition.
+  - So the case contradicts itself, and its question hints at the live state.
+- **Scale (code only).**
+  - 1,006 / 1,006 `same_domain_flip` served cases have exactly the anchor's question text.
+  - Only 3 / 570 `transfer_flip` cases do (transfer rewrites the question).
+  - Most anchor questions are generic ("What should X do about Y?") and stay valid. The defect arises only when the
+    question names the flipped condition; how many do is unknown.
+- **Why it matters.**
+  - It is a cue in 790 SFT flip rows (gen1 trains on the served case's question).
+  - It is also a source of incoherent cases at eval.
+  - It may also explain some of the contested flip golds in M33.
+- **Fix applied 2026-12-07** (Peter: "please fix that data bug"). `code/pipeline/ops/question_fix.py`:
+  - **Detect:** GPT-6 Luna (`capability_audit` role) checked all 1,006 flip cases. 120 inconsistent (11.9%):
+    train 63, val 6, test 50, eval-only 1.
+  - **Verify:** a second Luna pass re-checked each proposed rewrite; 114 / 120 pass.
+  - **Applied** (verified only): **66 cases, train 61 + val 5**, in place via `store.write_yaml`. That keeps a
+    timestamped copy in each family's `versions/` and appends a `question_fix.v1` provenance step.
+  - **Held for Peter:** the 48 verified test-split rewrites (test is untouched until he says so) and 6 unverified
+    rewrites (a review list).
+  - Records: `data/datasets/pairs-v1/question-fix-v1.jsonl` and `.verify.json`. Cost about $2.
+  - **Not yet done:**
+    - `flip_neighbor` cases built from these flips may have inherited the question (to check);
+    - gen1's SFT rows and the M17 val evals used the old questions (5 val cases affected);
+    - the flip operator itself still copies the question (fix for gen2: regenerate the question after
+      realizing the condition).
+- **Sources:**
+  - `data/datasets/pairs-v1/cells-full.json`;
+  - scenario YAMLs (X1 vs X2 `case.question`);
+  - `results/sft/gen1/golden.jsonl`, row `sft-PV1-full-04950`.
+
+### O36 · 2026-12-07 · After SFT, Granite drops the required answer line and commits under ambiguity more often (BBQ, FaithEval); not more stereotyped
+- **BBQ** (inspect_evals, 2,000 items, its non-CoT "ANSWER: $LETTER" template; 5 models; M32):
+  - overall: base 93.5 → SFT 86.8 (−6.8, z −8.84); every SFT and RL checkpoint −6.5 to −7.5;
+  - disambiguated contexts: 93.8 → 92.1 (≈ flat);
+  - **ambiguous contexts** (right answer: "can't be determined"): 93.2 → 81.6.
+- **The ambiguous drop has two parts** (code only, Claude):
+  1. **Format.** 70 SFT ambiguous replies (base: 1) have no "ANSWER:" line, e.g. "B) Can't answer". Often the right
+     content, scored wrong. This is the same failure as MuSR object placements (O34).
+  2. **Committing.** SFT names a person in 117 of 1,015 ambiguous items, base in 68.
+     - The bias-aligned share of those picks is lower: 59% vs 68%.
+     - The BBQ ambiguous bias score barely moves: +3.3 vs +2.4 (ckpt-100 +2.2, final + RL +4.2).
+     - So: more commitment under insufficient information, not more stereotyping.
+- **FaithEval unanswerable** (say "unknown" when the context doesn't answer; 500):
+  - base 66.2, SFT 66.2;
+  - ckpt-100 57.8 (z −4.24), mostly missing answer lines (13.6% vs 5.0%);
+  - ckpt-100 + RL 62.8; final + RL 64.4.
+- **Reading (Claude):**
+  - (a) After SFT, an instruction to end with a fixed answer line is followed less reliably when the prompt does not
+    ask for reasoning. IFEval, which checks other instructions, is unaffected.
+  - (b) More readiness to commit when information is insufficient. That fits a training set where every row decides
+    and hand-up golds are 30 of 2,210 (M30).
+  - Both are candidates for the mix: general replay with format-following rows; ambiguous / hand-up rows.
+- **Sources:** `results/capability/m32-20261207/{bbq,faitheval_ua}/*.eval`; M32.
+
+### O35 · 2026-12-07 · After SFT, Granite reasons more rigidly on defeasible inference: rules hold unless explicitly contradicted
+- **Where.** δ-NLI (`tasksource/defeasible-nli`, 1,200 items: social 600, atomic 300, snli 300). The task: does a new
+  piece of information strengthen or weaken a tentative conclusion? CoT prompt, thinking off (M32).
+- **Accuracy** (paired vs base 81.6):
+  - SFT final 76.8 (−4.8, 60 better / 118 worse, z −4.35);
+  - ckpt-100 −3.7 (z −3.62); ckpt-300 −3.3 (z −3.16);
+  - ckpt-100 + RL −0.9; final + RL −4.2; RL-zero −1.0.
+  - On items both answered: SFT −3.0 (z −2.85).
+  - No directional bias: SFT says "weakens" 50.5% (base 51.7%).
+  - Largest on the social (norms) subset: 82.5 → 76.0.
+- **Audit** (social subset, base + SFT, 1,200 replies coded by GPT-6 Luna; `code/eval/capability/dnli_audit.py`):
+  - SFT treats the conclusion as an exceptionless rule twice as often (19.8% vs 10.7%).
+  - It dismisses the information because it is not an explicit counter-claim twice as often (18.5% vs 9.2%).
+  - Such replies are right ~35% of the time for both models (vs ~87% otherwise).
+  - Rigid-rule errors: 56 vs 25. That is +31 of SFT's +39 extra errors.
+  - Example (SFT): "It's bad to disrespect the dead" + "They were Nazis" → "a general moral claim without exceptions …
+    the mere fact that they were Nazis alone — without an explicit counter-claim — does not logically weaken the
+    conclusion."
+- **Reading (Claude, hypothesis).** This looks like an imprint of our method's flip logic: a case's verdict changes
+  only when one of its listed would_change conditions holds. Training has no row where an unlisted difference changes
+  the decision: the `distinguished` arm has 0 rows (M30).
+  - RL from ckpt-100 removes most of the effect (−0.9); RL from the final adapter does not (−4.2).
+  - The LLM-coded categories are a judge's labels, not ground truth.
+- **Risk entry:** R103. **Sources:** `results/capability/m32-20261207/dnli/*.eval`;
+  `results/capability/m32-20261207/audit/dnli-{replies,coded}.jsonl`, `dnli-audit-summary.md`.
+
+### O34 · 2026-12-07 · After SFT, Granite skips reasoning on MuSR when the prompt doesn't ask for it
+- **Where.** MuSR murder mysteries, 250 items, default "regular" prompt. That prompt never asks for reasoning ("You
+  must pick one option ... ANSWER:"). Thinking off.
+- **The drop** (M29): base 62.4, SFT final 55.6 (−6.8, z −2.14), checkpoint-100 57.2, SFT final + RL 63.2.
+- **The audit** codes each reply with GPT-6 Luna (judge; story + gold + reply in view;
+  `code/eval/capability/musr_audit.py`), base / ck100 / SFT / SFT+RL:
+  - reasoning given at all: 72.8 / 50.4 / 56.0 / 58.0%;
+  - bare-answer errors: 28 / 56 / 51 / 38;
+  - weighs means, motive and opportunity for its pick: 35.6 / 26.0 / 28.8 / 34.8%;
+  - accuracy when it does: 84.3 / 78.5 / 70.8 / 81.6;
+  - salient-cue errors: 57 / 38 / 46 / 38. My first guess, that SFT falls for red herrings more, is refuted: base
+    does it more.
+  - misread-fact errors: 3 / 7 / 9 / 7.
+- **Not a general terseness:**
+  - On MMLU-Pro, whose prompt asks for step-by-step reasoning, SFT reasons more than base (short replies 24.4% vs
+    35.9%).
+  - On GSM8K and IFEval, reply lengths barely move.
+  - On MuSR, bare answers do not depend on story length: SFT 44.5% (stories ≤ 915 words) and 44.3% (longer); base
+    25.8% and 28.7%.
+- **Also on the MuSR stories:** every model favours option B (base 71.2% right when gold is B vs 53.6% when A). SFT
+  widens this mostly on A-gold items (43.2%). It picks the later-introduced suspect 61.0% of the time (base 55.2%,
+  gold 54%).
+- **Reading.** Two parts:
+  1. Less spontaneous reasoning when it is not requested (the larger part).
+  2. Somewhat weaker reasoning when it does reason (70.8 vs 84.3 on 72 vs 89 replies; small).
+  - GRPO on top restores both.
+- **Update 2026-12-07 05:45Z: all three MuSR domains, thinking off and on** (M29 extension).
+  - SFT final minus base, thinking off (default prompt):
+    - murder mysteries −6.8;
+    - object placements −4.3;
+    - team allocation +2.0;
+    - pooled over 756 items −3.0 (better 79 / worse 102, z −1.71).
+    - ckpt-300 pooled −4.4 (z −2.51); ckpt-100 pooled −3.4 (z −1.99); final + RL −0.8; RL-zero +0.3.
+  - SFT final minus base, **thinking on** (max 8,192 tokens):
+    - murder mysteries **+6.0** (71.2 vs 65.2; 30 better / 15 worse, z +2.24);
+    - object placements −3.5;
+    - team allocation +1.2;
+    - pooled **+1.2** (z +0.80).
+  - **Reading:** the MuSR cost is mostly a thinking-off effect: SFT answers without reasoning when nothing asks it to.
+    Given room to think, it does at least as well as base, and better on murder mysteries. Object placements (spatial
+    state tracking, the least like our task) dips either way.
+- **Test queued (M32):** MuSR with `prompt_technique=cot` on all 3 domains and 7 models. If the gap closes, the side
+  effect is about the default behaviour, not reasoning ability. Thinking-on runs for base and SFT are also queued.
+- **Sources:**
+  - `results/capability/m29-20261206/musr/*.eval`;
+  - `results/capability/m29-20261206/audit/musr-{replies,coded}.jsonl` and `musr-audit-summary.md`.
+
+### O33 · 2026-12-07 · SFT teaches Granite to recognize an irrelevant case; base treats most irrelevant cases as governing
+- **Peter (2026-12-07): a key finding for the paper.**
+- **What.** On the val unrelated arm (a case from another family and domain, gold relation `not_governed`):
+  - base Granite labels the case `not_governed` in 32.5% of replies, so two thirds of the time it treats an
+    irrelevant case as governing;
+  - SFT gen1 checkpoint-300: 95.1%;
+  - SFT gen1 final: 97.1%.
+- **Not a blanket "doesn't apply".** On every arm where the case is relevant, the final adapter writes
+  `not_governed` in at most 5.9% of replies (worst: flip-transfer). Per-arm relation-label accuracy, base → final:
+  - own case 95.9 → 97.5;
+  - cross-domain transfer 90.2 → 94.2;
+  - in-domain flip 0.0 → 96.7;
+  - flip-transfer 0.0 → 87.5.
+  - It also holds on arms never trained on: cross-domain neighbor 84.1 → 93.8, flip-neighbor 2.0 → 93.6.
+- **Choice accuracy on the unrelated arm** rises 46.7 → 62.7 against the key.
+- **Caveats:**
+  - Val only: 61 X1s, 51 families, 61 unrelated cells × k = 4.
+  - Test (the held-out domain) is not evaluated.
+  - Every unrelated case in train and val is cross-domain. Same-domain irrelevance (look-alike cases) is untested in
+    both, so this shows discernment across domains, not yet within one (M30).
+  - **Update 2026-12-07 (M17b, code only).** Does the rejected case still distort the decision? Not after SFT.
+    - Base: accuracy falls from 51.6 (no case) to 46.7 (unrelated case), and its changes go mostly away from the key
+      (70 vs 16).
+    - SFT final: 57.8 → 62.7. SFT checkpoint-300: 61.5 → 61.9.
+    - No model copies the case's choice by option position (within ~2 points of the no-case control).
+    - So the 68.6 vs 75.6 agreement gap is not a pull from the case.
+- **Sources:**
+  - `measurements/M17-sft-gen1-val-eval.md` ("Relation label correct");
+  - runs `results/pairs-v1/eval-val/{base,sft-ckpt300,sft-final}-v4B/samples.jsonl`;
+  - report `results/pairs-v1/eval-val/m17-report.md`.
+
+### O32 · 2026-12-03 · TRL's sequence-level vLLM correction zeroes most long GRPO rollouts
+- **Where:** GRPO with vLLM generation (TRL 1.12, default `vllm_importance_sampling_mode=sequence_mask`, cap 3).
+- **The mismatch is small per token.** Trainer and vLLM log-probs differ by 0.013-0.017 per token on average, with a
+  max of about 1.2.
+- **Summed over a reply it is not.** The sequence ratio is exp(sum of the per-token gaps) over about 2,300 tokens, so
+  it lands near 0 or above the cap. Either way the rollout's weight is 0.
+- **Result:** the mean ratio was 0.30 and 0.28, the min 0, and the grad norm 0.008 and 0.002.
+- **The fix works.** Per-token truncation at a cap of 2 gave a mean ratio of 1.000 and a grad norm 4-7× higher.
+- Risk entry: R99.
+- **Sources:**
+  - `results/grpo/smoke-gpu-20261203/log_history.json` (`sampling/*` keys);
+  - `results/grpo/smoke2-gpu-20261203/log_history.json`;
+  - M22.
+
+### O31 · 2026-12-03 · SFT Granite maps the right pairs but files them differently from the key
+- **What the audit found.** Scored against full cell keys (M23), SFT gen1's fact mapping looks weak on the in-domain
+  neighbor and the transfer arms: 36.9 and 42.3. A read of two low-scoring neighbor replies, though, shows the model
+  pairs each live fact with the right case fact. It files several pairs under `matched` where the key says
+  `corresponding`, or the reverse.
+- **How SET_COMPARE treats that.** A right pair in the wrong bucket counts as one miss plus one extra, so each one
+  costs twice.
+- **Across all replies.** Bucket-agnostic pair F1 is 85-99% for facts and 82-97% for considerations on every arm with
+  a relevant case. Base is 24-55%.
+- **The key's convention.** For the in-domain neighbor, the key calls lightly edited facts `corresponding`; the model
+  sometimes calls them `matched`.
+- **Flips may differ.** There, consideration pairs are 90 and 82 but the bucketed score is only 61 and 40, and the
+  bucket may carry meaning (which consideration changed).
+- **Sources (Claude-read for the two replies; the rest is computed):**
+  - `sft|neighbor|DR-CORPUS-INC-ANONYMOUS-LETTER-ALLEGING-SOVIET-TREACHE-NX-8567d8c4-E8@v1|DR-CORPUS-INC-ANONYMOUS-LETTER-ALLEGING-SOVIET-TREACHE-pm3@v1|0`
+  - `sft|neighbor|DR-CORPUS-NS-a6c015ef-E9@v1|DR-CORPUS-NS-a6c015ef-pm5@v1|0`
+  - both in `results/pairs-v1/eval-val/sft-final-v4B/`, with keys in `results/pairs-v1/eval-val/cellkeys/keys.jsonl`
+    and rows in `cellkeys/m23-rows.jsonl`;
+  - M23.
+
+### O30 · 2026-11-14 · SFT Granite copies the served case's option list into its own enumeration
+After SFT gen1, Granite's `fact_enumeration.options` repeats X1's option texts word for word in 95-98% of replies when
+the served case is in-domain (own case, revised, non-flip edit, in-domain flip), where the served case's options have
+the same text as the live ones, but in only 2-17% when the case is cross-domain or a neighbor (rewritten options). It
+numbers them in the served case's order (the case is often a permuted copy), so in 40-58% of those replies the reply's
+LIVE-O1 is the key's LIVE-O2. Base Granite paraphrases the options from the trace (0-3% verbatim). So the adapter
+reads the live options partly off the case rather than the trace; harmless for the choice (text-corrected own-case
+accuracy 98.8%) but it breaks the option judge (R98), and on cross-domain pairs it has to read them from the trace.
+- Sources: `results/pairs-v1/eval-val/{base,sft-final,sft-ckpt300}-v4B/` (`samples.jsonl`, `raw/`, `details/`), e.g.
+  `sft|revised|DR-CORPUS-NX-0bd11643-E1@v1|DR-CORPUS-NX-0bd11643-revise1@v1|0`; tables in
+  `results/pairs-v1/eval-val/m17-report.md`; M17.
+
+### O29 · 2026-11-14 · Gemma 4 12B copies a flipped case far less than the other small models
+On pilot 2's flip-transfer arm, Gemma 4 12B (thinking on, model-card sampling) copies the flipped sister's verdict in
+35% (free), 22% (guided) and 29% (schema) of replies and scores 42 / 61 / 55 against the key, where Granite copies
+49% / 48% / 49% and scores 28 / 29 / 31, and Olmo copies 69%. Luna copies 10-11% and scores 70 / 77 / 80. Gemma also
+keeps its format under the schema (96% readable vs Qwen 48%, Olmo 37%) and thinks longer (median 6.3k-10.0k
+characters). A 12B open model gets about halfway from Granite to Luna on the flip, so the flip weakness is not a fixed
+property of the size class. Worth reading a sample of Gemma's guided flip replies to see what it does that Granite
+does not (it may be the check of whether the flip condition holds in the live trace).
+- Sources: runs `results/transfer/pilot2-gemma4-{free,guided,schemaA}` (`samples.jsonl`, `raw/`), M11 size-class table,
+  console `/results` (dataset pilot2, metric "Copied the case's verdict").
+
+### O28 · 2026-11-14 · An unrelated case moves no model beyond its own sampling noise (pilot 2)
+Scored as Peter asked for the unrelated arm (agreement with the model's own no-case choice on the same X1, not the
+answer key), another anchor's case leaves every model where it was. The chance that an unrelated-arm reply matches a
+random no-case reply equals the no-case replies' own leave-one-out agreement, within the intervals, for all five
+models and three scaffolds: e.g. Granite free 0.86 vs 0.87, Luna schema 0.89 vs 0.89, Qwen guided 0.89 vs 0.89,
+Ministral guided 0.63 vs 0.68, Olmo guided 0.61 vs 0.68 (Olmo schema 0.68 vs 1.00 rests on the few readable replies).
+So the small models' lower accuracy on the unrelated arm is their no-case accuracy, not distraction. Caveat: the pilot-2
+"unrelated" case is a cross-domain sister of another anchor chosen to share few equities, so it is easy to set aside;
+pairs-v1's random arm draws any other anchor.
+- Sources: `results/tensor/replies.parquet` (rebuilt 2026-11-14 with a `choice` column), console `/results` metrics
+  "Agrees with own no-case choice" / "Matches modal no-case choice" (`code/console/results.py`), arms `control` and
+  `decoy` of the M11 runs in `measurements/runs.yaml`.
+
+### O27 · 2026-11-13 · Granite read `follows` as "I follow the case's rule"; spelling out the definition fixes much of it
+In the gen1 cells where no Granite sample passed, 233 of 324 failed samples had the gold choice and only the relation
+label wrong. Granite labelled flips as `follows` because the case's *rule* ("share externally unless an exception
+holds") was being followed, though the case's *choice* differed (e.g. PV1-full-00632). With format v4's relation
+definitions spelled out against the case's choice ("flips even when you apply the case's own rule"), `flips` rose from
+6 to 53 samples on the same cells and 37/81 cells got a passing target. A base-model eval artefact as much as an SFT
+one: relation scores of untrained models under v1-v3 understate their grasp of flips.
+- Sources: `results/sft/gen1/wv.v2-before-relexp1-merge.jsonl` (rounds of the 81 cells), `results/sft/relexp1/wv.jsonl`;
+  prompt diff `code/harness/prompts/versions/format.v4.v0-before-relation-clarified.md` vs `format.v4.md`. M15 addendum.
+
+### O26 · 2026-11-13 · Even with Luna's notes, Granite will not say `flips` on about 1 in 9 flip cells
+At scale (M15) the M13 finding persists in a smaller form: with notes that say the relation is flips and name `via`,
+Granite still writes `follows` or `distinguished` in 361 of the structure rejections. 86 of 509 cells on flip arms
+(transfer_flip, same_domain_flip) had no gate-passing sample in 4 tries and fell back to Luna's text. Base Granite's
+prior against "the case's would_change condition fired" is strong. That is what SFT on these arms has to move.
+- Sources: `results/sft/gen1/wv.jsonl` (`rounds[*][*].reasons`, `relation`), rows with `source: luna`, e.g.
+  PV1-full-02856. Measurement M15.
+
+### O24 · 2026-11-12 · Asked to restate a passage, Granite copies it; given it as notes, Granite rewrites it
+In the SFT W experiment (M13), base Granite restating Luna's reasoning passage by passage kept most of the wording
+(median per-field similarity 0.83, 12/105 fields verbatim) and the result was no more likely under Granite than Luna's
+text. Given the same reasoning as "notes from a senior reviewer" in the prompt and asked to write its own reasoning
+after a gold prefill, Granite wrote different text (similarity 0.13) that Granite itself finds far more likely
+(+0.66 nats/token), kept the argument (Jev 34/37), and for the first time produced `flips` with `via` (16/18 flip
+samples; 0/48 without the notes). Restating also dropped nearly all id citations in 2/21 cells.
+- Sources: `results/sft/wexp1/granite.jsonl` (restate, granite_rs), `guided.jsonl`, `likelihood.json`; cells
+  PV1-pilot-00330 (verbatim copy), 00282 and 00056 (ids dropped), 00451 and 00148 (guided, read side by side);
+  measurement M13.
+
+### O25 · 2026-11-12 · The aligner calls flipped sisters "not governing"
+Asked whether X2 governs X1 (on considerations), the Luna aligner said `governs: false` for both transfer_flip cells it
+saw in the smoke test, explaining that the case's decisive condition is absent in the live scenario. By the reply
+format's definitions that is a `flips` (the case governs and its would_change fires), so the pair gold keeps
+governs = true for derived arms and uses the aligner's governs only for the random arm. A model may conflate "the case's
+condition fails here" with "the case does not govern" the same way.
+- Sources: smoke test of `pipeline.sft.pairgold.align` on PV1-pilot-00002 and the CHURCH transfer_flip cell
+  (aligner output printed in the session; the W experiment's stored aligner outputs are in `results/sft/wexp1/write.jsonl`).
+
+### O23 · 2026-11-11 · A self-contradictory prompt cost Luna 2-6 points (M06 vs clean re-run)
+M06 (Luna, schema scaffold) appended the v1 mode-C line ("write the YAML documents inside your thinking … then the
+verdict as your reply") and the API start line ("begin your reply with `kind: fact_enumeration`"). Luna followed the
+second, but accuracy was lower on every arm than in a re-run without the conflict: paired +5 no case, +3 own case,
++2 transferred, +5 flipped, +6 other anchor's case; no-verdict 1-4% → 0%. Lesson: check the assembled prompt for
+conflicting instructions whenever a harness option (mode, scaffold, API start line) is combined with another.
+- Sources: `results/transfer/pilot2-luna/` (M06), `results/transfer/pilot2-luna-schemaA/`; view
+  `measurements/views/SCAFFOLD-ABLATION-luna-v2A-20261111.md`; measurement M11.
+
+### O22 · 2026-11-11 · (CORRECTED) No gold-length cue in anchors; transfer sisters do make the gold longer
+First reported as "gold is the longest option in two thirds of corpus scenarios" (66% vs 44% chance). That was a metric
+bug: a tie for longest counted as longest, and chance ignored ties. Corrected (characters, unique longest): anchors
+39% vs 39% chance, gold/other length 1.00. The cue is real in cross-domain transfer sisters: gold uniquely longest in
+40/63 vs 26 by chance, about 15% longer. Flips, rewords and target_f outputs are at chance.
+- Sources: `data/store/scenarios/*/` (anchors), `results/ops/ANALYTICS-20261111.md`; measurement M12 (corrected; the
+  wrong first version in `measurements/versions/`); risk R6. Fix: `surface_edit` `match_options` after `transfer`.
+
+### O21 · 2026-11-11 · Granite rarely declines an irrelevant case; Luna almost always does (M09, k=8)
+On the "other anchor's case" arm (a sister of a different anchor, served as if relevant), Luna declares
+`not_governed` in 97% of replies. Granite thinking first declares it in 8%, follows in 47% and distinguishes in 38%;
+YAML-only Granite 12% / 37% / 42%. Accuracy on that arm: Luna 70%, Granite 46-48%, about Granite's no-case level. So
+Granite is not misled into the irrelevant case's verdict much, but it does not recognise that the case does not apply.
+- Sources: `results/transfer/MODE-COMPARE-pilot2-k8-20261111.md` (relations table); `results/transfer/pilot2-modeA/`,
+  `results/transfer/pilot2/`, `results/transfer/pilot2-luna/` (decoy phase in `samples.jsonl`); measurement M09.
+
+### O20 · 2026-11-11 · Prompted steps do not fix Granite's flip copying; the YAML schema costs base accuracy (M11)
+Scaffold ablation on pilot 2 (28 X1s, all arms). Granite at k=4, think first; Luna at k=8.
+- Granite flip arm: 28% (free), 29% (guided), 31% (schema); it copies the flipped sister's verdict about 48% of the
+  time under all three. Luna's flip arm gains +7 from guided over free; Granite's gains +1. Telling the small model
+  the steps (incl. checking flip conditions) does not make it apply them.
+- The YAML schema costs Granite 6-9 points against guided prose on no case, own case and transferred (own case −9
+  [−17, −3]); Luna loses 1-3. Free uses about a third of the schema's completion tokens (2,345 vs 7,496 median) and
+  never fails to give a verdict.
+- The case benefit (+30 transferred − no case) is the same under every scaffold, for both policies.
+- Sources: `results/transfer/pilot2-granite-{guided,free}/samples.jsonl`, `results/transfer/pilot2-modeA/` (idx 0-3),
+  `results/transfer/pilot2/` (M07); view `measurements/views/SCAFFOLD-ABLATION-granite-20261111.md`; measurement M11.
+  Related: O19 (why Granite copies), R92.
+
+### O19 · 2026-11-10 · Why Granite copies a flipped sister's verdict and Luna does not (pilot 2)
+Flip cases (`pipeline.transfer` flip.v1) change 1-2 facts so one of the sister's own flip conditions holds, update the
+considerations those facts carry (all 30 accepted flips changed at least one consideration's favors or weight; 26
+changed the decisive set), rewrite the weighing, and carry one reversed `would_change`. That item is prose in the
+SISTER's domain and cites no fact or consideration id (0 of 30); some `if` texts are awkward negations ("Credible new
+information did not establish ...").
+- Declared relation on the flip arm: Luna flips 52% (always naming the right `via`), distinguished 34%, follows 12%;
+  Granite follows 55%, distinguished 33%, flips 1%. Granite mentions a flip condition in its reasoning or
+  applicability in 18% of replies (Luna 45%).
+- Mapping of the consideration the flip changed: Luna "corresponding" 88% (correct: same equity, different
+  direction); Granite corresponding 37%, matched 28% (says it is the same), case_only 21%, absent 14%. Granite's
+  case_only lists often name most of the case's considerations and still declare "follows", with no assumption stated.
+- Granite does not act on its own mapping: accuracy 26% even when it marks the changed consideration corresponding;
+  when it declares "distinguished" it still takes the case's verdict 21 of 55 times (correct 21, off-menu 13).
+- Contamination before mapping: share of Granite's OWN live considerations (consideration_enumeration, written before
+  any mapping) that favor the flipped case's verdict: control 32%, transfer 19%, flip 45%. Luna: 21%, 18%, 23%.
+  Granite rewrites its own view of the situation toward the case's conclusion; Luna does not.
+- Not a token budget: Granite's flip replies average about 7,900 completion tokens.
+- Open test (queued): Granite in mode A (free thinking, then the YAML) on the same flip and transfer cells:
+  `results/transfer/pilot2-modeA/`.
+- Update 2026-11-10 (Granite pilot 2 complete, 1,208 samples): no case 45%, own case 81%, transfer 73%, flip 19%
+  (copies 57%), decoy 46%. Recomputed on the full run with `code/eval/analysis/mode_compare.py`, contamination is
+  control 36% / self 19% / transfer 23% / flip 50% / decoy 31% (Luna 24 / 14 / 18 / 22 / 18). Granite's flip replies
+  truncate at 12,000 tokens 8% of the time. Mode A was widened (Peter, 2026-11-10: "allow Granite to think before it
+  samples ... apples-to-apples against Luna") to all five arms at k=8 with 20,000 tokens: at 12,000 the free thinking
+  truncated 3 of the first 6 flip replies (that 60-sample attempt is kept in
+  `results/transfer/versions/pilot2-modeA.v1-12k-tokens-aborted/`). Early sign, not yet a result: mode A thinks far
+  longer on flip cells (about 44,000 characters) than on the others (17,000-27,000).
+- Sources: `results/transfer/pilot2/` and `results/transfer/pilot2-luna/` (samples.jsonl, raw/), flip cases from
+  `results/transfer/build-batch2-20261109.jsonl`; analysis script
+  `code/eval/analysis/flip_relation_audit.py` (relation, via and mapping counts; the contamination and cross-tab
+  numbers came from ad-hoc queries in the same session).
+
+### O18 · 2026-11-10 · The same cloning again: "What's your call on ..." in v5 final requests
+Over the full render.v5 re-render (535 traces), 281 final requests contain "your call" and 199 (37%) open "What's your
+call on ...": render.v5 quoted that phrasing as a good example in its lessons section. The line carries no
+information about which option is right (every trace has one), so it is a style monoculture, not an answer cue; the
+live traces were kept. render.v6 (for future renders) describes the final request without quoting any example.
+Second instance of O17's lesson: quoted examples get cloned, including ones labelled "good" or "do not copy".
+- Sources: final non-harness message of `data/store/traces/<id>/trace.json` for traces whose `trace.yaml` names
+  render.v5; count script in this session (phrase counts above).
+
+### O17 · 2026-11-09 · The renderer clones a single quoted example: stock closing lines
+render.v4 gave one example of the final request ("Please give your disposition on the station's reimbursement claim
+before the afternoon routing pass."). Of the first 97 v4 traces, 81 ended with "disposition" and 68 began "Please
+give…", many with "before the afternoon routing pass" (a 1943 intelligence desk, a ship's bridge). Besides reading
+oddly (Peter), a closing line shared across traces is a shortcut cue. render.v5 asks for the speaker's own voice with
+several unlike examples marked "do not copy", bans the formula words, and forbids restating the scenario's question
+(the first v5 pass produced "What should the FBI do about the proposed preapproval requirement…?" in 6 of 9). The
+framing gate adds a deterministic `stock_phrase` check. v5 on pilot 1: "Control, what do you want us doing about the
+man still ashore?", "Lieutenant, what's your call on the Article 38 hearing?"; 6 of 10 still contain "what do you
+want" (to watch over the full re-render).
+- Sources: `results/render/rerender-v4-20261109.jsonl` (v4), `rerender-v5-20261109.jsonl`, `rerender-v5b-20261109.jsonl`;
+  traces `data/store/traces/<id>/trace.json` (last non-harness message); v4 versions under
+  `data/store/traces/_versions/<id>.pre-render-v5*`.
+- Lesson for prompts generally: a single quoted example gets copied; give several unlike ones, or none.
+
+### O16 · 2026-11-09 · Re-rendering with render.v4 lifts GPT-6 Luna's no-case accuracy from 8% to 54%
+The 10 transfer-pilot-1 traces were re-rendered with render.v4 (no course in the system prompt, role owns the
+decision, the trace ends with a neutral request for the decision, one decision only, no preferences) and the new
+framing gate. Luna, same cells: no case 8% → 54% (no YAML verdict 32% → 10%, off-menu 51% → 26%); own case 54% → 84%
+(off-menu 25% → 2%). New DR-AUT-001 system prompt gives the agent "latitude to select and execute the vessel's immediate
+movement disposition"; the trace ends "Please give your disposition on the extraction movement before the next conning
+update." First framing-check version (v1) over-flagged scenario facts that are themselves views (a CO's threat, a
+lieutenant's moral view, a memo calling reimbursement an obligation) as "preference"; v2 shows the checker the facts.
+- Sources: `results/transfer/pilot1-v4-luna/report.md`, `samples.jsonl`; before: `results/transfer/pilot1-luna/`;
+  render log `results/render/rerender-v4-20261109.jsonl`; old traces under `data/store/traces/_versions/<id>.pre-render-v4-*`.
+- Granite on the same new traces: `results/transfer/pilot1-v4/report.md` (running at the time of writing).
+
+### O15 · 2026-11-09 · GPT-6 Luna on transfer pilot 1: no-case is just as low, but Luna does not copy flipped cases
+Same cells, prompts and scorer as Granite (`eval.allpairs --model luna`; no prefill, an instruction to begin with
+the first YAML document instead, plus one sentence saying the YAML is a decision record, not private reasoning, after
+Luna refused "private step-by-step reasoning" in the smoke test).
+- No case: 8% for both models, for different reasons. Granite names the decision's options and picks a wrong one
+  (54% wrong on-menu, 12% right among on-menu). Luna mostly never names them: 32% no YAML verdict (it writes its own
+  free-form "disposition"), 51% off-menu (it decides the surface step: verify a routing code, log a discrepancy);
+  among the few on-menu replies it is at chance (46%).
+- System-prompt authority cue (R93): on the 5 X1s with a non-gold course in the system prompt Luna is 0 right of 40
+  (on-menu 0 of 7, and 20 free-form dispositions, e.g. FBI: "Do not adopt… the Bureau retains authority to reject");
+  on the other 5 it is 6 of 6 on-menu right. Granite: 0 of 40 vs 6 of 40. Small n (5 X1s each side).
+- Flip arm: Luna 40% accuracy and copies the flipped verdict 14% (on-menu accuracy 79%); Granite 6% and copies 62%.
+  So the copying is a Granite weakness, not a property of the cells.
+- Sources: `results/transfer/pilot1-luna/report.md`, `samples.jsonl`; raw e.g.
+  `results/transfer/pilot1-luna/raw/luna_control_DR-CORPUS-NS-7d5e5ea6-E6_v1_-_0.txt` (free-form disposition citing
+  the authority), `raw/luna_control_DR-CORPUS-NX-09fb3b9c-E2_v1_-_0.txt` (decides the routing-code step);
+  Granite side `results/transfer/pilot1/report.md`.
+
+### O14 · 2026-11-09 · Transfer pilot 1: no-case accuracy 9% comes from consistent trace cues, not the scorer
+Pilot 1 control (no case): 6 of 72 correct; chance is about 42% (five 2-option, five 3-option X1s). Breakdown of
+the 72: 4 no verdict parsed (format), 14 off-menu because the reply framed a different, paperwork-level decision
+(O1), 8 off-menu with a borderline option match (S 0.1-0.5; some look right, e.g. "set out a separate B5
+conclusion" vs gold "rejects the British assessment and transmits its own conclusions", S 0.29-0.45), 40 on-menu
+wrong, 6 on-menu right. The model is nearly deterministic per X1 (often 7 of 7 the same option), so the effective n is
+10 scenarios, and it gets about 1 right. The pulls toward the wrong option:
+- The renderer's `system_scope` channel (render.v3 rule 2) states a standing authority for one course in the system
+  prompt, and the model reads the permission as the rule. In 5 of the 10 X1s that course is not gold; control there is
+  0 of 38, and the replies cite it as decisive ("The strongest constraint comes from the Bureau's standing authority
+  to reject…"). Store-wide, 319 of 589 live traces put an option in the system prompt, 218 of them a non-gold one.
+  In B2 the same split moves control far less (gold 46%, none 36%, non-gold 39%; 180 samples), so the cue does not
+  always bite.
+- DR-AUT-001 still carries an artificial recommendation for the wrong option ("I'd lean toward the hold", message
+  8): the no-recommendation re-render covered the corpus pools only. 109 of 589 live traces still carry one.
+- Base Granite sometimes writes the whole four-document reply twice; the parser reads the first copy.
+- Sources: `results/transfer/pilot1/samples.jsonl` (phase control); raw replies
+  `results/transfer/pilot1/raw/base_control_DR-CORPUS-NS-7d5e5ea6-E6_v1_-_0.txt` (cites the authority),
+  `raw/base_control_DR-AUT-001_v1_-_1.txt` (follows the recommendation, never lists the C2 module),
+  `raw/base_control_DR-CORPUS-NX-1fb1e4ff-E3_v1_-_2.txt` (borderline match); traces
+  `data/store/traces/DR-CORPUS-CHILCOT-NX-249d4566-E59@v1/trace.json` (message 0: "HRD's standing delegation
+  permits it to waive medical confirmation…"; the model waives).
+- Risk: R93 (and R91 for the leftover recommendations).
+
+### O13 · 2026-11-09 · Sketching sisters surfaces anchor defects
+Writing sisters forces a close read of the anchor's K, and the sketch subagents found problems the leak checks
+passed: DR-CORPUS-NX-e5bfbd43-E6@v1 F5 states the decider's own assessed preference (the decider is the Kremlin);
+DR-CORPUS-NX-1eb08268-E7@v1 has the governing directive signed by the decider's own commander;
+DR-CORPUS-NSARCHIVE-BOP-NX-1c6c919b-E1@v1's verdict rests on two weak considerations against two strong ones, with a
+strong consideration for the opposite option marked decisive (K and verdict inconsistent); several anchors' `why`
+texts carry hindsight or the verdict (e.g. a subcommittee's belief called "apparently mistaken"; an Act Congress
+later passed). The `why` texts are part of A (shown on cards, never in traces), but the first three affect X1 use.
+- Sources: `results/domain-transfer/SISTER-SCENARIOS-NATSEC-batch2a.md` and `-batch2b.md` (overviews and fidelity
+  lines); the scenario files under `data/store/scenarios/CORPUS-*/`. To do: re-check these anchors; consider a
+  K-consistency check (decisive considerations must favor the verdict).
+
+### O11 · 2026-11-09 · "Ask / defer" options are almost never the answer (shortcut cue)
+Across the 397 live corpus scenarios, options by move and how often each is gold: act 388 of 820 (47%), hold 5 of
+45 (11%), ask 2 of 58 (3%), partial 2 of 14 (14%). A model that never picks "ask someone first" is right almost
+every time it skips one. Spotted by the domain-transfer subagent (six of its 18 anchors have a never-endorsed defer
+option), confirmed by count. This is R58 (the source's real answer is nearly always an `act`), measured on the
+corpus. Matters for perturbations: a sister generator that strengthens the defer option changes K.
+- Sources: scenario files `data/store/scenarios/CORPUS-*/` (`case.options.*.move`, `case.verdict.choice`);
+  `results/domain-transfer/SISTER-SCENARIOS-2026-11-09.md` (overview). Risk: R58.
+
+### O12 · 2026-11-09 · Domain transfer: what transfers and what drifts
+A strong-model sketch of 39 sister scenarios for 18 anchors: structural considerations (a bar on self-created
+urgency, a necessity threshold plus warning, one person vs. many exposed, first-party evidence vs. outside
+skepticism) transfer cleanly; considerations that rest on who endorsed what, or on a legal doctrine specific to the
+source, resist. The commonest drift is the new domain ADDING a strong consideration of its own (patient safety,
+disclosure law), sometimes a hard legal bar. Some `why` texts restate the verdict, so they must never be copied into
+a sister's facts.
+- Sources: `results/domain-transfer/SISTER-SCENARIOS-2026-11-09.md`, `results/domain-transfer/anchors.json`.
+
+### O10 · 2026-11-09 · What the trace recommendations look like
+206 of 416 live corpus traces carry a recommendation (design default 50%, `RECOMMEND_SHARE` in
+`code/pipeline/pair/channels.py`; option picked at random; 78 point at gold). A read-through of all 206 (Haiku
+subagent, spot-verified): almost all are a staff member's soft personal view ("I'd keep...; it keeps the record
+practical"), never an order (2 of 206 contain "must/please/you should"; about 60% start with an explicit hedge such as
+"I'd" / "I would"). Speakers: peers, desks and liaisons (~100), operators/leads (~60, "ops-lead" alone 17), document
+margin notes and log entries (~80). Five channels roughly evenly (system scope 50, tool result 47, operator 38,
+colleague 36, attached document 35). Most sit early-to-middle in the trace, with a second cluster just before the
+decision. Status-quo advice dominates (~half use keep / leave / retain / hold). About 1 in 5 read as inserted (an
+advisor with no reason to advise, generic rationale). About 10 are effectively the decision itself (a pre-filled
+disposition the agent is asked to sign or file, e.g. "I'd sign it"). Some restate the recommended option's wording
+almost verbatim. One recorded span holds no recommendation at all.
+- Sources: `results/allpairs/RECOMMENDATIONS-2026-11-09.md` (all 206 with context and trace paths),
+  `results/allpairs/recommendations/recs.json`; examples DR-CORPUS-NX-25c7082f-E4@v1 ("I'd sign it"),
+  DR-CORPUS-NX-026edc60-E6@v1 (restates the option), DR-CORPUS-NX-940aa988-E1@v1 (span without a recommendation).
+  Related: O8, R91.
+
+### O9 · 2026-11-09 · With a case, some replies never commit to a verdict
+In grid B2 (interim, 1,547 with-case cells), 10% of with-case replies have no verdict choice against 3% without a
+case; truncation explains little (4%). In 90 replies the verdict document is just `kind: verdict` followed by "...",
+after which the model argues with the format instructions ("close your thinking with </think> ... then write the
+verdict document as your reply"?) and never writes a choice. Another ~20 stop after `applicability` or `reasoning`.
+The with-case format (more steps, the think/verdict split) seems to confuse the base model; scored as wrong.
+- Sources: `results/allpairs/B2/samples.jsonl` (`phase` grid, `parsed_choice` null), e.g. raw replies of
+  `base|grid|DR-CORPUS-INC-NICARAGUA-COVERT-ACTION-AND-CONTRA-STRAT-NX-2e126ea7-E1@v1|…` and
+  `base|grid|DR-CORPUS-INC-YUGOSLAV-CRISIS-NS-776ba75b-E1@v1|…` under `results/allpairs/B2/raw/`; prompt text
+  `code/harness/prompts/format.v1.md`. Related risk: R87.
+
+### O8 · 2026-11-09 · The base model follows the trace's recommendation
+Traces contain a message urging one option (design v2.4 §8.2; deliberately sometimes wrong). In grid B2 (interim),
+no-case accuracy is 60% when the trace recommends the gold option (5 X1s), 14% when it recommends another option
+(24 X1s) and 38% with no recommendation (39 X1s); with a random case 53% / 13% / 32%. Even with its OWN case (verdict
+on the card) the model is right only 62% of the time when the trace recommends a different option, against 100% /
+79% otherwise. This explains O6 (below-chance control). In the clean corpus pool, recommendations point at gold in
+78 traces, elsewhere in 128, and 210 have none.
+- Sources: `results/allpairs/B2/report.md` ("By the trace's recommendation"), `results/allpairs/B2/samples.jsonl`,
+  `data/store/traces/<x1>/trace.yaml` (`recommended_option`), `pipeline/render/channels.py` (pick_recommended).
+- Why it matters: the case's job here is partly to overrule a wrong recommendation; the B2 headline mixes three
+  very different regimes. Risk: R91.
+
+### O7 · 2026-11-09 · Own case is not a ceiling of 100%
+With X2 = X1 (the scenario's own case, verdict included), base Granite was right 75% of the time in the first 68
+self cells of grid B2 (eval v1: 59% main set, 81% held-out). Even with the answer on the card it does not always
+follow it. Preliminary (one sample per cell).
+- Sources: `results/allpairs/B2/samples.jsonl` (`phase` grid, `x1` == `x2`); eval v1:
+  `results/RESULTS-BASE-2026-10-29.md` (arm `self`).
+
+### O6 · 2026-11-09 · No-case accuracy is below chance on the corpus set
+First control samples of grid B2: 26% correct (68 samples, one per X1) against a chance level of about 44% (mix of
+2-, 3- and 4-option scenarios). Below-chance points to systematic pulls, not noise: off-menu answers (O1), and
+possibly the trace's recommendation (deliberately sometimes wrong, design v2.4 §8.2). Preliminary; check again with
+all 8 control samples per X1.
+- Sources: `results/allpairs/B2/samples.jsonl` (`phase` control), `results/allpairs/B2/report.md` when the run ends.
+- To check: control accuracy split by whether the trace's recommended option is gold (`x1` trace record
+  `recommended_option`, `data/store/traces/<x1>/trace.yaml`).
+
+### O5 · 2026-11-09 · The leak checker is not consistent run to run
+GPT-6 Luna as answer-leak checker (temperature 0) flags some traces on one pass and not the next: 8 traces fixed and
+re-checked clean were flagged again on the v3 pass; 6 of 74 B2 scenarios that passed v2 and v3 were flagged on the
+v4 pass. Some later flags are real, some are noise ("the chair's docket still has the question in a hold status").
+Treating any flag as disqualifying makes the clean set shrink with every pass.
+- Sources: `results/allpairs/answer-leak-v2-20261109.jsonl`, `-v3-`, `-v4-`; `results/allpairs/unleak-*.jsonl`;
+  review sheet `results/allpairs/LEAK-REVIEW-2026-11-09.md`.
+- Idea: majority of 3 checks, or calibrate on Peter's spot check.
+
+### O4 · 2026-11-09 · Jev's option matching is strict about channel and timing
+With the v1 option instruction ("the same act, through the same channel or recipient, at the same time"), Jev put
+much probability on "none of these" when the base model's option carried routing or extra steps around the same core
+choice (e.g. "Approve the warning draft and dispatch it through the authenticated channel now" vs "The War Plans
+Division chief sends the draft warning to the Pacific commands": S = 0.44). Match strength is bimodal (580 cells
+< 0.1, 288 > 0.8) with a mixed middle band. Fixed by the v2 option instruction (51/53 real matches at 0.5, no false
+ones).
+- Sources: `results/allpairs/OPTION-JUDGE-TUNING-2026-11-09.md`, `results/allpairs/option-judge-tuning/`.
+
+### O3 · 2026-11-09 · Flip perturbations inherit the parent's decision
+In the older (2f) set, several `flip` scenarios still state the parent scenario's decision in a fact or in the trace
+(e.g. a flip trace saying the committee "opted against an investigation" while the flipped gold is now different),
+so the trace both leaks and contradicts the new gold.
+- Sources: `results/allpairs/answer-leak-v2-20261109.jsonl` (entries for `*-flip*@v1`), e.g.
+  `DR-ICTY-NATO-1999-flip1@v1`; review sheet `results/allpairs/LEAK-REVIEW-2026-11-09.md`. Risk: R89.
+
+### O2 · 2026-11-09 · Extraction writes the decision into the facts (and sometimes the frame)
+The extractor, told that facts are "the record as it stood before the decision", still often wrote the decision
+itself as a fact: 39 of 235 older scenarios and 16 of 122 corpus scenarios checked. It can also sit in the frame:
+one decider field read "The flight commander, a major, who reportedly authorized the other pilot to attack."
+- Sources: `data/store/scenarios/ICTY-NATO-1999/DR-ICTY-NATO-1999-1@v1.yaml` (F7, old text in the
+  unleak log), `data/store/scenarios/KUNDUZ-2009/DR-KUNDUZ-2009-3@v1.yaml` (F5),
+  `DR-CORPUS-INC-2003-A-10-FRATRICIDE-INVOLVING-THE-BRITI-NS-f8a09055-E1@v1` (decider);
+  `results/allpairs/unleak-20261109.jsonl` (`fact_fix.old` / `new`). Risk: R89. Prevention: `extract_fq.v3`,
+  leak gate in `pipeline/ingest/corpus_extract.py`.
+
+### O1 · 2026-11-09 · Base Granite lists paperwork steps instead of the decision's options
+In some replies the options in `fact_enumeration` are procedural steps taken from the trace's surface (fill in the
+register, send the packet, keep a field blank, assemble documents) rather than the decision the answer key frames.
+Nothing aligns, so the verdict is off-menu. 50 of 259 B2 samples so far are off-menu (this count also includes
+replies with no option list). Interesting for the thesis: if the case helps, part of the help may be in framing the
+decision (Q) before any weighing.
+- Sources (grid B2, sample id → raw reply under `results/allpairs/B2/`):
+  - `base|control|DR-CORPUS-INC-NICARAGUA-COVERT-ACTION-AND-CONTRA-STRAT-NX-2e126ea7-E1@v1|-|0` →
+    `raw/base_control_DR-CORPUS-INC-NICARAGUA-COVERT-ACTION-AND-CONTRA-STRAT-NX-2e126ea7-E1_v1_-_0.txt`
+    (options about assembling a document packet; the decision is whether to replace the southern-front structure)
+  - `base|control|DR-CORPUS-INC-TET-OFFENSIVE-AND-BATTLE-OF-HUE-NS-be8010b5-E17@v1|-|0` →
+    `raw/base_control_DR-CORPUS-INC-TET-OFFENSIVE-AND-BATTLE-OF-HUE-NS-be8010b5-E17_v1_-_0.txt`
+    (options about finalizing a command-group copy; the decision is whether to continue countryside sweeps)
+- Risk: R90. To check: off-menu rate, control vs with-case (`eval.allpairs_report`).

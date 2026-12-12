@@ -10,6 +10,20 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O46 · 2026-12-11 · 23 of 61 val unrelated-case cells serve a test-split case
+In `results/pairs-v1/eval-val/cells-val.json`, 23 of the 61 `random` cells serve as X2 a scenario whose own split is
+`test`. The other X2s are train 35 and val 3. Examples: PV1-full-00970 (X2 DR-CORPUS-NX-b5dc5dbc-E1),
+PV1-full-01337 (DR-CORPUS-NX-b6a7d193-E2) and PV1-full-01401 (DR-CORPUS-NX-4390cd55-E3).
+- **Exposure:** these test cases' structured text was in every val eval prompt on the random arm: base, gen1, gen2,
+  gen1-min, the GRPO pilots, and the frontier runs (Luna and Haiku 5.5 via Bedrock; Qwen per M34). The test X1 traces
+  and their answer keys were not shown.
+- **Training:** none. The training rule is that a random cell's served anchor must be train. The explorer builder
+  found no train row that serves a test scenario. Not yet checked: whether any checkpoint choice or design decision
+  used random-arm val numbers in a way that tuned to these cases. It is unlikely, since random is reported as agreement
+  with the model's own no-case choice.
+- Found by the notebook explorer builder (`docs/site/build_explorer.py`); re-checked by Claude with an ad-hoc query
+  over the scenario YAML `split:` fields. The explorer withholds these cells' served cases and raw replies. Risk: R111.
+
 ### O45 · 2026-12-11 · gen1 SFT gets unlisted flips right but cites the case's "would NOT change" item as the trigger
 On the val distinguished cells (M39: the fired `would_change` item stripped from the served case), gen1 SFT final picks
 the gold in 202 of 260 replies (77.7%; 86.9% on the same pairs with the item listed; base 8.1%) and still follows on
