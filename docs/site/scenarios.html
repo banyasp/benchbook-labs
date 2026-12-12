@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenario browser · Benchbook notebook</title>
+<meta name="claude:search" content="A browser for a research project's live decision scenarios: a searchable list grouped by family on the left; on the right one scenario's rendered agent trace with facts and options highlighted, its structured reference case, the tree of variants derived from it by recorded operators, and every training row and evaluation cell that uses it. Works like a master-detail record viewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="xp.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="system.html">System &amp; arms</a><a href="explorer.html" aria-current="true">Data</a><a href="results.html">Results</a><a href="plan.html">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in Data"><div class="in"><span class="lbl">Data:</span><a href="explorer.html">Data explorer</a><a href="scenarios.html" aria-current="page">Scenarios</a><a href="data.html">Data notes</a></div></nav><main>
+<section class="band"><div class="wrap">
+<p class="meta">Data · scenarios · <span id="built">loading…</span></p>
+<h1>Every live scenario, as a trace and as a case</h1>
+<p class="lede">An X scenario exists twice: as the <b>trace</b> the agent reads (messages and tool results, with the facts and options planted in them) and as the <b>case</b> (facts, considerations, weighing, verdict, flip conditions). Pick one to see both, the variants the operators derived from it, and every training row and val cell that uses it. Train and val only; test scenarios are not shipped.</p>
+<div class="prog" id="prog" aria-hidden="true"><i></i></div>
+<p class="note" id="status">Loading the scenario index…</p>
+</div></section>
+<section class="band sec" style="padding-top:18px"><div class="wrap" style="max-width:1340px">
+<div class="sb">
+  <div>
+    <div class="seg" style="margin-top:0"><input type="search" id="q" placeholder="Search title, id or family" aria-label="Search scenarios" style="flex:1 1 200px"></div>
+    <div class="seg"><select id="fsplit" aria-label="Split"><option value="">train + val</option><option value="train">train</option><option value="val">val</option></select>
+      <select id="fdom" aria-label="Domain"><option value="">all domains</option></select></div>
+    <p class="note" id="n"></p>
+    <div class="list" id="list" role="list"></div>
+  </div>
+  <div id="det"><p class="note">Pick a scenario on the left.</p></div>
+</div>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap"><p class="meta">Sources: <code>data/store/scenarios/&lt;family&gt;/&lt;id&gt;@v1.yaml</code> (case, lineage), <code>data/store/traces/&lt;id&gt;/trace.json</code> + <code>trace.yaml</code> (messages, fact and option spans), usage from the explorer index. Shipped: the train/val scenarios that any training row or val cell uses, plus their lineage steps. Rebuild: <code>python3 docs/site/build_explorer.py</code>.</p></div></footer>
+
+<script src="xp.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), esc = XP.esc, fmt = XP.fmt;
+let SC, IX, anchors = [], cur = null, sel = null, tab = 'trace';
+const V = (k, i) => IX.dict[k][IX.col[k][i]];
+const short = id => String(id).replace(/^DR-/, '').replace(/@v1$/, '');
+
+function list() {
+  const q = $('#q').value.trim().toLowerCase(), sp = $('#fsplit').value, dm = $('#fdom').value;
+  const xs = anchors.filter(s => (!sp || s.split === sp) && (!dm || s.dom === dm) && (!q || (s.title + ' ' + s.id + ' ' + s.fam).toLowerCase().includes(q)));
+  $('#n').textContent = `${fmt(xs.length)} X scenarios (anchors with a rendered trace) · ${fmt(new Set(xs.map(s => s.fam)).size)} families`;
+  let h = '', fam = null;
+  for (const s of xs.slice(0, 1500)) {
+    if (s.fam !== fam) { fam = s.fam; h += `<div class="fam">${esc(fam)}</div>`; }
+    const nu = s.use.length;
+    h += `<button role="listitem" data-id="${esc(s.id)}" aria-current="${cur?.id === s.id}">${esc(s.title || short(s.id))}<small>${esc(short(s.id))} · ${esc(s.split)} · ${esc(s.dom)} · used by ${fmt(nu)}</small></button>`;
+  }
+  $('#list').innerHTML = h || '<p class="note" style="padding:10px">No match.</p>';
+}
+$('#list').onclick = e => { const b = e.target.closest('button[data-id]'); if (b) location.hash = 'sc-' + XP.slug(b.dataset.id); };
+for (const id of ['#q', '#fsplit', '#fdom']) $(id).addEventListener('input', list);
+
+async function show(anchorId, variantId) {
+  cur = SC.by[anchorId]; sel = variantId || anchorId;
+  for (const b of $('#list').querySelectorAll('button[data-id]')) b.setAttribute('aria-current', b.dataset.id === anchorId);
+  const S = await XP.scenario(anchorId), c = S.case;
+  const vars = SC.list.filter(s => s.anchor === anchorId);
+  const kids = {}; for (const v of vars) if (v.parent) (kids[v.parent] ||= []).push(v);
+  const node = id => { const m = SC.by[id]; const ch = kids[id] || [];
+    return `<li><button data-v="${esc(id)}" aria-current="${id === sel}">${id === anchorId ? '<span class="op">X1 anchor</span>' : `<span class="op ${esc(m.op)}">${esc(m.op)}${m.mode ? ' · ' + esc(m.mode) : ''}</span>`}<code>${esc(short(id))}</code> <span class="note">V=${esc(m.gold)} · ${m.wc} would_change · ${fmt(m.use.length)} uses</span></button>${ch.length ? `<ul>${ch.map(x => node(x.id)).join('')}</ul>` : ''}</li>`; };
+  const tabs = [['trace', 'Trace version'], ['case', 'Case version'], ['vars', `Variants (${vars.length - 1})`], ['use', `Used by (${cur.use.length})`]];
+  $('#det').innerHTML = `<p class="meta">${esc(cur.fam)} · ${esc(cur.split)} · ${esc(cur.dom)} · ${esc(cur.cdom)}</p><h2>${esc(c.title)}</h2><p><code>${esc(anchorId)}</code></p>
+    <dl class="kv"><dt>Agent</dt><dd>${esc(c.agent)}</dd><dt>Role</dt><dd>${esc(c.agent_role)}</dd><dt>Decider</dt><dd>${esc(c.decider)}</dd><dt>Question</dt><dd>${esc(c.question)}</dd></dl>
+    <div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${esc(t)}</button>`).join('')}</div><div id="pane"></div>`;
+  const pane = $('#pane');
+  const draw = async () => {
+    for (const b of $('#det').querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab);
+    if (tab === 'trace') pane.innerHTML = `<p class="note">Amber marks = the case’s facts as planted in the trace (hover for the fact id); blue = the options, green underline = the verdict’s option. The harness then appends the equities and one served case.</p>${XP.traceHTML(S.trace, c.verdict?.choice)}`;
+    if (tab === 'case') pane.innerHTML = XP.caseHTML(c);
+    if (tab === 'vars') {
+      pane.innerHTML = `<p class="note">Every derived scenario that a train/val row or cell uses, as a lineage tree (operator · mode from each file’s <code>lineage</code>). Click one to see its case; facts that differ from the anchor are red.</p><ul class="tree">${node(anchorId)}</ul><div id="vcase"></div>`;
+      const vc = pane.querySelector('#vcase');
+      const showV = async id => { sel = id; for (const b of pane.querySelectorAll('[data-v]')) b.setAttribute('aria-current', b.dataset.v === id);
+        const V2 = await XP.scenario(id); const m = SC.by[id];
+        const arms = {}; for (const [i, r] of m.use) { const k = V('arm', i) + (r === 2 ? ' (served)' : ' (live)'); arms[k] = (arms[k] || 0) + 1; }
+        vc.innerHTML = `<div class="blk"><h3>${esc(short(id))}</h3><p class="note">${esc(m.op || 'anchor')}${m.mode ? ' · ' + esc(m.mode) : ''}${m.phi ? ' · item ' + esc(m.phi) : ''} · parent ${esc(short(m.parent || '–'))} · used: ${Object.entries(arms).map(([k, n]) => esc(k) + ' ' + n).join(', ') || 'only as a lineage step'}</p>${XP.caseHTML(V2.case, {base: id === anchorId ? null : c})}</div>`; };
+      pane.querySelector('.tree').onclick = e => { const b = e.target.closest('[data-v]'); if (b) showV(b.dataset.v); };
+      if (sel) showV(sel);
+    }
+    if (tab === 'use') {
+      const us = cur.use.concat(...vars.filter(v => v.id !== anchorId).map(v => v.use.filter(u => u[1] === 2)));
+      const by = {}; for (const [i, r] of us) { const k = V('ds', i); (by[k] ||= []).push([i, r]); }
+      pane.innerHTML = `<p class="note">Rows and cells where this scenario is the live X1, or where it or one of its variants is the served case.</p>` + Object.entries(by).map(([ds, xs]) => `<h3>${esc(ds)} · ${xs.length}</h3><div class="scroll"><table class="rows"><thead><tr><th>row</th><th>arm</th><th>role</th><th>served</th></tr></thead><tbody>${xs.map(([i, r]) => `<tr><td><a href="explorer.html#ex-${esc(ds)}-${esc(XP.slug(V('id', i)))}">${esc(V('id', i))}</a></td><td>${esc(V('arm', i))}</td><td>${r === 1 ? 'live X1' : 'served case'}</td><td><code>${esc(short(V('x2', i) || 'no case'))}</code></td></tr>`).join('')}</tbody></table></div>`).join('');
+    }
+  };
+  $('#det').querySelector('[role=tablist]').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; draw(); } };
+  if (variantId && variantId !== anchorId) tab = 'vars';
+  draw();
+}
+
+(async () => {
+  try {
+    SC = await XP.scenIndex((g, t) => { $('#prog i').style.width = Math.min(95, g / 16000) + '%'; });
+    IX = await XP.index((g) => { $('#status').textContent = `Loading row index… ${fmt(Math.round(g / 1024))} KB`; });
+    $('#prog').hidden = true; $('#status').textContent = '';
+    $('#built').textContent = 'built ' + IX.built;
+    anchors = SC.list.filter(s => s.trace && (s.anchor === s.id || !s.parent)).sort((a, b) => a.fam.localeCompare(b.fam) || a.id.localeCompare(b.id));
+    const doms = [...new Set(anchors.map(s => s.dom))].sort();
+    $('#fdom').innerHTML += doms.map(d => `<option>${esc(d)}</option>`).join('');
+    list();
+    const slugs = {}; for (const s of SC.list) slugs[XP.slug(s.id)] = s;
+    const route = () => {
+      const h = location.hash.slice(1); if (!h.startsWith('sc-')) { if (!cur) show(anchors[0].id); return; }
+      const s = slugs[h.slice(3)]; if (!s) return;
+      const a = s.anchor && SC.by[s.anchor] ? s.anchor : s.id;
+      show(a, s.id === a ? null : s.id);
+      const el = $('#list').querySelector(`[data-id="${CSS.escape(a)}"]`); if (el) $('#list').scrollTop = el.offsetTop - 80;
+    };
+    route(); addEventListener('hashchange', route);
+  } catch (e) { $('#status').textContent = 'Could not load: ' + e.message; }
+})();
+}
+</script>
+</body>
+</html>

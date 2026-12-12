@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL design choices · Benchbook notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav aria-label="Pages">
+<a href="index.html">Home</a>
+<a href="timeline.html">Timeline</a>
+<a href="system.html">System</a>
+<a href="data.html">Data</a>
+<a href="prompts.html">Prompts</a>
+<a href="results.html">Results</a>
+<a href="measurements.html">Measurements</a>
+<a href="plan.html">Plan</a>
+<a href="rl-choices.html" aria-current="page">RL choices</a>
+<a href="distinguished.html">Distinguished</a>
+<a href="frontier.html">Frontier test</a>
+<a href="gallery.html">Gallery</a>
+<a href="experiments.html">Experiments</a>
+</nav>
+</div></header>
+<main>
+<style>
+.dq{border-top:1px solid var(--rule);padding:18px 0}
+.dq h3{margin-top:0}
+.tg{display:inline-block;font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:99px;white-space:nowrap;margin-right:6px}
+.t-peter{background:var(--blue);color:#fff}.t-settled{background:var(--green);color:#fff}.t-rec{background:var(--amber);color:#111}
+.fig2{max-width:760px}.fig2 svg{width:100%;height:auto;display:block}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media(max-width:700px){.kv{grid-template-columns:1fr}}
+.box{border:1px solid var(--rule);border-radius:10px;padding:12px 14px;background:var(--panel)}
+</style>
+<section class="band"><div class="wrap">
+<p class="meta">Written by Claude for Peter, 2026-12-07 · sources: docs/RL-AUDIT-2026-12-07.md; reviews 22, 23, 27; M21–M28, M30, M32, M33</p>
+<h1>RL design choices: how to think about each one</h1>
+<p class="lede">GRPO adds one thing SFT can't: it rewards the model for <i>its own</i> answers being right, so it learns from what it actually does rather than from what a teacher wrote. Every choice below decides <b>where that learning signal comes from and what it pushes toward</b>. Tags: <span class="tg t-peter">your call</span> <span class="tg t-settled">settled</span> <span class="tg t-rec">my recommendation</span>.</p>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>The one mechanism to keep in mind</h2>
+<figure class="fig2">
+<svg viewBox="0 0 760 210" role="img" aria-label="GRPO: one prompt, eight sampled replies, each scored; the advantage is each reward minus the group mean; if all eight get the same reward there is no learning signal.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.5">
+<rect x="10" y="80" width="110" height="50" rx="8"/><line x1="120" y1="105" x2="175" y2="105" marker-end="url(#ar)"/>
+<rect x="180" y="20" width="150" height="170" rx="8"/><line x1="330" y1="105" x2="385" y2="105" marker-end="url(#ar)"/>
+<rect x="390" y="20" width="150" height="170" rx="8"/><line x1="540" y1="105" x2="595" y2="105" marker-end="url(#ar)"/>
+<rect x="600" y="70" width="150" height="70" rx="8"/>
+</g>
+<g font-size="12.5" fill="currentColor" text-anchor="middle">
+<text x="65" y="102">one prompt</text><text x="65" y="118">(case + trace)</text>
+<text x="255" y="40">8 sampled replies</text><text x="255" y="70">reply 1 → right</text><text x="255" y="90">reply 2 → wrong</text><text x="255" y="110">reply 3 → right</text><text x="255" y="130">…</text><text x="255" y="150">reply 8 → wrong</text>
+<text x="465" y="40">reward (0 or 1)</text><text x="465" y="80">advantage =</text><text x="465" y="98">reward − group mean</text><text x="465" y="130">all 8 right or all 8 wrong</text><text x="465" y="148">→ advantage 0 → no signal</text>
+<text x="675" y="98">push up right replies,</text><text x="675" y="116">push down wrong ones</text>
+<text x="150" y="98" font-size="11">sample</text><text x="360" y="98" font-size="11">score</text><text x="568" y="98" font-size="11">update</text>
+</g>
+</svg>
+<figcaption>A prompt teaches only if the model sometimes gets it right and sometimes wrong. With pass rate p, the chance a group of 8 is mixed is 1 − p⁸ − (1 − p)⁸: about 57% at p = 0.9, 0% at p = 1. This one fact explains most of our pilot results.</figcaption>
+</figure>
+<div class="kv">
+<div class="box"><b>Why RL on full SFT did nothing (M21, M24):</b> after 2 SFT epochs only ~18% of val cells give a mixed group of 8 (the rest are almost all right every time), so most groups carry no signal. Reward 0.80–1.00 per step; val moved within noise.</div>
+<div class="box"><b>Why RL from base can't learn flips (M26, M27):</b> base Granite essentially never writes <code>flips</code> (0 of 444 flip replies), so on flip prompts every reply scores 0: no mixed groups, no signal. RL reinforced "follow the case" instead.</div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>The decisions</h2>
+
+<div class="dq"><h3><span class="tg t-peter">your call</span>0 · What is RL <i>for</i> in this paper?</h3>
+<p>Everything else follows from this. Candidates, with the evidence we have:</p>
+<ul>
+<li><b>Fix what SFT leaves wrong</b> (flip-transfer 80%, unrelated decisions, no case). Pilot: checkpoint-100 + RL went 65.2 → 75.8 on in-domain flips in 24 steps (30-trace subset, ±8–10), still below full SFT's 92.4.</li>
+<li><b>Undo SFT's side effects, especially rule rigidity.</b> Pilot: checkpoint-100 + RL is the only SFT-derived checkpoint near base on δ-NLI (−0.9, vs −4.8 for SFT final; M32). Literature: RL forgets less than SFT (RL's Razor, 2509.04259) and generalizes where SFT memorizes (Chu et al., 2501.17161).</li>
+<li><b>Out-of-distribution transfer</b> to the held-out domain: untested for every model so far.</li>
+</ul>
+<p><span class="tg t-rec">recommendation</span>Frame RL as "the discernment-preserving, side-effect-reducing stage" and test exactly that: flips + unrelated + no case on val/test, plus δ-NLI rigidity and the capability suite.</p></div>
+
+<div class="dq"><h3><span class="tg t-peter">your call</span>1 · The reward</h3>
+<table class="stack"><thead><tr><th>Option</th><th>What it pays for</th><th>Risk</th></tr></thead><tbody>
+<tr><td><b>outcome</b> (the pilots)</td><td>1 iff choice ∧ relation ∧ via all match the key; reads only the verdict block</td><td>The reasoning can drift from the verdict: task-only GRPO raised reasoning–answer inconsistency 7.4% → 26.1% in one study (Faithful GRPO, 2604.08476, snippet)</td></tr>
+<tr><td><b>outcome_struct</b></td><td>½ outcome + ½ mean of structural scores (facts, options, mappings, decisive)</td><td>Partial credit is hackable; recall-only parts get gamed by over-listing ("One token to fool LLM-as-a-judge", 2507.08794); ~10× judge calls</td></tr>
+<tr><td><b>gated</b></td><td>outcome, plus structure credit <i>only when the outcome is right</i> (GDPO's gating of easy rewards on hard ones, 2601.05242)</td><td>More moving parts; needs precision-aware (F1) structure scores</td></tr>
+</tbody></table>
+<p>How to think about it: a reward is a specification. Anything it doesn't check, the model is free to change, and with enough optimization it will. The v0.4 plan wanted structure scored; the safe version scores structure only once the answer is right.</p>
+<p><span class="tg t-rec">recommendation</span><b>outcome + a deterministic via-consistency gate on flips</b> (a <code>flips</code> answer must pick the cited condition's <code>then</code>); log every structural component for offline analysis; spot-check faithfulness during training. Move to "gated" only if drift appears.</p></div>
+
+<div class="dq"><h3><span class="tg t-peter">your call</span>2 · How much SFT before RL (the start checkpoint)</h3>
+<p>The tension: SFT teaches the format and the hard relations, but every extra step makes the model more certain, and certainty kills RL's signal.</p>
+<ul>
+<li>Out-of-distribution performance peaks early in SFT; RL recovers late-SFT losses only from a range of checkpoints (Jin et al., 2509.12235).</li>
+<li>The checkpoint with the best pass@1 gave the <b>worst</b> post-GRPO result; pre-RL entropy predicts RL gains (ρ = +0.69) (Aphale &amp; Liu, 2606.18487).</li>
+<li>Counterpoint: a stronger start still wins when "stronger" means more diverse SFT prompts, not more epochs (AceReason-Nemotron 1.1, 2506.13284).</li>
+<li>Ours: mixed-group rate checkpoint-100 35.6% vs final 18.7% (M21); flips mostly learned by checkpoint-100.</li>
+</ul>
+<p>Your 70/30 branch design fixes the start at "SFT on 70% of families". <span class="tg t-rec">recommendation</span>Before RL, measure that checkpoint's mixed-group rate on the 30% prompts (<code>training/rl_passrate.py</code>, cheap). If it is below ~25%, branch earlier: measure, don't guess.</p></div>
+
+<div class="dq"><h3><span class="tg t-peter">your call</span>3 · Which prompts RL sees</h3>
+<ul>
+<li><b>Disjoint families</b> (review 27): not universal practice (only Qwen3 enforces it), but right for us, because SFT already trained on every pool prompt <i>with its gold answer</i>. At 100% overlap, GRPO was "effectively redundant" (Su et al., 2604.13515).</li>
+<li><b>Pass-rate filtering is the real mechanism everywhere:</b> Olmo 3 drops prompts the start model solves more than 62.5% of the time; ScaleRL drops zero-variance and ≥ 0.9 prompts.</li>
+<li><b>Prompts wrong on all 8 tries:</b> audit them before training; they are often answer-key errors. The panel found 7–14% of constructed flip answers contested (M33).</li>
+<li><b>Two-option items</b> pay a coin flip half the time (2603.12826); 60% of our rows have 2 options (M30). <code>outcome</code> already requires relation and via, which blunts this.</li>
+</ul>
+<p><span class="tg t-rec">recommendation</span>RL on the 30% families, filtered to prompts with pass rate between ~0.1 and ~0.85 at the start checkpoint; all-wrong prompts go to a review list (they double as gold-quality flags).</p></div>
+
+<div class="dq"><h3><span class="tg t-peter">your call</span>4 · KL to the start model</h3>
+<p>KL is a leash: it penalizes moving away from the reference. Modern recipes drop it (DAPO, Dr. GRPO, Olmo 3, ScaleRL; TRL's default is β = 0) because clipping already limits each step. In our 24-step pilots KL stayed ≤ 0.002, so β barely mattered. It matters in long runs, and its main job for us would be protecting general capabilities.</p>
+<p><span class="tg t-rec">recommendation</span>β = 0.01 as cheap insurance, with KL logged; rely on the capability suite, not β, to catch drift.</p></div>
+
+<div class="dq"><h3><span class="tg t-settled">settled</span>5 · The algorithm details</h3>
+<table><tbody>
+<tr><td>Loss</td><td>Dr. GRPO: no std or length normalization (removes a difficulty and a length bias; 2503.20783). Your v0.4 choice.</td></tr>
+<tr><td>Clipping</td><td>ε 0.2 / ε<sub>high</sub> 0.28 (DAPO clip-higher, 2503.14476): rare correct tokens can rise faster</td></tr>
+<tr><td>Off-policy fix</td><td>Per-token truncated importance sampling, cap 2 (TRL's default discarded ~70% of our rollouts; R99, M22)</td></tr>
+<tr><td>Sampling</td><td>G = 8, temperature 1.0, top_p 1 (keeps vLLM and trainer probabilities comparable)</td></tr>
+<tr><td>LoRA</td><td>r16 on all layers; LR 1e-5 (LoRA RL wants ~10× the full-fine-tune LR; "LoRA Without Regret")</td></tr>
+</tbody></table></div>
+
+<div class="dq"><h3><span class="tg t-peter">your call</span>6 · Budget and the comparison arms</h3>
+<p>Throughput is ~24 prompts/hour on one L40S (M22). Olmo 3 ran 450 steps × 32–128 prompts; we can afford ~1,000–1,500 prompts per serious run (2–3 GPU-days on one GPU; ~1 day on four).</p>
+<p>The fair comparison (review 27) branches both arms from one checkpoint at equal data:</p>
+<ul>
+<li>Use a <b>warmup-stable-decay</b> schedule, so the 70% checkpoint is not a half-cooled model (cosine-to-zero makes it one).</li>
+<li>Arms, most to least essential: (1) SFT 70 → 30; (2) SFT 70 + GRPO on the 30; (3) SFT 70 + SFT on the model's <i>own correct samples</i> on the 30 prompts (separates "RL the algorithm" from "more correct examples"; reviewers ask this); (4) 100% SFT shuffled (ordering); (5) GRPO on 70%-family prompts (overlap control).</li>
+<li>Seeds: 3 is the standard for showing an effect beyond noise; 1 seed per arm is a pilot.</li>
+</ul>
+<p><span class="tg t-rec">recommendation</span>Arms 1–3, one seed each, plus a second seed of arms 1 and 2 if the effect is under ~5 points: roughly 70–90 single-GPU hours.</p></div>
+
+<div class="dq"><h3><span class="tg t-settled">settled</span>7 · What to watch during a run, and when to stop</h3>
+<p>Each reward component separately; entropy (level and slope); reply length; KL; clip and IS-masked fractions; share of zero-signal groups; held-out pass@1 and maj@8; relation-label confusion and chosen option positions. Stop early when held-out accuracy is flat for 2–3 evals, when judge-scored parts rise without accuracy, or when entropy collapses while maj@8 falls (review 22 §6).</p></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Your decision sheet</h2>
+<table class="stack"><thead><tr><th>#</th><th>Decision</th><th>My recommendation</th></tr></thead><tbody>
+<tr><td>0</td><td>What RL is for</td><td>Discernment-preserving, side-effect-reducing stage; measured on flips, unrelated, no case, δ-NLI and the capability suite</td></tr>
+<tr><td>1</td><td>Reward</td><td><code>outcome</code> + via-consistency gate; log components</td></tr>
+<tr><td>2</td><td>Start</td><td>The 70% branch, if its mixed-group rate is ≥ ~25%; otherwise branch earlier</td></tr>
+<tr><td>3</td><td>Prompts</td><td>30% families, pass-rate filtered; all-wrong prompts to review</td></tr>
+<tr><td>4</td><td>KL</td><td>β 0.01, logged</td></tr>
+<tr><td>6</td><td>Arms, seeds, schedule</td><td>WSD schedule; arms 1–3, one seed (more seeds if close)</td></tr>
+</tbody></table>
+<p class="meta">Sources: docs/RL-AUDIT-2026-12-07.md; context/research/22-sft-rlvr-recipe-literature-2026-12-03.md, 23-free-form-reasoning-and-rewards-2026-12-06.md, 27-sft-rl-data-overlap-2026-12-07.md; measurements M21, M22, M24, M26–M28, M30, M32, M33.</p>
+</div></section>
+
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). First version written by Claude on Monday 2026-12-07, about 6 PM ET, from the files in <code>benchbook-labs</code>. Every number is copied from the source named under its section (M = measurement file, O = observation, R = risk-register entry). All task results are on the <b>val</b> split unless a section says otherwise; the test split (the held-out domain) has never been opened.</p>
+</div></footer>
+<script>
+// Small-screen tables: label each cell with its column header.
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+// Copy buttons: copy the text of the <pre> named in data-copy.
+for(const b of document.querySelectorAll('button.copy')){b.addEventListener('click',async()=>{const t=document.getElementById(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}const o=b.textContent;b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent=o;b.classList.remove('done')},1400)})}
+</script>
+</body>
+</html>

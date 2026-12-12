@@ -1,0 +1,456 @@
+"""Build the data shards behind the notebook's Data explorer, Scenario browser and Arms pages.
+
+Reads only files already on the box (no LLM calls, no GPU): the SFT generations' golden.jsonl, the pairs-v1 cell files,
+the scenario store (data/store/scenarios, data/store/traces) and the val eval runs (samples.jsonl + raw replies).
+Writes docs/site/xdata/ (gitignored: it holds scenario text, prompts, targets and raw replies):
+
+  xdata/index.json      every train / val row: grouping columns (dictionary-coded) + text refs; test as counts only
+  xdata/t/<n>.json      content store: deduplicated texts (prompt pieces, SFT targets, raw replies), ~600 KB a shard
+  xdata/scen.json       scenario-browser index: train/val scenarios used by any cell, their lineage and who uses them
+  xdata/s/<n>.json      scenario shards: structured case (+ trace for anchors), grouped by family
+
+The test split is never written out as items: only aggregate counts (split metadata) go into index.json.
+
+    python3 docs/site/build_explorer.py            # ~2 min, 2 processes
+"""
+from __future__ import annotations
+
+import glob
+import hashlib
+import json
+import os
+import re
+import sys
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "docs/site/xdata"
+L = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+SHARD_BYTES = 600_000
+
+GENS = [  # dataset key, label, golden.jsonl
+    ("gen1", "SFT gen1 (train)", "results/sft/gen1/golden.jsonl"),
+    ("gen1min", "SFT gen1-min (train)", "results/sft/gen1-min/golden.jsonl"),
+    ("gen2", "SFT gen2 (train)", "results/sft/gen2/golden.jsonl"),
+    ("gen2val", "SFT gen2 val rows (val loss)", "results/sft/gen2/val/golden.jsonl"),
+]
+CELL_FILES = ["results/sft/gen1/cells.json", "results/sft/gen2/new/cells.json", "data/datasets/pairs-v1/cells-full.json",
+              "results/pairs-v1/eval-val/cells-val.json",
+              "results/pairs-v1/eval-val/cells-val-gen2dist.json"]
+EV = "results/pairs-v1/eval-val"
+VAL_CELLS = [f"{EV}/cells-val.json", f"{EV}/cells-val-gen2dist.json"]
+MODELS = [  # key, label, run on cells-val (+control), run on gen2dist cells
+    ("base", "base Granite · v4 prompt", "base-v4B", "base-v4B-gen2dist"),
+    ("gen1", "SFT gen1 · v4 prompt", "sft-final-v4B", "sft-final-v4B-gen2dist"),
+    ("gen1min", "SFT gen1-min · v4min prompt", "sft-gen1min-v4minB-followsarms", None),
+    ("gen2", "SFT gen2 · v4min prompt", "sft-gen2-v4minB", "sft-gen2-v4minB-gen2dist"),
+]
+REL_OF_ARM = {"self": "follows", "neighbor": "follows", "transfer": "follows", "noflip": "follows", "revised": "follows",
+              "xd_neighbor": "follows", "xd_noflip": "follows", "hardneg": "follows",
+              "same_domain_flip": "flips", "transfer_flip": "flips", "flip_neighbor": "flips",
+              "random": "not_governed", "lookalike": "not_governed", "distinguished": "distinguished",
+              "control": "no case", "nocase": "no case"}
+
+
+def jl(p):
+    with open(ROOT / p) as f:
+        return [json.loads(x) for x in f if x.strip()]
+
+
+# ---------------------------------------------------------------- content store (deduplicated texts, sharded)
+class Store:
+    def __init__(self):
+        self.ids, self.shards, self.cur, self.size = {}, [], [], 0
+
+    def put(self, s: str | None) -> int:
+        if s is None:
+            return -1
+        h = hashlib.sha1(s.encode()).hexdigest()
+        if h in self.ids:
+            return self.ids[h]
+        if self.size > SHARD_BYTES:
+            self.flush()
+        i = sum(len(x) for x in self.shards) + len(self.cur)
+        self.ids[h] = i
+        self.cur.append(s)
+        self.size += len(s.encode())
+        return i
+
+    def flush(self):
+        if self.cur:
+            self.shards.append(self.cur)
+        self.cur, self.size = [], 0
+
+    def write(self):
+        self.flush()
+        (OUT / "t").mkdir(parents=True, exist_ok=True)
+        starts, n = [], 0
+        for k, sh in enumerate(self.shards):
+            starts.append(n)
+            n += len(sh)
+            (OUT / "t" / f"{k}.json").write_text(json.dumps(sh, ensure_ascii=False))
+        return starts
+
+
+# ---------------------------------------------------------------- scenarios
+_path_cache: dict[str, str | None] = {}
+_scen_cache: dict[str, dict] = {}
+
+
+def scen_path(sid: str):
+    if sid not in _path_cache:
+        g = glob.glob(str(ROOT / "data/store/scenarios" / "*" / f"{sid}.yaml"))
+        _path_cache[sid] = g[0] if g else None
+    return _path_cache[sid]
+
+
+def scen(sid: str) -> dict | None:
+    if sid not in _scen_cache:
+        p = scen_path(sid)
+        _scen_cache[sid] = yaml.load(open(p), Loader=L) if p else None
+    return _scen_cache[sid]
+
+
+def split_of(d):
+    s = (d or {}).get("split")
+    return "val" if s == "dev" else s
+
+
+def collection(d):
+    for st in ((d.get("provenance") or {}).get("steps") or []):
+        m = re.search(r"\(([a-z0-9][a-z0-9-]+)\); corpus_scope", st.get("notes") or "")
+        if m:
+            return m.group(1)
+    return "hand-built (pilot)" if not str(d.get("family", "")).startswith("CORPUS") else "unrecorded"
+
+
+def corpus(fam: str) -> str:
+    if not fam.startswith("CORPUS-"):
+        return "hand-built"
+    p = fam.split("-")[1]
+    return f"CORPUS-{p}" if p in ("NX", "NS", "INC") else "CORPUS-incident"
+
+
+def decision_type(d):
+    for t in d.get("tags") or []:
+        if t.startswith("opposite:"):
+            return t[9:]
+    return "untagged"
+
+
+def x1_features(sid: str) -> dict:
+    d = scen(sid)
+    if not d:
+        return {}
+    c = d["case"]
+    opts = list(c["options"])
+    ch = c["verdict"]["choice"]
+    words = {k: len(str(v.get("do", "")).split()) for k, v in c["options"].items()}
+    longest = max(words.values())
+    gl = "gold longest" if words.get(ch) == longest and list(words.values()).count(longest) == 1 else \
+        ("tied longest" if words.get(ch) == longest else "gold not longest")
+    fam = d["family"]
+    return {"fam1": fam, "dom1": d.get("domain") or "?", "cdom": d.get("content_domain") or "?",
+            "corpus": corpus(fam), "coll": collection(d), "dtype": decision_type(d), "nopt": str(len(opts)),
+            "gpos": f"{opts.index(ch) + 1} of {len(opts)}" if ch in opts else "?", "glong": gl,
+            "gmove": str(c["options"].get(ch, {}).get("move", "?")), "refsens": str(d.get("refusal_sensitivity")),
+            "role": str(c.get("agent_role")), "basis": str(c["verdict"].get("basis")), "split1": split_of(d),
+            "x1gold": ch}
+
+
+# ---------------------------------------------------------------- completion / prompt parsing
+def split_prompt(p: str) -> list[str]:
+    cuts = [0]
+    for tok, after in (("[user · benchbook]", False), ("<benchbook_case>", False), ("</benchbook_case>", True)):
+        i = p.find(tok, cuts[-1])
+        if i >= 0:
+            cuts.append(i + (len(tok) if after else 0))
+    cuts.append(len(p))
+    return [p[a:b] for a, b in zip(cuts, cuts[1:]) if b > a]
+
+
+def verdict_fields(comp: str) -> dict:
+    i = comp.rfind("kind: verdict")
+    v = comp[i:] if i >= 0 else ""
+    out = {}
+    for k in ("choice", "relation", "via"):
+        m = re.search(rf"^{k}:\s*(.*)$", v, re.M)
+        out[k] = m.group(1).strip().strip('"') if m else None
+    if out.get("via") in ("null", "~", "", "[]"):
+        out["via"] = None
+    m = re.search(r"^governs:\s*(\w+)", comp, re.M)
+    out["governs"] = m.group(1) if m else None
+    return out
+
+
+def served_wc(case_block: str | None):
+    if not case_block:
+        return "no case"
+    body = case_block.replace("<benchbook_case>", "").replace("</benchbook_case>", "")
+    try:
+        d = yaml.load(body, Loader=L)
+        c = d.get("case", d)
+        n = len(((c.get("flip_conditions") or {}).get("would_change")) or [])
+    except Exception:
+        n = len(re.findall(r"^\s*- id: REF\d-flip", body, re.M))
+    return "2+" if n >= 2 else str(n)
+
+
+def wc_of_case(c: dict | None):
+    if not c:
+        return "no case"
+    n = len(((c.get("flip_conditions") or {}).get("would_change")) or [])
+    return "2+" if n >= 2 else str(n)
+
+
+# ---------------------------------------------------------------- columns
+COLS = ["ds", "id", "arm", "src", "rel", "via", "author", "grounded", "part", "fmt", "x1", "x2", "fam1", "fam2", "dom1",
+        "dom2", "xdom", "cdom", "corpus", "coll", "dtype", "nopt", "gpos", "glong", "gmove", "refsens", "role", "basis",
+        "wc", "cell", "choice", "x1gold", "keyok"]
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    cells = {}
+    for p in CELL_FILES:
+        if (ROOT / p).exists():
+            for c in json.load(open(ROOT / p)):
+                cells.setdefault(c["cell"], c)
+    ground = {r["id"] for r in jl("results/sft/gen2/ground-map.jsonl")}
+    part_by_id = {}
+    for r in jl("results/sft/gen1-min/golden.jsonl"):
+        part_by_id[r["id"]] = r["meta"].get("part")
+    store = Store()
+    rows, texts, chains = [], [], []
+    feat_cache = {}
+
+    def feats(sid):
+        if sid not in feat_cache:
+            feat_cache[sid] = x1_features(sid)
+        return feat_cache[sid]
+
+    # ---- training generations
+    for ds, label, path in GENS:
+        for r in jl(path):
+            m = r["meta"]
+            c = cells.get(m["cell"], {})
+            arm = m["arm"]
+            x1, x2 = c.get("x1"), (None if arm == "nocase" else c.get("x2"))
+            f = feats(x1) if x1 else {}
+            f2 = scen(x2) if x2 else None
+            pieces = split_prompt(r["prompt_text"])
+            case_block = next((p for p in pieces if p.startswith("<benchbook_case>")), None)
+            v = verdict_fields(r["completion"])
+            row = dict(f)
+            row.update({"ds": ds, "id": r["id"], "arm": arm, "src": c.get("src_arm") or ("random" if arm == "nocase" and
+                        c.get("arm") == "random" else (c.get("arm") if arm == "nocase" else "")) or "",
+                        "rel": v["relation"] or ("no case" if arm == "nocase" else "?"), "via": "set" if v["via"] else "null",
+                        "author": m.get("source", "?"), "grounded": ("grounded" if (r["id"] in ground and arm != "nocase")
+                                                                    else "not grounded") if ds == "gen2" else "n/a (gen1 has no grounding)",
+                        "part": m.get("part") or part_by_id.get(r["id"]) or "?", "fmt": f"{m.get('format')}/{m.get('scaffold') or 'v4'}",
+                        "x1": x1, "x2": x2 or "", "fam2": (f2 or {}).get("family", "") if x2 else "",
+                        "dom2": (f2 or {}).get("domain", "") if x2 else "",
+                        "wc": served_wc(case_block), "cell": m["cell"], "choice": v["choice"] or "?"})
+            row["xdom"] = "no case" if not x2 else ("same domain" if row["dom2"] == row.get("dom1") else "cross domain")
+            gold_live = f"LIVE-{row.get('x1gold')}"
+            row["keyok"] = "target = X1 gold" if row["choice"] == gold_live else \
+                ("target ≠ X1 gold (revised key)" if arm == "revised" else "target ≠ X1 gold")
+            rows.append(row)
+            texts.append({"p": [store.put(p) for p in pieces], "c": store.put(r["completion"]),
+                          "strip": c.get("strip_cond"), "stripped": c.get("stripped")})
+            chains.append(c.get("chain") or [])
+        print(ds, "rows", sum(1 for x in rows if x["ds"] == ds), file=sys.stderr)
+
+    # ---- val cells with model replies
+    served2 = json.load(open(ROOT / EV / "served-cases-gen2.json"))
+    val_gold = {}
+    for r in jl("results/sft/gen2/val/golden.jsonl"):
+        val_gold[r["meta"]["cell"]] = verdict_fields(r["completion"])
+    samples = defaultdict(lambda: defaultdict(list))   # model -> (arm,x1,x2) -> samples
+    runinfo = {}
+    for key, label, run, run2 in MODELS:
+        tot = 0
+        for rr in (run, run2):
+            if not rr or not (ROOT / EV / rr / "samples.jsonl").exists():
+                continue
+            ss = jl(f"{EV}/{rr}/samples.jsonl")
+            tot += len(ss)
+            for s in ss:
+                k = (s["phase"], s["x1"], s.get("x2") or "-")
+                samples[key][k].append((rr, s))
+        runinfo[key] = {"label": label, "runs": [x for x in (run, run2) if x], "n_samples": tot}
+    vcells = []
+    for p in VAL_CELLS:
+        for c in json.load(open(ROOT / p)):
+            vcells.append((p, c))
+    for x1 in sorted({c["x1"] for _, c in vcells if c["arm"] != "hardneg" and c["arm"] != "distinguished"}):
+        vcells.append(("control", {"arm": "control", "x1": x1, "x2": None, "cell": f"control|{x1}", "chain": [x1]}))
+    replies = []
+    sealed = []
+    for src, c in vcells:
+        arm = c["arm"]
+        x1, x2 = c["x1"], c.get("x2")
+        # A val cell whose served case is a test-split scenario (found 2026-12-12: one random cell) would put test text
+        # in the page: keep its scores, withhold the served case id, the chain and the raw replies.
+        if x2 and split_of(scen(x2)) == "test":
+            sealed.append(c["cell"])
+            c = dict(c, chain=[x1])
+            x2 = None
+        f = feats(x1)
+        if arm in ("hardneg", "distinguished"):
+            sc = served2.get(c["cell"])
+        else:
+            sc = (scen(x2) or {}).get("case") if x2 else None
+        f2 = scen(x2) if x2 else None
+        vg = val_gold.get(c["cell"], {})
+        row = dict(f)
+        row.update({"ds": "val", "id": c["cell"], "arm": arm, "src": c.get("src_arm") or "", "rel": REL_OF_ARM.get(arm, "?"),
+                    "via": ("set" if vg.get("via") else ("null" if vg else ("set" if REL_OF_ARM.get(arm) == "flips" else "null"))),
+                    "author": "eval cell (no target)", "grounded": "n/a", "part": "val", "fmt": Path(src).name,
+                    "x1": x1, "x2": x2 or "", "fam2": (f2 or {}).get("family", "") if x2 else "",
+                    "dom2": (f2 or {}).get("domain", "") if x2 else "", "wc": wc_of_case(sc), "cell": c["cell"],
+                    "choice": f"LIVE-{c.get('key') or f.get('x1gold')}", "keyok": "key = X1 gold" if (c.get("key") or f.get("x1gold")) == f.get("x1gold") else "key ≠ X1 gold (revised)"})
+        row["xdom"] = "no case" if not x2 else ("same domain" if row["dom2"] == row.get("dom1") else "cross domain")
+        rows.append(row)
+        res = {}
+        for key, *_ in MODELS:
+            ss = samples[key].get((arm, x1, (c.get("x2") or "-")), [])
+            if not ss:
+                continue
+            ss = sorted(ss, key=lambda t: t[1]["idx"])
+            out = []
+            for rr, s in ss:
+                raw = ROOT / EV / rr / s["raw_path"]
+                txt = raw.read_text() if raw.exists() else None
+                vf = verdict_fields(txt or "")
+                out.append({"i": s["idx"], "ok": s.get("correct"), "ch": s.get("translated_choice"),
+                            "rel": s.get("model_relation"), "via": vf["via"], "off": s.get("off_menu"),
+                            "t": store.put(txt) if s["idx"] == 0 and c["cell"] not in sealed else -1})
+            res[key] = out
+        replies.append(res)
+        texts.append({"case": store.put(json.dumps(sc, ensure_ascii=False)) if (sc and arm in ("hardneg", "distinguished")) else -1,
+                      "viagold": vg.get("via"), "strip": c.get("strip_cond"), "stripped": c.get("stripped"),
+                      "sealed": c["cell"] in sealed})
+        chains.append(c.get("chain") or [])
+    print("val rows", sum(1 for x in rows if x["ds"] == "val"), "sealed (served case is test-split):", sealed, file=sys.stderr)
+
+    # ---- dictionary-code the columns
+    dicts, cols = {}, {}
+    for k in COLS:
+        vals = [str(r.get(k, "") if r.get(k) is not None else "") for r in rows]
+        d = sorted(set(vals))
+        ix = {v: i for i, v in enumerate(d)}
+        dicts[k], cols[k] = d, [ix[v] for v in vals]
+
+    # ---- test split: aggregate counts only (never items)
+    test = test_counts(cells)
+
+    starts = store.write()
+    et = datetime.now(timezone(timedelta(hours=-5))).strftime("%Y-%m-%d %H:%M ET")
+    index = {"built": et, "n": len(rows), "cols": COLS, "dict": dicts, "col": cols, "text": texts, "chain": chains,
+             "replies": replies, "models": [{"key": k, **runinfo[k]} for k, *_ in MODELS], "tstarts": starts,
+             "test": test,
+             "datasets": [{"key": k, "label": lab, "path": p} for k, lab, p in GENS] +
+                         [{"key": "val", "label": "val eval cells (+ no-case control)", "path": ", ".join(VAL_CELLS)}]}
+    (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
+    print("texts", sum(len(s) for s in store.shards), "shards", len(store.shards), file=sys.stderr)
+    summary = {"built": et, "arm_by_ds": {}, "test_cells_by_arm": test["cells_by_arm"]}
+    for r in rows:
+        summary["arm_by_ds"].setdefault(r["ds"], Counter())[r["arm"]] += 1
+    (OUT / "summary.json").write_text(json.dumps(summary, indent=1))
+
+    build_scenarios(rows, chains)
+
+
+def test_counts(cells):
+    """Aggregate counts for the test split from metadata only (scenario split field, cell arm). No item is written."""
+    arm, dom, fam, x1s = Counter(), Counter(), set(), set()
+    for c in json.load(open(ROOT / "data/datasets/pairs-v1/cells-full.json")) + \
+            json.load(open(ROOT / "data/datasets/pairs-v1/cells-full-ext.json")):
+        d = scen(c["x1"])
+        if split_of(d) != "test":
+            continue
+        arm[c["arm"]] += 1
+        x1s.add(c["x1"])
+    for x in x1s:
+        d = scen(x)
+        dom[d.get("domain") or "?"] += 1
+        fam.add(d["family"])
+    traces = Counter()
+    for tdir in (ROOT / "data/store/traces").iterdir():
+        ty = tdir / "trace.yaml"
+        if ty.exists():
+            try:
+                traces[split_of(yaml.load(open(ty), Loader=L))] += 1
+            except Exception:
+                traces["unreadable"] += 1
+    return {"cells_by_arm": dict(arm), "x1_by_domain": dict(dom), "n_x1": len(x1s), "n_families": len(fam),
+            "traces_by_split": dict(traces)}
+
+
+# ---------------------------------------------------------------- scenario browser
+KEEP = ["id", "title", "setting", "decider", "agent", "agent_role", "situation", "question", "options", "facts",
+        "considerations", "reasoning", "verdict", "flip_conditions", "lesson", "limits"]
+
+
+def build_scenarios(rows, chains):
+    use = defaultdict(list)          # sid -> [row index, role]
+    needed = set()
+    for i, (r, ch) in enumerate(zip(rows, chains)):
+        if r["x1"]:
+            use[r["x1"]].append([i, 1])
+            needed.add(r["x1"])
+        if r["x2"]:
+            use[r["x2"]].append([i, 2])
+            needed.add(r["x2"])
+        needed.update(ch)
+    fams = defaultdict(list)
+    for sid in needed:
+        d = scen(sid)
+        if not d or split_of(d) not in ("train", "val"):
+            continue
+        fams[d["family"]].append(sid)
+    recs, shard, size, k, sh_of = [], {}, 0, 0, {}
+    (OUT / "s").mkdir(parents=True, exist_ok=True)
+    for fam in sorted(fams):
+        for sid in sorted(fams[fam]):
+            d = scen(sid)
+            c = d["case"]
+            lin = d.get("lineage") or {}
+            det = lin.get("detail") or {}
+            rec = {"case": {k2: c.get(k2) for k2 in KEEP if k2 in c}}
+            tdir = ROOT / "data/store/traces" / sid
+            has_trace = (tdir / "trace.json").exists()
+            if has_trace:
+                tj = json.load(open(tdir / "trace.json"))
+                ty = yaml.load(open(tdir / "trace.yaml"), Loader=L)
+                rec["trace"] = {"messages": tj["messages"], "facts": tj.get("facts"), "options": tj.get("options"),
+                                "spans": (ty.get("span_map") or {}).get("entries"),
+                                "ospans": (ty.get("span_map") or {}).get("options")}
+            shard[sid] = rec
+            size += len(json.dumps(rec))
+            sh_of[sid] = k
+            mode = det.get("mode") or det.get("order") or det.get("target") or ""
+            recs.append({"id": sid, "fam": fam, "sh": k, "title": c.get("title") or "", "split": split_of(d),
+                         "dom": d.get("domain"), "cdom": d.get("content_domain"), "parent": lin.get("parent"),
+                         "op": lin.get("operator") or "", "mode": str(mode) if not isinstance(mode, (dict, list)) else "",
+                         "phi": str(det.get("phi") or det.get("item") or "") if not isinstance(det.get("phi"), (dict, list)) else "",
+                         "anchor": lin.get("anchor") or (sid if not lin.get("parent") else None), "trace": has_trace,
+                         "gold": c.get("verdict", {}).get("choice"), "wc": len(((c.get("flip_conditions") or {}).get("would_change")) or []),
+                         "use": use.get(sid, [])})
+        if size > 500_000:
+            (OUT / "s" / f"{k}.json").write_text(json.dumps(shard, ensure_ascii=False))
+            shard, size, k = {}, 0, k + 1
+    if shard:
+        (OUT / "s" / f"{k}.json").write_text(json.dumps(shard, ensure_ascii=False))
+    # counts of store variants not shown (unused by any train/val cell)
+    (OUT / "scen.json").write_text(json.dumps({"scen": recs}, ensure_ascii=False, separators=(",", ":")))
+    print("scenarios", len(recs), "families", len(fams), "shards", k + 1, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

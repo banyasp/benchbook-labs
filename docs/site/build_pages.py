@@ -8,6 +8,7 @@ Placeholders (each alone in its own paragraph):
   {{TEXT <verbatim text>}}             a verbatim block (e.g. a prompt paragraph)
 Every h2 starts a page section; a jump bar lists them. The page chrome (header, nav, footer, scripts) is copied from
 plan.html, and the nav gains Gallery and Experiments links (also added to every other page's nav, idempotently).
+Since 2026-12-12 apply_nav.py then rewrites every page's header into the two-level (tabbed) nav.
 
     .venv/bin/python docs/site/build_pages.py
 """
@@ -143,3 +144,5 @@ if __name__ == "__main__":
     for out, src, title in PAGES:
         build(out, src, title)
     add_nav_everywhere()
+    import apply_nav                  # the tabbed two-level nav and the archive (2026-12-12)
+    apply_nav.main()

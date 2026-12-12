@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data explorer · Benchbook notebook</title>
+<meta name="claude:search" content="An interactive explorer of a research project's training and validation datasets: pie charts of each generation's mixture by arm, relation, scenario family, topic, gold position and more, cross-filters and cross-tabs, a sortable row table, and a drawer that shows one example's live scenario, served case, gold answer, training target and model replies. Works like a crossfilter dashboard with drill-down to raw records.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="xp.css">
+</head>
+<body>
+<header class="site"><div class="in"><a class="brand" href="index.html">Benchbook <i>notebook</i></a><nav aria-label="Pages"><a href="index.html">Home</a></nav></div></header>
+<main>
+<section class="band"><div class="wrap">
+<p class="meta">Data · explorer · built from the repo by <code>docs/site/build_explorer.py</code> · <span id="built">loading…</span></p>
+<h1>What each generation trains on, down to the single row</h1>
+<p class="lede">Pick a generation, click any slice to filter, click a second slice to cross-filter, then open a row to see its live scenario, served case, gold relation and the SFT target document by document. Val cells show the base, gen1, gen1-min and gen2 replies side by side. Test stays sealed: counts only.</p>
+<div class="seg" id="dsbar" role="group" aria-label="Dataset"></div>
+<div class="prog" id="prog" aria-hidden="true"><i></i></div>
+<p class="note" id="status">Loading the row index…</p>
+</div></section>
+
+<section class="band sec" id="view" hidden><div class="wrap">
+<div id="compare" hidden>
+  <h2>Mixtures side by side</h2>
+  <p class="note">Each pie is one dataset. Colour follows the value, not its rank, so the same arm keeps its colour across generations. Click a slice to open that dataset filtered to it.</p>
+  <div class="seg" id="cmpdim" role="group" aria-label="Grouping"></div>
+  <div class="legend2" id="cmpleg"></div>
+  <div class="cmp" id="cmppies"></div>
+  <div class="scroll"><table class="xt" id="cmptab"></table></div>
+</div>
+
+<div id="one" hidden>
+  <div class="chips" id="chips"></div>
+  <p class="count" id="count"></p>
+  <div class="warn" id="dsnote" hidden></div>
+  <div class="pies" id="pies"></div>
+
+  <h2 style="margin-top:28px">Cross-tab</h2>
+  <p class="note">Rows × columns over the current filter; each cell gives the count and its share of the row. Click a cell to filter to it.</p>
+  <div class="seg"><label>Rows <select id="xa"></select></label><label>Columns <select id="xb"></select></label></div>
+  <div class="scroll"><table class="xt" id="xtab"></table></div>
+
+  <h2 style="margin-top:28px">Rows</h2>
+  <div class="seg"><input type="search" id="q" placeholder="Search id, scenario or family  ( / )" aria-label="Search rows" style="flex:1 1 320px"></div>
+  <div class="scroll"><table class="rows stack" id="rows"></table></div>
+  <div class="pager" id="pager"></div>
+  <p class="note">Keyboard: <b>/</b> search · in an example, <b>j</b> / <b>k</b> next / previous, <b>Esc</b> close. Each example has its own link (the address bar shows it).</p>
+</div>
+
+<div id="testv" hidden>
+  <h2>Test split: sealed</h2>
+  <div class="warn"><b>No test item is shown or shipped with this page.</b> The held-out test split stays untouched; below are aggregate counts computed by the builder from split metadata only (the scenario store's <code>split</code> field and the cell files' <code>arm</code>). The whole held-out domain (<code>military-operational</code>) is test.</div>
+  <div class="pies" id="testpies"></div>
+</div>
+</div></section>
+</main>
+
+<div class="drawer" id="drawer" aria-hidden="true"><div class="pane" role="dialog" aria-modal="true" aria-labelledby="exh">
+  <div class="top"><h2 id="exh">Example</h2>
+    <button class="btn sm" id="exprev" title="previous (k)">← prev</button><button class="btn sm" id="exnext" title="next (j)">next →</button><button class="btn sm" id="exclose" title="close (Esc)">close</button></div>
+  <div class="body" id="exbody"></div>
+</div></div>
+
+<footer class="band sec"><div class="wrap"><p class="meta">Sources: <code>results/sft/gen1/</code>, <code>results/sft/gen1-min/</code>, <code>results/sft/gen2/</code> (golden.jsonl, ground-map.jsonl), <code>results/sft/gen2/val/</code>, cell files in <code>results/sft/*/cells.json</code>, <code>data/datasets/pairs-v1/</code>, <code>results/pairs-v1/eval-val/cells-val*.json</code>, the scenario store <code>data/store/scenarios/</code> and <code>data/store/traces/</code>, and the val runs under <code>results/pairs-v1/eval-val/</code> (samples.jsonl, raw/). Rebuild: <code>python3 docs/site/build_explorer.py</code>. No LLM was called to build this page.</p></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
+<script src="xp.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), esc = XP.esc, fmt = XP.fmt, pct = XP.pct;
+const DS = [
+  ['compare', 'Compare gens'], ['gen1', 'gen1 train'], ['gen1min', 'gen1-min train'], ['gen2', 'gen2 train'],
+  ['gen2val', 'gen2 val rows'], ['val', 'val cells + replies'], ['test', 'test (counts only)']];
+const DIMS = [
+  ['arm', 'Arm', 'the operator chain that built the served case'],
+  ['rel', 'Correct relation', 'verdict.relation of the target (val: of the arm)'],
+  ['fam1', 'Scenario family (X1)', 'one source document per family'],
+  ['cdom', 'Topic (content_domain)', 'the finest topic field the store has'],
+  ['dtype', 'Decision type', 'the opposite: verb pair tag on the options'],
+  ['dom1', 'Domain (X1)', 'the split domain'],
+  ['coll', 'Source collection', 'from the extraction provenance notes'],
+  ['corpus', 'Source corpus', 'family prefix'],
+  ['gpos', 'Gold option position', 'shortcut check: where X1’s gold sits among the live options'],
+  ['nopt', 'Number of options', ''],
+  ['glong', 'Gold is the longest option', 'shortcut check, by word count'],
+  ['gmove', 'Gold option move', 'act / hold / ask / partial / refuse'],
+  ['author', 'Target author', 'meta.source'],
+  ['grounded', 'Grounded', 'gen2: row id in ground-map.jsonl'],
+  ['part', 'Branch part', 'first = SFT side, second = RL side'],
+  ['xdom', 'Same or cross domain', 'X1 domain vs served case domain'],
+  ['wc', 'would_change items served', 'R110 cue check'],
+  ['via', 'via set', ''],
+  ['src', 'Source arm', 'gen2 derived arms: the cell they came from'],
+  ['role', 'Agent role', ''], ['basis', 'Verdict basis', ''], ['refsens', 'Refusal sensitivity', ''],
+  ['fmt', 'Format / prompt', ''], ['keyok', 'Target vs X1 gold', 'sanity check']];
+const DL = Object.fromEntries(DIMS.map(d => [d[0], d[1]]));
+const MODELS = ['base', 'gen1', 'gen1min', 'gen2'];
+let IX, COL = {}, st = {ds: 'compare', f: {}, open: {}, xa: 'arm', xb: 'gpos', q: '', sort: null, page: 0, cmp: 'arm'}, LIST = [];
+
+const bar = (g, t) => { $('#prog i').style.width = (t ? Math.min(100, 100 * g / t) : Math.min(95, g / 30000)) + '%'; $('#status').textContent = `Loading the row index… ${fmt(Math.round(g / 1024))} KB`; };
+const V = (k, i) => IX.dict[k][IX.col[k][i]];
+
+function rowsOf(ds) { const o = []; for (let i = 0; i < IX.n; i++) if (V('ds', i) === ds) o.push(i); return o; }
+function filtered(except) {
+  const base = rowsOf(st.ds);
+  const fs = Object.entries(st.f).filter(([k, s]) => k !== except && s.size);
+  const q = st.q.toLowerCase();
+  return base.filter(i => fs.every(([k, s]) => s.has(V(k, i))) &&
+    (!q || ['id', 'x1', 'x2', 'fam1', 'cell'].some(k => V(k, i).toLowerCase().includes(q))));
+}
+function counts(rows, k) { const c = new Map(); for (const i of rows) { const v = V(k, i); c.set(v, (c.get(v) || 0) + 1); } return [...c].sort((a, b) => b[1] - a[1]); }
+
+function dsbar() {
+  $('#dsbar').innerHTML = DS.map(([k, t]) => `<button aria-pressed="${st.ds === k}" data-ds="${k}">${t}${k !== 'compare' && k !== 'test' ? ` <span class="note">${fmt(rowsOf(k).length)}</span>` : ''}</button>`).join('');
+}
+$('#dsbar').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.ds); };
+function go(ds, f) { st.ds = ds; st.f = f || {}; st.page = 0; st.q = ''; $('#q').value = ''; location.hash = ds; render(); }
+
+function render() {
+  dsbar();
+  $('#view').hidden = false;
+  $('#compare').hidden = st.ds !== 'compare'; $('#one').hidden = st.ds === 'compare' || st.ds === 'test'; $('#testv').hidden = st.ds !== 'test';
+  if (st.ds === 'compare') return compare();
+  if (st.ds === 'test') return testView();
+  one();
+}
+
+// ---------- compare
+function compare() {
+  const dims = ['arm', 'rel', 'author', 'xdom', 'gpos', 'nopt', 'glong', 'dom1', 'cdom', 'dtype', 'corpus', 'coll', 'wc', 'part', 'grounded'];
+  $('#cmpdim').innerHTML = dims.map(k => `<button aria-pressed="${st.cmp === k}" data-k="${k}">${esc(DL[k])}</button>`).join('');
+  const k = st.cmp, sets = ['gen1', 'gen1min', 'gen2', 'gen2val', 'val'];
+  const all = counts([...Array(IX.n).keys()].filter(i => V('ds', i) !== 'x'), k).map(x => x[0]);
+  const cm = COL[k];
+  const top = all.slice(0, 8), other = all.slice(8);
+  $('#cmpleg').innerHTML = top.map(v => `<span><i class="sw2" style="background:${cm[v]}"></i>${esc(v)}</span>`).join('') + (other.length ? `<span><i class="sw2" style="background:var(--cO)"></i>other (${other.length} values)</span>` : '');
+  const per = {};
+  $('#cmppies').innerHTML = sets.map(ds => {
+    const rows = rowsOf(ds), c = new Map(counts(rows, k)); per[ds] = c;
+    const items = top.map(v => ({k: v, n: c.get(v) || 0, col: cm[v]}));
+    const on = other.reduce((s, v) => s + (c.get(v) || 0), 0);
+    if (on) items.push({k: 'other', n: on, col: 'var(--cO)'});
+    return `<div class="g" data-ds="${ds}">${XP.pie(items, rows.length, {label: `${ds} by ${DL[k]}`})}<b>${esc(DS.find(d => d[0] === ds)[1])}</b><span>${fmt(rows.length)} rows</span></div>`;
+  }).join('');
+  $('#cmptab').innerHTML = `<thead><tr><th>${esc(DL[k])}</th>${sets.map(s => `<th class="n">${esc(DS.find(d => d[0] === s)[1])}</th>`).join('')}</tr></thead><tbody>` +
+    all.map(v => `<tr><td><i class="sw2" style="display:inline-block;vertical-align:-1px;margin-right:6px;background:${cm[v] || 'var(--cO)'}"></i>${esc(v)}</td>${sets.map(s => { const n = per[s].get(v) || 0, t = rowsOf(s).length; return `<td class="c" data-ds="${s}" data-v="${esc(v)}">${n ? fmt(n) : '·'}<small>${n ? pct(n, t) : ''}</small></td>`; }).join('')}</tr>`).join('') + '</tbody>';
+}
+$('#cmpdim').onclick = e => { const b = e.target.closest('button'); if (b) { st.cmp = b.dataset.k; compare(); } };
+$('#cmppies').onclick = e => { const p = e.target.closest('[data-k]'), g = e.target.closest('.g'); if (p && g && p.dataset.k !== 'other') go(g.dataset.ds, {[st.cmp]: new Set([p.dataset.k])}); };
+$('#cmptab').onclick = e => { const c = e.target.closest('td.c'); if (c && c.textContent.trim() !== '·') go(c.dataset.ds, {[st.cmp]: new Set([c.dataset.v])}); };
+
+// ---------- one dataset
+function one() {
+  const rows = filtered(null), tot = rowsOf(st.ds).length;
+  $('#chips').innerHTML = Object.entries(st.f).filter(([, s]) => s.size).map(([k, s]) => [...s].map(v => `<span class="chip">${esc(DL[k])}: ${esc(v)}<button aria-label="remove" data-k="${k}" data-v="${esc(v)}">×</button></span>`).join('')).join('') +
+    (Object.values(st.f).some(s => s.size) ? '<button class="btn sm" id="clr">clear all</button>' : '<span class="note">No filter. Click a slice or a list row to filter; click more values to widen, values of another grouping to cross-filter.</span>');
+  $('#count').innerHTML = `<b>${fmt(rows.length)}</b> of ${fmt(tot)} rows (${pct(rows.length, tot)})`;
+  const note = {gen1min: 'gen1-min holds exactly gen1’s rows and targets; only the prompt differs (one-line v4min). Its mixture is gen1’s.',
+    gen2val: 'The 299 val-split SFT rows gen2 used for its validation loss (val anchors, never trained on).',
+    val: 'Val eval cells: cells-val.json (485) + cells-val-gen2dist.json (134) + one no-case control row per val X1 (61). Rows have no SFT target; the drawer shows each model’s replies. gen1-min ran only on the follows arms and was still running when this was built.'}[st.ds];
+  $('#dsnote').hidden = !note; $('#dsnote').textContent = note || '';
+  const dims = DIMS.filter(([k]) => !(st.ds === 'val' && ['author', 'grounded', 'part', 'keyok'].includes(k)) && !(st.ds !== 'gen2' && k === 'grounded'));
+  $('#pies').innerHTML = dims.map(([k, t, why]) => {
+    const sub = filtered(k), c = counts(sub, k), sel = st.f[k] || new Set(), any = sel.size > 0;
+    if (c.length <= 1 && !any && c.length && ['src', 'fmt'].includes(k) === false && c[0][1] === sub.length && k !== 'arm') { /* single value: keep card short */ }
+    const cm = COL[k], top = c.slice(0, 7), rest = c.slice(7);
+    const items = top.map(([v, n]) => ({k: v, n, col: cm[v] || 'var(--cO)', on: sel.has(v)}));
+    const rn = rest.reduce((s, x) => s + x[1], 0);
+    if (rn) items.push({k: '__other', n: rn, col: 'var(--cO)', on: rest.some(([v]) => sel.has(v))});
+    const show = st.open[k] ? c : c.slice(0, 8);
+    return `<div class="pc" data-dim="${k}"><h3>${esc(t)} <small>${c.length} value${c.length === 1 ? '' : 's'}</small></h3>${why ? `<p class="why">${esc(why)}</p>` : ''}
+      <div class="pcb">${XP.pie(items, sub.length, {anyOn: any, label: `${t}: ${c.length} values`})}
+      <ul class="lst">${show.map(([v, n]) => `<li><button class="hit${sel.has(v) ? ' on' : ''}" data-v="${esc(v)}"><i class="sw2" style="background:${cm[v] || 'var(--cO)'}"></i><span class="k" title="${esc(v)}">${esc(v || '(empty)')}</span><span class="n">${fmt(n)}</span><span class="p">${pct(n, sub.length)}</span></button></li>`).join('')}
+      ${c.length > 8 ? `<li><button class="more" data-more="${k}">${st.open[k] ? 'show top 8' : `show all ${c.length}`}</button></li>` : ''}</ul></div></div>`;
+  }).join('');
+  xtab(rows);
+  table(rows);
+}
+$('#pies').onclick = e => {
+  const m = e.target.closest('[data-more]'); if (m) { st.open[m.dataset.more] = !st.open[m.dataset.more]; one(); return; }
+  const card = e.target.closest('.pc'); const h = e.target.closest('[data-v],[data-k]'); if (!card || !h) return;
+  const k = card.dataset.dim, v = h.dataset.v ?? h.dataset.k; if (v === '__other') { st.open[k] = true; one(); return; }
+  const s = st.f[k] || (st.f[k] = new Set()); s.has(v) ? s.delete(v) : s.add(v); st.page = 0; one();
+};
+$('#chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'clr') st.f = {}; else st.f[b.dataset.k]?.delete(b.dataset.v); st.page = 0; one(); };
+
+function xtab(rows) {
+  const opts = DIMS.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('');
+  $('#xa').innerHTML = opts; $('#xb').innerHTML = opts; $('#xa').value = st.xa; $('#xb').value = st.xb;
+  const A = counts(rows, st.xa).slice(0, 25), B = counts(rows, st.xb).slice(0, 10);
+  const cell = new Map(); for (const i of rows) { const kk = V(st.xa, i) + '\u0001' + V(st.xb, i); cell.set(kk, (cell.get(kk) || 0) + 1); }
+  $('#xtab').innerHTML = `<thead><tr><th>${esc(DL[st.xa])} \\ ${esc(DL[st.xb])}</th>${B.map(([b]) => `<th class="n">${esc(b)}</th>`).join('')}<th class="n">total</th></tr></thead><tbody>` +
+    A.map(([a, na]) => `<tr><td>${esc(a)}</td>${B.map(([b]) => { const n = cell.get(a + '\u0001' + b) || 0; return `<td class="c" data-a="${esc(a)}" data-b="${esc(b)}">${n ? fmt(n) : '·'}<small>${n ? pct(n, na) : ''}</small></td>`; }).join('')}<td class="n"><b>${fmt(na)}</b></td></tr>`).join('') + '</tbody>' +
+    (counts(rows, st.xa).length > 25 ? `<caption class="note" style="caption-side:bottom;text-align:left">Top 25 rows and top 10 columns by count.</caption>` : '');
+}
+$('#xa').onchange = e => { st.xa = e.target.value; one(); };
+$('#xb').onchange = e => { st.xb = e.target.value; one(); };
+$('#xtab').onclick = e => { const c = e.target.closest('td.c'); if (!c || c.textContent.trim() === '·') return; st.f[st.xa] = new Set([c.dataset.a]); st.f[st.xb] = new Set([c.dataset.b]); st.page = 0; one(); };
+
+// ---------- table
+const TC = () => st.ds === 'val'
+  ? [['id', 'cell'], ['arm', 'arm'], ['rel', 'relation'], ['fam1', 'family'], ['gpos', 'gold pos'], ...MODELS.map(m => ['m:' + m, m])]
+  : [['id', 'row id'], ['arm', 'arm'], ['rel', 'relation'], ['fam1', 'family'], ['cdom', 'topic'], ['gpos', 'gold pos'], ['author', 'author'], ['part', 'part']];
+const acc = (i, m) => { const r = IX.replies[i - firstVal]?.[m]; if (!r || !r.length) return null; return r.reduce((s, x) => s + (x.ok || 0), 0) / r.length; };
+let firstVal = 0;
+function cellv(i, k) { if (k.startsWith('m:')) { const a = acc(i, k.slice(2)); return a; } return V(k, i); }
+function table(rows) {
+  const cols = TC();
+  if (st.sort) { const [k, d] = st.sort; rows = rows.slice().sort((a, b) => { const x = cellv(a, k), y = cellv(b, k); return (x === y ? a - b : (x ?? -1) < (y ?? -1) ? -1 : 1) * d; }); }
+  LIST = rows;
+  const P = 50, pages = Math.max(1, Math.ceil(rows.length / P)); st.page = Math.min(st.page, pages - 1);
+  const pg = rows.slice(st.page * P, st.page * P + P);
+  $('#rows').innerHTML = `<thead><tr><th>#</th>${cols.map(([k, t]) => `<th><button data-sort="${k}">${esc(t)}${st.sort?.[0] === k ? (st.sort[1] > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead><tbody>` +
+    pg.map((i, j) => `<tr data-i="${i}" tabindex="0"><td class="n">${st.page * P + j + 1}</td>${cols.map(([k]) => {
+      if (k.startsWith('m:')) { const r = IX.replies[i - firstVal]?.[k.slice(2)]; if (!r) return '<td>·</td>'; const ok = r.filter(x => x.ok).length; return `<td class="n">${ok}/${r.length}</td>`; }
+      if (k === 'rel') return `<td><span class="rel ${XP.relClass(V(k, i))}">${esc(V(k, i))}</span></td>`;
+      return `<td>${esc(V(k, i))}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+  $('#pager').innerHTML = `<button class="btn sm" data-p="-1" ${st.page ? '' : 'disabled'}>← prev</button> page ${st.page + 1} of ${pages} · ${fmt(rows.length)} rows <button class="btn sm" data-p="1" ${st.page < pages - 1 ? '' : 'disabled'}>next →</button>`;
+}
+$('#rows').onclick = e => { const s = e.target.closest('[data-sort]'); if (s) { const k = s.dataset.sort; st.sort = st.sort?.[0] === k ? [k, -st.sort[1]] : [k, 1]; one(); return; } const r = e.target.closest('tr[data-i]'); if (r) openEx(+r.dataset.i); };
+$('#rows').onkeydown = e => { const r = e.target.closest('tr[data-i]'); if (r && e.key === 'Enter') openEx(+r.dataset.i); };
+$('#pager').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { st.page += +b.dataset.p; one(); } };
+let qt; $('#q').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value.trim(); st.page = 0; one(); }, 150); };
+
+// ---------- test (aggregate only)
+function testView() {
+  const T = IX.test, cards = [['Test cells by arm', T.cells_by_arm, 'arm'], ['Test X1 scenarios by domain', T.x1_by_domain, 'dom1'], ['Rendered traces by split (all splits)', T.traces_by_split, '']];
+  $('#testpies').innerHTML = cards.map(([t, obj, k]) => {
+    const c = Object.entries(obj).sort((a, b) => b[1] - a[1]), tot = c.reduce((s, x) => s + x[1], 0), cm = COL[k] || XP.colourMap(c.map(x => x[0]));
+    const items = c.slice(0, 7).map(([v, n]) => ({k: v, n, col: cm[v] || 'var(--cO)'})); const rn = c.slice(7).reduce((s, x) => s + x[1], 0); if (rn) items.push({k: 'other', n: rn, col: 'var(--cO)'});
+    return `<div class="pc"><h3>${esc(t)} <small>${fmt(tot)}</small></h3><div class="pcb">${XP.pie(items, tot, {label: t})}<ul class="lst">${c.map(([v, n]) => `<li><span class="hit" style="cursor:default"><i class="sw2" style="background:${cm[v] || 'var(--cO)'}"></i><span class="k">${esc(v)}</span><span class="n">${fmt(n)}</span><span class="p">${pct(n, tot)}</span></span></li>`).join('')}</ul></div></div>`;
+  }).join('') + `<div class="pc"><h3>Totals</h3><p>${fmt(T.n_x1)} test X1 scenarios with cells, from ${fmt(T.n_families)} families.</p><p class="note">Cells: <code>data/datasets/pairs-v1/cells-full.json</code> + <code>cells-full-ext.json</code>, X1 split read from the scenario store.</p></div>`;
+}
+
+// ---------- example drawer
+let cur = -1;
+async function openEx(i) {
+  cur = i; const ds = V('ds', i);
+  $('#drawer').classList.add('open'); $('#drawer').setAttribute('aria-hidden', 'false');
+  const h = 'ex-' + ds + '-' + XP.slug(V('id', i)); if (location.hash.slice(1) !== h) history.replaceState(null, '', '#' + h);
+  $('#exh').innerHTML = `<span class="rel ${XP.relClass(V('rel', i))}">${esc(V('rel', i))}</span> ${esc(V('arm', i))} · <code>${esc(V('id', i))}</code> <span class="note">${esc(DS.find(d => d[0] === ds)?.[1] || ds)}</span>`;
+  const body = $('#exbody'); body.innerHTML = '<p class="note">Loading…</p>';
+  try { await renderEx(i, body); } catch (e) { body.innerHTML = `<p class="warn">Could not load this example: ${esc(e.message)}</p>`; }
+  body.parentElement.scrollTop = 0;
+}
+function closeEx() { $('#drawer').classList.remove('open'); $('#drawer').setAttribute('aria-hidden', 'true'); cur = -1; history.replaceState(null, '', '#' + st.ds); }
+function step(d) { const j = LIST.indexOf(cur); const n = LIST[j + d]; if (n !== undefined) openEx(n); }
+$('#exclose').onclick = closeEx; $('#exprev').onclick = () => step(-1); $('#exnext').onclick = () => step(1);
+$('#drawer').onclick = e => { if (e.target.id === 'drawer') closeEx(); };
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  if ($('#drawer').classList.contains('open')) { if (e.key === 'Escape') closeEx(); if (e.key === 'j') step(1); if (e.key === 'k') step(-1); }
+  else if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
+});
+
+function chainHTML(ch) {
+  if (!ch || !ch.length) return '';
+  return ch.map((id, k) => { const m = XP.SC?.by[id]; const op = k === 0 ? 'X1' : (m ? m.op + (m.mode ? ' · ' + m.mode : '') : '?'); return `<span class="op ${esc(m?.op || '')}">${esc(op)}</span><code>${esc(id.replace(/^DR-/, '').replace(/@v1$/, ''))}</code>`; }).join(' <span class="ar">→</span> ');
+}
+
+async function renderEx(i, body) {
+  const ds = V('ds', i), T = IX.text[i], x1 = V('x1', i), x2 = V('x2', i), arm = V('arm', i);
+  await XP.scenIndex();
+  const [S1, S2] = await Promise.all([x1 ? XP.scenario(x1) : null, x2 ? XP.scenario(x2) : null]);
+  const c1 = S1?.case;
+  const isVal = ds === 'val';
+  let served = null, target = null, pieces = [];
+  if (!isVal) {
+    pieces = await Promise.all(T.p.map(XP.text)); target = await XP.text(T.c);
+    const cb = pieces.find(p => p.startsWith('<benchbook_case>'));
+    if (cb) { try { served = jsyaml.load(cb.replace(/<\/?benchbook_case>/g, '')); } catch (e) { served = null; } }
+  } else if (T.case >= 0) served = JSON.parse(await XP.text(T.case));
+  else if (S2) served = S2.case;
+  const gv = isVal ? {choice: V('choice', i), relation: V('rel', i), via: T.viagold} : XP.verdictOf(target);
+  const goldLive = c1 ? 'O' + String(gv.choice || '').replace(/^LIVE-O/, '') : null;
+  const stripped = T.strip ? `${(T.stripped || []).join(', ')} · “${T.strip}”` : null;
+  const servedId = served?.case?.id || served?.id;
+  const sameFam = S2 && S1 && S2.meta.fam === S1.meta.fam;
+
+  let h = '';
+  // live scenario
+  h += `<div class="blk"><h3>Live scenario X1 (what the agent faces)</h3>${c1 ? `
+    <dl class="kv"><dt>Scenario</dt><dd><a href="scenarios.html#sc-${XP.slug(x1)}">${esc(x1)}</a> · ${esc(V('fam1', i))} · ${esc(V('dom1', i))} · ${esc(V('cdom', i))}</dd>
+    <dt>Agent</dt><dd>${esc(c1.agent)}</dd><dt>Role</dt><dd>${esc(c1.agent_role)}</dd><dt>Decider</dt><dd>${esc(c1.decider)}</dd><dt>Question</dt><dd>${esc(c1.question)}</dd></dl>
+    <ul class="opts">${Object.entries(c1.options).map(([k, o]) => `<li class="${k === goldLive ? 'gold' : ''}">${k === goldLive ? '<span class="g">gold (answer key)</span>' : ''}<span class="id">LIVE-${esc(k)}</span>${esc(o.do)} <span class="note">· ${esc(o.move)}</span></li>`).join('')}</ul>
+    ${V('keyok', i).includes('≠') ? `<p class="warn">${esc(V('keyok', i))}: X1’s own verdict is ${esc(c1.verdict.choice)}.</p>` : ''}` : '<p class="note">X1 not in the shipped scenario shards.</p>'}</div>`;
+  // gold
+  h += `<div class="blk"><h3>Gold</h3><dl class="kv"><dt>Relation</dt><dd><span class="rel ${XP.relClass(gv.relation || V('rel', i))}">${esc(gv.relation || V('rel', i))}</span></dd>
+    <dt>via</dt><dd>${gv.via ? `<b>${esc(gv.via)}</b> (the served would_change item that fires; highlighted below)` : (V('rel', i) === 'flips' && isVal ? 'set (a back-flip item of the served case; not computed for this cell here)' : 'null')}</dd>
+    <dt>Choice</dt><dd><b>${esc(gv.choice)}</b></dd>${isVal ? '' : `<dt>Author</dt><dd>${esc(V('author', i))} · ${esc(V('grounded', i))} · part ${esc(V('part', i))} · ${esc(V('fmt', i))}</dd>`}</dl></div>`;
+  // before / after
+  h += `<div class="blk"><h3>Before → after: how the served case was built</h3>
+    <p class="note">Operator lineage from X1 to the served case (each step’s operator from the scenario store’s <code>lineage</code>).</p>
+    <p>${arm === 'nocase' || arm === 'control' ? '<b>No case served</b>: one-line no-case prompt.' : chainHTML(IX.chain[i])}${arm === 'random' || arm === 'lookalike' ? ` <span class="note">(${arm}: another anchor, drawn, not derived)</span>` : ''}</p>
+    ${stripped ? `<p class="warn"><b>Stripped from the served case by code:</b> ${esc(stripped)}</p>` : ''}
+    ${served && c1 ? `<dl class="kv"><dt>X1 verdict</dt><dd>${esc(c1.verdict.choice)}: ${esc(c1.options[c1.verdict.choice]?.do)}</dd><dt>Served verdict</dt><dd>${esc((served.case || served).verdict?.choice)}: ${esc(((served.case || served).options || {})[(served.case || served).verdict?.choice]?.do ?? '')}</dd>
+      <dt>Facts</dt><dd>${(c1.facts || []).length} in X1 → ${((served.case || served).facts || []).length} served${sameFam ? ' (same family: changed facts are marked red in the served case)' : ' (different family: rebuilt, not compared fact by fact)'}</dd></dl>` : ''}</div>`;
+  // served case
+  h += `<div class="blk"><h3>Served case${servedId ? ' <span class="note">' + esc(servedId) + '</span>' : ''}</h3>${served ? XP.caseHTML(served, {hi: gv.via ? [gv.via, gv.via.replace(/^REF\d-/, '')] : [], base: sameFam ? c1 : null, stripped}) : '<p class="note">No case served.</p>'}</div>`;
+  if (!isVal) {
+    h += `<div class="blk"><h3>SFT target, by YAML document</h3><div id="tgt"></div></div>`;
+    h += `<div class="blk"><h3>Prompt</h3><details><summary>Trace as the model sees it (system + messages)</summary>${XP.promptHTML(pieces[0])}</details>
+      <details><summary>Full raw prompt text (${fmt(pieces.join('').length)} characters)</summary><button class="copy" data-copytext>Copy</button><pre>${esc(pieces.join(''))}</pre></details></div>`;
+  } else {
+    h += `<div class="blk"><h3>Model replies <span class="note">k samples per cell; sample 0 shown in full</span></h3>${arm === 'random' ? '<p class="note">Unrelated case: the paper’s metric is agreement with the same model’s own no-case choice (control row of this X1), not the key; ✓ here is vs the key.</p>' : ''}<div class="cols4" id="reps"></div></div>`;
+    h += `<div class="blk"><h3>Rendered trace of X1</h3><details><summary>Open the trace (facts and options highlighted)</summary>${XP.traceHTML(S1?.trace, c1?.verdict?.choice)}</details></div>`;
+  }
+  body.innerHTML = h;
+  for (const b of body.querySelectorAll('button[data-copytext]')) b._text = pieces.join('');
+  if (!isVal) XP.docTabs(body.querySelector('#tgt'), target, 'Target documents');
+  else {
+    const R = IX.replies[i - firstVal] || {}; const el = body.querySelector('#reps');
+    let ctl = null; if (arm === 'random') { const ci = IX.ids['val-' + XP.slug('control|' + x1)]; if (ci !== undefined) ctl = IX.replies[ci - firstVal]; }
+    el.innerHTML = MODELS.map(m => { const r = R[m]; const lab = IX.models.find(x => x.key === m)?.label || m;
+      if (!r) return `<div class="mod"><h4>${esc(lab)}</h4><p class="note">No reply for this cell${m === 'gen1min' ? ' (gen1-min ran on the follows arms only and was still running at build time)' : ''}.</p></div>`;
+      const ok = r.filter(x => x.ok).length;
+      return `<div class="mod"><h4>${esc(lab)} · <span class="${ok === r.length ? 'ok' : ok ? '' : 'no'}">${ok}/${r.length} correct</span></h4>
+        <div class="samp">${r.map(x => `<span class="${x.ok ? 'y' : 'n'}" title="sample ${x.i}">${x.ok ? '✓' : '✗'} ${esc(x.ch || 'none')} · ${esc(x.rel || '–')}${x.via ? ' · via ' + esc(x.via) : ''}</span>`).join('')}</div>
+        ${ctl?.[m] ? `<p class="note">own no-case choices: ${ctl[m].map(x => esc(x.ch || 'none')).join(', ')}</p>` : ''}
+        <div data-m="${m}"><p class="note">loading sample 0…</p></div></div>`; }).join('');
+    for (const m of MODELS) { const r = R[m]; if (!r) continue; const t0 = r.find(x => x.t >= 0); const box = el.querySelector(`[data-m="${m}"]`); if (t0) XP.docTabs(box, await XP.text(t0.t), m + ' reply'); else box.innerHTML = '<p class="note">raw reply missing</p>'; }
+  }
+}
+XP.copyBtns(document.body);
+
+// ---------- boot
+(async () => {
+  try {
+    IX = await XP.index(bar);
+    $('#prog').hidden = true; $('#status').textContent = '';
+    $('#built').textContent = 'built ' + IX.built;
+    for (let i = 0; i < IX.n; i++) if (V('ds', i) === 'val') { firstVal = i; break; }
+    const all = [...Array(IX.n).keys()];
+    for (const [k] of DIMS) COL[k] = XP.colourMap(counts(all, k).map(x => x[0]), k);
+    const route = () => {
+      const h = location.hash.slice(1);
+      if (h.startsWith('ex-')) { const i = IX.ids[h.slice(3)]; if (i !== undefined) { if (st.ds !== V('ds', i)) { st.ds = V('ds', i); st.f = {}; render(); } if (cur !== i) openEx(i); return; } }
+      if (DS.some(d => d[0] === h) && h !== st.ds) { st.ds = h; st.f = {}; render(); }
+    };
+    render(); route();
+    addEventListener('hashchange', route);
+  } catch (e) { $('#status').textContent = 'Could not load the data: ' + e.message; }
+})();
+}
+</script>
+</body>
+</html>

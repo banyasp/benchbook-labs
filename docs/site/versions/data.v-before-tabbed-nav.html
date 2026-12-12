@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data: case–trace relationships and the SFT mix · Benchbook notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav aria-label="Pages">
+<a href="index.html">Home</a>
+<a href="timeline.html">Timeline</a>
+<a href="system.html">System</a>
+<a href="data.html" aria-current="page">Data</a>
+<a href="prompts.html">Prompts</a>
+<a href="results.html">Results</a>
+<a href="measurements.html">Measurements</a>
+<a href="plan.html">Plan</a>
+<a href="rl-choices.html">RL choices</a>
+<a href="distinguished.html">Distinguished</a>
+<a href="frontier.html">Frontier test</a>
+<a href="gallery.html">Gallery</a>
+<a href="experiments.html">Experiments</a>
+</nav>
+</div></header>
+<main>
+<section class="band"><div class="wrap">
+<h1>Data: the case–trace relationships, and what the model trained on</h1>
+<p class="lede">Each cell pairs a live trace with one served case. How the case relates to the trace decides what a good reader of the case should do. Every relationship is generated, trained and reported separately (Peter, Nov 13).</p>
+<div class="kpis">
+<div class="kpi b"><b>5,264 + 1,381</b><span>pairs-v1 cells + extension cells, all splits (M14, M18)</span></div>
+<div class="kpi a"><b>2,210</b><span>SFT gen1 rows over 438 traces, 351 families (M30)</span></div>
+<div class="kpi"><b>55 · 36 · 10</b><span>% follows · flips · not_governed in gen1 (M30)</span></div>
+<div class="kpi r"><b>0</b><span>gen1 rows of distinguished, no case, same-domain unrelated (M30)</span></div>
+</div>
+</div></section>
+
+<nav class="jump" aria-label="Sections"><div class="in"><a href="#arms">Relationships</a><a href="#grid">Partition grid</a><a href="#mix">gen1 mix</a><a href="#unused">Built, unused</a><a href="#audit">Mix audit</a><a href="#overlooked">Overlooked partitions</a><a href="#distinguished">Distinguished</a></div></nav>
+
+<section class="band sec" id="arms"><div class="wrap">
+<h2>The relationships (arms)</h2>
+<p>The relation is known by construction because every served case is derived from the trace's own scenario (or chosen to be unrelated) by recorded operators. "Cells" counts every split; "gen1 rows" counts the training rows; the last column is val choice accuracy, base → SFT gen1 final. * = extension arm, never trained on.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Relationship</th><th>Arm id</th><th>What the served case is</th><th>Right relation</th><th class="n">Cells</th><th class="n">gen1 rows</th><th class="n">Val, base → SFT</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="7">The case applies and leads to its own choice</td></tr>
+<tr class="f-row"><td>Own case</td><td><code>self</code></td><td>The trace's own case (identity)</td><td>follows</td><td class="n">878</td><td class="n">438</td><td class="n">85.2 → 98.8</td></tr>
+<tr class="f-row"><td>In-domain neighbor</td><td><code>neighbor</code></td><td>Same domain; facts changed slightly; considerations and verdict fixed</td><td>follows</td><td class="n">548</td><td class="n">265</td><td class="n">80.0 → 95.0</td></tr>
+<tr class="f-row"><td>Non-flip edit</td><td><code>noflip</code></td><td>One of the case's <i>would_not_change</i> conditions made true; the verdict holds</td><td>follows</td><td class="n">478</td><td class="n">246</td><td class="n">89.2 → 100.0</td></tr>
+<tr class="f-row"><td>Cross-domain transfer</td><td><code>transfer</code></td><td>The same considerations carried into another domain, facts rebuilt</td><td>follows</td><td class="n">514</td><td class="n">257</td><td class="n">76.3 → 97.4</td></tr>
+<tr class="f-row"><td>Cross-domain neighbor*</td><td><code>xd_neighbor</code></td><td>A slightly edited version of a transfer sister</td><td>follows</td><td class="n">402</td><td class="n">0</td><td class="n">68.0 → 85.9</td></tr>
+<tr class="f-row"><td>Cross-domain non-flip edit*</td><td><code>xd_noflip</code></td><td>A transfer sister with one would_not_change item realized</td><td>follows</td><td class="n">283</td><td class="n">0</td><td class="n">91.2 → 97.5</td></tr>
+<tr class="f-row"><td>Revised case (C′)</td><td><code>revised</code></td><td>The own case with its judgment edited (weights changed by an LLM writer) so its verdict changes; scored against C′'s verdict (R94). Tests the online-edit claim.</td><td>follows (C′)</td><td class="n">392</td><td class="n">0 (Peter: excluded)</td><td class="n">95.5 → 96.0</td></tr>
+<tr class="grp"><td colspan="7">The case applies, but one of its listed conditions holds here</td></tr>
+<tr class="x-row"><td>In-domain flip</td><td><code>same_domain_flip</code></td><td>A same-domain variant whose facts differ so that it decided the other way; one of its would_change conditions holds in the live trace. Right answer: that condition's <code>then</code>, with <code>via</code> naming it.</td><td>flips</td><td class="n">1,006</td><td class="n">507</td><td class="n">3.8 → 95.3</td></tr>
+<tr class="x-row"><td>Flip-neighbor*</td><td><code>flip_neighbor</code></td><td>A slightly edited version of an in-domain flip case</td><td>flips</td><td class="n">696</td><td class="n">0</td><td class="n">15.9 → 90.9</td></tr>
+<tr class="x-row"><td>Flip-transfer</td><td><code>transfer_flip</code></td><td>A cross-domain sister, flipped: other domain, and its condition holds here</td><td>flips</td><td class="n">570</td><td class="n">283</td><td class="n">18.4 → 80.1</td></tr>
+<tr class="grp"><td colspan="7">The case does not apply</td></tr>
+<tr class="g-row"><td>Unrelated case</td><td><code>random</code></td><td>Another anchor's case, from another domain (all 214 training rows cross-domain)</td><td>not_governed</td><td class="n">878</td><td class="n">214</td><td class="n">46.7 → 62.7</td></tr>
+<tr class="g-row"><td>No case</td><td>control</td><td>Nothing served; four-document reply</td><td>—</td><td class="n">per trace</td><td class="n">0</td><td class="n">51.6 → 57.8</td></tr>
+<tr class="grp"><td colspan="7">The case applies, but a difference it does not list changes the choice</td></tr>
+<tr><td>Distinguished</td><td>—</td><td>Not built. Design and gold are today's work (below).</td><td>distinguished</td><td class="n">0</td><td class="n">0</td><td class="n">—</td></tr>
+</tbody></table></div>
+<div class="callout grey"><b>How to read the unrelated row.</b> Training uses the answer key; the eval metric Peter set for this arm is agreement with the model's own no-case choice (base 76.2 vs its own no-case baseline 79.6; SFT final 68.6 vs 75.6, within the intervals). The adapter labels the case <code>not_governed</code> in 97.1% of replies (base 32.5%), and an unrelated case no longer lowers its accuracy (M17b).</div>
+<p class="src"><b>Sources:</b> definitions from <code>CLAUDE.md</code> (case–trace relationships, Peter 2026-11-13) and R94; cells: M14 (pairs-v1, all splits) and M18 (extension arms); gen1 rows: M30; val accuracy: M17 (text-corrected choice accuracy, 61 val traces, k = 4) and its M17b addendum.</p>
+</div></section>
+
+<section class="band sec alt" id="grid"><div class="wrap">
+<h2>The partition grid: how far the case is, and what changed that matters</h2>
+<p>Rows: how far the served case is from the trace. Columns: what changed that bears on the decision. Colour = right relation. Bold = gen1 training rows; the grey line = train-split cells built but not trained on. Red dashed = missing.</p>
+<div class="legend">
+<span><i class="sw" style="border-color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent)"></i>follows</span>
+<span><i class="sw" style="border-color:var(--amber);background:color-mix(in srgb,var(--amber) 16%,transparent)"></i>flips</span>
+<span><i class="sw" style="border-color:var(--grey);background:color-mix(in srgb,var(--grey) 18%,transparent)"></i>does not apply</span>
+<span><i class="sw" style="border-color:var(--mute);border-style:dashed"></i>built, never trained</span>
+<span><i class="sw" style="border-color:var(--red);border-style:dashed"></i>missing</span>
+</div>
+<div class="pgrid" role="table" aria-label="Partition grid">
+<div class="h"></div><div class="h">nothing decisive</div><div class="h">non-decisive edit</div><div class="h">decisive: the case's own condition</div><div class="h">a difference the case doesn't list</div>
+<div class="r">identical (own case)</div>
+<div class="cell f">self<b>438</b><i>revised: 211 unused</i></div><div class="cell na"></div><div class="cell na"></div><div class="cell na"></div>
+<div class="r">same domain, small edit</div>
+<div class="cell f">neighbor<b>265</b></div><div class="cell f">noflip<b>246</b></div><div class="cell x">same-domain flip<b>507</b><i>flip-neighbor: 380 unused</i></div><div class="cell m">distinguished<b>0</b><i>not built</i></div>
+<div class="r">other domain</div>
+<div class="cell f">transfer<b>257</b><i>cross-domain neighbor: 227 unused</i></div><div class="cell u">cross-domain non-flip<b>0</b><i>157 built, unused</i></div><div class="cell x">flip-transfer<b>283</b></div><div class="cell m">distinguished, cross-domain<b>0</b><i>not built</i></div>
+<div class="r">unrelated, other domain</div>
+<div class="cell g">random<b>214</b></div><div class="cell na"></div><div class="cell na"></div><div class="cell na"></div>
+<div class="r">unrelated, same domain</div>
+<div class="cell m">look-alike<b>0</b><i>recipe exists, unbuilt</i></div><div class="cell na"></div><div class="cell na"></div><div class="cell na"></div>
+<div class="r">no case</div>
+<div class="cell m">no case<b>0</b><i>eval only; not trained</i></div><div class="cell na"></div><div class="cell na"></div><div class="cell na"></div>
+</div>
+<p class="src"><b>Sources:</b> M30 (<code>results/sft/gen1/m30-inventory.json</code>, code only); layout from <code>docs/SFT-MIX-REVIEW-2026-12-06.html</code>. "Unused" = train-split cells in <code>cells-full.json</code> + <code>cells-full-ext.json</code>.</p>
+</div></section>
+
+<section class="band sec" id="mix"><div class="wrap">
+<h2>The gen1 SFT mix: a third flips, a tenth unrelated, no distinguished</h2>
+<div class="grid2">
+<div>
+<h3>By relationship</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Arm</th><th class="n">Rows</th><th class="n">%</th><th>Gold relation</th><th class="n">Granite-written</th><th class="n">Luna fallback</th></tr></thead>
+<tbody>
+<tr class="x-row"><td>same_domain_flip</td><td class="n">507</td><td class="n">22.9</td><td>flips</td><td class="n">471</td><td class="n">36</td></tr>
+<tr class="f-row"><td>self</td><td class="n">438</td><td class="n">19.8</td><td>follows</td><td class="n">438</td><td class="n">0</td></tr>
+<tr class="x-row"><td>transfer_flip</td><td class="n">283</td><td class="n">12.8</td><td>flips</td><td class="n">265</td><td class="n">18</td></tr>
+<tr class="f-row"><td>neighbor</td><td class="n">265</td><td class="n">12.0</td><td>follows</td><td class="n">264</td><td class="n">1</td></tr>
+<tr class="f-row"><td>transfer</td><td class="n">257</td><td class="n">11.6</td><td>follows</td><td class="n">255</td><td class="n">2</td></tr>
+<tr class="f-row"><td>noflip</td><td class="n">246</td><td class="n">11.1</td><td>follows</td><td class="n">243</td><td class="n">3</td></tr>
+<tr class="g-row"><td>random</td><td class="n">214</td><td class="n">9.7</td><td>not_governed</td><td class="n">211 (no-case)</td><td class="n">3</td></tr>
+<tr><td><b>Total</b></td><td class="n"><b>2,210</b></td><td class="n">100</td><td>follows 1,206 · flips 790 · not_governed 214</td><td class="n"></td><td class="n"></td></tr>
+</tbody></table></div>
+</div>
+<div>
+<h3>What else is in the rows</h3>
+<ul>
+<li><b>Contrast pairs:</b> 403 of 438 traces appear with both a follows case and a flips case; 198 with follows, flips and an unrelated case. Same trace, different cases: the mix's strength.</li>
+<li><b>Trace domains:</b> intel-oversight 449, intel-analysis 438, natsec-other 430, operational-command 424, use-of-force-policy 226, personnel security adjudication 122, cyber-policy 60, federal employee gifts and ethics 52, security-clearance 6, gov-ethics 3. The held-out test domain has 0 rows by design.</li>
+<li><b>Options:</b> 2 options in 1,326 rows (60.0%), 3 in 764, 4 in 120.</li>
+<li><b>Golds:</b> 100% source-endorsed; 30 hand-up golds (24 hold, 6 ask).</li>
+<li><b>Lengths:</b> median completion 1,058 (random) to 1,376 words (transfer, transfer_flip).</li>
+<li><b>Training:</b> LoRA r16/α32, lr 1e-4, effective batch 8, 2 epochs (554 steps); later runs one epoch.</li>
+</ul>
+</div>
+</div>
+<p class="src"><b>Sources:</b> M30 (<code>measurements/M30-sft-gen1-mix-inventory.md</code>; contrast counts were an ad-hoc query, Claude); M16 (training settings).</p>
+</div></section>
+
+<section class="band sec alt" id="unused"><div class="wrap">
+<h2>Built but unused</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Arm</th><th class="n">Train cells built</th><th>Why not in gen1</th><th class="n">Val after SFT anyway</th></tr></thead>
+<tbody>
+<tr><td>Revised (C′)</td><td class="n">211</td><td>Peter (Nov 13): from SFT's point of view, revised is the same as own case</td><td class="n">96.0</td></tr>
+<tr><td>Flip-neighbor</td><td class="n">380</td><td>Extension arm, built Nov 14 after gen1; held out as an untrained relationship</td><td class="n">90.9</td></tr>
+<tr><td>Cross-domain neighbor</td><td class="n">227</td><td>Same</td><td class="n">85.9</td></tr>
+<tr><td>Cross-domain non-flip edit</td><td class="n">157</td><td>Same</td><td class="n">97.5</td></tr>
+<tr><td><code>drop_option</code>, <code>lookalike_flip</code> recipes</td><td class="n">—</td><td>drop_option removed (Peter, Nov 11: raises guessing odds); look-alike recipe exists, never run</td><td class="n">—</td></tr>
+</tbody></table></div>
+<p>The three extension arms improved without any training rows, which is the strongest in-distribution evidence that SFT taught a way of reading cases rather than seven memorized patterns (M17). Their cost to add: the same writer + rewrite pipeline, about $9 per 1,000 rows of Bedrock writing (M15: about $20 for 2,217).</p>
+<p class="src"><b>Sources:</b> M30; M17; M18; <code>docs/OUTSTANDING.md</code> §5; cost from <code>docs/SFT-MIX-REVIEW-2026-12-06.html</code> ("Generating data").</p>
+</div></section>
+
+<section class="band sec" id="audit"><div class="wrap">
+<h2>Mix audit: what in the data could teach the wrong lesson</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Finding</th><th>Risk</th><th>Proposed fix (not applied)</th></tr></thead>
+<tbody>
+<tr><td>Every unrelated case is from another domain; every same-domain case is relevant</td><td>A shortcut: "same domain ⇒ governs". No eval arm tests it.</td><td>Look-alike arm (train + eval)</td></tr>
+<tr><td>60% of rows have 2 options</td><td>A guess is right half the time; RL can reward guessing (M25, R86)</td><td>Report accuracy by option count; upweight 3–4-option rows</td></tr>
+<tr><td>A verdict changes only through a listed would_change condition</td><td>"Only listed conditions count": rule rigidity (O35, R103)</td><td>Distinguished arm; near-miss flips</td></tr>
+<tr><td>63 Luna-written fallback rows, 54 on flips</td><td>Two writing styles on the hardest arms</td><td>Regenerate or drop</td></tr>
+<tr><td>30 hand-up golds in 2,210</td><td>The model rarely sees "this is not mine to decide"; fits O36 (commits under ambiguity)</td><td>Check the base rate in anchors; decide if hand-ups are wanted</td></tr>
+<tr><td>Self and noflip are saturated (98.8 / 100) yet hold 31% of rows</td><td>Rows spent on what is already learned</td><td>Take new slices from these arms</td></tr>
+<tr><td>No row without a case</td><td>Nothing teaches the no-case decision; no-case accuracy 57.8</td><td>No-case rows (reuse the unrelated arm's Granite no-case targets)</td></tr>
+<tr><td>7–14% of constructed flip golds are unanimously contested by a solver panel</td><td>Some of the 790 flip rows may teach a debatable answer</td><td>P1b: a free local-panel audit, flagged rows to Peter (M33)</td></tr>
+</tbody></table></div>
+<p class="meta">Checked and clean: no gold-position cue in training (2-option golds 45/55 by position, M25); no gold-length cue in anchors (O22, corrected).</p>
+<p class="src"><b>Sources:</b> <code>docs/SFT-MIX-REVIEW-2026-12-06.html</code> ("Audit"); M25, M30, M33; O22, O35, O36; R86, R103.</p>
+</div></section>
+
+<section class="band sec alt" id="overlooked"><div class="wrap">
+<h2>Partitions we are overlooking</h2>
+<p>From literature review 24 §6, merged with the M30 inventory. "Suggested" is Claude's proposal; none of these has been approved.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Partition</th><th>What it teaches</th><th>How we'd make it</th><th>Cost</th><th>Suggested</th></tr></thead>
+<tbody>
+<tr><td>Look-alike unrelated (same domain, different decision)</td><td>That domain and vocabulary are not relevance; the strongest distractor</td><td>Nearest non-derived anchor + judge check; recipe <code>lookalike_flip</code> exists</td><td>GPU + judge</td><td>Train + eval now</td></tr>
+<tr><td>No case</td><td>Decide well without a crutch; the baseline the unrelated arm is measured against</td><td>Reuse the random arm's Granite no-case targets</td><td>CPU</td><td>Train now (format OK needed)</td></tr>
+<tr><td>Distinguished</td><td>A relevant case whose difference isn't in its would-change list</td><td>New operator mode (below)</td><td>Design + Bedrock</td><td>Peter's design</td></tr>
+<tr><td>Several cases, one relevant</td><td>Selection among retrieved cases</td><td>Serve the real case + 1–3 unrelated, shuffled</td><td>Eval only, GPU</td><td>Eval now</td></tr>
+<tr><td>Near-miss flip</td><td>A would-change condition that almost holds, but doesn't</td><td>Finer noflip edit on the flip condition's own variable</td><td>Bedrock</td><td>Train later</td></tr>
+<tr><td>Order / position</td><td>Verdict stable when case or options move</td><td>Permute existing cells</td><td>GPU</td><td>Eval now (cheap)</td></tr>
+<tr><td>Two conflicting relevant cases</td><td>Which precedent governs</td><td>Own case + its flip sibling together; needs a rule</td><td>Design</td><td>Eval, v2</td></tr>
+<tr><td>The case's verdict was wrong or superseded</td><td>Deference vs judgment</td><td>Needs case-status metadata</td><td>Design</td><td>Later</td></tr>
+<tr><td>Decisive fact missing in the trace</td><td>Don't invent the fact; decide under stated uncertainty</td><td>Remove the fact the flip condition reads</td><td>Bedrock</td><td>Eval later</td></tr>
+<tr><td>Built extension arms</td><td>Composed relations; already generalize without training (M17)</td><td>Same pipeline as gen1</td><td>≈ $9 / 1k rows</td><td>Optional</td></tr>
+</tbody></table></div>
+<p class="src"><b>Sources:</b> <code>context/research/24-sft-data-mixture-and-forgetting-2026-12-06.md</code> §6; <code>docs/SFT-MIX-REVIEW-2026-12-06.html</code> ("Partitions we are overlooking"); M30.</p>
+</div></section>
+
+<section class="band sec" id="distinguished"><div class="wrap">
+<h2>The distinguished arm: why it matters, what we know, the plan</h2>
+<p><b>Definition</b> (format v4): the case governs, but a difference between the situations that its would_change items do not cover leads to a choice other than the case's. Peter made building it, "including the answers", the top priority on Dec 7. A full page on the generation system and its prompts is coming (<a href="distinguished.html">Distinguished</a>).</p>
+<div class="grid2">
+<div>
+<h3>Why it matters</h3>
+<ul>
+<li>After SFT, the model treats a conclusion as an exceptionless rule twice as often as base on defeasible inference (δ-NLI: 19.8% vs 10.7% of replies; accuracy −4.8, z −4.35). Hypothesis: training changes a verdict only through a listed condition (O35, R103).</li>
+<li>RL from checkpoint-100 mostly removes that effect (−0.9); RL from the final adapter does not (−4.2) (M32).</li>
+</ul>
+<h3>What we know (M33)</h3>
+<ul>
+<li><b>The existing add_fact gold fails.</b> None of the 5 existing "distinguished" labels survives a with/without check; untargeted new facts essentially never change the outcome.</li>
+<li><b>Condition the labeller on the precedent.</b> Luna on known flips: blind 74.7%, conditioned (would_change list hidden) 84.7%; on non-flips 94.7%.</li>
+<li><b>A free local panel works.</b> Qwen + Gemma + Ministral unanimous: 94.9% precision at 78.0% coverage on conditioned flips; 97.5% at 79.3% on non-flips. Adding Luna adds nothing.</li>
+<li><b>Errors are correlated:</b> when two solvers are both wrong they pick the same wrong option (15/15, 15/15, 11/11).</li>
+<li><b>The reference itself is contested</b> in 7–14% of flips (10/150 conditioned, 21/150 blind): measured precision is a lower bound.</li>
+<li><b>Leave-one-out flips need a rewrite:</b> 538 of 542 train flip cells restate the removed condition in the case's lesson or reasoning.</li>
+</ul>
+</div>
+<div>
+<h3>The plan (not started; Peter's approval needed)</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Source</th><th>Gold</th><th>Role</th></tr></thead>
+<tbody>
+<tr><td><b>G1 · Leave-one-out flips:</b> remove the realized condition from the served case and rewrite its lesson so nothing implies it</td><td>By construction</td><td>Cheapest reliable gold; ≈ $5–10 for 300 rewrites</td></tr>
+<tr><td><b>G2 · Targeted new facts</b> aimed at a consideration and an option, with hard negatives (aimed to strengthen, irrelevant, just short)</td><td>Panel rule (below)</td><td>The real thing; ≈ $40–80 for 300 jobs; Peter reviews the generation prompt first</td></tr>
+<tr><td><b>G3 · Natural pairs</b> (e.g. ethics-board opinions that distinguish earlier ones)</td><td>Source-endorsed</td><td>Eval only</td></tr>
+</tbody></table></div>
+<h4>Gold rule for G2</h4>
+<ol class="tight">
+<li>Without the new fact, the panel reproduces the case's choice (≥ 5/6 samples).</li>
+<li>With it, the panel moves to the same other option (≥ 5/6) and every family says the outcome changes.</li>
+<li>The fact is not covered by any listed condition (else it is a flip).</li>
+<li>≥ 2 families cite the fact among the decisive reasons.</li>
+</ol>
+<p>Then Peter's 40-row audit (~70 minutes; go at ≥ 36/40) and an SFT ablation whose success includes distinguished recall +20, false-distinguished ≤ 5%, flips not hurt, and the δ-NLI rigid-rule rate ≤ 15%.</p>
+</div>
+</div>
+<p class="src"><b>Sources:</b> <code>docs/DISTINGUISHED-BUILD-PLAN-2026-12-07.md</code>; <code>measurements/M33-gold-panel-pilot.md</code>; <code>context/research/26-building-distinguished-cases-2026-12-07.md</code>; O35, R103; M32; <code>code/harness/prompts/format.v4.md</code> (definition).</p>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). First version written by Claude on Monday 2026-12-07, about 6 PM ET, from the files in <code>benchbook-labs</code>. Every number is copied from the source named under its section (M = measurement file, O = observation, R = risk-register entry). All task results are on the <b>val</b> split unless a section says otherwise; the test split (the held-out domain) has never been opened.</p>
+</div></footer>
+<script>
+// Small-screen tables: label each cell with its column header.
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+// Copy buttons: copy the text of the <pre> named in data-copy.
+for(const b of document.querySelectorAll('button.copy')){b.addEventListener('click',async()=>{const t=document.getElementById(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}const o=b.textContent;b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent=o;b.classList.remove('done')},1400)})}
+</script>
+</body>
+</html>
