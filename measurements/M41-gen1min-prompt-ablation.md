@@ -68,8 +68,11 @@ resamples, seed 0).
   - Reading: the v4 method text ("map the facts… map the options") helps the option mapping across rewritten facts
     and domains, and the one-liner loses that help. Not yet tested directly.
 - **The data costs self and revised.**
-  - These are departures from a case that applies. gen2 labels 26 replies `distinguished` and 47 `flips` on these
-    arms; gen1-min labels 0 and 45.
+  - These are departures from a case that applies. On self + revised, gen2's 44 wrong replies say `flips` 23,
+    `distinguished` 16, `follows` 4, `not_governed` 1; gen1-min's 17 wrong replies say `flips` 14, `follows` 3.
+  - Across all five follows arms (right or wrong choice), gen2 labels 26 replies `distinguished` (19 wrong) and 47
+    `flips` (44 wrong); gen1-min labels 0 and 45 (27 wrong). (Corrected 2026-12-11 by Claude: an earlier wording read
+    these all-arm label counts as self/revised errors.)
   - Revised errors: gen2 14 distinguished + 14 flips, against gen1-min 13 flips.
   - self errors: gen2 9 flips + 2 distinguished, against gen1-min 1 flip.
   - Consistent with gen2's mix: 41.9% of case-served gen2 rows depart from the case (flips + distinguished), against
