@@ -43,11 +43,12 @@ CELL_FILES = ["results/sft/gen1/cells.json", "results/sft/gen2/new/cells.json", 
               "results/pairs-v1/eval-val/cells-val-gen2dist.json"]
 EV = "results/pairs-v1/eval-val"
 VAL_CELLS = [f"{EV}/cells-val.json", f"{EV}/cells-val-gen2dist.json"]
-MODELS = [  # key, label, run on cells-val (+control), run on gen2dist cells
-    ("base", "base Granite · v4 prompt", "base-v4B", "base-v4B-gen2dist"),
-    ("gen1", "SFT gen1 · v4 prompt", "sft-final-v4B", "sft-final-v4B-gen2dist"),
-    ("gen1min", "SFT gen1-min · v4min prompt", "sft-gen1min-v4minB-followsarms", None),
-    ("gen2", "SFT gen2 · v4min prompt", "sft-gen2-v4minB", "sft-gen2-v4minB-gen2dist"),
+MODELS = [  # key, label, then runs: cells-val (+control), gen2dist cells, and the M42 re-run of the 23 rebuilt random
+    # cells. Samples are matched to cells by (arm, x1, x2), so the full runs' replies on the old test-served X2 drop out.
+    ("base", "base Granite · v4 prompt", "base-v4B", "base-v4B-gen2dist", "base-v4B-randfix"),
+    ("gen1", "SFT gen1 · v4 prompt", "sft-final-v4B", "sft-final-v4B-gen2dist", "sft-final-v4B-randfix"),
+    ("gen1min", "SFT gen1-min · v4min prompt", "sft-gen1min-v4minB", "sft-gen1min-v4minB-gen2dist"),
+    ("gen2", "SFT gen2 · v4min prompt", "sft-gen2-v4minB", "sft-gen2-v4minB-gen2dist", "sft-gen2-v4minB-randfix"),
 ]
 REL_OF_ARM = {"self": "follows", "neighbor": "follows", "transfer": "follows", "noflip": "follows", "revised": "follows",
               "xd_neighbor": "follows", "xd_noflip": "follows", "hardneg": "follows",
@@ -272,9 +273,9 @@ def main():
         val_gold[r["meta"]["cell"]] = verdict_fields(r["completion"])
     samples = defaultdict(lambda: defaultdict(list))   # model -> (arm,x1,x2) -> samples
     runinfo = {}
-    for key, label, run, run2 in MODELS:
+    for key, label, *runs in MODELS:
         tot = 0
-        for rr in (run, run2):
+        for rr in runs:
             if not rr or not (ROOT / EV / rr / "samples.jsonl").exists():
                 continue
             ss = jl(f"{EV}/{rr}/samples.jsonl")
@@ -282,7 +283,7 @@ def main():
             for s in ss:
                 k = (s["phase"], s["x1"], s.get("x2") or "-")
                 samples[key][k].append((rr, s))
-        runinfo[key] = {"label": label, "runs": [x for x in (run, run2) if x], "n_samples": tot}
+        runinfo[key] = {"label": label, "runs": [x for x in runs if x], "n_samples": tot}
     vcells = []
     for p in VAL_CELLS:
         for c in json.load(open(ROOT / p)):

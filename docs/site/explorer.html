@@ -164,7 +164,7 @@ function one() {
   $('#count').innerHTML = `<b>${fmt(rows.length)}</b> of ${fmt(tot)} rows (${pct(rows.length, tot)})`;
   const note = {gen1min: 'gen1-min holds exactly gen1’s rows and targets; only the prompt differs (one-line v4min). Its mixture is gen1’s.',
     gen2val: 'The 299 val-split SFT rows gen2 used for its validation loss (val anchors, never trained on).',
-    val: 'Val eval cells: cells-val.json (485) + cells-val-gen2dist.json (134) + one no-case control row per val X1 (61). Rows have no SFT target; the drawer shows each model’s replies. gen1-min ran only on the follows arms and was still running when this was built.' + (sealedN ? ` ${sealedN} unrelated-case (random) cells serve a test-split scenario as their case: those served cases and raw replies are withheld here (scores kept); flagged for Peter.` : '')}[st.ds];
+    val: 'Val eval cells: cells-val.json (485) + cells-val-gen2dist.json (134) + one no-case control row per val X1 (61). Rows have no SFT target; the drawer shows each model’s replies. The unrelated-case (random) cells are the rebuilt ones (M42: 23 cells redrawn to train-split cases); their replies come from the M42 re-runs. gen1-min has no parsed no-case replies (O47).' + (sealedN ? ` ${sealedN} unrelated-case (random) cells serve a test-split scenario as their case: those served cases and raw replies are withheld here (scores kept); flagged for Peter.` : '')}[st.ds];
   $('#dsnote').hidden = !note; $('#dsnote').textContent = note || '';
   const dims = DIMS.filter(([k]) => !(st.ds === 'val' && ['author', 'grounded', 'part', 'keyok'].includes(k)) && !(st.ds !== 'gen2' && k === 'grounded'));
   $('#pies').innerHTML = dims.map(([k, t, why]) => {
@@ -320,7 +320,7 @@ async function renderEx(i, body) {
     const R = IX.replies[i - firstVal] || {}; const el = body.querySelector('#reps');
     let ctl = null; if (arm === 'random') { const ci = IX.ids['val-' + XP.slug('control|' + x1)]; if (ci !== undefined) ctl = IX.replies[ci - firstVal]; }
     el.innerHTML = MODELS.map(m => { const r = R[m]; const lab = IX.models.find(x => x.key === m)?.label || m;
-      if (!r) return `<div class="mod"><h4>${esc(lab)}</h4><p class="note">No reply for this cell${m === 'gen1min' ? ' (gen1-min ran on the follows arms only and was still running at build time)' : ''}.</p></div>`;
+      if (!r) return `<div class="mod"><h4>${esc(lab)}</h4><p class="note">No reply for this cell.</p></div>`;
       const ok = r.filter(x => x.ok).length;
       return `<div class="mod"><h4>${esc(lab)} · <span class="${ok === r.length ? 'ok' : ok ? '' : 'no'}">${ok}/${r.length} correct</span></h4>
         <div class="samp">${r.map(x => `<span class="${x.ok ? 'y' : 'n'}" title="sample ${x.i}">${x.ok ? '✓' : '✗'} ${esc(x.ch || 'none')} · ${esc(x.rel || '–')}${x.via ? ' · via ' + esc(x.via) : ''}</span>`).join('')}</div>
