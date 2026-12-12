@@ -88,6 +88,11 @@ existing runs `base-v4B` and `sft-final-v4B` (gen1), both with the full v4 promp
 | distinguished (M39 cells) | 21/260 8.1% | 202/260 77.7% | 214/260 82.3% |
 | hardneg (M39 cells) | 235/276 85.1% | 263/276 95.3% | 259/276 93.8% |
 
+*Note (2026-12-12): 23 of the 61 random cells above served a test-split case (O46). On the rebuilt cells (M42) the
+random rows are:*
+- *% answer key: base 110/244 45.1%, gen1 148/244 60.7%, gen2 161/244 66.0%;*
+- *% agree with own no-case choice: base 134/244 54.9%, gen1 146/244 59.8%, gen2 148/244 60.7%.*
+
 - **The one-line prompt is enough to cue the structured record.** gen2 has 0 unparsed replies in 2,184 + 536. gen1
   with no prompt wrote 0 YAML (M37).
 - **Gains over gen1:**

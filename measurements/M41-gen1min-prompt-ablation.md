@@ -178,7 +178,9 @@ resamples, seed 0).
 
 ## LLMs in the loop
 - Policy: Granite 4.2 8B with the gen1-min LoRA, local vLLM.
-- No judge. Choice scoring is deterministic (`eval.allpairs`).
+- Scoring is `eval.allpairs` (allpairs-scoring-v4). A reply's options are matched to the key by exact text when every
+  one repeats a key option. Otherwise the judge (Jev Choice) aligns them. (Corrected 2026-12-12: this line used to say
+  "No judge".)
 - **Claude-read (first-draw section):** the decomposition, error labels, document counts and token medians come from
   unsaved ad-hoc queries over each run's `samples.jsonl` and `raw/`. Unparsed replies count as wrong (there were none).
 - **Full-val section:** the tables, the decomposition and the error labels come from the saved script

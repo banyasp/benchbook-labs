@@ -45,7 +45,11 @@ PV1-full-01337 (DR-CORPUS-NX-b6a7d193-E2) and PV1-full-01401 (DR-CORPUS-NX-4390c
 - **Fixed (Peter: "rebuild them", 2026-12-11; M42).** The 23 cells now serve train-split cases, redrawn by
   `pipeline.datasets.random_split_fix` with the same family/domain rule (old X2 kept in `x2_replaced`; old files in
   `versions/`). `eval.allpairs` refuses new runs that serve a test case to a non-test X1, and `pairs_v1.assemble` redraws
-  such val cells. Re-runs for base, gen1 and gen2 are queued; gen1-min's full val run already uses the fixed cells.
+  such val cells. The re-runs for base, gen1 and gen2 are done (2026-12-12 01:01 ET); gen1-min's full val run used the
+  fixed cells from the start.
+  - Agreement with own no-case choice, on the fixed 61 cells: base 54.9%, gen1 59.8%, gen2 60.7%. On the old cells it
+    was 58.2%, 59.4% and 59.0%.
+  - The change is within decoding noise. There is no sign that the test-split cases helped or hurt (M42).
   Older checkpoints and the API-model runs keep the old cells (disclosed here).
 
 ### O45 · 2026-12-11 · gen1 SFT gets unlisted flips right but cites the case's "would NOT change" item as the trigger

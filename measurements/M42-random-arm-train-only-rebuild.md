@@ -1,9 +1,13 @@
 # M42 · 2026-12-11 · Val random arm rebuilt with train-only served cases (O46 / R111)
 
-**Status: PARTIAL.** The cells are rebuilt and the guards are in. The re-runs for base, gen1 and gen2 are queued
-(`scripts/randfix_eval.sh`, log `logs/randfix-queue.log`) to start after the gen1-min queue (about 00:30 ET on
-2026-12-12). gen1-min's full val run (`sft-gen1min-v4minB`, M41) started at 02:24Z (21:24 ET), after the rewrite,
-so it already uses the fixed cells. No numbers yet.
+**Status: COMPLETE** (2026-12-12 01:01 ET). The cells are rebuilt, the guards are in, and the re-runs for base, gen1
+and gen2 are done. gen1-min's full val run (M41) used the fixed cells from the start.
+
+**Result.** The fix moves the unrelated-case numbers by at most 4.1 points. No conclusion drawn from the old cells
+changes.
+- On the eval metric (agreement with the model's own no-case choice), the SFT models are at 59.8% (gen1) and 60.7%
+  (gen2), against base at 54.9%.
+- On the answer key, gen2 is still the highest at 66.0%.
 
 ## Why
 O46: 23 of the 61 val `random` cells in `results/pairs-v1/eval-val/cells-val.json` served a **test-split** scenario
@@ -47,23 +51,54 @@ split. SFT already dropped random cells whose served anchor was not train, but t
   - Old copies: `code/eval/versions/allpairs.v-before-test-x2-guard.py` and
     `code/pipeline/datasets/versions/pairs_v1.v-before-random-trainonly.py`.
 
-## Re-runs (queued)
-`scripts/randfix_eval.sh`: the 23 cells, k = 4, `--no-control`, mode B, max_tokens 8000, each model with its original
-scaffold.
+## Re-runs
+`scripts/randfix_eval.sh`: the 23 cells (`cells-val-randfix23.json`), k = 4, `--no-control`, mode B, max_tokens 8000,
+each model with its original scaffold. Log `logs/randfix-queue.log`.
 
-| run | policy | scaffold |
-|---|---|---|
-| `base-v4B-randfix` | base | v4 |
-| `sft-final-v4B-randfix` | gen1 (`results/sft/run-gen1/adapter`) | v4 |
-| `sft-gen2-v4minB-randfix` | gen2 (`results/sft/run-gen2/adapter`) | v4min |
+| run | policy | scaffold | time |
+|---|---|---|---|
+| `base-v4B-randfix` | base | v4 | 05:24–05:41Z (00:24–00:41 ET) |
+| `sft-final-v4B-randfix` | gen1 (`results/sft/run-gen1/adapter`) | v4 | 05:42–05:52Z (00:42–00:52 ET) |
+| `sft-gen2-v4minB-randfix` | gen2 (`results/sft/run-gen2/adapter`) | v4min | 05:53–06:01Z (00:53–01:01 ET) |
 
-The corrected random-arm numbers per model will combine:
-- the 38 unchanged random cells from the original run;
+Each re-run has 92 replies (23 × 4). Every reply serves the new train-split X2 (checked against the cell file), and
+none is unparsed except 2 of base's.
+
+## Results: unrelated case (val, 61 cells, k = 4)
+The corrected numbers combine:
+- the 38 unchanged cells from each model's original full run;
 - the 23 re-run cells;
-- the original run's no-case control replies, which are unaffected because they serve no case.
+- the original no-case control replies, which serve no case and are unaffected.
 
-Both metrics are reported: % matching the answer key, and agreement with the model's own no-case choice (the eval
-metric, Peter 2026-11-13).
+Agreement follows M40's rule: reply i with the unrelated case against reply i with no case on the same X1; a reply
+with no translated choice never agrees. Table: `cd code && ../.venv-evals/bin/python -m eval.analysis.m41_gen1min_fullval`
+(rows "random, …").
+
+| unrelated case | base (v4) | gen1 (v4) | gen1-min (v4min) | gen2 (v4min) |
+|---|---|---|---|---|
+| **fixed 61, % agree with own no-case choice (eval metric)** | **134/244 54.9%** | **146/244 59.8%** | n/a (O47) | **148/244 60.7%** |
+| fixed 61, % answer key | 110/244 45.1% | 148/244 60.7% | 145/244 59.4% | 161/244 66.0% |
+| fixed 61, % labelled not_governed | 30.3% | 98.4% | 99.6% | 99.6% |
+| old 61 (M40), % agree | 142/244 58.2% | 145/244 59.4% | — | 144/244 59.0% |
+| old 61 (M40), % answer key | 114/244 46.7% | 153/244 62.7% | — | 161/244 66.0% |
+
+On the 23 rebuilt cells alone, old served case → new served case (ad-hoc query, see below):
+
+| 23 cells | base | gen1 | gen2 |
+|---|---|---|---|
+| % agree | 59/92 64.1% → 51/92 55.4% | 51/92 55.4% → 52/92 56.5% | 61/92 66.3% → 65/92 70.7% |
+| % answer key | 48/92 52.2% → 44/92 47.8% | 55/92 59.8% → 50/92 54.3% | 64/92 69.6% → 64/92 69.6% |
+| % not_governed | 28/92 → 29/92 | 87/92 → 90/92 | 87/92 → 91/92 |
+
+gen1-min (fixed cells from the start) on the same 23 cells: answer key 50/92 54.3%, not_governed 92/92.
+
+- **The change is small, and its direction differs by model.** Agreement: base −3.3, gen1 +0.4, gen2 +1.7 points.
+  Answer key: base −1.6, gen1 −2.0, gen2 0.0.
+  - With k = 4 on 23 cells, these moves are within decoding noise. M41 found two draws of the same requests differing on
+    9% of choices.
+  - There is no sign that the test-split cases helped or hurt.
+- **The SFT models say not_governed to an unrelated case almost always** (98.4–99.6%). Base says it 30.3% of the time.
+- gen1-min has no agreement number, because its no-case replies do not parse (O47).
 
 **Caveat.** `base-v4B` and `sft-final-v4B` ran on 2026-11-14 with the method prompt before Peter's three-word
 `analogical.v1.md` edit (2026-12-11 00:24 ET). Their re-runs use the edited prompt, so on the v4 scaffold the 23
@@ -77,5 +112,9 @@ Their random-arm numbers still include the 23 test-served cells, and O46 disclos
 paper's random-arm table.
 
 ## LLMs in the loop
-None for the rebuild (code only). The re-runs use Granite 4.2 8B (base and LoRA) as the policy. Scoring uses the
-usual allpairs judge (Jev Choice) to align choices.
+- None for the rebuild (code only).
+- The re-runs use Granite 4.2 8B (base and LoRA) as the policy.
+- Scoring is `eval.allpairs` (allpairs-scoring-v4). A reply's options are matched to the key by exact text when every
+  one repeats a key option. Otherwise the judge (Jev Choice) aligns them.
+- **Claude-read:** the 23-cell old → new table comes from an unsaved ad-hoc query. It applies the same rules as the
+  script to the 23 rebuilt cells' rows of each full run and each `-randfix` run.
