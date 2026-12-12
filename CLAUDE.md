@@ -117,7 +117,12 @@ LoRA adapter. Full plan: `context/Benchbook-Research-Plan-v0.4.pdf`.
   the comparison-model runs. **Random arm follows the answer key (Peter, 2026-11-13):** not Granite's own no-case
   choice (wrong ~20% of the time; SFT steers the model hard in a domain where it has little other data). Luna writes
   the not_governed reasoning and verdict to X1's gold; Granite rewrites them without the case, guided by Luna's notes;
-  same gates as the other arms. **Format v4 (Peter, 2026-11-13): the verdict has no `flip_conditions`.** The reply
+  same gates as the other arms. **Superseded (Peter, 2026-12-12): random and lookalike (not_governed) targets are NOT the answer key.**
+  The target is the verdict the same model reaches on the same X1 with no case, matching the eval metric; what is
+  trained is ignoring an irrelevant case, not national-security answers. A served case is labelled not_governed only
+  if a critic finds zero decisive counterparts in the consideration mapping (no case_only or live_only overlap); a
+  small tolerance only if almost nothing survives. Use the schema's mapping terms (matched / corresponding /
+  live_only / case_only), not ad-hoc letters. **Format v4 (Peter, 2026-11-13): the verdict has no `flip_conditions`.** The reply
   ends once the decision is made; flip conditions live in the cases (from the corpus), not in the agent's reply. The
   PDF's Fig. 3 verdict field and the scorer's flip_conditions row are dropped for v4 replies (the scorer returns None
   when the verdict has none). Evals of SFT-trained models use format v4.
