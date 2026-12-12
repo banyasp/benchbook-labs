@@ -10,6 +10,22 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O48 · 2026-12-12 · gen2 leaves a served weighing that disagrees with its own prior
+On the revised arm, the served case C′ is X1's own case with its weights edited so the verdict changes. gen2 gets 29 of
+120 replies wrong, and 28 of those choose X1's original, unedited verdict. Each finds a way out of the served weighing:
+- it re-weights a consideration back to its original weight, or claims a fact gap that is not there, and labels the
+  case `distinguished` (8);
+- it fires one of C′'s would_change items, even when its own applicability step says the condition is not met (4), or
+  where the data makes the item fireable (10).
+
+On the worst cells, gen2's no-case choice is X1's original verdict (03874, 04419, 03091 4/4). gen1 copies C′'s weights
+99% of the time when right; gen2's wrong replies carry the original weight half the time. The errors also track the
+number of weak considerations left on the original side (R114). Same family as O41 / O45: the conclusion is anchored
+before the stated reasoning.
+- Sources: `results/analysis/m45-revised-errors-gen2/notes.md` (per-reply table, on the box), raw replies under
+  `results/pairs-v1/eval-val/sft-gen2-v4minB/raw/sft_revised_*`, for example cells 01400, 03091, 04241 and 03874
+  (PV1-full-*); M45. Risks: R113, R114.
+
 ### O47 · 2026-12-12 · Trained only on case-served one-line prompts, gen1-min writes no record when no case is served
 gen1-min (M41: gen1's 2,210 rows, all with a case served, re-prompted with the one-line v4min instruction) was run on
 the val no-case control with the one-line no-case prompt (`format.min-noref.md`). 243 of 244 replies have no parsed
