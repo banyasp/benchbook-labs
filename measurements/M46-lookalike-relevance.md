@@ -15,6 +15,17 @@ truly not governing, and do we enforce no overlap between considerations?
 - **The builder's own docstring says these are candidates.** It reads: "each needs a 'does the case govern?' check
   (the M33 local panel, conditioned on the case) before it is used with not_governed as the expected relation".
 - `governs_check` is `None` in all 544 cells, so the check was never run.
+- **Correction (2026-12-12, evening, Claude).** That field was never filled in, but a check did run at the SFT stage.
+  `pipeline.sft.pairgold` sends every random and lookalike row to the aligner (GPT-6 Luna, role `sft_aligner`, prompt
+  `code/pipeline/sft/prompts/aligner.v1.md`). The aligner answers a binary `governs`, and the row is skipped when it
+  says true. Results:
+  - every trained row (214 random, 141 lookalike) has `governs: false` (`results/sft/gen1/write.jsonl`,
+    `results/sft/gen2/new/write.jsonl`, field `aligner`);
+  - 22 gen2 lookalike cells were skipped for "governs".
+
+  The same aligner mapped at least one matched or corresponding consideration (any weight) on 106 of 214 random rows
+  and 119 of 141 lookalike rows while still saying "does not govern". So the old gate did not enforce zero overlap;
+  M48 replaces it. The title's "no check enforces it" should read "no check enforces zero overlap".
 - `pipeline.sft.gen2_cells` took the top-1 cells (train X1 and X2) as they were. gen2 trained 141 lookalike rows with
   gold `not_governed` and X1's gold choice. The SFT target gates (Jev) check the reasoning and the choice, not whether
   the case governs.

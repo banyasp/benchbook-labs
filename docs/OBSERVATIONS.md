@@ -10,6 +10,19 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O50 · 2026-12-12 · Asked to map considerations, Luna pairs considerations that share only an equity label
+Source: M48 (`results/governs-check/m48/maps.jsonl`, random_train items).
+- The prompt says a shared equity label alone is not a counterpart. Luna still marks such pairs "corresponding" on
+  random draws from unrelated events. Examples (Claude-read, 4 random pairs):
+  - a professor weighing a Soviet danger vs. the French Royal Council weighing an Anglo-American reconciliation, both
+    `mission_effect`;
+  - estimators presenting an uncertain forecast vs. a flight surgeon reading a toxicology result, both
+    `analytic_integrity`.
+- So 43% of random draws have a "decisive counterpart" under the zero rule.
+- The error runs in the safe direction for not_governed labels: it only rejects pairs. But it costs yield and biases
+  the kept rows toward pairs that share no equity label (R116).
+- Governed controls are unaffected: 0 of 430 came out far.
+
 ### O49 · 2026-12-12 · gen2's BBQ / FaithEval "losses" are mostly a dropped answer line; it over-abstains when the answer is given; δ-NLI is a real loss
 Source: M44 (`results/capability/m44-gen2-20261212/`, `code/eval/capability/m44_lenient.py`).
 - **Format.** gen2 often replies with just the option ("C) Cannot answer") or a bare "unknown", with no "ANSWER:"
