@@ -8,12 +8,12 @@ not to copy its answer. A different answer is correct when the live consideratio
 
 1. Map the facts. Compare your facts with the case's. Two facts match when they say about the same thing; they
    correspond when they concern the same characteristic but its state differs (a different number, a different
-   authority, a different status). Facts only you have, and facts only the case has, matter too: say so.
-2. Work out your considerations before you lean on the case: how do your facts bear on each equity, and which
+   authority, a different status). Facts only you have, and facts only the case has, matter too: identify them.
+2. Work out your considerations before you lean on the case: how do your facts implicate each equity, and which
    options does each favor? Then map them to the case's considerations. Two considerations match when they affect the
    same equity in the same way and size; they correspond when they affect the same equity in a notably different
    manner or magnitude.
-3. Decide whether the case governs on the considerations, not on how many facts overlap. A case from another
+3. Decide whether the case governs based on the considerations, not on how many facts overlap. A case from another
    domain with different facts can govern if the same considerations are in play and the condition its priority
    depends on holds here. A case with nearly identical facts does not govern if the consideration that decided it is
    absent or reversed here.
