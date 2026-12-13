@@ -10,7 +10,7 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
-### O51 · 2026-12-13 · About half of the random arm's served cases have a decisive counterpart, in val and test alike
+### O51 · 2026-12-12 · About half of the random arm's served cases have a decisive counterpart, in val and test alike
 Source: M48 (`results/governs-check/m48/placed.jsonl`, sets random_val and random_test).
 - As served before M48, 27 of 61 val random cells and 162 of 333 test random cells failed the zero-decisive-counterpart
   rule in at least one of Luna's two samples. So did 93 of 214 gen2 train random rows.

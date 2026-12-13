@@ -131,7 +131,7 @@ def cells_stage():
         new["src_cell"] = c["cell"]
         new["src_row"] = r["id"]
         out.append(new)
-    # Top-up (Peter, 2026-12-13): fresh same-domain lookalike X1s (kmap_check build --round 5) until the lookalike
+    # Top-up (Peter, 2026-12-12): fresh same-domain lookalike X1s (kmap_check build --round 5) until the lookalike
     # cells reach LOOK_TARGET, so a same-domain served case is not_governed about as often as in gen2 (R116 / report
     # "SFT data mixture and epochs": the cross- vs same-domain not_governed ratio is a visible prior). Same pick rule.
     have_x1 = {c["x1"] for c in out}

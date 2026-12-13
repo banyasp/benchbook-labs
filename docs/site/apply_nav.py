@@ -25,7 +25,8 @@ GROUPS = [  # group, [(file, nav label, one-line description)]
                   ("timeline.html", "Timeline", "Every decision and finding since 2026-10-25, by week, with who decided.")]),
     ("System & arms", [("system.html", "System", "Diagrams: the runtime harness, the data pipeline, training, evaluation."),
                        ("arms.html", "Arms as operator chains", "Each arm as a chain of primitive operators from X1, gen1 and gen2, with counts and mixture pies."),
-                       ("prompts.html", "Prompts", "The exact harness prompt sections, copyable, and one full training row.")]),
+                       ("prompts.html", "Prompts", "The exact harness prompt sections, copyable, and one full training row."),
+                       ("distance.html", "ΔF and ΔK", "Fact and consideration distance: formulas, the plane and its neighborhoods, accuracy against each.")]),
     ("Data", [("explorer.html", "Data explorer", "Pies and cross-tabs of every generation's mixture; drill down to one row, its target and the model replies."),
               ("scenarios.html", "Scenarios", "Every X scenario as a trace and as a case, its variants and who uses it."),
               ("data.html", "Data notes", "The relationships table, the partition grid, the SFT mix, what is missing.")]),
@@ -33,7 +34,8 @@ GROUPS = [  # group, [(file, nav label, one-line description)]
                  ("gallery.html", "Gallery", "Each result with its exact prompts, exhibits, threats to validity and reproduce commands."),
                  ("frontier.html", "Frontier test", "Frontier and comparison models on the val cells (M34)."),
                  ("measurements.html", "Measurements", "Index of measurements, observations and risks.")]),
-    ("Plans & decisions", [("plan.html", "Plan", "The paper plan, open decisions for Peter, what is running."),
+    ("Plans & decisions", [("paper.html", "Path to paper", "Day-by-day plan to the draft on Thursday 17 December, decisions, the paper's evidence."),
+                           ("plan.html", "Plan", "The paper plan, open decisions for Peter, what is running."),
                            ("experiments.html", "Experiments", "The ablation ladder, SFT vs RL, the distinguished construction."),
                            ("rl-choices.html", "RL choices", "The RL design choices."),
                            ("distinguished.html", "Distinguished", "The distinguished relation: generation system and prompts.")]),
@@ -142,7 +144,10 @@ def main() -> None:
                 continue
             s = p.read_text()
             new = HDR.sub(lambda m: header(f), s, count=1)
-            if f == "index.html" and 'id="map"' not in new:
+            if f == "index.html" and 'id="map"' in new:   # 2026-12-12: refresh the map when pages are added
+                new = re.sub(r'<section class="band sec alt" id="map">.*?</div></section>\n', lambda m: site_map(), new,
+                             count=1, flags=re.S)
+            elif f == "index.html":
                 new = re.sub(r'<section class="band sec" id="pages">.*?</section>\n', "", new, count=1, flags=re.S)
                 i = new.index("</div></section>", new.index("<main>")) + len("</div></section>\n")
                 new = new[:i] + "\n" + site_map() + new[i:]

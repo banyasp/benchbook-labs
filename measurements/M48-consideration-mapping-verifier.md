@@ -1,6 +1,6 @@
 # M48 · 2026-12-12 · Consideration-mapping verifier: where each served case sits relative to the live decision
 
-**Status: COMPLETE** (updated 2026-12-13: test cells, deeper redraws, lookalike top-up, no-case references; see the last section) for the verifier: round 1, 15:45–16:05 ET; round 2, 16:08–16:30 ET; 3,444 mappings, all parsed, 0 errors. The gen3-ng data build is also COMPLETE: write 16:33–16:40 ET, on-policy targets 16:40–17:00 ET, assembled 17:01 ET. Nothing has been trained on it.
+**Status: COMPLETE** (updated 2026-12-12: test cells, deeper redraws, lookalike top-up, no-case references; see the last section) for the verifier: round 1, 15:45–16:05 ET; round 2, 16:08–16:30 ET; 3,444 mappings, all parsed, 0 errors. The gen3-ng data build is also COMPLETE: write 16:33–16:40 ET, on-policy targets 16:40–17:00 ET, assembled 17:01 ET. Nothing has been trained on it.
 
 Peter (2026-12-12), after M47, asked for a judge that sees both full cases and decides governance by a rule. He gave
 the go-ahead to "proceed with the mapping verifier and calibration. Build the scatters, and if I'm not back yet, then
@@ -135,7 +135,7 @@ Figure: `docs/figures/m48-kspace-scatter.png` (`code/eval/analysis/m48_scatter.p
   - The prompt is v4min with the new served case.
 - **Revert:** do not point training at `results/sft/gen3-ng/`. Nothing else changed.
 
-## 2026-12-12 evening ET: every not_governed cell checked; lookalikes topped up (Peter, 2026-12-13 UTC)
+## 2026-12-12 evening ET: every not_governed cell checked; lookalikes topped up (Peter, 2026-12-12)
 Peter's rulings ([CLAUDE.md](../CLAUDE.md), versions copy `versions/CLAUDE.v-before-nocase-reference-20261213.md`):
 - every not_governed cell in train, val **and test** must pass the zero-decisive-counterpart check;
 - the not_governed reference, for both SFT targets and eval, is **base Granite's no-case verdict**, from the
@@ -206,4 +206,4 @@ the targets, k = 5 per X1, the modal choice as the reference.
 - Output: `results/nocase-ref/granite-4.2-8b/refs.jsonl`.
 - Smoke test (one val X1, k = 2): both samples O3, and the key is O3.
 - Summary when done: `PYTHONPATH=code .venv/bin/python -m eval.nocase_ref summary`.
-- PARTIAL: started 21:31 ET on 2026-12-12.
+- COMPLETE 21:29-22:02 ET on 2026-12-12: 394 X1s, 373 with a reference (21 X1s have no rendered trace, all test). Base Granite agrees with its own modal choice in 1,731 of 1,856 samples (93.3%), the ceiling for this metric; the reference equals the answer key for 260 of 373 X1s; 1 tie.

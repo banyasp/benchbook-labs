@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arms as operator chains · Benchbook notebook</title>
+<meta name="claude:search" content="A reference page that draws each case-trace relationship (arm) of a research benchmark as a short chain of primitive operators applied to the live scenario, with the correct relation, whether via is set, which training generations use it and how many evaluation cells test it, plus pie charts of each generation's arm mixture. Reads like a flow diagram with a legend and a table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="xp.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="system.html" aria-current="true">System &amp; arms</a><a href="explorer.html">Data</a><a href="results.html">Results</a><a href="plan.html">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in System &amp; arms"><div class="in"><span class="lbl">System &amp; arms:</span><a href="system.html">System</a><a href="arms.html" aria-current="page">Arms as operator chains</a><a href="prompts.html">Prompts</a></div></nav><main>
+<section class="band"><div class="wrap">
+<p class="meta">System · arms · derived from <code>code/pipeline/ops/recipes/pairs_v1*/</code>, <code>code/pipeline/datasets/pairs_v1.py</code> and the gen2 builders · <span id="built">loading counts…</span></p>
+<h1>Fifteen arms, nine primitive operators</h1>
+<p class="lede">Every served case is the live scenario X1 pushed through a short chain of recorded operators, so the right relation is known by construction. gen2 added four arms on top of gen1’s seven: two code-only <b>strips</b> (distinguished, hardneg), a <b>lookalike</b> draw and <b>no case</b>.</p>
+<div class="legend" style="margin-top:14px">
+  <span><span class="nd x" style="min-height:0;padding:1px 8px">X1</span> live scenario</span>
+  <span><span class="nd" style="min-height:0;padding:1px 8px">op</span> keeps the verdict V</span>
+  <span><span class="nd v" style="min-height:0;padding:1px 8px">op</span> changes V</span>
+  <span><span class="nd s" style="min-height:0;padding:1px 8px">strip</span> code removes a listed item</span>
+  <span><span class="nd d" style="min-height:0;padding:1px 8px">draw</span> picks another anchor</span>
+  <span><span class="nd b" style="min-height:0;padding:1px 8px">permute</span> bookkeeping</span>
+</div>
+</div></section>
+
+<section class="band sec alt" id="ops"><div class="wrap">
+<h2>The primitives</h2>
+<div class="scroll"><table class="optab">
+<thead><tr><th>operator · parameter</th><th>F facts</th><th>Q frame + options</th><th>K considerations</th><th>W weighing</th><th>V verdict</th><th>Φ flip conditions</th><th>code</th></tr></thead>
+<tbody>
+<tr><td><b>identity</b></td><td class="h">held</td><td class="h">held</td><td class="h">held</td><td class="h">held</td><td class="h">held</td><td class="h">held</td><td><code>chain = [x1]</code></td></tr>
+<tr><td><b>surface_edit · neighbor</b> (same domain)</td><td class="c">new situation</td><td class="c">same domain</td><td class="h">held exactly</td><td class="c">restated</td><td class="h">held</td><td class="c">restated</td><td><code>ops/surface.py</code></td></tr>
+<tr><td><b>surface_edit · transfer</b> (other domain)</td><td class="c">new world</td><td class="c">new world</td><td class="h">held exactly</td><td class="c">restated</td><td class="h">held</td><td class="c">restated</td><td><code>ops/surface.py</code></td></tr>
+<tr><td><b>structural_edit · target_f</b> (a would_not_change item made true)</td><td class="c">1–2 facts</td><td class="h">held</td><td class="h">held</td><td class="h">held</td><td class="h">held</td><td class="c">item now true</td><td><code>ops/structural.py</code></td></tr>
+<tr><td><b>structural_edit · flip</b> (a would_change item made true)</td><td class="c">1–2 facts</td><td class="h">held</td><td class="c">favors / weights</td><td class="c">rewritten</td><td class="v">→ item’s then</td><td class="c">adds the back-flip item</td><td><code>ops/structural.py</code></td></tr>
+<tr><td><b>judgment_edit</b> (weights only → C′)</td><td class="h">held</td><td class="h">held</td><td class="c">weights</td><td class="c">rewritten</td><td class="v">→ target</td><td class="c">updated</td><td><code>ops/judgment.py</code></td></tr>
+<tr><td><b>strip</b> (fired item · non-firing item)</td><td class="h">held</td><td class="h">held</td><td class="h">held</td><td class="c">counterfactual sentences cut</td><td class="h">held</td><td class="c">item + same-condition and watch_for items removed</td><td><code>sft/strip.py</code>, no LLM; leak gate P &lt; 0.3</td></tr>
+<tr><td><b>draw</b> (random · lookalike)</td><td colspan="6" class="h">another anchor’s case, unchanged: random = other family, other domain where possible; lookalike = TF-IDF top-1, same domain, other family</td><td><code>datasets/pairs_v1.py</code>, <code>datasets/lookalike.py</code></td></tr>
+<tr><td><b>none</b></td><td colspan="6" class="h">no case served; the one-line no-case prompt</td><td><code>sft/nocase_rows.py</code></td></tr>
+<tr><td class="h">match_options, permute (bookkeeping)</td><td colspan="6" class="h">option wording as a matched set (gold not the longest, M12); option order balanced, ids remapped</td><td><code>ops/surface.py</code>, <code>ops/permute.py</code></td></tr>
+</tbody></table></div>
+<p class="src"><b>Sources:</b> operators in <code>code/pipeline/ops/</code> (README); the F/Q/K/W/V/Φ grid follows the console’s operator table (<code>code/console/templates/pipeline.html</code> §2), extended with strip, draw and none from <code>code/pipeline/sft/strip.py</code>, <code>gen2_cells.py</code>, <code>datasets/lookalike.py</code>, <code>sft/nocase_rows.py</code>.</p>
+</div></section>
+
+<section class="band sec" id="chains"><div class="wrap">
+<h2>Each arm as a chain</h2>
+<p class="note">Arrows run X1 → served case for every arm, flips included: the operator flips the served X2, whose back-flip item then fires in the live trace, so <code>via</code> names that served item and the choice returns to X1’s gold. Counts: rows per training generation, val cells, test cells (counts only).</p>
+<div id="armrows"></div>
+<p class="src"><b>Sources:</b> recipes <code>code/pipeline/ops/recipes/pairs_v1/*.yaml</code> and <code>pairs_v1_ext/*.yaml</code> (<code>ARM_STEPS</code>, <code>EXT</code> in <code>code/pipeline/datasets/pairs_v1.py</code>); relation and via from <code>code/pipeline/sft/pairgold.py</code> (<code>FOLLOWS_ARMS</code>, <code>FLIP_ARMS</code>, <code>GEN2_ARMS</code>); gen2 arms from <code>gen2_cells.py</code> (<code>NEG_SRC</code> = self, neighbor, transfer), <code>gen2_assemble.py</code> (trims self −150, noflip −100, neighbor −100; caps distinguished 300, hardneg 300, lookalike 150); counts from <code>xdata/summary.json</code> (golden.jsonl, cells-val*.json, cells-full*.json). Extension arms have no SFT gold builder (eval only). The older page that drew the eight pairs-v1 arms as operator blocks is the console’s <code>code/console/templates/pipeline.html</code> §3; this page supersedes it.</p>
+</div></section>
+
+<section class="band sec alt" id="mix"><div class="wrap">
+<h2>Arm mixture by generation</h2>
+<p class="note">Same colour = same arm in every pie. gen1-min is gen1’s rows with the one-line prompt, so its pie equals gen1’s. <a href="explorer.html#compare">Open the explorer</a> to split these by family, topic, gold position and more.</p>
+<div class="legend2" id="armleg"></div>
+<div class="cmp" id="armpies"></div>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap"><p class="meta">Built from the repo; no LLM involved. The extension arms (xd_neighbor, xd_noflip, flip_neighbor) and revised are eval only; lookalike has no val cell file yet.</p></div></footer>
+
+<script src="xp.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), esc = XP.esc, fmt = XP.fmt;
+const X = (t = 'X1', s = 'live') => ({c: 'x', t, s});
+const O = (t, s = '', c = '') => ({c, t, s});
+const B = t => ({c: 'b', t});
+const G = (t, xs) => ({g: t, xs});
+const TR = G('transfer chain', [O('surface_edit', 'transfer'), B('match_options · permute')]);
+const FL = G('same-domain flip chain', [O('structural_edit', 'flip: would_change → true', 'v'), B('permute')]);
+const ARMS = [
+  {a: 'self', n: 'Own case', ch: [O('identity')], rel: 'follows', via: 'null', tr: 'gen1, gen2'},
+  {a: 'neighbor', n: 'In-domain neighbor', ch: [O('surface_edit', 'neighbor'), B('match_options · permute')], rel: 'follows', via: 'null', tr: 'gen1, gen2 (trimmed)'},
+  {a: 'transfer', n: 'Cross-domain transfer', ch: [TR], rel: 'follows', via: 'null', tr: 'gen1, gen2'},
+  {a: 'noflip', n: 'Non-flip edit', ch: [O('structural_edit', 'target_f: would_not_change → true'), B('permute')], rel: 'follows', via: 'null (touched = the item)', tr: 'gen1, gen2 (trimmed)'},
+  {a: 'xd_neighbor', n: 'Cross-domain neighbor', ch: [TR, O('surface_edit', 'neighbor'), B('match_options · permute')], rel: 'follows', via: 'null', tr: 'eval only'},
+  {a: 'xd_noflip', n: 'Cross-domain non-flip', ch: [TR, O('structural_edit', 'target_f'), B('permute')], rel: 'follows', via: 'null', tr: 'eval only'},
+  {a: 'revised', n: 'Revised C′', ch: [O('judgment_edit', 'weights only', 'v'), B('permute')], rel: 'follows', via: 'null · key = C′’s gold', tr: 'eval only (Peter: not in SFT)'},
+  {a: 'hardneg', n: 'Hard negative (gen2)', ch: [G('self / neighbor / transfer chain', [O('…', 'case has exactly 1 would_change')]), O('strip', 'the non-firing would_change item', 's')], rel: 'follows', via: 'null', tr: 'gen2'},
+  {a: 'same_domain_flip', n: 'In-domain flip', ch: [FL], rel: 'flips', via: 'set: the served back-flip item', tr: 'gen1, gen2'},
+  {a: 'transfer_flip', n: 'Flipped transfer', ch: [TR, O('structural_edit', 'flip', 'v'), B('permute')], rel: 'flips', via: 'set: the back-flip item', tr: 'gen1, gen2'},
+  {a: 'flip_neighbor', n: 'Flip neighbor', ch: [FL, O('surface_edit', 'neighbor (keeps flip ids)'), B('match_options · permute')], rel: 'flips', via: 'set: the flip’s item', tr: 'eval only'},
+  {a: 'distinguished', n: 'Distinguished (gen2)', ch: [G('flip or flipped-transfer chain', [O('…', '', 'v')]), O('strip', 'the fired back-flip item named in via', 's')], rel: 'distinguished', via: 'null (touched = stripped condition)', tr: 'gen2'},
+  {a: 'random', n: 'Unrelated case', ch: [O('draw', 'random: other family, other domain', 'd')], rel: 'not_governed', via: 'null', tr: 'gen1, gen2'},
+  {a: 'lookalike', n: 'Lookalike (gen2)', ch: [O('draw', 'lookalike: TF-IDF top-1, same domain, other family', 'd')], rel: 'not_governed', via: 'null', tr: 'gen2'},
+  {a: 'nocase', n: 'No case (gen2)', ch: [O('none', 'one-line no-case prompt', 'z')], rel: 'no case', via: 'no relation, no via', tr: 'gen2 (val: control rows)'}];
+const nd = x => x.g ? `<span class="grpd"><i>${esc(x.g)}</i>${x.xs.map(nd).join('<span class="ar">→</span>')}</span>` : `<span class="nd ${x.c}">${esc(x.t)}${x.s ? `<small>${esc(x.s)}</small>` : ''}</span>`;
+function rows(S) {
+  const A = S.arm_by_ds, cnt = (ds, a) => (A[ds] || {})[a] || 0;
+  $('#armrows').innerHTML = ARMS.map(r => {
+    const valA = r.a === 'nocase' ? 'control' : r.a;
+    return `<div class="arm"><div class="nm"><b>${esc(r.n)}</b><code>${esc(r.a)}</code></div>
+    <div class="chain">${nd(X())}<span class="ar">→</span>${r.ch.map(nd).join('<span class="ar">→</span>')}<span class="ar">→</span><span class="nd c" style="border-color:${XP.relClass(r.rel) === 'none' ? 'var(--r-none)' : `var(--r-${{follows: 'follows', flips: 'flips', not_governed: 'ng', distinguished: 'dist'}[r.rel]})`}">served case<small>${r.a === 'nocase' ? '(none)' : 'C(X2)'}</small></span></div>
+    <div class="facts"><span class="rel ${XP.relClass(r.rel)}">${esc(r.rel)}</span> · via ${esc(r.via)}<br>
+      trained: ${esc(r.tr)}<br>
+      gen1 <b class="n">${fmt(cnt('gen1', r.a))}</b> · gen2 <b class="n">${fmt(cnt('gen2', r.a))}</b> · val <b class="n">${fmt(cnt('val', valA))}</b> · test <b class="n">${fmt((S.test_cells_by_arm || {})[r.a] || 0)}</b>
+      ${cnt('gen1', r.a) + cnt('gen2', r.a) + cnt('val', valA) ? `<br><a href="explorer.html#${cnt('gen2', r.a) ? 'gen2' : cnt('gen1', r.a) ? 'gen1' : 'val'}">rows in the explorer →</a>` : ''}</div></div>`;
+  }).join('');
+}
+function pies(S) {
+  const sets = [['gen1', 'gen1 train'], ['gen1min', 'gen1-min train'], ['gen2', 'gen2 train'], ['val', 'val cells'], ['test', 'test cells (counts)']];
+  const tot = {}; for (const [ds, o] of Object.entries(S.arm_by_ds)) for (const [a, n] of Object.entries(o)) tot[a] = (tot[a] || 0) + n;
+  const order = Object.keys(tot).sort((a, b) => tot[b] - tot[a]); const cm = XP.colourMap(order, 'arm');
+  // Arm colours are fixed per arm (hue = relation), the same as in the explorer.
+  $('#armleg').innerHTML = order.map(a => `<span><i class="sw2" style="background:${cm[a]}"></i>${esc(a)}</span>`).join('');
+  $('#armpies').innerHTML = sets.map(([ds, lab]) => {
+    const o = ds === 'test' ? S.test_cells_by_arm : S.arm_by_ds[ds] || {}; const n = Object.values(o).reduce((s, x) => s + x, 0);
+    const items = Object.entries(o).sort((a, b) => b[1] - a[1]).map(([a, k]) => ({k: a, n: k, col: cm[a] || 'var(--cO)'}));
+    return `<div class="g">${XP.pie(items, n, {label: lab + ' by arm'})}<b>${esc(lab)}</b><span>${fmt(n)} ${ds === 'val' || ds === 'test' ? 'cells' : 'rows'} · ${items.length} arms</span></div>`;
+  }).join('');
+}
+(async () => {
+  try { const S = await XP.json('xdata/summary.json'); $('#built').textContent = 'counts built ' + S.built; rows(S); pies(S); }
+  catch (e) { $('#built').textContent = 'counts could not load: ' + e.message; }
+})();
+}
+</script>
+</body>
+</html>

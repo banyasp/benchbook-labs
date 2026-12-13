@@ -1,0 +1,164 @@
+"""Give every notebook page the two-level (tabbed) navigation, write the archive page, and copy the older Benchbook
+pages into the notebook's archive/ folder (2026-12-12, Claude; Peter asked for one consolidated artifact).
+
+  - rewrites <header class="site">…</header> (+ the sub nav) on every page in GROUPS; before the first change to a
+    page its old version is saved to versions/<page>.v-before-tabbed-nav.html
+  - index.html: inserts the "map" section (every group and page, one line each) after the first band and drops the
+    old flat "Pages" card section (old copy kept as above)
+  - archive.html: links to every earlier Benchbook artifact; archive/*.html: copies of the December pages, each with a
+    bar back to the notebook (the source files in docs/ are not touched)
+
+Idempotent.  python3 docs/site/apply_nav.py   (build_pages.py calls it at the end)
+"""
+from __future__ import annotations
+
+import html
+import re
+import shutil
+from pathlib import Path
+
+SITE = Path(__file__).resolve().parent
+DOCS = SITE.parent
+
+GROUPS = [  # group, [(file, nav label, one-line description)]
+    ("Overview", [("index.html", "Home", "The claim, where things stand, what changed recently."),
+                  ("timeline.html", "Timeline", "Every decision and finding since 2026-10-25, by week, with who decided.")]),
+    ("System & arms", [("system.html", "System", "Diagrams: the runtime harness, the data pipeline, training, evaluation."),
+                       ("arms.html", "Arms as operator chains", "Each arm as a chain of primitive operators from X1, gen1 and gen2, with counts and mixture pies."),
+                       ("prompts.html", "Prompts", "The exact harness prompt sections, copyable, and one full training row.")]),
+    ("Data", [("explorer.html", "Data explorer", "Pies and cross-tabs of every generation's mixture; drill down to one row, its target and the model replies."),
+              ("scenarios.html", "Scenarios", "Every X scenario as a trace and as a case, its variants and who uses it."),
+              ("data.html", "Data notes", "The relationships table, the partition grid, the SFT mix, what is missing.")]),
+    ("Results", [("results.html", "Results", "Per-relationship results, RL pilots, the cross-model table, side effects, audits."),
+                 ("gallery.html", "Gallery", "Each result with its exact prompts, exhibits, threats to validity and reproduce commands."),
+                 ("frontier.html", "Frontier test", "Frontier and comparison models on the val cells (M34)."),
+                 ("measurements.html", "Measurements", "Index of measurements, observations and risks.")]),
+    ("Plans & decisions", [("plan.html", "Plan", "The paper plan, open decisions for Peter, what is running."),
+                           ("experiments.html", "Experiments", "The ablation ladder, SFT vs RL, the distinguished construction."),
+                           ("rl-choices.html", "RL choices", "The RL design choices."),
+                           ("distinguished.html", "Distinguished", "The distinguished relation: generation system and prompts.")]),
+    ("Archive", [("archive.html", "Archive", "Every earlier Benchbook page and artifact, with what replaced it.")]),
+]
+PAGE_GROUP = {f: g for g, ps in GROUPS for f, _, _ in ps}
+
+ARCHIVE = [  # title, date, artifact url, local copy (docs/ file -> archive/ name) or None, where it lives now
+    ("Benchbook catch-up, Dec 6", "2026-12-06", "https://claude.ai/artifact/PxpkqHhCKwn61bsUDX4Aku",
+     ("CATCHUP-2026-12-06.html", "catchup-2026-12-06.html"),
+     "Status and RL questions as of Dec 6. Superseded by Home (status) and Plan / RL choices (open questions)."),
+    ("SFT mix and side effects", "2026-12-06 → 07", "https://claude.ai/artifact/QCeaZHa4HhaguxLJF1LNDg",
+     ("SFT-MIX-REVIEW-2026-12-06.html", "sft-mix-review-2026-12-06.html"),
+     "gen1 mixture, partitions and side-effect tables. The mixture now lives in the Data explorer; side effects in Results."),
+    ("Case Benefit Grid (all-pairs pipeline)", "2026-11-09", "https://claude.ai/artifact/UMHGboFLDKSn2KzFRm83tL",
+     ("ALLPAIRS-PIPELINE.html", "allpairs-pipeline-2026-11-09.html"),
+     "The first all-pairs grid on base Granite, before perturbations. Historical; System covers today's pipeline."),
+    ("Benchbook Data Pipeline", "2026-10-28", "https://claude.ai/artifact/STdxQrJ1MeFaRVcLHBJfPj", None,
+     "Design v2.4 pipeline flow (source docs/pipeline-system-flow.v6.html, not copied here). Superseded by System and Arms."),
+    ("Benchbook Review Desk", "2026-09-29", "https://claude.ai/artifact/L33aV51PLyKaLQMMrQb6BF", None, "September review tool; historical."),
+    ("Benchbook MVP examples: cases and mappings", "2026-09-30", "https://claude.ai/artifact/Ly9vCYNKJvpXPkSYhiY7Mk", None, "September doc; historical."),
+    ("Benchbook MVP schema: reference case and mapping", "2026-09-30", "https://claude.ai/artifact/PiUcJQ9vroKdbpHWBCLeDc", None, "September doc; the PDF v0.4 case format replaced it."),
+    ("Benchbook Exemplar Schema: adversarial review and v7 proposal", "2026-09-30", "https://claude.ai/artifact/MgxScqm26MBDAuN4rc6YnB", None, "September doc; historical."),
+    ("Benchbook Data Generation", "2026-10-01", "https://claude.ai/artifact/5crSwpyiC17c7FbYbGg12d", None, "September/October doc; historical."),
+    ("Real Data for the Benchbook: sources and procedures", "2026-09-29", "https://claude.ai/artifact/CZmfnwYJ8T23jk1BeyMtz7", None, "Source survey behind the natsec corpus."),
+    ("Hard Calls: 100 national-security scenarios", "2026-09-28", "https://claude.ai/artifact/NT6PCrh5GjNipucuPrKCJe", None, "The seed sketches (context/seeds/hard-calls-v1/)."),
+]
+
+
+def header(cur: str) -> str:
+    g = PAGE_GROUP.get(cur, "Archive")
+    on_g, on_p = ' aria-current="true"', ' aria-current="page"'
+    top = "".join(f'<a href="{ps[0][0]}"{on_g if name == g else ""}>{html.escape(name)}</a>' for name, ps in GROUPS)
+    sub = "".join(f'<a href="{f}"{on_p if f == cur else ""}>{html.escape(lab)}</a>'
+                  for name, ps in GROUPS if name == g for f, lab, _ in ps)
+    return (f'<header class="site"><div class="in">\n<a class="brand" href="index.html">Benchbook <i>notebook</i></a>\n'
+            f'<nav class="grp" aria-label="Sections">{top}</nav>\n</div></header>\n'
+            f'<nav class="sub" aria-label="Pages in {html.escape(g)}"><div class="in"><span class="lbl">{html.escape(g)}:</span>{sub}</div></nav>')
+
+
+HDR = re.compile(r'<header class="site">.*?</header>\s*(?:<nav class="sub".*?</nav>)?', re.S)
+
+
+def backup(p: Path) -> None:
+    v = SITE / "versions" / f"{p.stem}.v-before-tabbed-nav{p.suffix}"
+    if not v.exists():
+        shutil.copy2(p, v)
+
+
+def site_map() -> str:
+    cols = "".join(
+        f'<div class="mapg"><h3>{html.escape(g)}</h3>' + "".join(
+            f'<a class="card" href="{f}"><b>{html.escape(lab)}</b><span>{html.escape(d)}</span></a>' for f, lab, d in ps) + "</div>"
+        for g, ps in GROUPS)
+    return ('<section class="band sec alt" id="map"><div class="wrap">\n<h2>Map of the notebook</h2>\n'
+            '<p class="note">Everything Benchbook lives here now: six sections across the top, the pages of a section in the bar '
+            'under it. New: <a href="arms.html">arms as operator chains</a> (gen1 and gen2), the <a href="explorer.html">data '
+            'explorer</a> (mixture pies, drill-down to single rows and model replies) and the <a href="scenarios.html">scenario '
+            'browser</a> (each X scenario as a trace and as a case). Older pages and artifacts are in the <a href="archive.html">'
+            f'archive</a>.</p>\n<div class="mapgrid">{cols}</div>\n</div></section>\n')
+
+
+def copy_link(c) -> str:
+    return f'<a href="archive/{c[1]}">copy here</a> · ' if c else ""
+
+
+def archive_page() -> str:
+    src = (SITE / "plan.html").read_text()
+    head = src[: src.index("<main>") + len("<main>")]
+    head = re.sub(r"<title>.*?</title>", "<title>Archive · Benchbook notebook</title>", head)
+    head = re.sub(r'<meta name="claude:search" content="[^"]*">',
+                  '<meta name="claude:search" content="The archive of a research notebook: a table of every earlier page and '
+                  'artifact of the project with its date, a link to it, a local copy where one is kept, and which current page '
+                  'replaced it. Reads like a library catalogue.">', head)
+    rows = "".join(
+        f'<tr><td><b>{html.escape(t)}</b></td><td class="n">{html.escape(d)}</td>'
+        f'<td>{copy_link(c)}<a href="{u}">artifact</a></td><td>{html.escape(w)}</td></tr>'
+        for t, d, u, c, w in ARCHIVE)
+    body = ('\n<section class="band"><div class="wrap">\n<p class="meta">Archive · consolidated 2026-12-12</p>\n'
+            '<h1>Every earlier Benchbook page, in one list</h1>\n<p class="lede">The December pages are copied into this '
+            'notebook (“copy here”), so they open without leaving it. The original artifacts still exist and nothing was '
+            'deleted; the right-hand column says what replaced each one.</p>\n<div class="scroll"><table class="stack">'
+            '<thead><tr><th>Page</th><th class="n">Date</th><th>Open</th><th>Status</th></tr></thead><tbody>' + rows +
+            '</tbody></table></div>\n<p class="src"><b>Sources:</b> local copies from <code>docs/CATCHUP-2026-12-06.html</code>, '
+            '<code>docs/SFT-MIX-REVIEW-2026-12-06.html</code>, <code>docs/ALLPAIRS-PIPELINE.html</code> (copied by '
+            '<code>docs/site/apply_nav.py</code>, unchanged apart from a bar back to the notebook). The arms-as-operators '
+            'diagram that preceded the Arms page is in the research console, <code>code/console/templates/pipeline.html</code> '
+            '§3 (served locally by the console, never published).</p>\n</div></section>\n')
+    tail = src[src.index("</main>"):]
+    return head + body + tail
+
+
+BAR = ('<div style="font:600 14px Figtree,system-ui,sans-serif;padding:8px 16px;border-bottom:1px solid #8885;'
+       'background:Canvas;color:CanvasText">Archived copy · <a href="../archive.html">back to the Benchbook notebook archive</a>'
+       ' · <a href="../index.html">notebook home</a></div>')
+
+
+def main() -> None:
+    for g, ps in GROUPS:
+        for f, _, _ in ps:
+            p = SITE / f
+            if f == "archive.html":
+                continue
+            if not p.exists():
+                print("missing", f)
+                continue
+            s = p.read_text()
+            new = HDR.sub(lambda m: header(f), s, count=1)
+            if f == "index.html" and 'id="map"' not in new:
+                new = re.sub(r'<section class="band sec" id="pages">.*?</section>\n', "", new, count=1, flags=re.S)
+                i = new.index("</div></section>", new.index("<main>")) + len("</div></section>\n")
+                new = new[:i] + "\n" + site_map() + new[i:]
+            if new != s:
+                backup(p)
+                p.write_text(new)
+                print("nav:", f)
+    (SITE / "archive.html").write_text(HDR.sub(lambda m: header("archive.html"), archive_page(), count=1))
+    (SITE / "archive").mkdir(exist_ok=True)
+    for t, d, u, c, w in ARCHIVE:
+        if c:
+            s = (DOCS / c[0]).read_text()
+            s = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + BAR, s, count=1)
+            (SITE / "archive" / c[1]).write_text(s)
+    print("archive: archive.html +", sum(1 for a in ARCHIVE if a[3]), "copies")
+
+
+if __name__ == "__main__":
+    main()

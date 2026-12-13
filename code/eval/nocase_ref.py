@@ -1,4 +1,4 @@
-"""No-case reference verdicts for not_governed cells (Peter, 2026-12-13).
+"""No-case reference verdicts for not_governed cells (Peter, 2026-12-12).
 
 A reply to a not_governed cell (random / lookalike arm: the served case has zero decisive counterparts, M48) is correct
 iff its choice equals the BASE policy's own no-case verdict on the same X1, never the answer key. That reference is

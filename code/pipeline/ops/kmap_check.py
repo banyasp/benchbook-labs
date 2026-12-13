@@ -123,7 +123,7 @@ def build(round_: int, seed: int = 12):
 
     def add(s, cell, x1, x2, served=None, extra=None):
         d1, d2 = scen(x1), scen(x2)
-        # The train/val guard is lifted only for the test random arm's labels (Peter, 2026-12-13: not_governed must be
+        # The train/val guard is lifted only for the test random arm's labels (Peter, 2026-12-12: not_governed must be
         # verified in test too). Nothing from these maps trains anything; they only pick which case a test cell serves.
         if not s.startswith("random_test"):
             assert _ok(d1) and _ok(d2), (cell, x1, x2)
@@ -158,13 +158,13 @@ def build(round_: int, seed: int = 12):
             elif c["arm"] in VAL_CONTROLS:
                 add(f"ctrl_{c['arm']}", c["cell"], c["x1"], c["x2"])
     elif round_ == 3:
-        # 2026-12-13 (Peter: every not_governed cell in train, val AND test must be far): the test and eval-only
+        # 2026-12-12 (Peter: every not_governed cell in train, val AND test must be far): the test and eval-only
         # random cells of cells-full.json, as served today.
         for c in json.load(open("data/datasets/pairs-v1/cells-full.json")):
             if c["arm"] == "random" and scen(c["x1"]).get("split") in ("test", "eval-only"):
                 add("random_test", c["cell"], c["x1"], c["x2"])
     elif round_ == 5:
-        # 2026-12-13 (Peter agreed): top the same-domain lookalikes back up toward gen2's 141. Fresh train X1s from
+        # 2026-12-12 (Peter agreed): top the same-domain lookalikes back up toward gen2's 141. Fresh train X1s from
         # cells-lookalike.json that gen2 did not use (train X1 and X2, not held out, as gen2_cells), seeded shuffle,
         # their TF-IDF ranks 1-3. Items only; pipeline.sft.gen3_ng picks the far ones.
         el = {json.loads(l)["id"]: json.loads(l) for l in open("data/datasets/pairs-v1/eligibility.jsonl")}
@@ -374,7 +374,7 @@ def candidates(n_random: int = 3, seed: int = 48, deep: bool = False):
     same domain, other family, train-split served anchor, not held out);
     random_train / random_val X1s whose served case is not far -> n_random fresh draws from the train anchors (the
     pairs_v1 rule: other family and, when possible, other domain), seeded by cell id; never test or held-out.
-    deep (2026-12-13): only cells with NO far candidate after the first redraw round -> 6 more random draws (seed 49,
+    deep (2026-12-12): only cells with NO far candidate after the first redraw round -> 6 more random draws (seed 49,
     excluding every case already tried) and lookalike ranks 7-12. Appends to round2-candidates.json's successor file
     round3-candidates.json, read by build --round 4."""
     import numpy as np
