@@ -2,7 +2,7 @@
 
 **Status:**
 - **Distinguished strict scoring, 80/20 test and copy baseline: COMPLETE** (23:05–23:20 ET). These are code-only readings of existing val replies.
-- **gen3 v1: PARTIAL.** The data are built. Training started 23:06 ET on 2026-12-12 (369 steps, about 3.5 h). The val evals follow in `scripts/night_queue_20261212.sh`. Update this entry when they land.
+- **gen3 v1: COMPLETE.** Trained 23:06 ET on 2026-12-12 to 03:23 ET on 2026-12-13; final eval loss 0.4282 (gen2 0.4319). Val evals 03:24–07:07 ET; results in §1b.
 
 ## 1. gen3 v1 (Peter, 2026-12-12 night: "proceed with gen3 training as appropriate, just use your best judgment; I might make revisions after working through the mixture tomorrow")
 
@@ -39,6 +39,59 @@
 **How to read it against gen2:** two things changed (the not_governed rework and the restored follows rows), so a gen2-to-gen3 difference is not attributable to either alone.
 - The random arm isolates the first: its metric is agreement with base Granite's no-case reference.
 - revised and self should show the second.
+
+
+## 1b. gen3 v1 results (val; `code/eval/analysis/m50_gen3_compare.py` -> `results/pairs-v1/eval-val/m50-gen3.md`)
+Runs: `sft-gen3-v4minB` (2,184 replies) and `sft-gen3-v4minB-gen2dist` (536), k = 4, v4min, mode B.
+
+| arm | base + case | gen1 | gen2 | gen3 |
+|---|---|---|---|---|
+| self | 85.2 | 98.8 | 93.9 | 98.4 |
+| neighbor | 80.0 | 95.0 | 86.1 | 89.4 |
+| transfer | 76.3 | 97.4 | 88.5 | 90.4 |
+| xd_neighbor | 68.0 | 85.9 | 89.8 | 86.7 |
+| noflip | 89.2 | 100.0 | 93.2 | 94.6 |
+| xd_noflip | 91.7 | 97.6 | 92.9 | 94.0 |
+| revised | 95.8 | 95.8 | 75.8 | 90.0 |
+| same_domain_flip | 3.3 | 94.5 | 95.6 | 93.4 |
+| flip_neighbor | 15.1 | 89.6 | 84.9 | 83.9 |
+| transfer_flip | 18.0 | 78.5 | 80.2 | 77.3 |
+| distinguished, choice / strict | 8.1 / 4.2 | 77.7 / 0.4 | 82.3 / 80.0 | 79.6 / 70.8 |
+| hardneg | 85.1 | 95.3 | 93.8 | 93.8 |
+| unrelated, vs prefilled base reference (far cells) | 58.1 | 57.4 | 50.0 | 57.5 |
+| unrelated, vs base plain no-case mode (O54) | 69.9 | 66.2 | 56.6 | 64.2 |
+| no case (vs key) | 51.6 | 57.8 | 62.3 | 0.4 (243 of 244 unparsed) |
+
+- **Unrelated-arm cells differ by model.** Base, gen1 and gen2 have 34 cells (136 replies). gen3 has all 60 far
+  cells (240 replies), because the older models' re-runs on the 26 replaced cells are still queued.
+- **gen3 writes no parseable record without a case** (0 no-case rows in training, by Peter's rule). It therefore has
+  no "no case" accuracy and no 80/20 comparison. The trained-alone model (M49 §2) is the no-case arm.
+
+**gen2 → gen3,** paired by cell, bootstrap over X1:
+
+| arm | change in points |
+|---|---|
+| five follow arms | **+4.6 [+2.3, +7.1]** |
+| self | +4.5 [+0.8, +8.6] |
+| revised | **+14.2 [+6.9, +23.2]** |
+| neighbor | +3.3 [−3.3, +10.6] |
+| transfer | +1.9 [−3.2, +7.1] |
+| xd_neighbor | −3.1 [−12.5, +6.2] |
+| same_domain_flip | −2.2 [−6.5, +1.5] |
+| flip_neighbor | −1.0 [−10.4, +9.0] |
+| transfer_flip | −2.9 [−8.7, +2.4] |
+| random (vs prefilled reference, 34 X1s) | +6.6 [−2.2, +16.9] |
+| distinguished | −2.7 [−7.2, +2.0] |
+| hardneg | +0.0 [−4.2, +3.9] |
+
+**Reading:**
+- **The restored follows rows did what the report predicted.** Follows and revised recover most of gen2's loss, and
+  no flip arm loses significantly.
+- **Strict distinguished falls from 80.0% to 70.8%.** gen3 labels 19 distinguished replies `not_governed` (gen2: 3)
+  and 6 `flips`. A candidate cause is the larger not_governed share with base-Granite reasoning; not tested.
+- **The unrelated-arm metric needs Peter's ruling first (O54, R118).** Against the prefilled reference every model is
+  near its ceiling (about 59%). Against base Granite's plain no-case mode (ceiling 89.9%), gen3's 64.2% beats gen2's
+  56.6%.
 
 ## 2. Distinguished, strictly (Peter, 2026-12-12: `distinguished` ≠ `flips`)
 **Code:** `code/eval/analysis/m50_distinguished.py`. Output: `results/pairs-v1/eval-val/m50-distinguished.{json,md}`.

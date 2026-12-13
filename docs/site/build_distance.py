@@ -49,7 +49,7 @@ PLANE = """<svg viewBox="0 0 560 430" role="img" aria-label="The fact/considerat
 def main():
     M = json.loads((ROOT / "results/distance/val/m49.json").read_text())
     (SITE / "fig").mkdir(exist_ok=True)
-    for f in ("m49-fk-plane.png", "m49-accuracy-vs-distance.png"):
+    for f in ("m49-fk-plane.png", "m49-accuracy-vs-distance.png", "m49-plane-splits.png"):
         shutil.copy(ROOT / "docs/figures" / f, SITE / "fig" / f)
     arms = M["arms"]
     rows = "".join(
@@ -124,7 +124,8 @@ table{{border-collapse:collapse;font-size:14.5px}}
 <div class="scroll"><table class="stack"><thead><tr><th>Relationship</th><th>cells</th><th>ΔF</th><th>ΔK</th><th>ΔK<sub>nodir</sub></th>{mh}</tr></thead><tbody>{rows}</tbody></table></div>
 </div>
 <figure><img src="fig/m49-fk-plane.png" alt="Measured val cells on the ΔF, ΔK plane, coloured by relationship"><figcaption>Measured: each val cell at its (ΔF, ΔK).</figcaption></figure>
-</div></section>
+</div>
+<div class="wrap" style="margin-top:24px"><figure><img src="fig/m49-plane-splits.png" alt="The plane for the gen3 training pairs, the val cells and the test cells, side by side"><figcaption>The same neighborhoods on the gen3 training pairs (2,946), val (619) and test (2,923; labels only, no model evaluated). Departing cells at ΔK = 0 (about 12%) are R117: real flips whose target option is contested.</figcaption></figure></div></section>
 
 <section class="band sec alt" id="accuracy"><div class="wrap">
 <h2>Accuracy against each distance</h2>

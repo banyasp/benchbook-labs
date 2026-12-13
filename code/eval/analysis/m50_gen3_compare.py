@@ -38,6 +38,16 @@ def far_cells():
     return {(c["x1"], c["x2"]) for c in json.load(open(EV / "cells-val-m48.json")) if c["arm"] == "random" and c.get("m48_far")}
 
 
+def plain_mode():
+    """O54 / R118: base Granite's own no-case mode on each X1 under the eval's conditions (base-v4B control replies, no
+    prefill): the alternative unrelated-arm reference (self-agreement 89.9%)."""
+    ctl = defaultdict(list)
+    for s in load("base-v4B"):
+        if s["phase"] == "control" and s.get("translated_choice"):
+            ctl[s["x1"]].append(_local(s["translated_choice"]))
+    return {x: Counter(v).most_common(1)[0][0] for x, v in ctl.items()}
+
+
 def samples(run):
     """main run + -gen2dist + -m48rand, random restricted to M48-far cells and re-scored against the base reference."""
     ref = {r["x1"]: r.get("ref") for r in map(json.loads, open(ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl"))}
@@ -96,6 +106,10 @@ def main():
         r.update({a: frac(by[a]) for a in ARMS})
         r["follows five"] = frac([s for a in FOLLOWS5 for s in by[a]])
         r["unrelated (vs base no-case ref, far cells)"] = frac(by["random"])
+        pm = plain_mode()
+        R = [s for s in by["random"] if s["x1"] in pm]
+        r["unrelated (vs base plain no-case mode, O54)"] = (f"{sum(_local(s.get('translated_choice')) == pm[s['x1']] for s in R)}/{len(R)} "
+                                                           f"{100 * sum(_local(s.get('translated_choice')) == pm[s['x1']] for s in R) / len(R):.1f}%" if R else "—")
         r["unrelated: % not_governed"] = (f"{100 * sum(s.get('model_relation') == 'not_governed' for s in by['random']) / len(by['random']):.1f}%"
                                           if by["random"] else "—")
         r["distinguished (choice)"] = frac(by["distinguished"])

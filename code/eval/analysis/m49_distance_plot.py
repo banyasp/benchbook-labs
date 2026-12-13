@@ -74,8 +74,10 @@ def controls():
         if not p.exists():
             continue
         S = [json.loads(l) for l in open(p)]
-        c = [float(s.get("correct") or 0.0) for s in S if s["phase"] == "control"]
-        out[label] = (float(np.mean(c)), len(c)) if c else None
+        C = [s for s in S if s["phase"] == "control"]
+        c = [float(s.get("correct") or 0.0) for s in C]
+        ok = sum(bool(s.get("parsed_choice")) for s in C) >= 0.5 * len(C) if C else False   # gen3: no no-case rows, unparsed
+        out[label] = (float(np.mean(c)), len(c)) if c and ok else None
     return out
 
 
