@@ -24,6 +24,7 @@ MODELS = [  # label, runs (main grid, distinguished/hardneg grid), colour
     ("base Granite + case (harness)", ["base-v4B", "base-v4B-gen2dist"], "#257de0"),
     ("SFT gen1", ["sft-final-v4B", "sft-final-v4B-gen2dist"], "#f47230"),
     ("SFT gen2", ["sft-gen2-v4minB", "sft-gen2-v4minB-gen2dist"], "#00b894"),
+    ("SFT gen3", ["sft-gen3-v4minB", "sft-gen3-v4minB-gen2dist"], "#6a4ce2"),
 ]
 GROUPS = [  # plane colours, by what the case asks of the model
     ("follow, same domain", {"self", "neighbor", "noflip", "revised", "hardneg"}, "#257de0"),
@@ -69,7 +70,10 @@ def controls():
     """Each model's no-case accuracy (phase 'control', vs X1's answer key) on the val X1s: the dashed reference."""
     out = {}
     for label, runs, _ in MODELS:
-        S = [json.loads(l) for l in open(EV / runs[0] / "samples.jsonl")]
+        p = EV / runs[0] / "samples.jsonl"
+        if not p.exists():
+            continue
+        S = [json.loads(l) for l in open(p)]
         c = [float(s.get("correct") or 0.0) for s in S if s["phase"] == "control"]
         out[label] = (float(np.mean(c)), len(c)) if c else None
     return out
