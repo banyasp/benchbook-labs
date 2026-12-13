@@ -10,6 +10,15 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O56 · 2026-12-13 · Training and serving a case are complementary: +20 over training alone, and serving alone collapses on departures
+Source: M49 §2b (`results/pairs-v1/eval-val/sft-solo-v4minB-nocase`, `sft-gen3-v4minB(-gen2dist)`, `base-v4B(-gen2dist)`).
+- On the same 61 val X1s, scored against each X1's own key: gen3 with the case 89.3%; the same scenarios trained
+  without any case ("trained alone") 69.7%; gen3 − trained alone +20.1 [+11.9, +28.5].
+- The gain holds on every relationship: in-domain follows +24.3, cross-domain follows +15.9, flips +18.3,
+  distinguished +12.7, hard negatives +25.1. Base Granite with the case is below trained-alone on flips (−59.6) and
+  distinguished (−62.7).
+- The paper's thesis (trained + served beats either alone) on val; test pending.
+
 ### O55 · 2026-12-13 · gen3 calls some distinguished cases not_governed: right choice, wrong boundary
 Source: `results/pairs-v1/eval-val/sft-gen3-v4minB-gen2dist` (Claude-read, 3 of 19 replies; counts by code).
 - gen3 labels 19 of its 260 distinguished replies `not_governed` (9 cells; gen2 on the same cells: `distinguished` 32 of

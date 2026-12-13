@@ -2,7 +2,7 @@
 
 **Status:**
 - **Distances and the accuracy plot: COMPLETE.** Mapping ran 22:27–22:41 ET on 2026-12-12: 2,476 Luna mappings, 0 parse errors.
-- **"Trained alone" (solo) model: PARTIAL.** Generation started 22:30 ET; training and the no-case val eval are queued behind it in `scripts/solo_train_eval.sh`. Update this entry when the eval lands.
+- **"Trained alone" (solo) model: COMPLETE.** Generation 22:30-23:05 ET; training 07:07-09:20 ET (2026-12-13, after gen3; `scripts/night_queue_20261212.sh`); no-case val eval 09:21-09:33 ET. Results in §2b.
 
 Peter (2026-12-12, evening) asked for:
 1. a headline distance with formulas for ΔK and ΔF, an explainer page in the notebook, and the verifier run over the eval cells, plotted with a fit;
@@ -119,3 +119,47 @@ departing cells 88.5%, 89.5%, 11.3%. Harder items or overclaimed flip golds; fla
 - Compare with gen2's no-case control (62.3%) and with base Granite's (51.6%).
 
 **LLMs in the loop:** Luna (fact and consideration mapping; solo notes reused from gen1 and gen2 writes), base Granite 4.2 8B (solo targets), Jev (gates), and the solo adapter (eval).
+
+## 2b. Trained alone: results (val; `code/eval/analysis/m49_trained_alone.py` -> `results/pairs-v1/eval-val/m49-trained-alone.md`)
+**Data and training:**
+- 2,535 rows on 429 train X1s: 408 X1s with 6 variants each, 3 with 1, 18 with 3 to 5.
+- 317 steps (one epoch, gen2's recipe), `results/sft/run-solo/adapter`.
+- Final eval loss 0.8513, on gen2's with-case val rows: a mismatched set, for monitoring only.
+
+**No-case accuracy:** `sft-solo-v4minB-nocase`, 61 val X1s, k = 4, against the answer key.
+
+| model | no case |
+|---|---|
+| trained alone | **170/244, 69.7%** (0 unparsed) |
+| base Granite | 51.6% |
+| gen1 | 57.8% |
+| gen2 | 62.3% |
+
+Paired by X1 (bootstrap 4,000, seed 0), trained alone is:
+- +18.0 [+8.6, +27.9] over base;
+- +11.9 [+4.5, +18.9] over gen1;
+- +7.4 [+0.0, +15.2] over gen2.
+
+**The thesis comparison:** trained + served vs trained alone vs served alone, on the same X1s.
+- Every governed relationship except revised is scored against X1's own key, as the trained-alone replies are.
+- Per X1: the mean over its cells and replies, minus the trained-alone model's no-case accuracy on that X1.
+
+| relationships | gen3 + case | trained alone, same X1s | gen3 − trained alone | base + case − trained alone |
+|---|---|---|---|---|
+| follows, in-domain (self, neighbor, transfer, noflip) | 93.7 | 69.7 | +24.3 [+15.6, +33.2] | +12.3 [+1.7, +22.6] |
+| follows, cross-domain (xd_neighbor, xd_noflip) | 89.6 | 72.3 | +15.9 [+5.4, +27.4] | +1.4 [−14.5, +17.9] |
+| flips (same_domain_flip, flip_neighbor, transfer_flip) | 86.2 | 70.3 | +18.3 [+9.8, +27.6] | −59.6 [−67.4, −51.4] |
+| distinguished | 79.6 | 70.9 | +12.7 [+1.4, +24.7] | −62.7 [−73.0, −51.8] |
+| hardneg | 93.8 | 69.4 | +25.1 [+13.6, +37.1] | +17.1 [+3.5, +30.4] |
+| all governed (revised excluded) | 89.3 | 69.7 | **+20.1 [+11.9, +28.5]** | −17.6 [−26.8, −8.4] |
+
+**Reading:**
+- **Training and serving are complementary.** With the case served, the trained model beats the same training
+  without the case by 20 points. It beats the case served to an untrained model by far more on every departing
+  relationship: there base Granite copies the case.
+- **The trained-alone model is flat** (69–72% on every relationship's X1s), as it should be with no case.
+- **Caveats:**
+  - Val only, one seed each.
+  - The trained-alone model learned the answer key directly, so its 69.7% includes national-security judgment the
+    analogical model is meant to get from cases.
+  - Revised is excluded because its key is C′'s.
