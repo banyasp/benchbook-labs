@@ -11,11 +11,14 @@ Luna (Bedrock, `capability_audit` role), 2 samples per pair, averaged:
 
     ΔF = 1 − 2·M / (|F₁| + |F₂|)
          M = number of MATCHED fact pairs. Corresponding facts do not count: ΔF measures surface identity.
-    ΔK = 1 − Σ_pairs c(p)·(w(k₁) + w(k₂)) / (Σ_{k∈K₁} w(k) + Σ_{k∈K₂} w(k))
+    ΔK = 1 − Σ_pairs c(p)·2·min(w(k₁), w(k₂)) / (Σ_{k∈K₁} w(k) + Σ_{k∈K₂} w(k))          (v2, 2026-12-13, M51)
          pairs = matched OR corresponding consideration pairs (doing the same work counts, in any setting);
          w(k) = s(k)·(1 + d(k)), s = 2 if weight strong else 1, d = 1 if k is in its own verdict's `decisive` list;
-         c(p) = 1 if the pair favors corresponding options, ½ if opposite ones.
+         c(p) = 1 if the pair favors corresponding options, ½ otherwise (opposite options, or one side favors none).
 Both are weighted Dice dissimilarities in [0, 1]: 0 = the same, 1 = nothing in common. ΔK_nodir (c ≡ 1) is kept too.
+ΔK v1 (M49, kept as dK_v1) counted a pair as c·(w(k₁) + w(k₂)) with c = ½ only for "opposite": a consideration that
+changed weight, left the decisive list, or stopped favoring any course cost nothing, so ~12% of flip cells (flipped
+by re-weighting, not by reversal) scored ΔK = 0 (M51). v2 charges |w(k₁) − w(k₂)| for every pair.
 
     PYTHONPATH=code .venv/bin/python -m pipeline.ops.distance build [--cells FILE ...]
     PYTHONPATH=code .venv/bin/python -m pipeline.ops.distance run [--workers 16]
@@ -145,9 +148,11 @@ def delta_k(live: dict, case: dict, mp: dict) -> dict:
     wl, wc = _w(live), _w(case)
     P = _pairs(mp, set(wl), set(wc))
     tot = sum(wl.values()) + sum(wc.values())
-    num = sum((0.5 if p.get("direction") == "opposite" else 1.0) * (wl[p["live"]] + wc[p["case"]]) for p in P)
-    num_nodir = sum(wl[p["live"]] + wc[p["case"]] for p in P)
-    return {"dK": round(1 - num / tot, 4) if tot else None, "dK_nodir": round(1 - num_nodir / tot, 4) if tot else None,
+    num = sum((1.0 if p.get("direction") == "same" else 0.5) * 2 * min(wl[p["live"]], wc[p["case"]]) for p in P)
+    num_nodir = sum(2 * min(wl[p["live"]], wc[p["case"]]) for p in P)
+    num_v1 = sum((0.5 if p.get("direction") == "opposite" else 1.0) * (wl[p["live"]] + wc[p["case"]]) for p in P)
+    r = lambda n: round(1 - n / tot, 4) if tot else None
+    return {"dK": r(num), "dK_nodir": r(num_nodir), "dK_v1": r(num_v1),
             "K_matched": sum(p["bucket"] == "matched" for p in P),
             "K_corresponding": sum(p["bucket"] == "corresponding" for p in P),
             "K_opposite": sum(p.get("direction") == "opposite" for p in P)}
@@ -174,7 +179,7 @@ def compute():
             continue
         avg = lambda xs, k: round(sum(x[k] for x in xs) / len(xs), 4) if all(x[k] is not None for x in xs) else None
         out.append({**rec, "n_F": len(fs), "n_K": len(ks), "dF": avg(fs, "dF"), "dK": avg(ks, "dK"),
-                    "dK_nodir": avg(ks, "dK_nodir"), "F_samples": fs, "K_samples": ks})
+                    "dK_nodir": avg(ks, "dK_nodir"), "dK_v1": avg(ks, "dK_v1"), "F_samples": fs, "K_samples": ks})
     with open(OUT / "distance.jsonl", "w") as f:
         for r in out:
             f.write(json.dumps(r) + "\n")

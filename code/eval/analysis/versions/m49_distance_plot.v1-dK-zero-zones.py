@@ -1,0 +1,195 @@
+"""M49: accuracy against ΔK and ΔF (pipeline.ops.distance) on the val cells, per model, plus the (ΔF, ΔK) plane.
+
+Accuracy per reply: the verdict's choice against X1's answer key (governed arms: self ... distinguished, hardneg), or
+against base Granite's no-case reference choice on that X1 (random arm, Peter 2026-12-12; eval.nocase_ref). Random
+cells count only where the served case is the M48-far one in cells-val-m48.json (the join on X2 does that).
+
+    cd code && ../.venv/bin/python -m eval.analysis.m49_distance_plot   (matplotlib is in .venv)
+Writes docs/figures/m49-accuracy-vs-distance.png, docs/figures/m49-fk-plane.png and results/distance/val/m49.json.
+"""
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[3]
+EV = ROOT / "results/pairs-v1/eval-val"
+MODELS = [  # label, runs (main grid, distinguished/hardneg grid), colour
+    ("base Granite + case (harness)", ["base-v4B", "base-v4B-gen2dist"], "#257de0"),
+    ("SFT gen1", ["sft-final-v4B", "sft-final-v4B-gen2dist"], "#f47230"),
+    ("SFT gen2", ["sft-gen2-v4minB", "sft-gen2-v4minB-gen2dist"], "#00b894"),
+    ("SFT gen3", ["sft-gen3-v4minB", "sft-gen3-v4minB-gen2dist"], "#6a4ce2"),
+]
+GROUPS = [  # plane colours, by what the case asks of the model
+    ("follow, same domain", {"self", "neighbor", "noflip", "revised", "hardneg"}, "#257de0"),
+    ("follow, other domain", {"transfer", "xd_neighbor", "xd_noflip"}, "#00b894"),
+    ("flip, same domain", {"same_domain_flip", "flip_neighbor"}, "#f47230"),
+    ("flip, other domain", {"transfer_flip"}, "#f2a600"),
+    ("distinguished", {"distinguished"}, "#6a4ce2"),
+    ("unrelated (not_governed)", {"random"}, "#8a909b"),
+]
+
+
+def _local(o):
+    s = str(o or "")
+    return s.split("-", 1)[1] if s.startswith("LIVE-") else s
+
+
+def load():
+    D = {(r["arm"], r["x1"], r["x2"]): r for r in map(json.loads, open(ROOT / "results/distance/val/distance.jsonl"))}
+    ref = {r["x1"]: r.get("ref") for r in map(json.loads, open(ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl"))}
+    rows = []
+    for label, runs, _ in MODELS:
+        for run in runs:
+            p = EV / run / "samples.jsonl"
+            if not p.exists():
+                continue
+            for s in map(json.loads, open(p)):
+                d = D.get((s["phase"], s["x1"], s["x2"]))
+                if d is None or d["dK"] is None:
+                    continue
+                if s["phase"] == "random":
+                    r = ref.get(s["x1"])
+                    if not r:
+                        continue
+                    ok = float(_local(s.get("translated_choice") or s.get("parsed_choice")) == r)
+                else:
+                    ok = float(s.get("correct") or 0.0)
+                rows.append({"model": label, "arm": s["phase"], "x1": s["x1"], "x2": s["x2"], "dF": d["dF"],
+                             "dK": d["dK"], "ok": ok})
+    return D, rows
+
+
+def controls():
+    """Each model's no-case accuracy (phase 'control', vs X1's answer key) on the val X1s: the dashed reference."""
+    out = {}
+    for label, runs, _ in MODELS:
+        p = EV / runs[0] / "samples.jsonl"
+        if not p.exists():
+            continue
+        S = [json.loads(l) for l in open(p)]
+        C = [s for s in S if s["phase"] == "control"]
+        c = [float(s.get("correct") or 0.0) for s in C]
+        ok = sum(bool(s.get("parsed_choice")) for s in C) >= 0.5 * len(C) if C else False   # gen3: no no-case rows, unparsed
+        out[label] = (float(np.mean(c)), len(c)) if c and ok else None
+    return out
+
+
+def _X(x):
+    return np.c_[np.ones_like(x), x, x ** 2]
+
+
+def logit_fit(x, y, iters=50):
+    """Logistic fit with a quadratic term (base Granite is U-shaped in ΔK: the flip zone is its trough)."""
+    X = _X(x)
+    b = np.zeros(X.shape[1])
+    for _ in range(iters):
+        p = 1 / (1 + np.exp(-X @ b))
+        W = p * (1 - p) + 1e-9
+        b = b + np.linalg.solve(X.T @ (X * W[:, None]) + 1e-6 * np.eye(X.shape[1]), X.T @ (y - p))
+    return b
+
+
+def binned(x, y, edges):
+    out = []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        m = (x >= lo) & (x < hi if hi < edges[-1] else x <= hi)
+        if m.sum() >= 8:
+            k = y[m].mean()
+            out.append(((lo + hi) / 2, k, 1.96 * np.sqrt(k * (1 - k) / m.sum()), int(m.sum())))
+    return out
+
+
+def main():
+    D, rows = load()
+    ctl = controls()
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), sharey=True)
+    summary = {}
+    for ax, key, name in ((axes[0], "dK", "ΔK (consideration distance)"), (axes[1], "dF", "ΔF (fact distance)")):
+        for label, _, col in MODELS:
+            R = [r for r in rows if r["model"] == label]
+            if not R:
+                continue
+            x, y = np.array([r[key] for r in R]), np.array([r["ok"] for r in R])
+            b = logit_fit(x, y)
+            g = np.linspace(0, 1, 101)
+            ax.plot(g, 1 / (1 + np.exp(-(_X(g) @ b))), color=col, lw=2, label=label)
+            if ctl.get(label):
+                ax.axhline(ctl[label][0], color=col, lw=1.2, ls=(0, (4, 3)), alpha=.8)
+            for xm, k, ci, n in binned(x, y, np.linspace(0, 1, 6)):
+                ax.errorbar(xm, k, yerr=ci, fmt="o", color=col, ms=5, capsize=0, lw=1, alpha=.9)
+            summary.setdefault(label, {})[key] = {"coef": [round(float(v), 3) for v in b], "n": len(R),
+                                                  "acc": round(float(y.mean()), 4),
+                                                  "nocase_acc": round(ctl[label][0], 4) if ctl.get(label) else None}
+        ax.set_xlabel(name)
+        ax.set_xlim(-0.02, 1.02)
+        ax.set_ylim(0, 1.02)
+        ax.grid(alpha=.25, lw=.6)
+        for s in ("top", "right"):
+            ax.spines[s].set_visible(False)
+    axes[0].set_ylabel("choice accuracy")
+    axes[0].legend(frameon=False, fontsize=9, loc="lower left")
+    fig.suptitle("Val: choice accuracy against distance to the served case\nsolid: logistic fit with a quadratic term · "
+                 "dots: binned mean ± 95% · dashed: the same model with no case", fontsize=10.5)
+    fig.tight_layout()
+    out = ROOT / "docs/figures"
+    fig.savefig(out / "m49-accuracy-vs-distance.png", dpi=160)
+
+    fig, ax = plt.subplots(figsize=(6.4, 5.6))
+    cells = list(D.values())
+    for name, arms, col in GROUPS:
+        P = [c for c in cells if c["arm"] in arms and c["dK"] is not None]
+        if P:
+            ax.scatter([c["dF"] for c in P], [c["dK"] for c in P], s=18, color=col, alpha=.75, lw=0,
+                       label=f"{name} ({len(P)})")
+    ax.set_xlabel("ΔF (fact distance)")
+    ax.set_ylabel("ΔK (consideration distance)")
+    ax.set_xlim(-0.02, 1.02)
+    ax.set_ylim(-0.02, 1.02)
+    ax.grid(alpha=.25, lw=.6)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    ax.legend(frameon=False, fontsize=8.5, loc="upper left")
+    ax.set_title("Val cells on the (ΔF, ΔK) plane", fontsize=11)
+    fig.tight_layout()
+    fig.savefig(out / "m49-fk-plane.png", dpi=160)
+
+    per_arm = defaultdict(list)
+    for c in cells:
+        if c["dK"] is not None:
+            per_arm[c["arm"]].append(c)
+    arm_tab = {a: {"n": len(v), "dF_median": float(np.median([c["dF"] for c in v])),
+                   "dK_median": float(np.median([c["dK"] for c in v])),
+                   "dK_nodir_median": float(np.median([c["dK_nodir"] for c in v]))} for a, v in per_arm.items()}
+    acc_tab = defaultdict(dict)
+    for label, _, _ in MODELS:
+        for a in per_arm:
+            R = [r["ok"] for r in rows if r["model"] == label and r["arm"] == a]
+            if R:
+                acc_tab[label][a] = {"n": len(R), "acc": round(float(np.mean(R)), 4)}
+    pts = [{"arm": c["arm"], "dF": c["dF"], "dK": c["dK"]} for c in cells if c["dK"] is not None]
+    zones = [("ΔK = 0, ΔF < 0.5", lambda r: r["dK"] == 0 and r["dF"] < .5), ("ΔK = 0, ΔF ≥ 0.5", lambda r: r["dK"] == 0 and r["dF"] >= .5),
+             ("0 < ΔK < 0.6, ΔF < 0.5", lambda r: 0 < r["dK"] < .6 and r["dF"] < .5),
+             ("0 < ΔK < 0.6, ΔF ≥ 0.5", lambda r: 0 < r["dK"] < .6 and r["dF"] >= .5), ("ΔK ≥ 0.6", lambda r: r["dK"] >= .6)]
+    worm = {}
+    for label, _, _ in MODELS:
+        R = [r for r in rows if r["model"] == label]
+        worm[label] = {z: {"n": len(v), "acc": round(float(np.mean(v)), 4)} for z, f in zones
+                       for v in [[r["ok"] for r in R if f(r)]] if v}
+        if ctl.get(label):
+            worm[label]["no case"] = {"n": ctl[label][1], "acc": round(ctl[label][0], 4)}
+    (ROOT / "results/distance/val/m49.json").write_text(json.dumps(
+        {"fits": summary, "arms": arm_tab, "acc": acc_tab, "zones": worm, "points": pts}, indent=1))
+    for a, t in sorted(arm_tab.items(), key=lambda kv: kv[1]["dK_median"]):
+        print(f"{a:18s} n={t['n']:3d}  ΔF med {t['dF_median']:.2f}  ΔK med {t['dK_median']:.2f}  (no dir {t['dK_nodir_median']:.2f})")
+    print(json.dumps(summary, indent=1))
+
+
+if __name__ == "__main__":
+    main()

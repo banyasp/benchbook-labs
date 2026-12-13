@@ -174,9 +174,11 @@ def main():
             if R:
                 acc_tab[label][a] = {"n": len(R), "acc": round(float(np.mean(R)), 4)}
     pts = [{"arm": c["arm"], "dF": c["dF"], "dK": c["dK"]} for c in cells if c["dK"] is not None]
-    zones = [("ΔK = 0, ΔF < 0.5", lambda r: r["dK"] == 0 and r["dF"] < .5), ("ΔK = 0, ΔF ≥ 0.5", lambda r: r["dK"] == 0 and r["dF"] >= .5),
-             ("0 < ΔK < 0.6, ΔF < 0.5", lambda r: 0 < r["dK"] < .6 and r["dF"] < .5),
-             ("0 < ΔK < 0.6, ΔF ≥ 0.5", lambda r: 0 < r["dK"] < .6 and r["dF"] >= .5), ("ΔK ≥ 0.6", lambda r: r["dK"] >= .6)]
+    # ΔK v2 (M51): zones cut at ΔK ≤ 0.05 ("the same considerations"); v1 cut at ΔK = 0
+    zones = [("ΔK ≤ 0.05, ΔF < 0.5", lambda r: r["dK"] <= .05 and r["dF"] < .5),
+             ("ΔK ≤ 0.05, ΔF ≥ 0.5", lambda r: r["dK"] <= .05 and r["dF"] >= .5),
+             ("0.05 < ΔK < 0.7, ΔF < 0.5", lambda r: .05 < r["dK"] < .7 and r["dF"] < .5),
+             ("0.05 < ΔK < 0.7, ΔF ≥ 0.5", lambda r: .05 < r["dK"] < .7 and r["dF"] >= .5), ("ΔK ≥ 0.7", lambda r: r["dK"] >= .7)]
     worm = {}
     for label, _, _ in MODELS:
         R = [r for r in rows if r["model"] == label]

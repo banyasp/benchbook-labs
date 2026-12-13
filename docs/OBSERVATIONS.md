@@ -10,6 +10,31 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O58 · 2026-12-13 · gen2 → gen3 moved the label thresholds: "distinguished" said less often and more precisely, "not_governed" more often
+Source: `results/pairs-v1/eval-val/sft-gen2-v4minB(-gen2dist)`, `sft-gen3-v4minB(-gen2dist)` (all non-control replies, k = 4;
+counts by code, ad hoc, 11:40 ET).
+- Both models were trained on the same 300 distinguished rows. "distinguished" label: gen2 said it 287 times
+  (precision 81.9%, recall 90.4%), gen3 243 times (precision 88.5%, recall 82.7%). gen3 says it less on hard negatives
+  (16 → 4) and revised (15 → 7), and less on true distinguished cells (235 → 215).
+- "not_governed" label: gen2 271 times (precision 88.2%, recall 98.0%), gen3 290 times (83.8%, 99.6%). The extra
+  uses are 19 distinguished replies (gen2: 3). That is O55's boundary error.
+- Training differences that can move these thresholds: gen3's not_governed targets are base Granite's no-case verdict
+  (gen2: the answer key); gen3's lookalikes were re-verified far and topped up from fresh same-domain X1s (R116: they
+  share an equity label with X1); gen3 drops the 429 no-case rows; it has +350 follows rows.
+- So the strict-distinguished drop (80.0 → 70.8) is a recall-for-precision trade on the label plus O55's leak into
+  not_governed. Choice accuracy on distinguished cells is 82.3 → 79.6 (n.s.).
+
+### O57 · 2026-12-13 · Flip cells at ΔK = 0 were a ΔK definition error: the flip operator flips by re-weighting
+Source: M51 (`results/distance/m51-dk-zero.json`; e.g. DR-CORPUS-NX-88ff1b4b-E3 vs -pm1, -4135901c-E3 vs -pm1).
+- In every val flip and distinguished cell, the served case's consideration record differs from the live one. Most
+  flips happen by re-weighting: a decisive strong consideration becomes weak, leaves the decisive list, or stops
+  favoring any course. Few reverse a consideration.
+- ΔK v1 (M49) charged nothing for a weight, decisiveness or neutral change on a paired consideration. ΔK v2 charges
+  |w₁ − w₂| plus the direction term. Flip cells at ΔK = 0: val 20 → 0 of 159, test 95 → 1 of 795, train 90 → 3 of 790.
+- Revised C′ moves from ΔK 0.03 to 0.49. It edits weights, and v1 had hidden that.
+- Remaining: 8 cells of 2,207 with 3 options or multi-option `favors`, where Luna's same/opposite is ill-defined.
+  Two-level weights cannot show an already-strong consideration getting stronger except through the decisive list.
+
 ### O56 · 2026-12-13 · Training and serving a case are complementary: +20 over training alone, and serving alone collapses on departures
 Source: M49 §2b (`results/pairs-v1/eval-val/sft-solo-v4minB-nocase`, `sft-gen3-v4minB(-gen2dist)`, `base-v4B(-gen2dist)`).
 - On the same 61 val X1s, scored against each X1's own key: gen3 with the case 89.3%; the same scenarios trained

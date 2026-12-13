@@ -60,7 +60,7 @@ def main():
         for a in ORDER if a in arms)
     mh = "".join(f"<th>{html.escape(m)} acc %</th>" for m in M["acc"])
     Z = M["zones"]
-    zn = ["no case", "ΔK = 0, ΔF < 0.5", "ΔK = 0, ΔF ≥ 0.5", "0 < ΔK < 0.6, ΔF < 0.5", "0 < ΔK < 0.6, ΔF ≥ 0.5", "ΔK ≥ 0.6"]
+    zn = ["no case", "ΔK ≤ 0.05, ΔF < 0.5", "ΔK ≤ 0.05, ΔF ≥ 0.5", "0.05 < ΔK < 0.7, ΔF < 0.5", "0.05 < ΔK < 0.7, ΔF ≥ 0.5", "ΔK ≥ 0.7"]
     zh = "".join(f"<th>{html.escape(z)}</th>" for z in zn)
     fits = "".join(f"<tr><td>{html.escape(m)}</td>" + "".join(
         f"<td>{100 * Z[m][z]['acc']:.1f} <small>({Z[m][z]['n']})</small></td>" if z in Z[m] else "<td></td>" for z in zn)
@@ -97,7 +97,7 @@ table{{border-collapse:collapse;font-size:14.5px}}
 <p class="lede">Every served case sits at a point on two axes. <b>ΔF</b> counts how much of the two decisions' facts are literally the same. <b>ΔK</b> counts how much of their weighed considerations do the same work. A cross-domain transfer is as far as an unrelated case in fact space (ΔF ≈ 1) and as close as the scenario's own case in consideration space (ΔK ≈ 0). That is the "wormhole": analogy lets a case help across a large fact distance whenever the consideration distance is small.</p>
 <p>The claim to test: with the trained model and the harness, accuracy falls with ΔK and is flat in ΔF.</p>
 </div>
-<figure>{PLANE}<figcaption>The plane, drawn from the operators. Each arm moves a point: permute and transfer replace the facts and keep the considerations; a flip edits one fact so a decisive consideration pulls the other way; an unrelated case shares nothing decisive.</figcaption></figure>
+<figure>{PLANE}<figcaption>The plane, drawn from the operators. Each arm moves a point: permute and transfer replace the facts and keep the considerations; a flip edits one fact so a decisive consideration weakens, turns neutral or pulls the other way; an unrelated case shares nothing decisive.</figcaption></figure>
 </div></section>
 
 <section class="band sec alt" id="formulas"><div class="wrap">
@@ -107,11 +107,13 @@ table{{border-collapse:collapse;font-size:14.5px}}
 <div class="eq">ΔF = 1 − 2·M<sub>F</sub> / (|F<sub>1</sub>| + |F<sub>2</sub>|)</div>
 <p>|F<sub>1</sub>| and |F<sub>2</sub>| are the two cases' fact counts. M<sub>F</sub> is the number of <b>matched</b> fact pairs: the same actor, object or event with the same content. A <b>corresponding</b> fact (an analogous fact doing the same job in another setting: "the source's identity could be exposed" against "the patient's identity could be exposed") does <i>not</i> count. ΔF measures surface identity. It is a Dice dissimilarity: 0 means every fact is shared, 1 means none is.</p>
 <h3>Consideration distance</h3>
-<div class="eq">ΔK = 1 − Σ<sub>pairs</sub> c(p)·(w(k<sub>1</sub>) + w(k<sub>2</sub>)) / (Σ<sub>k∈K<sub>1</sub></sub> w(k) + Σ<sub>k∈K<sub>2</sub></sub> w(k))</div>
+<div class="eq">ΔK = 1 − Σ<sub>pairs</sub> c(p)·2·min(w(k<sub>1</sub>), w(k<sub>2</sub>)) / (Σ<sub>k∈K<sub>1</sub></sub> w(k) + Σ<sub>k∈K<sub>2</sub></sub> w(k))</div>
 <ul>
 <li><b>Pairs</b> are the considerations Luna maps as <b>matched</b> or <b>corresponding</b> (the reply schema's buckets). Doing the same work in another setting counts fully: that is what makes ΔK the space analogy works in. Unpaired considerations are live_only or case_only and add nothing to the sum.</li>
 <li><b>w(k) = s(k)·(1 + d(k))</b>: s = 2 if the consideration's recorded weight is strong and 1 if weak; d = 1 if it is in its own verdict's <code>decisive</code> list. A decisive strong consideration weighs 4, a non-decisive weak one 1. Weights come from the corpus, not from Luna.</li>
-<li><b>c(p) = 1</b> if the pair favors corresponding options, <b>½</b> if opposite ones. This is the flip term. A flip changes no consideration's existence; it makes one pull the other way. Without the term (ΔK<sub>nodir</sub> in the table) every flip sits at ΔK = 0.</li>
+<li><b>min(w(k<sub>1</sub>), w(k<sub>2</sub>))</b>: a paired consideration overlaps only as far as both sides weigh it, so a consideration that weakens or leaves the decisive list costs |w(k<sub>1</sub>) − w(k<sub>2</sub>)|. Most flips work this way: a decisive consideration weakens or stops favoring any course, rather than reversing.</li>
+<li><b>c(p) = 1</b> if the pair favors corresponding options, <b>½</b> otherwise (opposite options, or one side favors none). This is the direction term (ΔK<sub>nodir</sub> in the table drops it).</li>
+<li><b>Revision note (2026-12-13, M51).</b> ΔK v1 counted a pair as c·(w(k<sub>1</sub>) + w(k<sub>2</sub>)) with c = ½ only for opposite directions. It charged nothing for a change of weight, so about 12% of flip cells (the re-weighting flips) sat at ΔK = 0. v2 leaves none of the 159 val flip cells at 0.</li>
 </ul>
 <p>Also a weighted Dice dissimilarity: 0 when every consideration has a same-direction counterpart, 1 when nothing pairs. The not_governed rule (M48: zero decisive counterparts) is the top edge of the plane: no decisive consideration on either side is paired.</p>
 <p class="src"><b>Code:</b> <code>code/pipeline/ops/distance.py</code> (<code>delta_f</code>, <code>delta_k</code>; fact prompt FSYS, consideration prompt from <code>pipeline.ops.kmap_check</code>); outputs <code>results/distance/val/</code>. <b>Measurement:</b> M49.</p>
@@ -125,7 +127,7 @@ table{{border-collapse:collapse;font-size:14.5px}}
 </div>
 <figure><img src="fig/m49-fk-plane.png" alt="Measured val cells on the ΔF, ΔK plane, coloured by relationship"><figcaption>Measured: each val cell at its (ΔF, ΔK).</figcaption></figure>
 </div>
-<div class="wrap" style="margin-top:24px"><figure><img src="fig/m49-plane-splits.png" alt="The plane for the gen3 training pairs, the val cells and the test cells, side by side"><figcaption>The same neighborhoods on the gen3 training pairs (2,946), val (619) and test (2,923; labels only, no model evaluated). Departing cells at ΔK = 0 (about 12%) are R117: real flips whose target option is contested.</figcaption></figure></div></section>
+<div class="wrap" style="margin-top:24px"><figure><img src="fig/m49-plane-splits.png" alt="The plane for the gen3 training pairs, the val cells and the test cells, side by side"><figcaption>The same neighborhoods on the gen3 training pairs (2,946), val (619) and test (2,923; labels only, no model evaluated). Under ΔK v2 no val flip cell sits at ΔK = 0 (M51); revised C′ moves up to about 0.5 because it edits the weights.</figcaption></figure></div></section>
 
 <section class="band sec alt" id="accuracy"><div class="wrap">
 <h2>Accuracy against each distance</h2>
@@ -134,9 +136,9 @@ table{{border-collapse:collapse;font-size:14.5px}}
 <p>Choice accuracy in % (replies in brackets), by zone of the plane. "No case" is the same model on the same X1s with nothing served. The wormhole is the second column: every fact replaced, every consideration kept.</p>
 <div class="scroll"><table><thead><tr><th>Model</th>{zh}</tr></thead><tbody>{fits}</tbody></table></div>
 <ul>
-<li><b>Trained model: a case lifts it across a large fact distance.</b> SFT gen1 goes from 57.8% with no case to 89.7% when the served case shares no fact but every consideration (ΔF ≥ 0.5, ΔK = 0). Near in facts as well, it reaches 97.7%, so fact distance still costs about 8 points.</li>
-<li><b>Base model: consideration distance decides.</b> Base Granite with a case reaches 84.2% / 69.7% at ΔK = 0 and drops to 9.2% / 18.9% once a decisive consideration pulls the other way (it copies the case's verdict), whatever the fact distance.</li>
-<li><b>ΔK ≥ 0.6 is the unrelated arm,</b> scored against base Granite's no-case choice, not the key. gen1 and gen2 were trained with answer-key targets there, so they disagree with base Granite more; gen3's targets are base Granite's own no-case verdicts.</li>
+<li><b>Trained model: a case lifts it across a large fact distance.</b> SFT gen1 goes from 57.8% with no case to 93.2% when the served case shares no fact but every consideration (ΔF ≥ 0.5, ΔK ≤ 0.05). Near in facts as well, it reaches 99.4%, so fact distance still costs about 6 points. gen3: 97.6% and 89.3%.</li>
+<li><b>Base model: consideration distance decides.</b> Base Granite with a case reaches 88.2% / 77.7% at ΔK ≤ 0.05 and drops to 25.2% / 14.8% once a decisive consideration changes (it copies the case's verdict), whatever the fact distance.</li>
+<li><b>ΔK ≥ 0.7 is the unrelated arm,</b> scored against base Granite's no-case choice, not the key. gen1 and gen2 were trained with answer-key targets there, so they disagree with base Granite more; gen3's targets are base Granite's own no-case verdicts.</li>
 </ul>
 <h3>Read with care</h3>
 <ul>
