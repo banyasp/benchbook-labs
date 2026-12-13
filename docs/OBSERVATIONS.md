@@ -10,6 +10,17 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O55 · 2026-12-13 · gen3 calls some distinguished cases not_governed: right choice, wrong boundary
+Source: `results/pairs-v1/eval-val/sft-gen3-v4minB-gen2dist` (Claude-read, 3 of 19 replies; counts by code).
+- gen3 labels 19 of its 260 distinguished replies `not_governed` (9 cells; gen2 on the same cells: `distinguished` 32 of
+  36). The choice is still right in 17 of the 19.
+- The applicability text finds the right thing, that the case's decisive condition does not recur here, and then
+  says `governs: false` although other decisive considerations of the case do recur ("REF1-C1 ... recur only weakly").
+  Under the zero-counterpart rule that is distinguished, not not_governed.
+- This explains most of the strict-distinguished drop (gen2 80.0% → gen3 70.8%; M50 §1b). Untested cause: gen3's
+  look-alike rows were chosen to share an equity label with X1 (R116), so "the decisive consideration differs" may
+  have been taught as not_governed. A training row that is distinguished in all but the label would be the contrast.
+
 ### O54 · 2026-12-13 · Prefilling the gold facts and considerations moves base Granite's no-case choice; the not_governed reference needs the eval's conditions
 Source: `results/nocase-ref/granite-4.2-8b/refs.jsonl` (reference: base Granite, no case, F and K prefilled, k = 5, mode)
 against `results/pairs-v1/eval-val/base-v4B` control replies (no case, no prefill, k = 4) and the unrelated-arm replies
