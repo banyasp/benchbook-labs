@@ -10,6 +10,15 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O53 · 2026-12-12 · ΔK reproduces on test, and departing cells at ΔK = 0 are where trained models fail
+Source: M49 (`results/distance/val/distance.jsonl`, `results/distance/test/distance.jsonl`; 9,288 test mappings, 0 parse errors).
+- Test (2,322 cells) lands where val does: every follow arm at median ΔK 0 (neighbor and transfer at ΔF 1), flips at
+  0.26-0.27 (only through the direction term), unrelated cases at 1.
+- On val, 29 of 224 departing cells sit at ΔK = 0 (Luna finds no consideration pulling the other way). SFT gen1 and gen2
+  are 65.5% and 66.4% right there, against 88.5% and 89.5% on the other departing cells; base 1.7% against 11.3%.
+- Either these flips are carried by facts the considerations do not encode, or their gold overclaims a flip (O44).
+  Logged as R117; flag only.
+
 ### O52 · 2026-12-12 · After training, a governing case helps even on a decisive difference it never names; before training it hurts
 Source: M50 §2-3 (`results/pairs-v1/eval-val/m50-distinguished.md`; runs base-v4B(-gen2dist), sft-final-v4B(-gen2dist),
 sft-gen2-v4minB(-gen2dist)).

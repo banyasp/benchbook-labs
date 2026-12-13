@@ -76,6 +76,16 @@ Peter (2026-12-12, evening) asked for:
 - **ΔF is nearly two-valued on pairs-v1:** arms either keep the facts or replace them all.
 - Luna over-pairs considerations that share an equity label (O50). Two samples, val only, one seed per model.
 
+**Test split (labels only, no model evaluated):** `results/distance/test/` — 2,322 cells
+(`data/datasets/pairs-v1/cells-test-m49.json`: every test and eval-only cell with a trace, random arm from
+`cells-test-random-m48.json`), 9,288 mappings 22:58-00:10 ET, 0 parse errors. Medians reproduce val: self, revised,
+noflip, neighbor, transfer, xd_neighbor, xd_noflip at ΔK 0.00 (ΔF 0.00 / 0.00 / 0.07 / 1.00 / 1.00 / 1.00 / 1.00);
+same_domain_flip ΔF 0.11 ΔK 0.27; transfer_flip 1.00 / 0.26; flip_neighbor 1.00 / 0.27; random 1.00 / 1.00.
+
+**Departing cells at ΔK = 0 (O53, R117):** 29 of 224 val departing cells (and 44 of 353 test in-domain flips) map with
+no consideration pulling the other way. Accuracy there: gen1 65.5% (n=116 replies), gen2 66.4%, base 1.7%; on the other
+departing cells 88.5%, 89.5%, 11.3%. Harder items or overclaimed flip golds; flag only.
+
 **Explainer:** notebook page `distance.html`, built by `docs/site/build_distance.py`.
 
 ## 2. The "trained alone" model (solo)
