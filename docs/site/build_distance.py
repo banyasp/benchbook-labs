@@ -49,7 +49,8 @@ PLANE = """<svg viewBox="0 0 560 430" role="img" aria-label="The fact/considerat
 def main():
     M = json.loads((ROOT / "results/distance/val/m49.json").read_text())
     (SITE / "fig").mkdir(exist_ok=True)
-    for f in ("m49-fk-plane.png", "m49-accuracy-vs-distance.png", "m49-plane-splits.png"):
+    for f in ("m49-fk-plane.png", "m49-accuracy-vs-distance.png", "m49-plane-splits.png",
+              "m49-arm-distributions.png", "m49-accuracy-follow-depart.png"):
         shutil.copy(ROOT / "docs/figures" / f, SITE / "fig" / f)
     arms = M["arms"]
     rows = "".join(
@@ -128,6 +129,28 @@ table{{border-collapse:collapse;font-size:14.5px}}
 <figure><img src="fig/m49-fk-plane.png" alt="Measured val cells on the ΔF, ΔK plane, coloured by relationship"><figcaption>Measured: each val cell at its (ΔF, ΔK).</figcaption></figure>
 </div>
 <div class="wrap" style="margin-top:24px"><figure><img src="fig/m49-plane-splits.png" alt="The plane for the gen3 training pairs, the val cells and the test cells, side by side"><figcaption>The same neighborhoods on the gen3 training pairs (2,946), val (619) and test (2,923; labels only, no model evaluated). Under ΔK v2 no val flip cell sits at ΔK = 0 (M51); revised C′ moves up to about 0.5 because it edits the weights.</figcaption></figure></div></section>
+
+<section class="band sec" id="distributions"><div class="wrap">
+<h2>Where each relationship falls, one axis at a time</h2>
+<figure><img src="fig/m49-arm-distributions.png" alt="Dot strips of ΔF and ΔK per relationship, val and test"><figcaption>Every cell a dot, black tick = median. ΔK is v2 (M51). Test cells carry labels only; no model has been evaluated on test.</figcaption></figure>
+<ul>
+<li><b>The middle of ΔK (about 0.3–0.6) holds three relationships, not one:</b> the flips (median 0.44), distinguished (0.41) and revised C′ (0.53). Distinguished does not sit on its own, nearer the follows.</li>
+<li><b>Why distinguished sits with the flips.</b> A distinguished cell serves the flip case with its firing <code>would_change</code> item removed. ΔK compares considerations only, not <code>would_change</code> lists, so a distinguished cell has the same ΔK as the flip it came from. What separates the two is whether the case listed the difference, which ΔK does not see.</li>
+<li><b>Why the change is large, not "a bit".</b> A flip re-weights or turns a <i>decisive</i> consideration, and a decisive strong consideration weighs 4 out of a case's total of about 10 (median 9, middle half 9–12, over the 61 val cases). Counting both sides of the pair, one such change moves ΔK to about 0.3–0.5.</li>
+<li><b>ΔF separates in-domain from cross-domain,</b> not follow from depart. In-domain flips and distinguished sit near ΔF 0.1, their cross-domain versions at 1. Hard negatives are bimodal (stripped own cases at 0, stripped neighbors at 1).</li>
+</ul>
+<p class="src"><b>Code:</b> <code>code/eval/analysis/m49_distance_extra.py</code>. <b>Data:</b> <code>results/distance/{{val,test}}/distance.jsonl</code>.</p>
+</div></section>
+
+<section class="band sec" id="followdepart"><div class="wrap">
+<h2>Exploratory: accuracy split by what the case asks</h2>
+<figure><img src="fig/m49-accuracy-follow-depart.png" alt="Accuracy against ΔK and ΔF per model, for cells where the case should be followed and cells where it should be departed from"><figcaption>Follow = own case, neighbors, transfers, non-flip edits, revised, hard negatives (the copy baseline scores 100% on all). Depart = flips and distinguished (copy baseline 0%). Unrelated cells left out. Points are binned means at each bin's mean distance; exact 0 and exact 1 are their own bins. Not the paper figure.</figcaption></figure>
+<ul>
+<li><b>Base Granite's curve is a mixture effect.</b> Within either group it is roughly flat in ΔF: about 75–100% when the case should be followed, 0–37% when it should be departed from. The U shape in the main figure comes from which relationships sit at which distance.</li>
+<li><b>Trained models depart more reliably as ΔK grows.</b> gen3 on departing cells: 61.5% at ΔK &lt; 0.25 (52 replies), 81.0% at 0.25–0.4 (216), 86.4% at 0.4–0.55 (528), 92.0% above (100). Small consideration changes, mostly re-weightings with no reversal, are the hardest departures (R117).</li>
+<li>The departing point at exact ΔF = 0 is one X1–X2 pair (8 replies), where Luna mapped every fact as matched.</li>
+</ul>
+</div></section>
 
 <section class="band sec alt" id="accuracy"><div class="wrap">
 <h2>Accuracy against each distance</h2>
