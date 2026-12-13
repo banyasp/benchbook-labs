@@ -184,7 +184,9 @@ LoRA adapter. Full plan: `context/Benchbook-Research-Plan-v0.4.pdf`.
   instructions, prefilled with X1's fact and consideration enumerations, and writes the verdict. A reply to a
   not_governed cell is correct iff its choice equals that reference; never the answer key. The same procedure writes the
   SFT targets' weighing and verdict (so a trained model is never asked for a no-case reply; gen3 starts from base
-  Granite, so the targets are on-policy at step 0). Every not_governed cell in train, val and test must pass the M48
+  Granite, so the targets are on-policy at step 0). **Same reference for training and eval (Peter, 2026-12-13; R118):** the
+  eval scores unrelated/lookalike cells against this F/K-prefilled reference, never against a different one (e.g. base's
+  plain no-case mode); the plain mode is reported only as a diagnostic. Every not_governed cell in train, val and test must pass the M48
   zero-decisive-counterpart check. **Distinguished** (the case governs, but a difference its
   would_change items do not cover leads to another choice) needs its own arm; its design and metric are open (to
   settle with Peter, 2026-11-14). **Label (Peter, 2026-12-12): `distinguished` is a different method from `flips`** and must
