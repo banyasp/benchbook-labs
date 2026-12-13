@@ -1,0 +1,57 @@
+% Results (skeleton with VALIDATION numbers, Claude 2026-12-13 ~1 AM ET). Every number below is val and must be
+% replaced by the test run once the recipe is frozen. Sources in comments. gen3 = the final SFT recipe (pending).
+\section{Results}
+\label{sec:results}
+
+\subsection{Base models follow injected precedent too much}
+With a served case, base Granite follows it whether or not it should. On cells where a listed condition flips the
+verdict it answers correctly in 3.3\% (in-domain flip), 15.1\% (flip-neighbor) and 18.0\% (flip-transfer) of replies,
+close to the copy-the-case baseline (0\%); it labels only 30.7\% of unrelated cases \notgoverned{}
+% M40 table, M50 copy baseline; val, k=4
+\todo{frontier models (M34): copy rates on flips, discernment index}.
+
+\subsection{Training adds discernment}
+\todo{Table: exact accuracy per relationship $\times$ \{base no case, base + case, trained alone, SFT (gen3), SFT+RL\}
+from m50-gen3.md and the test run.} On validation, SFT gen2 answers in-domain flips correctly in 95.6\% of replies,
+flip-neighbors in 84.9\% and flip-transfers in 80.2\%, while keeping the follow relationships at 88.6\% (own case,
+neighbor, transfer, revised, non-flip pooled). % M40/M41, val
+\todo{gen3 numbers; revised and own case are the arms the restored follows rows should recover (gen2: 75.8\%, 93.9\%).}
+
+\subsection{Accuracy tracks consideration distance, not fact distance}
+Figure~\ref{fig:distance} places every validation cell on the $(\dF,\dK)$ plane and plots accuracy against each axis.
+Follow relationships lie along $\dK=0$ across the whole fact axis. A case that shares no fact with the live decision
+but every consideration ($\dF \ge 0.5$, $\dK \le 0.05$) lifts SFT gen1 from 57.8\% with no case to 93.2\% (gen3:
+89.3\%), and base Granite from 51.6\% to 77.7\%: analogy reaches across a large fact distance when the consideration
+distance is small. Fact distance still costs the trained model about 6 points (gen1 99.4\%, gen3 97.6\% at $\dF<0.5$).
+For base Granite the consideration axis decides: 88.2\% / 77.7\% at $\dK \le 0.05$, 25.2\% / 14.8\% once a decisive
+consideration changes ($0.05<\dK<0.7$).
+% M49 zone table, val; replace with gen3 and test
+\todo{Figure: m49-accuracy-vs-distance (test, all arms incl.\ trained alone as a horizontal line).}
+
+\subsection{A governing case helps even where it does not hold the answer}
+Distinguished cells serve a case that governs but omits the decisive condition. Paired by live scenario, SFT gen2 is
+23.7 points [9.1, 38.5] more accurate with the case than with no case; base Granite is 39.1 points [27.5, 50.5]
+\emph{less} accurate, following the case in 223 of 260 replies. Listing the condition adds a further 6.2 points [0.7,
+12.8] for gen2. % M50 §3, O52, val
+Naming the method matters: gen1, never trained on distinguished rows, chooses correctly in 77.7\% of replies but calls
+the unlisted difference a flip in 193 of 260; under the strict score (choice and relation \distinguished) it scores
+0.4\% against gen2's 80.0\%. % M50 §2
+
+\subsection{Recognizing an irrelevant case}
+\todo{Pending Peter's choice of reference (R118, O54). Against base Granite's plain no-case choice (ceiling 89.9\%),
+val: base + case 69.9\%, gen1 66.2\%, gen2 56.6\%, gen3 64.2\%; against the prefilled reference all models sit near its
+59\% ceiling. Where base Granite's choice and the answer key differ, gen3 picks the key 27.0\% (gen2 53.8\%): it learned
+to set the case aside rather than to supply the national-security answer.}
+
+\subsection{Training and serving are complementary}
+An adapter trained on the same scenarios and reasoning record but with no case and no mapping steps (\emph{trained
+alone}) answers 69.7\% of validation scenarios correctly without a case, against 51.6\% for base Granite.
+% M49 §2b, val
+Serving a case to the analogically trained model adds a further 20.1 points [11.9, 28.5] on the same scenarios
+(89.3\%), and the gain holds on every relationship: in-domain follows +24.3, cross-domain follows +15.9, flips +18.3,
+distinguished +12.7, hard negatives +25.1. Serving the case to the untrained model instead lands 17.6 points below
+training alone, because it copies flipped and distinguished cases (59.6 and 62.7 points below). Neither ingredient
+alone reaches the combination. \todo{test numbers; second seed.}
+
+\subsection{Side effects}
+\todo{M29/M32/M44 on the final adapter: IFEval, GSM8K, BFCL flat; δ-NLI, BBQ disambiguated over-abstention.}

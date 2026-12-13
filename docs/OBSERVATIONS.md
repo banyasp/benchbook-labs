@@ -10,6 +10,20 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O59 · 2026-12-13 · Trained models depart from a case more reliably the more its considerations differ; base Granite does not depart at any distance
+Source: val replies of base-v4B, sft-final-v4B (gen1), sft-gen2-v4minB, sft-gen3-v4minB (+ -gen2dist) on the departing
+cells (same_domain_flip, transfer_flip, flip_neighbor, distinguished), ΔK v2 from `results/distance/val/distance.jsonl`
+(M51); figure `docs/figures/m49-accuracy-follow-depart.png` (`code/eval/analysis/m49_distance_extra.py`); counts by code,
+ad hoc, 14:40 ET.
+- Choice accuracy by ΔK band (< 0.25 / 0.25-0.4 / 0.4-0.55 / ≥ 0.55; replies 52 / 216 / 528 / 100 per model):
+  base + case 9.6 / 9.7 / 10.8 / 7.0; gen1 67.3 / 81.5 / 88.4 / 88.0; gen2 73.1 / 80.6 / 89.8 / 89.0;
+  gen3 61.5 / 81.0 / 86.4 / 92.0.
+- The smallest consideration changes (mostly a decisive consideration re-weighted, none reversed; M51, R117) are the
+  hardest departures for every trained model. Base Granite copies the case wherever it should depart, whatever the
+  distance.
+- Within the follow cells and the depart cells, base Granite is roughly flat in ΔF; its U shape in the pooled figure is
+  a mixture of the two groups at different distances.
+
 ### O58 · 2026-12-13 · gen2 → gen3 moved the label thresholds: "distinguished" said less often and more precisely, "not_governed" more often
 Source: `results/pairs-v1/eval-val/sft-gen2-v4minB(-gen2dist)`, `sft-gen3-v4minB(-gen2dist)` (all non-control replies, k = 4;
 counts by code, ad hoc, 11:40 ET).

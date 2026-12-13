@@ -53,6 +53,23 @@ anchors (74%), so a model-solved gold may depart from what a practitioner would 
 
 ## 4. Waiting on Peter
 
+### Open points for Peter, as of 2026-12-13 14:30 ET (kept current; Peter: "make sure that you don't lose track of them")
+
+| # | Point | Where it stands | Claude's recommendation |
+|---|---|---|---|
+| P1 | **Final mixture** (Peter will work through it in detail) | gen3 v1 = gen3-ng + 350 follows rows, one epoch; final val in M50 §1b | Decide with the items below; one combined run if anything changes |
+| P1a | General replay (~10%) against the BBQ / δ-NLI regressions | Not in any generation yet (O49; `reports/SFT data mixture and epochs.md`) | Add it if the mixture is re-run anyway |
+| P1b | not_governed share (11.5% like for like, vs 26% counted with no-case rows) | gen3 v1 has 350 not_governed rows (same-domain 8.4%, cross-domain 22.4%) | Keep; revisit if the label boundary (P1c) needs contrast rows |
+| P1c | Distinguished / not_governed label boundary | gen3 calls 19 distinguished replies not_governed with the right choice (O55, O58) | Add contrast rows that are distinguished in all but the label, or accept and report strict + choice |
+| P1d | Epochs | **Running** (Peter raised it): M53 queue trains 1 and 2 epochs on the 2,059 SFT-side rows, then val evals (`scripts/epochs_queue_20261213.sh`) | Pick by the scorecard in `reports/SFT epochs before RL.md` |
+| P2 | **RL design** (D1-D4) | Reward, data split (887-row RL pool), KL, start checkpoint all open | One GRPO run; start checkpoint from M53; KL: research finds KL-to-SFT is a minority choice and β 0.04 high; aim (distinguished vs flips) decides how much epoch 2 costs |
+| P3 | Switch to the 4-GPU box | Runbook ready (`scripts/sunday_4gpu_runbook.sh`) | Switch when convenient; M53 training and evals would run in parallel there (checkpoints every 50 steps survive a stop) |
+| P4 | Distance figure for the paper | Current figure's fitted curves misfit base Granite on ΔF; Peter wants the figure in the paper, not the follow/depart split | A binned version without parametric fits (candidate in the notebook) |
+| P5 | Unrelated-case reporting | R118 decided (prefilled reference); per-reply reference (M52) running | Report both, with what each measures |
+| P6 | When test opens (D7) | Proposed: once, Tuesday, after the recipe freeze (`scripts/test_once_runbook.sh`) | Tuesday |
+| P7 | Library-size scaling figure (Tier #3, deferred by Peter) | Needs retrieval; none built | Future work unless time allows |
+| P8 | Qwen 3.5 9B comparison and the second seed | Both approved; wait on the final mixture | Run on the 4-GPU box once P1 is settled |
+
 | Decision | Options | Notes |
 |---|---|---|
 | Solver fidelity approach | (1) keep model-solved golds out of the headline; (2) a practitioner-conditioned solver; (3) measure each solver's fidelity on flips, where the answer is known; (4) human review of disagreements only (the console queue). Combinable; which first? | Unblocks all of section 1 and the `panel` backend. |

@@ -1,4 +1,4 @@
-% Results (skeleton with VALIDATION numbers, Claude 2026-12-13 ~1 AM ET). Every number below is val and must be
+% Results (VALIDATION numbers, Claude 2026-12-13; updated 14:50 ET with gen3, O59, R118). Every number below is val and must be
 % replaced by the test run once the recipe is frozen. Sources in comments. gen3 = the final SFT recipe (pending).
 \section{Results}
 \label{sec:results}
@@ -12,10 +12,11 @@ close to the copy-the-case baseline (0\%); it labels only 30.7\% of unrelated ca
 
 \subsection{Training adds discernment}
 \todo{Table: exact accuracy per relationship $\times$ \{base no case, base + case, trained alone, SFT (gen3), SFT+RL\}
-from m50-gen3.md and the test run.} On validation, SFT gen2 answers in-domain flips correctly in 95.6\% of replies,
-flip-neighbors in 84.9\% and flip-transfers in 80.2\%, while keeping the follow relationships at 88.6\% (own case,
-neighbor, transfer, revised, non-flip pooled). % M40/M41, val
-\todo{gen3 numbers; revised and own case are the arms the restored follows rows should recover (gen2: 75.8\%, 93.9\%).}
+from m50-gen3.md and the test run.} On validation, the final SFT model (gen3) answers in-domain flips correctly in 93.4\% of replies,
+flip-neighbors in 83.9\% and flip-transfers in 77.3\%, while following applicable cases in 93.2\% (own case, neighbor,
+transfer and the two non-flip relationships pooled; base Granite 84.7\%) and revised cases in 90.0\%. Against gen2,
+the same data without the restored follow rows, follows improve by 4.6 points [2.3, 7.1] and revised cases by 14.2
+[6.9, 23.2] with no significant change on the flips. % M50 §1b, val, k=4, paired bootstrap over X1
 
 \subsection{Accuracy tracks consideration distance, not fact distance}
 Figure~\ref{fig:distance} places every validation cell on the $(\dF,\dK)$ plane and plots accuracy against each axis.
@@ -26,22 +27,41 @@ distance is small. Fact distance still costs the trained model about 6 points (g
 For base Granite the consideration axis decides: 88.2\% / 77.7\% at $\dK \le 0.05$, 25.2\% / 14.8\% once a decisive
 consideration changes ($0.05<\dK<0.7$).
 % M49 zone table, val; replace with gen3 and test
-\todo{Figure: m49-accuracy-vs-distance (test, all arms incl.\ trained alone as a horizontal line).}
+Where the case should be departed from (flips and distinguished), trained models depart more reliably the larger the
+consideration change: gen3 answers 61.5\% correctly below $\dK=0.25$, 81.0\% at 0.25--0.4, 86.4\% at 0.4--0.55 and
+92.0\% above; gen1 and gen2 show the same rise. The hardest departures are those where a decisive consideration is
+re-weighted rather than reversed. Base Granite departs in under 11\% of replies at every distance; within the cells it
+should follow and those it should depart from it is roughly flat in $\dF$, so its U shape in the pooled figure is a
+mixture of the two groups. % O59, M51
+\todo{Figure: m49-accuracy-vs-distance-binned (binned means, no fitted curves; test, with trained alone as a line).}
 
 \subsection{A governing case helps even where it does not hold the answer}
-Distinguished cells serve a case that governs but omits the decisive condition. Paired by live scenario, SFT gen2 is
-23.7 points [9.1, 38.5] more accurate with the case than with no case; base Granite is 39.1 points [27.5, 50.5]
-\emph{less} accurate, following the case in 223 of 260 replies. Listing the condition adds a further 6.2 points [0.7,
-12.8] for gen2. % M50 §3, O52, val
+Distinguished cells serve a case that governs but omits the decisive condition, so the case's own verdict is the
+wrong answer (copying it scores 0\%). Paired by live scenario, gen3 with the case is 12.7 points [1.4, 24.7] more
+accurate than the trained-alone model without it; gen2 is 23.7 points [9.1, 38.5] more accurate than its own no-case
+replies. Base Granite is 39.1 points [27.5, 50.5] \emph{less} accurate with the case, following it in 223 of 260
+replies, and untrained frontier models gain nothing significant (GPT-6 Luna +5.1 [$-$6.8, 16.6]; Claude Haiku 5.5
++10.9 [$-$0.4, 22.1], 17\% of its replies refused). Listing the condition adds a further 6.2 points [0.7, 12.8] for
+gen2. Hard negatives, built the same way but where the stripped condition does not apply, show the trained model is
+not simply contrarian (93.8\%). The difference in a distinguished cell was a listed condition in the original case,
+so it is unforeseen by the served case, not by its author. % M50 §3, §7, O52; M49 §2b; val
 Naming the method matters: gen1, never trained on distinguished rows, chooses correctly in 77.7\% of replies but calls
 the unlisted difference a flip in 193 of 260; under the strict score (choice and relation \distinguished) it scores
-0.4\% against gen2's 80.0\%. % M50 §2
+0.4\% against gen2's 80.0\% and gen3's 70.8\%. gen3's lower strict score is a label boundary, not judgment: it names
+the difference less often but more precisely (precision 88.5\% against gen2's 81.9\%), and 17 of the 19 replies it
+labels \notgoverned{} still make the right choice. % M50 §2, O55, O58
 
 \subsection{Recognizing an irrelevant case}
-\todo{Pending Peter's choice of reference (R118, O54). Against base Granite's plain no-case choice (ceiling 89.9\%),
-val: base + case 69.9\%, gen1 66.2\%, gen2 56.6\%, gen3 64.2\%; against the prefilled reference all models sit near its
-59\% ceiling. Where base Granite's choice and the answer key differ, gen3 picks the key 27.0\% (gen2 53.8\%): it learned
-to set the case aside rather than to supply the national-security answer.}
+A reply to an unrelated case is scored against the choice base Granite makes on the same scenario with no case,
+given the scenario's facts and considerations: the same procedure that writes the training targets
+(\S\ref{sec:method}). On 60 validation scenarios whose served case has no decisive counterpart, the trained models
+label the case \notgoverned{} in 98.8--99.6\% of replies (base Granite: 30.8\%), and their choices match the reference
+in 57.5\% (gen3), 59.6\% (gen1) and 55.8\% (gen2), against 55.8\% for base Granite with the case. Where the reference and
+the answer key differ, gen3 picks the key in 27.0\% of replies (gen2, trained on answer-key targets: 53.8\%): it sets
+the case aside rather than supplying the national-security answer. % M50, R118, O54
+\todo{Per-reply reference (M52: base Granite given each reply's own facts and considerations) — measures whether the
+case changed the verdict given F and K, but not influence that entered through F and K. The reference is unstable on
+about a third of scenarios (5 samples split).}
 
 \subsection{Training and serving are complementary}
 An adapter trained on the same scenarios and reasoning record but with no case and no mapping steps (\emph{trained

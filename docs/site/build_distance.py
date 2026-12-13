@@ -50,7 +50,8 @@ def main():
     M = json.loads((ROOT / "results/distance/val/m49.json").read_text())
     (SITE / "fig").mkdir(exist_ok=True)
     for f in ("m49-fk-plane.png", "m49-accuracy-vs-distance.png", "m49-plane-splits.png",
-              "m49-arm-distributions.png", "m49-accuracy-follow-depart.png"):
+              "m49-arm-distributions.png", "m49-accuracy-follow-depart.png",
+              "m49-accuracy-vs-distance-binned.png"):
         shutil.copy(ROOT / "docs/figures" / f, SITE / "fig" / f)
     arms = M["arms"]
     rows = "".join(
@@ -154,6 +155,8 @@ table{{border-collapse:collapse;font-size:14.5px}}
 
 <section class="band sec alt" id="accuracy"><div class="wrap">
 <h2>Accuracy against each distance</h2>
+<figure><img src="fig/m49-accuracy-vs-distance-binned.png" alt="Choice accuracy against ΔK and ΔF per model, binned means without fitted curves"><figcaption><b>Paper candidate (Dec 13).</b> Binned means at each bin's own mean distance (exact 0 and exact 1 are bins of their own), marker area proportional to replies, ±95%; no fitted curve. The fitted version below misfit base Granite on ΔF (93% of its replies sit at the two ends, and a quadratic cannot follow the cliff just above ΔF = 0).</figcaption></figure>
+<p><b>Earlier version, with fitted curves</b> (kept for comparison):</p>
 <figure><img src="fig/m49-accuracy-vs-distance.png" alt="Choice accuracy against ΔK (left) and ΔF (right) for base Granite with the case, SFT gen1 and SFT gen2"><figcaption>Lines: logistic fit of each reply's correctness on the distance. Dots: binned means with 95% intervals (bins with at least 8 replies).</figcaption></figure>
 <h3>The wormhole, as numbers</h3>
 <p>Choice accuracy in % (replies in brackets), by zone of the plane. "No case" is the same model on the same X1s with nothing served. The wormhole is the second column: every fact replaced, every consideration kept.</p>
