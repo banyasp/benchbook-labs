@@ -10,6 +10,19 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O52 · 2026-12-12 · After training, a governing case helps even on a decisive difference it never names; before training it hurts
+Source: M50 §2-3 (`results/pairs-v1/eval-val/m50-distinguished.md`; runs base-v4B(-gen2dist), sft-final-v4B(-gen2dist),
+sft-gen2-v4minB(-gen2dist)).
+- Distinguished cells strip the fired would_change item from the served case, so the case governs but does not
+  foresee the decisive difference. Paired by X1 against the same model with no case:
+  - gen2 is +23.7 [+9.1, +38.5] points better with the case served;
+  - base Granite is −39.1 [−50.5, −27.5] points worse: it follows the case in 223 of 260 replies.
+- gen1 gets the choice right 77.7% of the time but names the method wrong: it calls the unlisted difference `flips`
+  (193 of 260), although no listed condition fired. Under Peter's strict metric (choice AND `distinguished`) gen1 is
+  0.4% and gen2 80.0%.
+- Paper candidate for the "80/20" claim: the case narrows the decision for a trained model even where it cannot
+  supply the answer.
+
 ### O51 · 2026-12-12 · About half of the random arm's served cases have a decisive counterpart, in val and test alike
 Source: M48 (`results/governs-check/m48/placed.jsonl`, sets random_val and random_test).
 - As served before M48, 27 of 61 val random cells and 162 of 333 test random cells failed the zero-decisive-counterpart
