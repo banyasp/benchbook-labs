@@ -187,7 +187,11 @@ LoRA adapter. Full plan: `context/Benchbook-Research-Plan-v0.4.pdf`.
   Granite, so the targets are on-policy at step 0). Every not_governed cell in train, val and test must pass the M48
   zero-decisive-counterpart check. **Distinguished** (the case governs, but a difference its
   would_change items do not cover leads to another choice) needs its own arm; its design and metric are open (to
-  settle with Peter, 2026-11-14).
+  settle with Peter, 2026-11-14). **Label (Peter, 2026-12-12): `distinguished` is a different method from `flips`** and must
+  not be conflated: `flips` = the model observes that one of the case's listed would_change conditions is met (`via`
+  names it); `distinguished` = the model finds a decisive discrepancy the case did not pre-identify. Distinguished cells
+  are reported both by choice accuracy and strictly (choice correct AND relation `distinguished`); a `flips` label there
+  is a labelling error even when the choice is right.
 - **Eval infrastructure: UK AISI Inspect (`inspect_ai`).**
 - **Headline experiment:** alignment (action) accuracy vs. distance from the live scenario to the nearest
   reference case, one curve per arm (base / harness / SFT / SFT+RL), showing alignment generalizes and the arms

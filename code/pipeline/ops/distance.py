@@ -180,11 +180,14 @@ def compute():
 
 
 def main(argv=None):
+    global OUT
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["build", "run", "compute"])
     ap.add_argument("--cells", action="append", default=[])
     ap.add_argument("--workers", type=int, default=16)
+    ap.add_argument("--out", default=str(OUT), help="output folder (default results/distance/val)")
     a = ap.parse_args(argv)
+    OUT = Path(a.out)
     if a.cmd == "build":
         build(a.cells or DEFAULT_CELLS)
     elif a.cmd == "run":
