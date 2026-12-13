@@ -60,6 +60,16 @@
 
 <section class="band"><div class="wrap">
 <h2>The decisions</h2>
+<div class="dq"><h3><span class="tg t-peter">new since Dec 7</span>What changed, and what it means for the decisions below (2026-12-13)</h3>
+<ul>
+<li><b>The start checkpoint is being measured (decision 2).</b> M53 trains gen3's 2,059 SFT-side rows for 1 and for 2 epochs, each fully decayed. The 1-epoch adapter is the "70% branch" this page asks for: it has never seen the 887-row RL pool. Both get full val evals, and the start is picked by the scorecard in <code>reports/SFT epochs before RL.md</code>: parse gate, per-relationship accuracy, mixed 8-rollout groups on the RL pool, choice diversity, loss as a veto. Literature since Dec 7: in Meta's "Quagmires" study (hundreds of SFT→GRPO runs), post-RL scores stop improving at about 2 epochs, and post-SFT pass@1 explains only 43% of the post-RL variance; pass@64 and held-out loss predict it far better.</li>
+<li><b>The reward needs a rule for not_governed prompts (decision 1).</b> Under R118 (decided), a not_governed reply is right iff its choice equals base Granite's prefilled no-case verdict, never the answer key. RL must use the same reference, or it would undo the reason the SFT targets avoid the key. The RL pool holds 113 such rows (68 unrelated, 45 look-alike).</li>
+<li><b>Where the headroom is (decision 0).</b> On val, gen3 is at 93.2% on follows and 77–93% on flips, but 70.8% on distinguished scored strictly: 19 right choices carry the wrong label, <code>not_governed</code> (O55, O58). An outcome reward that includes the relation (as recommended below) pays directly for fixing that boundary. RL-pool composition: same_domain_flip 150, self 134, distinguished 91, transfer_flip 84, hardneg 84, neighbor 81, transfer 80, noflip 70, unrelated 68, look-alike 45.</li>
+<li><b>Two caveats from M52 / O60.</b> An unrelated case reaches base Granite through what it enumerates, not its weighing. An outcome-only reward cannot see that channel; logging the F/K components (recommended below) can.</li>
+</ul>
+</div>
+
+
 
 <div class="dq"><h3><span class="tg t-peter">your call</span>0 · What is RL <i>for</i> in this paper?</h3>
 <p>Everything else follows from this. Candidates, with the evidence we have:</p>
