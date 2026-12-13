@@ -10,6 +10,21 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O54 · 2026-12-13 · Prefilling the gold facts and considerations moves base Granite's no-case choice; the not_governed reference needs the eval's conditions
+Source: `results/nocase-ref/granite-4.2-8b/refs.jsonl` (reference: base Granite, no case, F and K prefilled, k = 5, mode)
+against `results/pairs-v1/eval-val/base-v4B` control replies (no case, no prefill, k = 4) and the unrelated-arm replies
+of base / gen1 / gen2 / gen3 on the 34-60 M48-far val cells (Claude, ad hoc, 06:50 ET; to be saved as code in M50).
+- Base Granite's ordinary no-case replies agree with the prefilled reference in only 145 of 244 (59.4%), although
+  the prefilled reference agrees with itself in 93.3% and the ordinary replies agree with their own mode in 89.9%.
+  The prefill itself changes the choice.
+- Against the prefilled reference every model sits near 56-58% (base + case 58.1, gen1 57.4, gen2 50.0, gen3 56.6):
+  the metric is at its ceiling and cannot separate them.
+- Against base Granite's plain no-case mode (ceiling 89.9%): base + case 69.9, gen1 66.2, gen2 56.6, gen3 62.9.
+- Where the reference and the answer key differ (52-74 replies), gen2 picks the key 53.8% and the reference 23.1%;
+  gen3 picks the key 27.0% and the reference 36.5%: the on-policy targets did move gen3 off the answer key.
+- Decision for Peter (R118): which reference for the eval (prefilled, as the training targets; or plain no-case, as
+  the eval's own conditions).
+
 ### O53 · 2026-12-12 · ΔK reproduces on test, and departing cells at ΔK = 0 are where trained models fail
 Source: M49 (`results/distance/val/distance.jsonl`, `results/distance/test/distance.jsonl`; 9,288 test mappings, 0 parse errors).
 - Test (2,322 cells) lands where val does: every follow arm at median ΔK 0 (neighbor and transfer at ΔF 1), flips at
