@@ -116,3 +116,28 @@ gen1-min has no no-case comparison: 1 of its 244 no-case replies parses.
   - Failed the leak gate: 224.
   - Errors: 4.
   - Other: 0.
+
+## 6. R117 check: flips at ΔK = 0 (02:57-03:10 ET 2026-12-13; flag only)
+**Question:** are departing val cells at ΔK = 0, where M49's mapping finds no consideration pulling the other way,
+harder items or overclaimed flip golds?
+
+**Method:** M33's practitioner-conditioned solve (`code/pipeline/ops/r117_check.py`, reusing
+`pipeline.ops.panel_pilot`).
+- Precedent: the served case X2 with its full answer but no flip conditions.
+- New situation: the live X1.
+- Question: "which option would this practitioner choose here?".
+- Run on the 159 val flip cells, 2 samples each, with GPT-6 Luna (`capability_audit` role). 318 solves, 0 errors, 0 parse failures.
+- Output: `results/panel-pilot/r117/report.md`.
+
+| group | cells | solves | Luna agrees with gold | Luna says the outcome changes |
+|---|---|---|---|---|
+| ΔK = 0 | 20 | 40 | 27 (67.5%) | 33 of 40 |
+| ΔK > 0 | 139 | 278 | 247 (88.8%) | 259 of 278 |
+
+**Reading:**
+- **The flip is mostly real at ΔK = 0.** Luna says the outcome changes in 33 of 40 solves. But it lands on the gold
+  option less often (67.5% vs 88.8%).
+- **That is the same gap the trained models show:** 65–66% vs 88–90% (M49).
+- **So the models fail where a strong practitioner-conditioned judge also departs from the constructed gold.** The
+  contested part is mostly *which* option the flip leads to, not *whether* it flips.
+- Small n: 20 cells. Flag only.

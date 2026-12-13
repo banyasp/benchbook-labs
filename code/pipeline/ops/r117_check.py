@@ -15,6 +15,7 @@ Outputs: results/panel-pilot/r117/{items.jsonl, solves-luna.jsonl, report.md}.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -61,13 +62,14 @@ def report():
         by[z].append(s)
         by[f"{z}, {it['set']}"].append(s)
     L = ["# R117 check: practitioner-conditioned Luna solve on val flip cells", "",
-         "| group | solves | agrees with gold | says the outcome changes | picks the precedent's choice |", "|---|---|---|---|---|"]
+         "| group | cells | solves | agrees with gold | says the outcome changes (of parsed flags) |", "|---|---|---|---|---|"]
     for k in sorted(by):
         v = by[k]
-        ch = sum('"changes_outcome": true' in (s.get("raw") or "") for s in v)
-        same = sum(s.get("choice") == items[s["item"].split("#")[0]].get("precedent_choice") for s in v)
-        L.append(f"| {k} | {len(v)} | {sum(s['correct'] for s in v)} ({100 * sum(s['correct'] for s in v) / len(v):.1f}%) | "
-                 f"{ch} ({100 * ch / len(v):.1f}%) | {same} ({100 * same / len(v):.1f}%) |")
+        flags = [re.search(r'"changes_outcome"\s*:\s*(true|false)', s.get("raw") or "") for s in v]
+        flags = [f.group(1) == "true" for f in flags if f]
+        n_cells = len({s["item"].split("#")[0] for s in v})
+        L.append(f"| {k} | {n_cells} | {len(v)} | {sum(s['correct'] for s in v)} ({100 * sum(s['correct'] for s in v) / len(v):.1f}%) | "
+                 f"{sum(flags)} of {len(flags)} |")
     (OUT / "report.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
 
