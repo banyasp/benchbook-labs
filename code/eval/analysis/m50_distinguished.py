@@ -26,7 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 EV = ROOT / "results/pairs-v1/eval-val"
 MODELS = [("base Granite + case", "base-v4B"), ("SFT gen1", "sft-final-v4B"), ("SFT gen1-min", "sft-gen1min-v4minB"),
-          ("SFT gen2", "sft-gen2-v4minB"), ("SFT gen3", "sft-gen3-v4minB"), ("GPT-6 Luna (untrained)", "luna-v4")]
+          ("SFT gen2", "sft-gen2-v4minB"), ("SFT gen3", "sft-gen3-v4minB"), ("GPT-6 Luna (untrained)", "luna-v4"),
+          ("Claude Haiku 5.5 (untrained; refusals excluded)", "haiku55-v4-16k")]
 WANT = {"distinguished": "distinguished", "hardneg": "follows"}
 SRC = {"distinguished": ("same_domain_flip", "transfer_flip", "flip_neighbor"), "hardneg": ("self", "neighbor", "transfer")}
 

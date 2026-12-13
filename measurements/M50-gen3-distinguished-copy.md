@@ -141,3 +141,23 @@ harder items or overclaimed flip golds?
 - **So the models fail where a strong practitioner-conditioned judge also departs from the constructed gold.** The
   contested part is mostly *which* option the flip leads to, not *whether* it flips.
 - Small n: 20 cells. Flag only.
+
+## 7. Frontier models on the distinguished and hard-negative cells (val; 03:52-05:00 ET 2026-12-13)
+**Runs:**
+- `luna-v4-gen2dist`: GPT-6 Luna, 536 replies.
+- `haiku55-v4-16k-gen2dist`: Claude Haiku 5.5, 443 answered and 93 refused (17%; content filter, recorded, not
+  worked around).
+- Both use the same settings as their M34 val runs (mode A, scaffold v4). Each model's no-case control comes from its
+  M34 run. Analysis: `code/eval/analysis/m50_distinguished.py`.
+
+| model | distinguished choice | strict | unlisted difference: case − no case | listed − unlisted | hardneg choice |
+|---|---|---|---|---|---|
+| GPT-6 Luna | 53.8% | 42.3% | +5.1 [−6.8, +16.6] | +12.0 [+2.5, +22.0] | 88.8% |
+| Claude Haiku 5.5 | 37.0% | 25.5% | +10.9 [−0.4, +22.1] | +5.1 [−4.8, +15.7] | 79.8% |
+| SFT gen2 (Granite 8B) | 82.3% | 80.0% | +23.7 [+9.1, +38.5] | +6.2 [+0.7, +12.8] | 93.8% |
+
+- **Untrained frontier models gain little from a governing case on a difference it did not foresee.** Neither gain is
+  significant.
+- **The trained 8B model gains +23.7 and is far more accurate there.**
+- Luna labels 61 of 260 distinguished replies `not_governed` and Haiku 68 of 235. Both read the stripped case as not
+  governing more often than the trained models do (gen2: 3).
