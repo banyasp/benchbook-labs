@@ -110,7 +110,9 @@ gen1-min has no no-case comparison: 1 of its 244 no-case replies parses.
   - Gold is the source cell's key.
   - Files: `data/datasets/pairs-v1/cells-test-gen2dist.json` and `served-cases-test-gen2.json`
     (`code/pipeline/datasets/test_dist_cells.py`).
-- **Strip outcomes:**
-  - Ineligible (no strip possible): distinguished 107, hardneg 30 (a hardneg source needs exactly one would_change
-    item), and 272 errors in the source cells, mostly the neighbor / self / transfer sources.
-  - Failed the leak gate: distinguished 144, hardneg 80.
+- **Strip outcomes** (1,234 source cells; 601 pass):
+  - Ineligible hardneg sources, which need exactly one would_change item: 268.
+  - Strips that would empty a required field (e.g. a consideration's `why`), so the item could not be removed cleanly: 137.
+  - Failed the leak gate: 224.
+  - Errors: 4.
+  - Other: 0.
