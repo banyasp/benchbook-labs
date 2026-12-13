@@ -43,7 +43,8 @@ def main(argv=None) -> int:
             rows.append({"id": r["id"], "prompt_text": prompt, "completion": r["completion"], "prefill": "",
                          "meta": {"mode": a.mode, "format": r.get("format"), "arm": r["arm"], "source": r.get("source"),
                                   "cell": r.get("cell") or r.get("source_cell"), "sha256": sha,
-                                  "tokenizer": a.tokenizer, "granite_sha256": r.get("sha256")}})
+                                  "tokenizer": a.tokenizer, "granite_sha256": r.get("sha256"),
+                                  "part": r.get("part")}})                     # kept for --branch-save (2026-12-12)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w") as f:

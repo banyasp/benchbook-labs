@@ -43,12 +43,12 @@ def _self_cells() -> dict[str, dict]:
     return out
 
 
-def one_x1(store, cell: dict, model: str, k: int, seed0: int = 500) -> dict:
+def one_x1(store, cell: dict, model: str, k: int, seed0: int = 500, tokenizer: str | None = None) -> dict:
     from eval.allpairs import none_pair
     from harness.client import continue_episode
     from pipeline.sft import targets as T
     p = T.prepare(store, cell)
-    st = p.settings.with_(model=model, format_spec="v4")
+    st = p.settings.with_(model=model, format_spec="v4", **({"tokenizer": tokenizer} if tokenizer else {}))
     ep = T.student_episode(none_pair(store, cell["x1"], p.built.pair.equities), store, settings=st)
     partial = T.emit(list(T.fixed_docs(p.g).values())) + "---\nkind: reasoning\n"
     with ThreadPoolExecutor(k) as ex:
@@ -73,7 +73,7 @@ def one_x1(store, cell: dict, model: str, k: int, seed0: int = 500) -> dict:
             "key": _local(p.g.choice)}
 
 
-def run(cells_files: list[str], model: str, k: int, workers: int):
+def run(cells_files: list[str], model: str, k: int, workers: int, tokenizer: str | None = None):
     from pipeline.store import Store
     store = Store()
     out = ROOT / "results/nocase-ref" / model / "refs.jsonl"
@@ -91,7 +91,7 @@ def run(cells_files: list[str], model: str, k: int, workers: int):
     def go(x):
         t0 = time.time()
         try:
-            rec = one_x1(store, selfc[x], model, k)
+            rec = one_x1(store, selfc[x], model, k, tokenizer=tokenizer)
         except Exception as e:                                  # noqa: BLE001
             rec = {"x1": x, "model": model, "error": f"{type(e).__name__}: {e}", "tb": traceback.format_exc()[-1500:]}
         rec["seconds"] = round(time.time() - t0, 1)
@@ -120,9 +120,10 @@ def main(argv=None):
     ap.add_argument("--model", default="granite-4.2-8b")
     ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--tokenizer", default=None, help="the policy's chat template (Qwen: Qwen/Qwen3.5-9B); default Granite")
     a = ap.parse_args(argv)
     if a.cmd == "run":
-        run(a.cells or ["results/pairs-v1/eval-val/cells-val-m48.json"], a.model, a.k, a.workers)
+        run(a.cells or ["results/pairs-v1/eval-val/cells-val-m48.json"], a.model, a.k, a.workers, a.tokenizer)
     else:
         summary(a.model)
 

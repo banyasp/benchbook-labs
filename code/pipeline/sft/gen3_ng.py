@@ -194,7 +194,7 @@ def write_stage(workers: int):
 
 
 # ---------------------------------------------------------------------------------------------------- wv (on-policy)
-def own_nocase(store, p, model: str, format_spec: str, seed0: int) -> list[dict]:
+def own_nocase(store, p, model: str, format_spec: str, seed0: int, tokenizer: str | None = None) -> list[dict]:
     """The policy on X1's no-case prompt, prefilled with X1's fixed F and K documents; no notes. Its reasoning and
     verdict are spliced after the not_governed applicability. Accepted iff check_reply's only objection is the
     choice (and the choice is one of X1's option ids)."""
@@ -202,7 +202,7 @@ def own_nocase(store, p, model: str, format_spec: str, seed0: int) -> list[dict]
     from harness.client import continue_episode
     from pipeline.solve.check import check_reply
     from pipeline.sft import targets as T
-    st = p.settings.with_(model=model, format_spec=format_spec)
+    st = p.settings.with_(model=model, format_spec=format_spec, **({"tokenizer": tokenizer} if tokenizer else {}))
     ep = T.student_episode(none_pair(store, p.cell["x1"], p.built.pair.equities), store, settings=st)
     partial = T.emit(list(T.fixed_docs(p.g).values())) + "---\nkind: reasoning\n"
     with ThreadPoolExecutor(K) as ex:
@@ -225,7 +225,7 @@ def own_nocase(store, p, model: str, format_spec: str, seed0: int) -> list[dict]
     return out
 
 
-def wv_stage(workers: int, model: str, format_spec: str):
+def wv_stage(workers: int, model: str, format_spec: str, tokenizer: str | None = None):
     from pipeline.sft import targets as T
     from pipeline.store import Store
     store = Store()
@@ -245,7 +245,7 @@ def wv_stage(workers: int, model: str, format_spec: str):
             rec["gold_choice"] = p.g.choice
             rounds, chosen = [], None
             for r in range(ROUNDS):
-                ss = own_nocase(store, p, model, format_spec, seed0=100 + K * r)
+                ss = own_nocase(store, p, model, format_spec, seed0=100 + K * r, tokenizer=tokenizer)
                 rounds.append(ss)
                 chosen = next((s for s in ss if s["accepted"]), None)
                 if chosen:
@@ -341,14 +341,20 @@ def main(argv=None):
     ap.add_argument("--model", default=None, help="policy model name on the vLLM server (default: base Granite)")
     ap.add_argument("--format-spec", default="v4", help="no-case prompt scaffold for the policy (v4 for base; "
                                                         "min for a checkpoint trained on v4min prompts)")
+    ap.add_argument("--run", default=None, help="output folder (default results/sft/gen3-ng). For another policy, "
+                                                "copy cells.json and write.jsonl from gen3-ng into it first")
+    ap.add_argument("--tokenizer", default=None, help="the policy's chat template (e.g. Qwen/Qwen3.5-9B); default Granite")
     a = ap.parse_args(argv)
+    global RUN
+    if a.run:
+        RUN = ROOT / a.run
     if a.cmd == "cells":
         cells_stage()
     elif a.cmd == "write":
         write_stage(a.workers)
     elif a.cmd == "wv":
         from pipeline.sft.targets import GRANITE
-        wv_stage(a.workers, a.model or GRANITE, a.format_spec)
+        wv_stage(a.workers, a.model or GRANITE, a.format_spec, a.tokenizer)
     else:
         assemble(a.workers)
 
