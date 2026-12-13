@@ -90,3 +90,27 @@ gen1-min has no no-case comparison: 1 of its 244 no-case replies parses.
 **Reading:** base Granite + case is close to the copy baseline on every departing arm, the flips and distinguished. The baseline sets the floor that "discernment" must beat.
 
 **LLMs in the loop:** none for §2–4 (they read stored replies scored earlier by allpairs-scoring-v4 with Jev option matching). §1 uses base Granite (targets, M48) and the gen3 adapter (eval, pending).
+
+## 5. Test distinguished and hard-negative cells (built 2026-12-13, 01:58-02:15 ET; labels only)
+- **Why:** the test split had no distinguished or hardneg cells (val's 134 come from M39). Without them the paper's
+  distinguished result could not be reported on test.
+- **How:** the same construction as M39. `pipeline.sft.gen2_cells strip --align` over the 1,234 test and eval-only
+  source cells with traces (`results/sft/gen-test-dist/cells.json`: same_domain_flip 353, self 312, transfer_flip
+  199, neighbor 189, transfer 181).
+  - It is a code-only strip of the fired would_change item (distinguished), or of the single non-firing one (hardneg),
+    plus their counterfactual sentences.
+  - Then a Jev leak gate: P(the stripped case states what would be done if the condition held) < 0.3.
+  - The Luna aligner (`sft_aligner`) ran where no stored alignment existed (`--align`, new option). That is label
+    construction only.
+  - Smoke records without `--align` were kept in `strip-test.smoke-noalign.jsonl`.
+- **Result:**
+  - 601 passing cells on 253 test X1s: distinguished 298 (from same_domain_flip 190 and transfer_flip 108) and hardneg
+    303 (from self 139, transfer 85, neighbor 79).
+  - All passing strips are kept; val kept a balanced subset.
+  - Gold is the source cell's key.
+  - Files: `data/datasets/pairs-v1/cells-test-gen2dist.json` and `served-cases-test-gen2.json`
+    (`code/pipeline/datasets/test_dist_cells.py`).
+- **Strip outcomes:**
+  - Ineligible (no strip possible): distinguished 107, hardneg 30 (a hardneg source needs exactly one would_change
+    item), and 272 errors in the source cells, mostly the neighbor / self / transfer sources.
+  - Failed the leak gate: distinguished 144, hardneg 80.
