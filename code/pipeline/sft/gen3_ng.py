@@ -43,6 +43,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 RUN = ROOT / "results/sft/gen3-ng"
+LOOK_TARGET = 141                                               # gen2's lookalike row count
 M48 = ROOT / "results/governs-check/m48/placed.jsonl"
 GEN2 = ROOT / "results/sft/gen2"
 SRC_RUNS = [ROOT / "results/sft/gen1", ROOT / "results/sft/gen2/new"]
@@ -130,6 +131,29 @@ def cells_stage():
         new["src_cell"] = c["cell"]
         new["src_row"] = r["id"]
         out.append(new)
+    # Top-up (Peter, 2026-12-13): fresh same-domain lookalike X1s (kmap_check build --round 5) until the lookalike
+    # cells reach LOOK_TARGET, so a same-domain served case is not_governed about as often as in gen2 (R116 / report
+    # "SFT data mixture and epochs": the cross- vs same-domain not_governed ratio is a visible prior). Same pick rule.
+    have_x1 = {c["x1"] for c in out}
+    new_by = defaultdict(list)
+    for x in P:
+        if x["set"].startswith("lookalike_new_top"):
+            new_by[x["cell"]].append(x)
+    n_look = sum(c["arm"] == "lookalike" for c in out)
+    for cid in sorted(new_by):
+        if n_look >= LOOK_TARGET:
+            break
+        far = sorted((x for x in new_by[cid] if x["far_all"]),
+                     key=lambda x: (not _share_label(x["x1"], x["x2"]), x["rank"]))
+        if not far or far[0]["x1"] in have_x1:
+            why["lookalike_new: no far candidate" if not far else "lookalike_new: X1 already used"] += 1
+            continue
+        x = far[0]
+        out.append({"cell": cid, "arm": "lookalike", "src_arm": "random", "x1": x["x1"], "x2": x["x2"],
+                    "chain": [x["x2"]], "x1_has_trace": True, "lookalike_rank": x["rank"], "m48_new_x1": True})
+        have_x1.add(x["x1"])
+        n_look += 1
+        why["lookalike_new: added"] += 1
     RUN.mkdir(parents=True, exist_ok=True)
     (RUN / "cells.json").write_text(json.dumps(out, indent=1))
     (RUN / "left_out.json").write_text(json.dumps(left_out, indent=1))

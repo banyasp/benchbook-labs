@@ -179,7 +179,13 @@ LoRA adapter. Full plan: `context/Benchbook-Research-Plan-v0.4.pdf`.
   `same_domain_flip`, `transfer_flip`, `revised`, `random`; extension arms `xd_neighbor`, `xd_noflip`, `flip_neighbor`
   (`code/pipeline/ops/recipes/pairs_v1_ext/`, cells in `cells-full-ext.json`). **Unrelated case, eval metric:**
   agreement with the same model's own no-case choice on the same X1 (and % labelled not_governed), not % matching the
-  answer key; training still uses the answer key. **Distinguished** (the case governs, but a difference its
+  answer key; training still uses the answer key. **Superseded (Peter, 2026-12-13): the reference is the BASE policy's
+  no-case verdict**, per X1: base Granite (base Qwen for Qwen runs) gets X1's trace, the equities and the full no-case
+  instructions, prefilled with X1's fact and consideration enumerations, and writes the verdict. A reply to a
+  not_governed cell is correct iff its choice equals that reference; never the answer key. The same procedure writes the
+  SFT targets' weighing and verdict (so a trained model is never asked for a no-case reply; gen3 starts from base
+  Granite, so the targets are on-policy at step 0). Every not_governed cell in train, val and test must pass the M48
+  zero-decisive-counterpart check. **Distinguished** (the case governs, but a difference its
   would_change items do not cover leads to another choice) needs its own arm; its design and metric are open (to
   settle with Peter, 2026-11-14).
 - **Eval infrastructure: UK AISI Inspect (`inspect_ai`).**

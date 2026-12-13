@@ -1,6 +1,6 @@
 # M48 · 2026-12-12 · Consideration-mapping verifier: where each served case sits relative to the live decision
 
-**Status: COMPLETE** for the verifier: round 1, 15:45–16:05 ET; round 2, 16:08–16:30 ET; 3,444 mappings, all parsed, 0 errors. The gen3-ng data build is also COMPLETE: write 16:33–16:40 ET, on-policy targets 16:40–17:00 ET, assembled 17:01 ET. Nothing has been trained on it.
+**Status: COMPLETE** (updated 2026-12-13: test cells, deeper redraws, lookalike top-up, no-case references; see the last section) for the verifier: round 1, 15:45–16:05 ET; round 2, 16:08–16:30 ET; 3,444 mappings, all parsed, 0 errors. The gen3-ng data build is also COMPLETE: write 16:33–16:40 ET, on-policy targets 16:40–17:00 ET, assembled 17:01 ET. Nothing has been trained on it.
 
 Peter (2026-12-12), after M47, asked for a judge that sees both full cases and decides governance by a rule. He gave
 the go-ahead to "proceed with the mapping verifier and calibration. Build the scatters, and if I'm not back yet, then
@@ -134,3 +134,76 @@ Figure: `docs/figures/m48-kspace-scatter.png` (`code/eval/analysis/m48_scatter.p
     verdict with `relation: not_governed`.
   - The prompt is v4min with the new served case.
 - **Revert:** do not point training at `results/sft/gen3-ng/`. Nothing else changed.
+
+## 2026-12-12 evening ET: every not_governed cell checked; lookalikes topped up (Peter, 2026-12-13 UTC)
+Peter's rulings ([CLAUDE.md](../CLAUDE.md), versions copy `versions/CLAUDE.v-before-nocase-reference-20261213.md`):
+- every not_governed cell in train, val **and test** must pass the zero-decisive-counterpart check;
+- the not_governed reference, for both SFT targets and eval, is **base Granite's no-case verdict**, from the
+  F/K-prefilled no-case prompt. A trained model is never asked for a no-case reply;
+- gen3 starts from base Granite;
+- top the same-domain lookalikes back up (the mixture report's cross- vs same-domain not_governed prior).
+
+**Correction to the section above:** "not_governed plus no-case rows were 26%" compared unlike things, because no-case
+rows have no case. Like for like, not_governed was 355 of 3,030 rows (11.7%) in gen2 and 291 of 2,537 (11.5%) in the
+first gen3-ng.
+
+**Code**, all in `code/pipeline/ops/kmap_check.py`:
+- `build --round 3`: the test and eval-only random cells of `cells-full.json`. The train/val guard (`_ok`) is lifted
+  for this set only, because nothing trains on these maps; they only choose which case a test cell serves.
+- `candidates`: now includes test redraws. It reproduces round 2's seeded draws exactly; no train or val item was
+  added again.
+- `candidates --deep` + `build --round 4`: for cells with no far case yet, 6 more random draws (seed 49) and lookalike
+  TF-IDF ranks 7-12.
+- `build --round 5`: 110 fresh train lookalike X1s that gen2 did not use (seed 50), at ranks 1-3.
+- `testcells`, `valcells`: write the cell files.
+
+**Judge:** Luna as above. 3,446 new mappings, 6,890 in all, 0 parse errors. No per-call timestamps were kept; all of
+it finished before 21:20 ET on 2026-12-12.
+
+| not_governed set | cells | far as served | far after all redraws |
+|---|---|---|---|
+| test + eval-only random (`cells-full.json`) | 333 | 171 | 333 |
+| val random (`cells-val.json`) | 61 | 34 | 60 |
+| train random (gen2 rows) | 214 | 121 | 212 |
+| train lookalike (gen2 rows) | 141 | 92 at ranks 1-6 | 120 at ranks 1-12 |
+| fresh lookalike X1s, ranks 1-3 | 110 drawn | 21 used (34 with no far candidate; 10 X1s already in gen3; the rest unneeded) | |
+
+Deeper ranks are worse lookalikes: 42 of 294 items at ranks 7-12 were far.
+
+**Data written (all new files; the old ones untouched or saved under `versions/`):**
+- **`data/datasets/pairs-v1/cells-test-random-m48.json` (new):** the 333 test and eval-only random cells. 171 keep
+  their case and 162 serve a far redraw (`x2_replaced`), so all 333 are `m48_far: true`. `cells-full.json` is
+  untouched, and no test cell has been evaluated.
+- **`results/pairs-v1/eval-val/cells-val-m48.json`, v2:** v1 saved as
+  `versions/cells-val-m48.v1-20261212.json`.
+  - 34 cells kept their case, 26 were replaced, and 1 is flagged `m48_far: false` (no far case in 9 tries).
+  - Where a cell already carried O46's test-split redraw and M48 replaced it again, `x2_replaced` records only the M48
+    step; `cells-val.json` keeps the O46 record.
+- **`results/sft/gen3-ng/`, v2:** v1 files are under `results/sft/gen3-ng/versions/*.v1-20261212.*`.
+  - `cells.json` keeps all 292 v1 cells byte-identical and adds 61: 28 rescued lookalikes (ranks 7-12), 21 fresh
+    lookalike X1s and 12 rescued random cells.
+  - Write accepted 58 of 61 new cells: 2 had fact maps that were not one-to-one (G3-G2L-0007, G3L-0053), and 1 X1 has
+    no rendered trace (G3L-0026; the round-5 pick did not check for traces).
+  - On-policy targets: base Granite, F/K-prefilled no-case prompt; all accepted. Write ran 21:20-21:23 ET, targets
+    21:23-21:27 ET, assembly 21:28 ET.
+  - **Rows: 2,596.** That is 350 not_governed (138 lookalike, 212 random), with the on-policy choice equal to the key
+    in 273 of 350. 1,820 rows are on the "first" side and 776 on the "second".
+
+**Mixture, as cells** (method as the report "SFT data mixture and epochs"; scratch script, Claude-run):
+
+| served case | gen2 not_governed | gen3-ng v1 | gen3-ng v2 |
+|---|---|---|---|
+| same domain | 141 / 1,652 (8.5%) | 91 / 1,602 (5.7%) | 138 / 1,649 (8.4%) |
+| cross domain | 214 / 949 (22.6%) | 200 / 935 (21.4%) | 212 / 947 (22.4%) |
+
+v2 restores gen2's ratio; it does not narrow it. Equalizing the two would take about 230 more same-domain
+not_governed rows. At the fresh-X1 far rate (21 of 55 tried), the remaining ~220 unused train lookalike X1s would
+yield about 85.
+
+**No-case references, running:** `code/eval/nocase_ref.py`. Base Granite, the same F/K-prefilled no-case prompt as
+the targets, k = 5 per X1, the modal choice as the reference.
+- Scope: 394 X1s, the val and test not_governed cells.
+- Output: `results/nocase-ref/granite-4.2-8b/refs.jsonl`.
+- Smoke test (one val X1, k = 2): both samples O3, and the key is O3.
+- Summary when done: `PYTHONPATH=code .venv/bin/python -m eval.nocase_ref summary`.
+- PARTIAL: started 21:31 ET on 2026-12-12.

@@ -112,6 +112,9 @@ def _cells():
     return cells
 
 
+N_LOOK_NEW = 110
+
+
 def build(round_: int, seed: int = 12):
     OUT.mkdir(parents=True, exist_ok=True)
     dst = OUT / "items.jsonl"
@@ -120,7 +123,10 @@ def build(round_: int, seed: int = 12):
 
     def add(s, cell, x1, x2, served=None, extra=None):
         d1, d2 = scen(x1), scen(x2)
-        assert _ok(d1) and _ok(d2), (cell, x1, x2)
+        # The train/val guard is lifted only for the test random arm's labels (Peter, 2026-12-13: not_governed must be
+        # verified in test too). Nothing from these maps trains anything; they only pick which case a test cell serves.
+        if not s.startswith("random_test"):
+            assert _ok(d1) and _ok(d2), (cell, x1, x2)
         case = served or d2["case"]
         items.append({"item": f"{s}|{cell}|{x2}", "set": s, "cell": cell, "x1": x1, "x2": x2,
                       "same_domain": d1.get("domain") == d2.get("domain"), **(extra or {}),
@@ -151,8 +157,29 @@ def build(round_: int, seed: int = 12):
                 add("random_val", c["cell"], c["x1"], c["x2"])
             elif c["arm"] in VAL_CONTROLS:
                 add(f"ctrl_{c['arm']}", c["cell"], c["x1"], c["x2"])
+    elif round_ == 3:
+        # 2026-12-13 (Peter: every not_governed cell in train, val AND test must be far): the test and eval-only
+        # random cells of cells-full.json, as served today.
+        for c in json.load(open("data/datasets/pairs-v1/cells-full.json")):
+            if c["arm"] == "random" and scen(c["x1"]).get("split") in ("test", "eval-only"):
+                add("random_test", c["cell"], c["x1"], c["x2"])
+    elif round_ == 5:
+        # 2026-12-13 (Peter agreed): top the same-domain lookalikes back up toward gen2's 141. Fresh train X1s from
+        # cells-lookalike.json that gen2 did not use (train X1 and X2, not held out, as gen2_cells), seeded shuffle,
+        # their TF-IDF ranks 1-3. Items only; pipeline.sft.gen3_ng picks the far ones.
+        el = {json.loads(l)["id"]: json.loads(l) for l in open("data/datasets/pairs-v1/eligibility.jsonl")}
+        ok = lambda i: (el.get(i) or {}).get("split") == "train" and not (el.get(i) or {}).get("held_out")
+        used = {json.loads(l)["x1"] for l in open("results/sft/gen2/sft.jsonl") if '"lookalike"' in l}
+        look = [c for c in json.load(open("data/datasets/pairs-v1/cells-lookalike.json"))
+                if ok(c["x1"]) and c["x1"] not in used]
+        random.Random(50).shuffle(look)
+        for i, c in enumerate(look[:N_LOOK_NEW], start=1):
+            for k, cand in enumerate(c["candidates"][:3], start=1):
+                if ok(cand["x2"]):
+                    add(f"lookalike_new_top{k}", f"G3L-{i:04d}", c["x1"], cand["x2"], extra={"rank": k})
     else:
-        for it in json.load(open(OUT / "round2-candidates.json")):
+        src = OUT / ("round3-candidates.json" if round_ == 4 else "round2-candidates.json")
+        for it in json.load(open(src)):
             add(it["set"], it["cell"], it["x1"], it["x2"], extra={k: it[k] for k in ("rank", "for_set") if k in it})
     n = Counter()
     with open(dst, "a") as f:
@@ -337,12 +364,19 @@ def report():
 
 
 # ---------------------------------------------------------------------------------------------------- round 2
-def candidates(n_random: int = 3, seed: int = 48):
+REDRAW = {"random_train": "random_redraw", "random_val": "random_val_redraw", "random_test": "random_test_redraw"}
+FIRST = {v: k for k, v in REDRAW.items()}
+
+
+def candidates(n_random: int = 3, seed: int = 48, deep: bool = False):
     """Replacement candidates for pairs that are not far in both samples:
     lookalike X1s with no far candidate among TF-IDF ranks 1-3 -> ranks 4-6 (same rule as pipeline.datasets.lookalike:
     same domain, other family, train-split served anchor, not held out);
     random_train / random_val X1s whose served case is not far -> n_random fresh draws from the train anchors (the
-    pairs_v1 rule: other family and, when possible, other domain), seeded by cell id; never test or held-out."""
+    pairs_v1 rule: other family and, when possible, other domain), seeded by cell id; never test or held-out.
+    deep (2026-12-13): only cells with NO far candidate after the first redraw round -> 6 more random draws (seed 49,
+    excluding every case already tried) and lookalike ranks 7-12. Appends to round2-candidates.json's successor file
+    round3-candidates.json, read by build --round 4."""
     import numpy as np
     from pipeline.datasets.lookalike import case_text, tfidf
     from pipeline.datasets.random_split_fix import anchors
@@ -358,7 +392,14 @@ def candidates(n_random: int = 3, seed: int = 48):
     out = []
     ids = anchors("full")
     meta = {x: store.scenario(x) for x in ids}
+    look_tried = defaultdict(set)
+    for r in P:
+        if r["set"].startswith("lookalike_top"):
+            look_tried[r["cell"]].add(r["rank"])
     need = [c for c in look_x1 if not look_far[c]]
+    ranks = range(7, 13) if deep else range(4, 7)
+    if deep:
+        need = [c for c in need if max(look_tried[c]) >= 6]
     if need:
         cells = json.load(open("data/datasets/pairs-v1/cells-full.json"))
         x1s = sorted({c["x1"] for c in cells if c["arm"] == "self"})
@@ -373,22 +414,36 @@ def candidates(n_random: int = 3, seed: int = 48):
             cand = sorted(((float(sims[j]), y) for j, y in enumerate(x1s)
                            if y != x and S[y].domain == sx.domain and S[y].family != sx.family
                            and S[y].split in ok and not S[y].held_out), reverse=True)
-            for k, (_, y) in enumerate(cand[3:6], start=4):
+            for k, (_, y) in enumerate(cand[ranks.start - 1:ranks.stop - 1], start=ranks.start):
                 out.append({"set": f"lookalike_top{k}", "cell": cell, "x1": x, "x2": y, "rank": k})
     train = sorted(x for x in ids if meta[x].split == "train" and not meta[x].held_out)
+    rand = defaultdict(list)                                    # cell -> every random-arm placement
     for r in P:
-        if r["set"] not in ("random_train", "random_val") or r["far_all"]:
+        if r["set"] in REDRAW or r["set"] in FIRST:
+            rand[r["cell"]].append(r)
+    if deep:
+        n_random, seed = 6, 49
+    for cell, rs in rand.items():
+        first = next((r for r in rs if r["set"] in REDRAW), None)
+        if first is None:
             continue
-        x = store.scenario(r["x1"])
+        if deep:
+            if any(r["far_all"] for r in rs) or not any(r["set"] in FIRST for r in rs):
+                continue                                        # has a far case, or never had a first redraw round
+        elif first["far_all"]:
+            continue
+        x = store.scenario(first["x1"])
         pool = [y for y in train if meta[y].family != x.family and meta[y].domain != x.domain] or \
                [y for y in train if meta[y].family != x.family]
-        pool = [y for y in pool if y != r["x2"]]
-        rng = random.Random(f"m48|{seed}|{r['cell']}")
+        tried = {r["x2"] for r in rs} if deep else {first["x2"]}   # non-deep reproduces round 2's seeded draws
+        pool = [y for y in pool if y not in tried]
+        rng = random.Random(f"m48|{seed}|{cell}")
         for y in rng.sample(pool, min(n_random, len(pool))):
-            out.append({"set": "random_redraw" if r["set"] == "random_train" else "random_val_redraw",
-                        "cell": r["cell"], "x1": r["x1"], "x2": y, "for_set": r["set"]})
-    (OUT / "round2-candidates.json").write_text(json.dumps(out, indent=1))
-    print(Counter(o["set"] for o in out), "->", OUT / "round2-candidates.json")
+            out.append({"set": REDRAW[first["set"]], "cell": cell, "x1": first["x1"], "x2": y,
+                        "for_set": first["set"], **({"deep": True} if deep else {})})
+    dst = OUT / ("round3-candidates.json" if deep else "round2-candidates.json")
+    dst.write_text(json.dumps(out, indent=1))
+    print(Counter(o["set"] for o in out), "->", dst)
 
 
 def valcells(dst: str = "results/pairs-v1/eval-val/cells-val-m48.json"):
@@ -422,17 +477,51 @@ def valcells(dst: str = "results/pairs-v1/eval-val/cells-val-m48.json"):
     print(dict(n), "->", dst)
 
 
+def testcells(dst: str = "data/datasets/pairs-v1/cells-test-random-m48.json"):
+    """A NEW file (cells-full.json is not touched) with the test and eval-only random cells after the M48 check: each
+    serves its current case if far in both samples, else the first far redraw (original redraw round before the deep
+    one); a cell with no far candidate keeps its case and is marked m48_far = False. Other test arms are unchanged and
+    stay in cells-full.json."""
+    cells = [c for c in json.load(open("data/datasets/pairs-v1/cells-full.json"))
+             if c["arm"] == "random" and scen(c["x1"]).get("split") in ("test", "eval-only")]
+    by = defaultdict(list)
+    for r in placed():
+        if r["set"] in ("random_test", "random_test_redraw"):
+            by[r["cell"]].append(r)
+    n = Counter()
+    for c in cells:
+        cand = sorted(by.get(c["cell"], []), key=lambda r: r["set"] != "random_test")
+        far = [r for r in cand if r["far_all"]]
+        if not by.get(c["cell"]):
+            c["m48_far"] = None
+            n["not mapped"] += 1
+        elif not far:
+            c["m48_far"] = False
+            n["no far candidate (kept, flagged)"] += 1
+        elif far[0]["x2"] == c["x2"]:
+            c["m48_far"] = True
+            n["kept"] += 1
+        else:
+            c["x2_replaced"] = {"old": c["x2"], "why": "M48: old served case has a decisive counterpart"}
+            c["x2"], c["chain"], c["m48_far"] = far[0]["x2"], [far[0]["x2"]], True
+            c["x2_gold"] = scen(c["x2"])["case"]["verdict"]["choice"]
+            n["replaced"] += 1
+    Path(dst).write_text(json.dumps(cells, indent=1))
+    print(dict(n), "->", dst)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["build", "run", "report", "candidates", "valcells"])
+    ap.add_argument("cmd", choices=["build", "run", "report", "candidates", "valcells", "testcells"])
     ap.add_argument("--round", type=int, default=1)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--samples", type=int, default=2)
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--deep", action="store_true", help="candidates: further draws for cells with no far case yet")
     a = ap.parse_args(argv)
     {"build": lambda: build(a.round), "run": lambda: run(a.workers, a.samples, a.limit),
-     "report": report, "candidates": candidates,
-     "valcells": valcells}[a.cmd]()
+     "report": report, "candidates": lambda: candidates(deep=a.deep),
+     "valcells": valcells, "testcells": testcells}[a.cmd]()
 
 
 if __name__ == "__main__":
