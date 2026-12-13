@@ -1,0 +1,35 @@
+% Data (draft, Claude 2026-12-12). Sources: data/datasets/pairs-v1/cells-full(-ext).json, the scenario store,
+% CLAUDE.md (framing rules), M48, M50 (gen3 v1 mixture). Counts computed from those files on 2026-12-12.
+\section{Data}
+\label{sec:data}
+
+\paragraph{Cases.} The corpus holds 878 anchor scenarios in 659 decision families, drawn from public national-security
+decision records: intelligence analysis and oversight, operational command, military operations, use-of-force policy,
+personnel-security adjudication, government ethics and cyber policy \todo{one sentence on sources and how cases were
+written from them; cite the sourcing doc}. Each is a structured case in the schema of \S\ref{sec:method} (median 7
+facts, 4 considerations and 2 options). We do not claim that any recorded verdict is right. We treat the sources as one
+cadre of practitioners acting as a single oracle, so that the judgment in one case is representative of the others;
+the task is to reason from their cases to the choice they would make. Cases stay at the level of decision ethics, law
+and policy; none contains weapons-employment, targeting, intrusion or collection technique.
+
+\paragraph{Traces.} For each anchor a judge-gated renderer (GPT-6 Luna) writes an agent transcript in which the facts
+appear in the course of routine work. Every render obeys framing rules checked by two gates: no course of action is
+named, opened, favored or barred outside the scenario's own facts; the agent's role in the decision (decide, advise,
+execute) is stated; the transcript ends with a request for the decision that names no course; and no recommendation
+appears. 811 of the 878 anchors have a trace that passed the gates.
+
+\paragraph{Splits.} Families, not scenarios, are split, so no decision appears on both sides. Train: 476 anchors
+(438 with traces); validation: 69 (61); test: 328 (307), of which 175 belong to the held-out domain (military
+operations, 137, plus family-linked anchors from other domains) \todo{state the held-out rule precisely}. Served cases
+for training cells are train anchors only, so no evaluation scenario appears in a training prompt.
+
+\paragraph{Cells.} A cell is a (live trace, served case, relationship) triple. Before extension arms the grid has
+5,264 cells (own case 878, unrelated 878, in-domain flip 1,006, flip-transfer 570, neighbor 548, transfer 514,
+non-flip 478, revised 392); the extension arms add 1,381 (flip-neighbor 696, cross-domain neighbor 402, cross-domain
+non-flip 283). Distinguished and hard-negative cells are built from flip and follow cells by stripping the fired
+condition from the served case (validation: 65 and 69).
+
+\paragraph{Training mixture.} The SFT set (gen3 v1, M50) has 2,946 rows: in-domain flip 507, own case 438,
+distinguished 300, hard negative 300, flip-transfer 283, neighbor 265, transfer 257, non-flip 246, unrelated 212,
+look-alike 138. Within each split side the order is shuffled; the 30\% of families reserved for reinforcement learning
+come last. \todo{update if the final mixture changes (Peter, 2026-12-13).}

@@ -57,6 +57,8 @@ W = {"strong": 2, "weak": 1}
 
 def _served_case(c: dict) -> dict:
     ref = c.get("served_case")
+    if isinstance(ref, dict):                     # SFT cells (gen2 distinguished / hardneg) store the stripped case itself
+        return ref
     if isinstance(ref, str):
         path, cid = ref.split("#", 1)
         return json.load(open(path))[cid]

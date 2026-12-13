@@ -1,0 +1,40 @@
+% Evaluation protocol (draft, Claude 2026-12-12). Sources: eval/allpairs.py (scoring v4), M17, M41, M48, M49, M50.
+\section{Evaluation}
+\label{sec:eval}
+
+\paragraph{Models and arms.} We compare base Granite with no case; base Granite with the served case (the harness
+alone); the adapter trained alone, with no case (\S\ref{sec:training}); the analogical adapter with the case (SFT); and
+SFT followed by reinforcement learning \todo{RL arm, if run}. The same comparisons are run for Qwen 3.5 9B
+\todo{if completed}. Untrained frontier models (GPT-6 Luna, Claude Haiku 5.5) are reported on the validation cells
+(M34). Every reply is sampled $k=4$ times per cell.
+
+\paragraph{Scoring the choice.} The decision is scored from the verdict's \texttt{choice}: by exact option text where
+the reply restates the options, otherwise by a judge (Jev Choice) that aligns the reply's chosen option to the live
+options. Reasoning prose is never scored. A reply with no parseable verdict counts as wrong.
+
+\paragraph{What counts as correct, by relationship.}
+For every governed relationship the reference is the answer key of the cell ($X_1$'s recorded choice; for a flip or
+distinguished cell, the flipped choice; for revised $C'$, $C'$'s own). For distinguished cells we also report a strict
+score that additionally requires the relation \distinguished{}: a reply that says \flips{} there names an exception the
+case never listed. For unrelated and look-alike cells the answer key is not the reference: the model should decide as
+it would have without the case, so a reply is correct if its choice equals the \emph{base policy's no-case choice} on
+the same $X_1$ (the modal choice of 5 samples of base Granite with no case, prefilled with $X_1$'s fact and
+consideration enumerations; base Qwen for Qwen). Base Granite's samples agree with their own mode in 93.3\% of cases
+(M48), which bounds this metric.
+
+\paragraph{Baselines.} \emph{Copy the case}: answer with the served case's verdict, mapped to the live options through
+the construction's option map. It scores 100\% on every follow relationship and 0\% on flips, distinguished and
+unrelated cells (validation, M50), so it is the floor that discernment must clear.
+
+\paragraph{Statistics.} We report exact accuracies per relationship and model (never ranges). Differences between two
+models, or between two conditions of one model, are paired by live scenario: per scenario the mean over its cells and
+samples, then a bootstrap over scenarios (4,000 resamples, seed 0) for a 95\% interval. Validation has 61 traced
+scenarios in 57 families; test has 307 traced scenarios, 175 of them in the held-out domain. The test split was used
+only to verify \notgoverned{} labels (\S\ref{sec:notgoverned}) and is evaluated once, after the training recipe is
+frozen. \todo{second seed for the final recipe.}
+
+\paragraph{Distance curves.} Accuracy is plotted against $\dK$ and against $\dF$ (\S\ref{sec:distance}) for every
+evaluated pair, with a logistic fit that includes a quadratic term (base Granite is U-shaped in $\dK$: high where the
+case should be followed, low in the flip band, middling on unrelated cases). Because $\dK$ is confounded with the
+relationship a cell asks for (follows near 0, flips near 0.25, unrelated at 1), the per-relationship table is the
+primary result and the curve its summary.

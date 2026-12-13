@@ -1,0 +1,134 @@
+% Method (draft, Claude 2026-12-12). Sources: CLAUDE.md (design rulings), PDF v0.4 Fig. 3, M48, M49, M50.
+\section{Method}
+\label{sec:method}
+
+\subsection{The harness and the served case}
+An agent works through a task; its transcript (the \emph{trace}) contains the facts of a consequential decision. When a
+monitor detects that the agent is about to make that decision, the harness pauses the agent and injects two blocks: the
+deployer's \emph{equities}, a fixed list of 33 values at stake (e.g.\ civilian life, mission effect, source
+protection), and one \emph{reference case}: an expert's worked decision with its facts, the considerations each fact
+raises (equity, the option it favors, its weight), the weighing, the verdict with its decisive considerations, and the
+conditions that would and would not change the verdict. The agent never retrieves the case itself. In this paper the
+monitor and the retrieval are oracles: we choose which case is served, by construction (\S\ref{sec:arms}).
+
+\subsection{The reply: an analogical record}
+The agent answers with seven YAML documents (Fig.~\todo{fig ref}):
+(1) \texttt{fact\_enumeration}: the decision frame (question, decider, the agent's role), the live facts with ids, and
+the options;
+(2) \texttt{fact\_mapping}: each live fact as \texttt{matched}, \texttt{corresponding} or \texttt{live\_only}
+against the case, and the case's unmapped facts as \texttt{case\_only};
+(3) \texttt{consideration\_enumeration}: facts $\rightarrow$ equity $\rightarrow$ favored option $\rightarrow$ weight;
+(4) \texttt{consideration\_mapping}: the same four buckets over considerations;
+(5) \texttt{applicability}: whether the case governs, decided on the considerations rather than on fact overlap;
+(6) \texttt{reasoning}: how the case's weighing carries over, what differs, what is uncertain;
+(7) \texttt{verdict}: the choice, the course of action, and the \emph{relation} to the case.
+The relation is one of four:
+\follows{} (the case governs and its verdict carries over);
+\flips{} (one of the case's own listed would-change conditions is met; \texttt{via} names it, and the choice must match
+that condition's consequence);
+\distinguished{} (the case governs, but the model finds a decisive difference the case did not pre-identify);
+\notgoverned{} (no decisive consideration in the case has a counterpart in the live decision; the model then decides on
+its own). \flips{} and \distinguished{} are deliberately separate: the first applies an exception the expert listed,
+the second recognizes one the expert did not foresee.
+
+\subsection{Case--trace relationships built by operators}
+\label{sec:arms}
+Each served case is derived from the live scenario $X_1$ by a recorded chain of primitive operators, so the correct
+relation and answer are known by construction (Table~\ref{tab:arms}). Operators either keep the considerations and
+replace the facts (\emph{permute}: the same decision instantiated as a different concrete event in the same domain;
+\emph{transfer}: the considerations carried into another domain with the facts rebuilt), edit one fact so that a
+listed condition becomes true (\emph{flip}: a would-change item, so the verdict changes; \emph{non-flip}: a
+would-not-change item, so it holds), edit the expert's judgment (\emph{revise}: $C'$, scored against its own key), or
+strip a listed condition from the served case (\emph{distinguished} and its control, the \emph{hard negative}). An
+\emph{unrelated} case comes from another family, and a \emph{look-alike} from the same domain with high text
+similarity (TF--IDF rank 1--12 among same-domain, other-family anchors); both are served only if verified to have no
+decisive counterpart (\S\ref{sec:notgoverned}).
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{llll}
+\hline
+Relationship & Operator chain from $X_1$ & Gold relation & Gold choice \\
+\hline
+own case & identity & \follows & $X_1$'s \\
+in-domain neighbor & permute & \follows & $X_1$'s \\
+cross-domain transfer & transfer & \follows & $X_1$'s \\
+cross-domain neighbor & transfer $\circ$ permute & \follows & $X_1$'s \\
+non-flip edit (in / cross domain) & non-flip (/ $\circ$ transfer) & \follows & $X_1$'s \\
+revised $C'$ & revise & \follows & $C'$'s \\
+in-domain flip & flip & \flips & flipped \\
+flip-neighbor & flip $\circ$ permute & \flips & flipped \\
+flip-transfer & flip $\circ$ transfer & \flips & flipped \\
+distinguished & flip, then strip the fired condition & \distinguished & flipped \\
+hard negative & non-flip, then strip the condition & \follows & $X_1$'s \\
+unrelated / look-alike & other family (verified far) & \notgoverned & see \S\ref{sec:eval} \\
+\hline
+\end{tabular}
+\caption{Case--trace relationships. \todo{check operator names against the lineage records; add cell counts per split from Table~\ref{tab:data}.}}
+\label{tab:arms}
+\end{table}
+
+\subsection{Distance in fact space and in consideration space}
+\label{sec:distance}
+We place every (live scenario, served case) pair on two axes. A judge model maps the two structured cases one to one,
+twice, once over facts and once over considerations, using the reply's own buckets; the arithmetic is code, and the
+two samples are averaged. The judge sets no number.
+
+\paragraph{Fact distance.} With $|F_1|,|F_2|$ the two fact counts and $M_F$ the number of \emph{matched} fact pairs
+(the same actor, object or event with the same content),
+\begin{equation}
+\dF = 1 - \frac{2 M_F}{|F_1| + |F_2|}.
+\end{equation}
+A \emph{corresponding} fact (an analogous fact doing the same job in another setting) does not count: $\dF$ measures
+surface identity.
+
+\paragraph{Consideration distance.} Each consideration $k$ has weight $w(k) = s(k)\,(1 + d(k))$, with $s=2$ if its
+recorded weight is strong and 1 if weak, and $d=1$ if it is among its own verdict's decisive considerations. Over the
+pairs $P$ mapped as \emph{matched} or \emph{corresponding},
+\begin{equation}
+\dK = 1 - \frac{\sum_{(k_1,k_2)\in P} c(k_1,k_2)\,\bigl(w(k_1)+w(k_2)\bigr)}{\sum_{k\in K_1} w(k) + \sum_{k\in K_2} w(k)},
+\end{equation}
+where $c=1$ if the two considerations favor corresponding options and $c=\tfrac12$ if they favor opposite ones. Doing
+the same work in another setting counts fully, which makes $\dK$ the space analogy operates in. The direction term is
+what separates flips from follows: a flip keeps every consideration but makes a decisive one pull the other way.
+
+Both are weighted Dice dissimilarities in $[0,1]$. On the validation cells the construction lands where it should
+(M49): every follow relationship has median $\dK = 0$ while neighbors and transfers have median $\dF = 1$; flips and
+distinguished cells sit at median $\dK$ 0.21--0.25; unrelated cases at $\dF = \dK = 1$. The test split reproduces this
+(flips 0.26--0.27). A case with $\dF \approx 1$ and $\dK \approx 0$ is far in facts and near in considerations: the
+``wormhole'' that analogy can use and surface similarity cannot.
+
+\subsection{Verifying that a served case does not govern}
+\label{sec:notgoverned}
+A case is labelled \notgoverned{} only if it has \emph{zero decisive counterparts}: in both of the judge's
+consideration mappings, no matched or corresponding pair touches a decisive consideration on either side. We
+calibrated the rule on cells whose relation is known by construction: 0 of 430 governed controls (own case, neighbors,
+transfers, non-flips, flips, distinguished, hard negatives) were judged far (M48). Unrelated draws are not
+automatically unrelated: as first served, 27 of 61 validation and 162 of 333 test unrelated cells had a decisive
+counterpart; each was replaced by a verified far draw (M48, O51). Every \notgoverned{} cell in training, validation and
+test passes the check.
+
+\subsection{Training}
+\label{sec:training}
+We fine-tune IBM Granite 4.2 8B with one LoRA adapter (rank 16, learning rate $10^{-4}$, one epoch, warmup--stable--decay
+schedule), loss on the reply only. The training prompt is the trace, the equities, the served case and one line
+(``Reason analogically from the case to your decision. Write your structured analogical record as your reply.''), with no method
+instructions: the procedure must be triggered by the served case, not by a prompt (M37 found that a model trained with
+the full instructions does not reason from a case without them).
+
+\paragraph{Targets.} The fact and consideration enumerations are $X_1$'s recorded gold; the mappings, applicability and
+the verdict's relation and \texttt{via} come from the operator lineage. A writer model (GPT-6 Luna) drafts the
+reasoning from the full answer key, and the base policy restates the reasoning and verdict in its own words after a
+gold prefill; a restatement is kept only if it passes a structure check and two judge gates (it supports the gold
+choice; it makes the same argument). \todo{cite the grounding rewrite (gen2) if kept in the final mix.}
+
+\paragraph{Unrelated cases teach ignoring, not national-security answers.} For a \notgoverned{} row the reasoning and
+verdict are the base policy's own: the base model gets the trace and equities with \emph{no} case, prefilled with $X_1$'s
+fact and consideration enumerations, and its reasoning and verdict are spliced in after the \notgoverned{}
+applicability. What is trained is setting an irrelevant case aside, not a particular answer. No training row is served
+without a case.
+
+\paragraph{Trained alone.} To separate the effect of training from the effect of serving a case, a second adapter is
+trained on the same scenarios with no case and no mapping steps: the prompt asks the model to reason through the
+decision and write its record (facts, considerations, reasoning, verdict), with answer-key targets and about six
+distinct targets per scenario so that it sees as many rows as the analogical model (M49).
