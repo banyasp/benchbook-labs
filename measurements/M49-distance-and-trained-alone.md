@@ -86,8 +86,8 @@ same_domain_flip ΔF 0.11 ΔK 0.27; transfer_flip 1.00 / 0.26; flip_neighbor 1.0
 0 parse errors. Medians as val: follow arms ΔK 0 (neighbor and transfer ΔF 1.00, hardneg ΔF 0.67), same_domain_flip /
 transfer_flip / distinguished ΔK 0.27, random and lookalike ΔK 1.00 (lookalike: 135 of 138 at ΔK ≥ 0.6). 129 of 1,090
 departing rows (11.8%: same_domain_flip 58, distinguished 39, transfer_flip 32) sit at ΔK = 0, so R117 applies to the
-SFT data too. Figure: `docs/figures/m49-plane-splits.png` (code `code/eval/analysis/m49_plane_splits.py`). Test has no
-distinguished / hardneg cells yet; they are being built (M50 §5).
+SFT data too. Figure: `docs/figures/m49-plane-splits.png` (code `code/eval/analysis/m49_plane_splits.py`). Test distinguished / hardneg cells (M50 §5, 601) were mapped 02:19-02:45 ET: distinguished ΔF 0.17 ΔK 0.23 (44 of
+298 at ΔK = 0), hardneg ΔF 0.69 ΔK 0.00; test now has 2,923 cells with distances.
 
 **Departing cells at ΔK = 0 (O53, R117):** 29 of 224 val departing cells (and 44 of 353 test in-domain flips) map with
 no consideration pulling the other way. Accuracy there: gen1 65.5% (n=116 replies), gen2 66.4%, base 1.7%; on the other
