@@ -65,7 +65,7 @@ anchors (74%), so a model-solved gold may depart from what a practitioner would 
 | P2 | **RL design** (D1-D4) | Reward, data split (887-row RL pool), KL, start checkpoint all open | One GRPO run; start checkpoint from M53; KL: research finds KL-to-SFT is a minority choice and β 0.04 high; aim (distinguished vs flips) decides how much epoch 2 costs |
 | P3 | Switch to the 4-GPU box | Runbook ready (`scripts/sunday_4gpu_runbook.sh`) | Switch when convenient; M53 training and evals would run in parallel there (checkpoints every 50 steps survive a stop) |
 | P4 | Distance figure for the paper | Current figure's fitted curves misfit base Granite on ΔF; Peter wants the figure in the paper, not the follow/depart split | A binned version without parametric fits (candidate in the notebook) |
-| P5 | Unrelated-case reporting | R118 decided (prefilled reference); per-reply reference (M52) running | Report both, with what each measures |
+| P5 | Unrelated-case reporting | R118 decided (prefilled reference); per-reply reference done (M52, O60: the case acts on base Granite through F and K) | Report both, with what each measures |
 | P6 | When test opens (D7) | Proposed: once, Tuesday, after the recipe freeze (`scripts/test_once_runbook.sh`) | Tuesday |
 | P7 | Library-size scaling figure (Tier #3, deferred by Peter) | Needs retrieval; none built | Future work unless time allows |
 | P8 | Qwen 3.5 9B comparison and the second seed | Both approved; wait on the final mixture | Run on the 4-GPU box once P1 is settled |

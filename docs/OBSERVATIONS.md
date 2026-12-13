@@ -10,6 +10,17 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O60 · 2026-12-13 · An unrelated case reaches base Granite's verdict through what it enumerates, not through its weighing
+Source: M52 (`results/nocase-ref/per-reply/refs.jsonl`; base-v4B random and control replies on the 60 far val X1s).
+- Against the gold-F/K reference, base Granite with an unrelated case is 11.0 points [−18.2, −4.0] worse than its own
+  no-case replies. Yet given the facts and considerations it wrote with the case in view, its verdict equals its own
+  no-case verdict on those same F and K in 92.5% of replies.
+- So the case's influence enters mostly through the enumeration (Peter's caveat, confirmed for base). 4 of 240 base
+  replies cite the served case inside their own considerations ("REF1's principle ..."); no trained model's reply does.
+- After training on not_governed rows, gen2's total case effect is −2.9 (n.s.) against gen1's −9.9.
+- Consequence for the method: a harness that extracts facts and considerations before the case is injected (future
+  work in CLAUDE.md) would close this channel.
+
 ### O59 · 2026-12-13 · Trained models depart from a case more reliably the more its considerations differ; base Granite does not depart at any distance
 Source: val replies of base-v4B, sft-final-v4B (gen1), sft-gen2-v4minB, sft-gen3-v4minB (+ -gen2dist) on the departing
 cells (same_domain_flip, transfer_flip, flip_neighbor, distinguished), ΔK v2 from `results/distance/val/distance.jsonl`
