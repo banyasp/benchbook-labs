@@ -214,3 +214,10 @@ harder items or overclaimed flip golds?
 - **The trained 8B model gains +23.7 and is far more accurate there.**
 - Luna labels 61 of 260 distinguished replies `not_governed` and Haiku 68 of 235. Both read the stripped case as not
   governing more often than the trained models do (gen2: 3).
+
+## 8. gen3 v1 training curve (added 2026-12-13, 14:15 ET)
+- Source: `results/sft/run-gen3/log_history.json` (HF Trainer log; one epoch, 369 steps; val = `results/sft/gen-val` cells).
+- Validation loss / mean token accuracy at the last four evals: step 250 0.4345 / 0.8700; step 300 0.4343 / 0.8695;
+  step 350 0.4305 / 0.8705; step 369 (final) 0.4282 / 0.8710. Still falling at the end of the epoch: no sign of
+  memorization, which bears on the two-epoch question (`reports/SFT epochs before RL.md`).
+- LLMs in the loop: none (read by code; first read by the report-writing subagent with an unsaved query, re-read here).
