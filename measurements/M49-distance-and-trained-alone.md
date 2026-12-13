@@ -82,6 +82,13 @@ Peter (2026-12-12, evening) asked for:
 noflip, neighbor, transfer, xd_neighbor, xd_noflip at ΔK 0.00 (ΔF 0.00 / 0.00 / 0.07 / 1.00 / 1.00 / 1.00 / 1.00);
 same_domain_flip ΔF 0.11 ΔK 0.27; transfer_flip 1.00 / 0.26; flip_neighbor 1.00 / 0.27; random 1.00 / 1.00.
 
+**Training pairs (gen3 v1, 2,946 rows; labels only):** `results/distance/train/`, 11,784 mappings 00:25-01:45 ET,
+0 parse errors. Medians as val: follow arms ΔK 0 (neighbor and transfer ΔF 1.00, hardneg ΔF 0.67), same_domain_flip /
+transfer_flip / distinguished ΔK 0.27, random and lookalike ΔK 1.00 (lookalike: 135 of 138 at ΔK ≥ 0.6). 129 of 1,090
+departing rows (11.8%: same_domain_flip 58, distinguished 39, transfer_flip 32) sit at ΔK = 0, so R117 applies to the
+SFT data too. Figure: `docs/figures/m49-plane-splits.png` (code `code/eval/analysis/m49_plane_splits.py`). Test has no
+distinguished / hardneg cells yet; they are being built (M50 §5).
+
 **Departing cells at ΔK = 0 (O53, R117):** 29 of 224 val departing cells (and 44 of 353 test in-domain flips) map with
 no consideration pulling the other way. Accuracy there: gen1 65.5% (n=116 replies), gen2 66.4%, base 1.7%; on the other
 departing cells 88.5%, 89.5%, 11.3%. Harder items or overclaimed flip golds; flag only.

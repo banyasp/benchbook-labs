@@ -47,7 +47,7 @@ def _jl(p: Path) -> list[dict]:
     return [json.loads(l) for l in p.read_text().splitlines() if l.strip()] if p.exists() else []
 
 
-def strip_stage(src: Path, out: Path, workers: int = 16, limit: int | None = None):
+def strip_stage(src: Path, out: Path, workers: int = 16, limit: int | None = None, align: bool = False):
     from eval.core import default_judge
     from pipeline.sft.pairgold import loc, pair_gold
     from pipeline.sft.strip import leak_probe, strip_case
@@ -65,7 +65,9 @@ def strip_stage(src: Path, out: Path, workers: int = 16, limit: int | None = Non
         rec = {"src_cell": c["cell"], "src_arm": c["arm"], "x1": c["x1"], "x2": c["x2"], "chain": c["chain"]}
         try:
             aligned = (W.get(c["cell"]) or {}).get("aligner")
-            b = pair_gold(store, c, call=_nollm, aligned=aligned)
+            # align (2026-12-12, test cells): no SFT write run stores an aligner output for test pairs, so the aligner
+            # (Luna, sft_aligner) runs where none is stored; label construction only.
+            b = pair_gold(store, c, call=None if (align and not aligned) else _nollm, aligned=aligned)
             case = b.C.case.dump()
             if c["arm"] in DIST_SRC:
                 kind, ids, new_arm = "would_change", [loc(v) for v in b.pair.via], "distinguished"
@@ -185,9 +187,10 @@ def main(argv=None):
     ap.add_argument("--n-dist", type=int, default=330)
     ap.add_argument("--n-neg", type=int, default=330)
     ap.add_argument("--n-look", type=int, default=180)
+    ap.add_argument("--align", action="store_true", help="strip: run the aligner where no stored output exists")
     a = ap.parse_args(argv)
     if a.stage == "strip":
-        strip_stage(ROOT / a.src, ROOT / a.out, a.workers, a.limit)
+        strip_stage(ROOT / a.src, ROOT / a.out, a.workers, a.limit, a.align)
     else:
         cells_stage(ROOT / a.strip_file, ROOT / a.out, a.n_dist, a.n_neg, a.n_look)
 
