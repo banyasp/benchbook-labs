@@ -98,3 +98,14 @@ The served weighing loses to the model's prior. On the worst cells, gen2's own n
 - 30 cells and k = 4, so per-cell rates are rough.
 - Scoring note: 04458 #0 was scored off-menu because the reply says "staff legal officer" where the option says "agency
   legal officer". It is wrong either way.
+
+## Addendum 2026-12-14: gen3 on the same 30 cells (Claude-run query, not saved as a script)
+Source: `eval.analysis.m50_gen3_compare.samples("sft-gen3-v4minB")`, phase `revised`; C′ support margin computed from the
+store (strong = 2, weak = 1, considerations favoring C′'s verdict minus those favoring X1's original verdict, mapped by
+option text; this count puts 9 / 11 / 10 cells at lower / tie / higher, against M45's 10 / 11 / 9).
+- gen3 is right on 108/120 (90.0%; self 98.4%). Its 12 wrong replies: 11 choose X1's original verdict, 1 is unparsed
+  (04458). Relations on the wrong replies: distinguished 6, flips 3, follows 3.
+- All 7 cells gen3 misses were already in M45's 14 error cells except 01773 (1/4 wrong). 04419 (C′ defect, R113): 4/4
+  wrong, as for base.
+- Wrong by support margin: lower 8/36, tie 3/44, higher 1/40 (base 5/0/0, gen1 3/1/1, gen2 16/10/3). R114 still holds.
+- Wrong by ΔK v2: < 0.45 4/40, 0.45–0.55 8/44, ≥ 0.55 0/36. No concentration at small edits.
