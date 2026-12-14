@@ -130,3 +130,17 @@ Prompt versions: 26 cells `revise_card.v2.md@6e718e5ee615` (kept as
   consideration is weak. The −2 → −1 margin band was sometimes met by down-weighting the original side rather than
   strengthening the target's. A verdict resting on a weak decisive consideration may read as under-motivated, the
   problem v2 set out to fix.
+
+## Evals of v2 (2026-12-14, preliminary; Claude ad-hoc query, not yet a saved script)
+Runs `results/pairs-v1/eval-val/{base-v4B,sft-gen3-v4minB}-revv2` (night queue, 06:38–07:17 ET), 28 cells × k 4, same
+keys as v1. v1 numbers are the same models' replies on the 28 matching v1 cells (`base-v4B`, `sft-gen3-v4minB`, phase
+revised). Paired by X1 (26 X1s; two X1s carry two cells), bootstrap 4,000, seed 0.
+
+| model | v1 C′ | v2 C′ | v2 − v1 |
+|---|---|---|---|
+| base Granite + case | 111/112 99.1% | 105/112 93.8% | −5.3 [−9.6, −1.9] |
+| gen3 v1 | 104/112 92.9% | 105/112 93.8% | +1.0 [−6.7, +7.7] |
+
+Base's 7 v2 misses are 1 per X1 across 6 X1s (plus one X1 already 3/4 on v1); gen3 gains on 4 X1s and loses on 4.
+So on these 28 cells v2 does not raise accuracy, and base, near ceiling on v1, loses a little. Not yet read: what the
+v2 misses chose and said (to do before Peter's C′ session).
