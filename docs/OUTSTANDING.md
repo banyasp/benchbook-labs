@@ -61,14 +61,14 @@ anchors (74%), so a model-solved gold may depart from what a practitioner would 
 | P1a | General replay (~10%) against the BBQ / δ-NLI regressions | Not in any generation yet (O49; `reports/SFT data mixture and epochs.md`) | Add it if the mixture is re-run anyway |
 | P1b | not_governed share (11.5% like for like, vs 26% counted with no-case rows) | gen3 v1 has 350 not_governed rows (same-domain 8.4%, cross-domain 22.4%) | Keep; revisit if the label boundary (P1c) needs contrast rows |
 | P1c | Distinguished / not_governed label boundary | gen3 calls 19 distinguished replies not_governed with the right choice (O55, O58) | Add contrast rows that are distinguished in all but the label, or accept and report strict + choice |
-| P1d | Epochs | **Running** (Peter raised it): M53 queue trains 1 and 2 epochs on the 2,059 SFT-side rows, then val evals (`scripts/epochs_queue_20261213.sh`) | Pick by the scorecard in `reports/SFT epochs before RL.md` |
+| P1d | Epochs | **Measured 2026-12-14 (M53): no clear winner.** 2 vs 1 epoch, all arms +1.1 [−0.8, +3.1]; flip-transfer +9.9, own case +4.9, cross-domain non-flip −15.5 (13 of 16 misses off-menu, 7 naming the gold id); eval loss +2.5% from the epoch-1 minimum; mixed right/wrong cells 26.7% vs 26.5%. gen3 v1 (which saw the RL pool) beats neither. RL-pool mixed 8-rollout groups wait on the reward (P2) | Peter picks the RL start (1 epoch, 2 epochs, or their average) |
 | P2 | **RL design** (D1-D4) | Reward, data split (887-row RL pool), KL, start checkpoint all open. The RL-pool headroom check for M53 (mixed 8-rollout groups) waits on the reward: which reference not_governed cells are scored against in RL | One GRPO run; start checkpoint from M53; KL: research finds KL-to-SFT is a minority choice and β 0.04 high; aim (distinguished vs flips) decides how much epoch 2 costs |
 | P3 | Switch to the 4-GPU box | Runbook ready (`scripts/sunday_4gpu_runbook.sh`) | Switch when convenient; M53 training and evals would run in parallel there (checkpoints every 50 steps survive a stop) |
 | P4 | Distance figure for the paper | Current figure's fitted curves misfit base Granite on ΔF; Peter wants the figure in the paper, not the follow/depart split | A binned version without parametric fits (candidate in the notebook) |
 | P5 | Unrelated-case reporting | R118 decided (prefilled reference); per-reply reference done (M52, O60: the case acts on base Granite through F and K) | Report both, with what each measures |
 | P6 | When test opens (D7) | Proposed: once, Tuesday, after the recipe freeze (`scripts/test_once_runbook.sh`) | Tuesday |
 | P7 | Library-size scaling figure (Tier #3, deferred by Peter) | Needs retrieval; none built | Future work unless time allows |
-| P8 | Qwen 3.5 9B comparison and the second seed | Both approved; wait on the final mixture | Run on the 4-GPU box once P1 is settled |
+| P8 | Qwen 3.5 9B comparison and the second seed | Approved; running in the night queue (`scripts/night_queue_20261214.sh`) after the C′ v2 evals: Qwen to ~8 PM ET Monday, gen3 seed 1 to ~4 AM ET Tuesday. Holds the GPU, so RL cannot start on this box before then | Stop the queue, or move RL to the 4-GPU box (P3) |
 
 | Decision | Options | Notes |
 |---|---|---|
