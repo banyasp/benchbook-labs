@@ -10,6 +10,16 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O63 · 2026-12-14 · Most "off-menu" replies were right: a judge-cache order bug, plus YAML habits of base
+- All 342 off-menu replies of gen3 v1 and the two M53 adapters were read: 225 are cache collisions (R122), 256 chose the
+  gold option outright; only 29 are truly off-menu (25 in the unrelated arm, where SFT models invent conditional or
+  procedural courses).
+- Base Granite breaks its own YAML by annotating copied option lines after the closing quote (`"Restore ...". (equivalent
+  to REF1-O3)`) or wrapping documents as `- type: … content:` lists, in 5-12% of replies; all 17 off-menu own-case
+  replies chose gold (own case 85.2% → 92.2%).
+- Sources: `results/pairs-v1/eval-val/option-judge-audit/REPORT.md` (worked examples, URUZGAN xd_noflip `..._pm4_v1_0`),
+  `classifications.jsonl`; M55; R122, R98.
+
 ### O62 · 2026-12-14 · C′ v2's conditional priority gives gen3 a new reason to revert; base's apparent v2 drop is the scorer
 - Base Granite + case scores 111/112 on C′ v1 and 105/112 on C′ v2 as scored, but 112/112 and 110/112 in substance: 5
   of its 7 v2 misses chose the key and were lost to YAML parsing (list-wrapped documents, trailing text after quoted

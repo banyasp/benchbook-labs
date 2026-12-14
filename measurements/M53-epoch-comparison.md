@@ -114,3 +114,10 @@ any arm, so leaving the RL pool out of SFT costs nothing measurable.
 
 ## LLMs in the loop
 Policy: Granite 4.2 8B + the two LoRA adapters. Judge: Jev option matching in eval.allpairs scoring v4 (as M50).
+
+## Correction after the option-judge audit (M55, 2026-12-14)
+Most off-menu replies are a judge-cache order bug (R122). Corrected all-case-arm totals (2,476 replies, hand-checked):
+1 epoch 2,228 (90.0%), 2 epochs 2,234 (90.2%), gen3 v1 2,203 (89.0%); as scored 86.2 / 86.8 / 85.9%. The 2-epoch run's
+cross-domain non-flip weakness was an artifact (all 13 off-menu misses chose gold; 81/84, 96.4%). No winner either
+way; largest real gap flip-transfer, 2 epochs 90.1 vs 1 epoch 82.0. Peter's 1-epoch decision stands on these numbers
+(slower 2-epoch run, no shown return). The table above stays as scored until the runs are rescored with the fix.
