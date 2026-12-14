@@ -10,6 +10,20 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O61 · 2026-12-14 · An LLM critic finds the hand-found revised-cell defects, and most v1 C′ fail at least one gate
+Source: M54 (`results/revised-v2/audit-v1/audit.jsonl`, `audit-v1-rep2/`, `audit-v1-terra/`; cells
+`results/pairs-v1/eval-val/cells-val-m48.json`, arm revised; critic prompt in `code/eval/analysis/revised_audit.py`).
+- The critic (GPT-6-Luna, role data_audit) flags every cell M45 called defective by hand: 04419 (5 of 6 gates), 04241,
+  04881 (would_change items), 03874, 03091, 04458. It passes all gates on 13 of 30 v1 C′; GPT-6.1-Terra, stricter, on 7.
+- The commonest failure is a would_change item already partly true in X1's facts or keyed to a premise the facts leave
+  open (per item, Terra: 26/44 false in X1, 28/44 stated).
+- Two cells cannot be repaired by any weighing: a stated fact limits the target to a precondition the facts never
+  establish (04419 lethal action only where no reasonable alternative exists; 03478 a permission limited to a stated
+  purpose). R120.
+- The v2 writer once claimed infeasibility from an outcome stated only in X1's own reasoning (00969: the case reasoning
+  records the historical vote), not in its facts; a reviewer call overruled it and the rerun built a passing C′.
+- Same-critic test-retest on v1: all-gates verdict agrees on 29/30 cells (GPT-6 on Bedrock ignores temperature).
+
 ### O60 · 2026-12-13 · An unrelated case reaches base Granite's verdict through what it enumerates, not through its weighing
 Source: M52 (`results/nocase-ref/per-reply/refs.jsonl`; base-v4B random and control replies on the 60 far val X1s).
 - Against the gold-F/K reference, base Granite with an unrelated case is 11.0 points [−18.2, −4.0] worse than its own
