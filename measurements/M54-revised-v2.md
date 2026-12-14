@@ -121,3 +121,12 @@ Prompt versions: 26 cells `revise_card.v2.md@6e718e5ee615` (kept as
 2. The two infeasible cells: flag only (current), or re-pick feasible targets in v1's picker (R120).
 3. Whether the priority-statement style is acceptable for an eval-only arm (R119).
 4. After the queued evals: accuracy on v1 vs v2 paired by cell, by margin class.
+
+## Parent-session check (Claude, 2026-12-13 22:10 ET; Claude-run query, not saved)
+- Cells file: 28 cells, every key and x1_gold equal to the v1 cell's; every X2 file exists in the store.
+- Spot read of 03874 (v1 premise defect): v2's would_change items are concrete events (a bed confirmed, a ventilator
+  inspection), not premises; the weighing opens with a stated priority.
+- **For Peter's review:** in 4 of 28 v2 C′ every decisive consideration is `weak` (v1: 1 of 28), and in 2 of 28 every
+  consideration is weak. The −2 → −1 margin band was sometimes met by down-weighting the original side rather than
+  strengthening the target's. A verdict resting on a weak decisive consideration may read as under-motivated, the
+  problem v2 set out to fix.

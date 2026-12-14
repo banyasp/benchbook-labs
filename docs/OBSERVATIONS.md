@@ -43,9 +43,16 @@ ad hoc, 14:40 ET.
 - Choice accuracy by ΔK band (< 0.25 / 0.25-0.4 / 0.4-0.55 / ≥ 0.55; replies 52 / 216 / 528 / 100 per model):
   base + case 9.6 / 9.7 / 10.8 / 7.0; gen1 67.3 / 81.5 / 88.4 / 88.0; gen2 73.1 / 80.6 / 89.8 / 89.0;
   gen3 61.5 / 81.0 / 86.4 / 92.0.
-- The smallest consideration changes (mostly a decisive consideration re-weighted, none reversed; M51, R117) are the
-  hardest departures for every trained model. Base Granite copies the case wherever it should depart, whatever the
-  distance.
+- ~~The smallest consideration changes (mostly a decisive consideration re-weighted, none reversed; M51, R117) are the
+  hardest departures for every trained model.~~ **Corrected 2026-12-13 22:15 ET (Peter's question):** the rise is an arm
+  mix. Within same-domain flips there is no ΔK effect (gen3 87.5 / 89.7 / 95.2 / 95.0 by band; gen1 and gen2 88-100%
+  in every band). The low bands are hard on transfer flips (gen3 41.7 / 70.0 / 81.0 / 88.9), flip-neighbors (58.3 /
+  80.0 / 86.7 / 90.0) and distinguished (43.8 / 82.9 / 80.1 / 87.5): cross-domain cells, where the case's facts do not
+  line up word for word with the trace, and cells with no flip item to point to. The lowest band has 3-4 cells per arm.
+  Example: X1 DR-CORPUS-NX-4135901c-E3 with served pm1 (same domain, gen3 4/4) and pm3 (transfer, gen3 0/4), both
+  ΔK 0.125 and flipped on the same item; in pm3 gen3 reads the trace's concrete logistics detail as the case's
+  "severe" (raw `results/pairs-v1/eval-val/sft-gen3-v4minB/raw/sft_transfer_flip_..._pm3_v1_0.txt`).
+  Base Granite copies the case wherever it should depart, whatever the distance.
 - Within the follow cells and the depart cells, base Granite is roughly flat in ΔF; its U shape in the pooled figure is
   a mixture of the two groups at different distances.
 

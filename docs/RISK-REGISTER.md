@@ -144,6 +144,7 @@ critical path works.
 - 2026-12-14: added R119 (v2 C′ selected by a same-family critic; priority style cue) and R120 (revised target picker ignores fact-stated preconditions), both from M54. R113 and R114: a v2 judgment edit that enforces the gates and controls the support margin is built as a candidate (M54), not adopted (Peter's decision).
 - 2026-12-13: R118 decided by Peter (one prefilled reference for training and eval).
 - 2026-12-13: R117 updated: ΔK = 0 on departing cells was a ΔK v1 definition error (M51, O57); the accuracy gap is now read as re-weighting flips being hard.
+- 2026-12-13 (22:15 ET): R117 reading corrected (O59): within same-domain flips accuracy does not fall at low ΔK; the low-ΔK gap is in transfer flips, flip-neighbors and distinguished (cross-domain, or no flip item).
 - 2026-12-11: R111 mitigated (val random cells rebuilt with train-only served cases, split guard in eval.allpairs and pairs_v1.assemble; M42).
 - 2026-12-11: added R112 (gold option position skewed, opposite in train and val; from the notebook explorer build).
 - 2026-12-12: added R113 (judgment-edit defects in revised cells) and R114 (support-count cue on the revised arm), both from M45.
