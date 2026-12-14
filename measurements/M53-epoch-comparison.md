@@ -100,7 +100,11 @@ arms +0.1 [−1.8, +2.0]; own case −5.3 [−9.8, −1.2]. Full tables in `m53-
   a scorer property (R98 family), not an epoch effect, but it is half of this arm's drop.
 - No sign of diversity loss from epoch 2 at k = 4: mixed right/wrong cells 26.7% vs 26.5%.
 
-**Reading for the RL start (Claude; the choice is Peter's, P1d/P2):** neither run is clearly better. 2 epochs is level
+**Decision (Peter, 2026-12-14 ~10 AM ET): RL starts from the 1-epoch adapter** (`results/sft/run-gen3-first-1ep/adapter`):
+"let's roll with 1-epoch (2-epoch is slower and didn't demonstrate ROI)." The cross-domain non-flip off-menu misses are
+being audited (option-judge audit, 2026-12-14).
+
+**Reading for the RL start (Claude, before the decision):** neither run is clearly better. 2 epochs is level
 or ahead on most relationships, significantly so on flip-transfer (+9.9) and own case (+4.9, a 1-epoch dip), and
 behind on the cross-domain non-flip edit (−15.5, half a judge artifact); unrelated and distinguished-strict lean its
 way without reaching significance. Its eval loss rises 2.5% from the epoch-1 minimum (the scorecard's veto signal is
