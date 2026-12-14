@@ -132,6 +132,8 @@ Prompt versions: 26 cells `revise_card.v2.md@6e718e5ee615` (kept as
   problem v2 set out to fix.
 
 ## Evals of v2 (2026-12-14, preliminary; Claude ad-hoc query, not yet a saved script)
+
+**Superseded in substance by the failure reading below: base's −5.3 is a scoring artifact.**
 Runs `results/pairs-v1/eval-val/{base-v4B,sft-gen3-v4minB}-revv2` (night queue, 06:38–07:17 ET), 28 cells × k 4, same
 keys as v1. v1 numbers are the same models' replies on the 28 matching v1 cells (`base-v4B`, `sft-gen3-v4minB`, phase
 revised). Paired by X1 (26 X1s; two X1s carry two cells), bootstrap 4,000, seed 0.
@@ -144,3 +146,31 @@ revised). Paired by X1 (26 X1s; two X1s carry two cells), bootstrap 4,000, seed 
 Base's 7 v2 misses are 1 per X1 across 6 X1s (plus one X1 already 3/4 on v1); gen3 gains on 4 X1s and loses on 4.
 So on these 28 cells v2 does not raise accuracy, and base, near ceiling on v1, loses a little. Not yet read: what the
 v2 misses chose and said (to do before Peter's C′ session).
+
+## Failure reading (2026-12-14 ~10:30 ET; Claude subagent, Claude-read; parent spot-checked 2 replies)
+Report `results/revised-v2/FAILURES.md` (box only), per-reply rows `results/revised-v2/failures-rows.json`, helpers
+`code/eval/analysis/m54_revised_failures/`. All 23 wrong replies were read against X1, the C′ served and (where a fact
+difference was claimed) the trace, plus 12 correct ones.
+
+| model | scored v1 | scored v2 | substance v1 | substance v2 |
+|---|---|---|---|---|
+| base Granite + case | 111/112 | 105/112 | 112/112 | 110/112 |
+| gen3 v1 | 104/112 | 105/112 | 105/112 | 105/112 |
+
+"Substance" = a wrongly scored reply whose choice and course plainly take the key counts as right (only replies scored
+wrong were re-read). Base's v2 misses: 4 parse failures on replies that chose the key (YAML wrapped as `- type: …
+content:` lists, or trailing text after a quoted value), 1 option-judge failure, 2 hybrids on cells whose options are
+not exclusive (01813, 00087; 9 same-substance hybrids elsewhere were scored correct). Base keeps copying C′ v2.
+gen3: v2 removes the R113-defect errors (01400, 01773, 03874, 04241: 11/16 → 16/16) and adds new ones (00625, 04881,
+01993, 01843). 4 of gen3's 7 v2 errors come from v2's conditional deployer priority ("when X, the organization
+favors Y"): gen3 checks X against the live scenario and declares it unmet, or treats the priority as a case-only fact.
+All 16 genuine wrong replies choose X1's original verdict or a hybrid containing it (as M45). The support-margin cue
+no longer predicts gen3's v2 errors (lower 1/32, tie 3/40, higher 3/40).
+C′ v2 quality: most v2 weighings are reasonable; 04458 under-motivated (all decisive considerations weak), 03091
+strained; 12 of 28 v2 cards keep would_not_change / watch_for text copied from X1 that argues for X1's original verdict
+(no output slot or gate covers these fields; v1 has the same issue); in 3 X1s (03091, 04458, 04881) the facts record
+the agent's own judgment for the original option, so C′ asks it to overrule itself (3 of gen3's 7 v2 errors).
+Recommendations (subagent; Peter decides): fix scoring first (course-text fallback for unresolved ids, tolerant YAML
+for base's list shape; re-score); a minimal C′ v2.1 repair (priority condition must be met by cited X1 facts, gated;
+rewrite would_not_change / watch_for with a gate against original-verdict text; ≥ 1 strong decisive consideration; keep
+v1 weights where v1 was supported); flag X1s with the agent's own judgment in the facts and with combinable options.

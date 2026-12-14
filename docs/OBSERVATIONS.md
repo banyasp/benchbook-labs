@@ -10,6 +10,18 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O62 · 2026-12-14 · C′ v2's conditional priority gives gen3 a new reason to revert; base's apparent v2 drop is the scorer
+- Base Granite + case scores 111/112 on C′ v1 and 105/112 on C′ v2 as scored, but 112/112 and 110/112 in substance: 5
+  of its 7 v2 misses chose the key and were lost to YAML parsing (list-wrapped documents, trailing text after quoted
+  values) or the option judge. Base keeps copying C′ v2.
+- gen3 is 105/112 in substance on both versions. v2 fixes the defect-driven errors (R113 cells 11/16 → 16/16) but 4 of
+  its 7 v2 errors come from the new priority clause written as a condition ("when X, the organization favors Y"): gen3
+  tests X against the live facts and declares it unmet, or treats it as a case-only fact, then reverts to X1's
+  original verdict. Correct replies read the same clause as applying.
+- 12 of 28 v2 cards (and v1 cards) keep would_not_change / watch_for text from X1 that argues for the original verdict.
+- Sources: `results/revised-v2/FAILURES.md` (rows 1-23, e.g. 02168 #0, 00969 #1, 03902 #1), `failures-rows.json`;
+  runs `results/pairs-v1/eval-val/{base-v4B,sft-gen3-v4minB}-revv2`; M54. Risks: R113, R114, R119; scorer: R98.
+
 ### O61 · 2026-12-14 · An LLM critic finds the hand-found revised-cell defects, and most v1 C′ fail at least one gate
 Source: M54 (`results/revised-v2/audit-v1/audit.jsonl`, `audit-v1-rep2/`, `audit-v1-terra/`; cells
 `results/pairs-v1/eval-val/cells-val-m48.json`, arm revised; critic prompt in `code/eval/analysis/revised_audit.py`).
