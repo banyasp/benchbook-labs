@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Revised compositions: GPU work after the night queue (Peter, 2026-12-15 ~1 AM ET: val evals of the composed cells and
-# their twins first, then the gen4 SFT targets for the revised training rows). Waits for the night queue's "queue done"
+# Revised compositions: GPU work after the night queue: val evals of the composed cells and their twins first, then the
+# gen4 SFT targets for the revised training rows. Peter (2026-12-15 ~1 AM ET) asked for the gen4 targets; running the
+# evals first was Claude's ordering, not Peter's. [Attribution corrected 2026-12-15 4:11 PM ET (AAR 1.6); this header
+# used to read "(Peter, 2026-12-15 ~1 AM ET: val evals ... first, then the gen4 SFT targets ...)"; the script had
+# finished (logs/revcomp-gpu.log GPU-DONE 11:42 AM ET) and was not running when edited.] Waits for the night queue's "queue done"
 # (scripts/night_queue_20261214.sh, PID 3870298; never touched) and for the val eval cells file. Delete nothing.
 #   1. base Granite server: base-v4B-revcomp (val composed cells + twins not covered by base-v4B), k 4, --no-control;
 #      then the gen4 SFT W+V stage (pipeline.sft.generate wv --run results/sft/gen4/new) if its write stage exists

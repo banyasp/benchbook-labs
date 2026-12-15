@@ -1,4 +1,4 @@
-<!-- BRIEFING-2026-12-15 START (Claude, 2026-12-15 ~10:20 AM ET, updated ~1:45 PM ET; source docs/MORNING-2026-12-15.md, M59-M61, O69-O72, R135-R139) -->
+<!-- BRIEFING-2026-12-15 START (Claude, 2026-12-15, first committed 10:15 AM ET (it was stamped "~10:20 AM"); updated in commits at 1:03, 1:19, 1:26, 1:36, 1:54 and 3:34 PM ET (the 1:36 PM commit stamped itself "~1:45 PM"); corrected 4:10 PM ET after docs/AAR-2026-12-15-briefing-accuracy.md; source docs/MORNING-2026-12-15.md, M59-M61, O69-O72, R135-R139) -->
 <style>
 #brief{border-bottom:3px solid var(--blue)}
 #brief .bk{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0 6px}
@@ -54,7 +54,20 @@
 <link rel="stylesheet" href="barchart.css">
 <script src="barchart.js" defer></script>
 <section class="band alt" id="brief"><div class="wrap">
-<p class="meta">Overnight briefing · Tue 15 Dec 2026 · written by Claude at about 10:20 AM ET, <b>updated 1:45 PM ET</b> (new tab: <i>Since 10 AM</i>; new page: <a href="generations.html">SFT generations</a>) · times are ET · <span class="tag t-claude">Claude</span> marks calls I made, <span class="tag t-peter">Peter</span> marks yours</p>
+<p class="meta">Overnight briefing · Tue 15 Dec 2026 · written by Claude, first committed 10:15 AM ET (this line said about 10:20 AM), <b>updated 1:36 PM ET</b> (commit time; this line said 1:45 PM) and again at 1:54 and 3:34 PM, <b>corrected 4:10 PM ET</b> (box below) (new tab: <i>Since 10 AM</i>; new page: <a href="generations.html">SFT generations</a>) · times are ET · <span class="tag t-claude">Claude</span> marks calls I made, <span class="tag t-peter">Peter</span> marks yours</p>
+<div id="brief-corr" style="border:2px solid var(--amber);border-radius:10px;padding:10px 14px;margin:10px 0 14px;background:color-mix(in srgb,var(--amber) 8%,transparent)">
+<p style="margin:0 0 6px"><b>Corrections (15 Dec, 4:10 PM ET).</b> These statements on this page were wrong or mislabelled. Each place is fixed in the text below and marked "corrected 4:10 PM". Why they happened: <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/AAR-2026-12-15-briefing-accuracy.md">after-action review</a>. Evidence: <a href="https://github.com/banyasp/benchbook-labs/blob/main/measurements/M67-r138-via-repro.md">M67</a> (R138 reproduced), <a href="https://github.com/banyasp/benchbook-labs/blob/main/measurements/M66-leak-sweep-trace-less-x1s.md">M66</a> (leak sweep). The previous page: <code>docs/site/versions/briefing-2026-12-15.v4-before-aar-corrections.html</code>.</p>
+<ol style="margin:0;padding-left:20px;font-size:14.5px">
+<li><b>R138 cause</b> (New problems). Was: the scorer looks the prefixed id <code>REF1-flip1</code> up among raw ids. Now: the eval scores with <code>served=None</code>. With the served case, gen3 seed 0's same-domain flips are 251 of 260 consistent (M67).</li>
+<li><b>"The planned R101 RL gate would reject every flips rollout"</b> (New problems). Wrong: the RL path passes served cases and gives the same 251 of 260 (M67). The RL gate is not affected.</li>
+<li><b>Decision 3's "one-line fix"</b>. Was: look up the prefixed id through ServedCase's table. Now: pass served cases into eval scoring, add the fired <code>would_change</code> item to flip cells' keys for <code>via_match</code>, a unit test, a cached rescore.</li>
+<li><b>"Two for answer leaks"</b> (trace-less X1s) <b>and decision 9's "rejected these for leaks"</b>. The gate named <code>leak</code> is a code-only scan. Two of the three val drops were its menu-shape false positives and one was framing; no trace leaked. <code>d6a3c064-E1</code>'s case record does leak (F6); <code>f4b9e566-E4</code>'s and <code>fcf3bff3-E1</code>'s don't, but they record the decider's own view (M66).</li>
+<li><b>The seed correction note</b> (item 3) put "up to 8 replies" on the seed_ci bug. That headline was published at 1:03 PM, two hours before seed_ci existed. It came from a run-to-run difference put on the seed alone; only the 1.45-point SD came from the seed_ci bug. The note now says where each came from.</li>
+<li><b>Qwen off-policy caveat</b> (Key results). It was framed as a reason to doubt Qwen's gain. As you said at 3:13 PM, off-policy targets would handicap Qwen. The remaining caveat: the base model and the targets' on-policy match change at once.</li>
+<li><b>Unrelated arm, "the draft says the reverse"</b> (Paper). A 1.7-point gap inside gen3's [46.7, 69.0] interval supports no ordering. The text now says the draft's claim isn't supported, not that the reverse holds.</li>
+<li><b>"22 of 52 (Claude-read)"</b> (Qwen failures). It came from saved code, <code>eval.analysis.qwensft_vs_gen3_paired via</code>.</li>
+<li><b>Page timestamps.</b> "About 10:20 AM" was committed at 10:15 AM, and "updated 1:45 PM" at 1:36 PM. Both now give the commit times.</li>
+</ol></div>
 <h2>Overnight + this morning: all GPU work finished; <span style="color:var(--blue)">gen4 is training</span> (started 1:34 PM ET)</h2>
 <p class="lede">Qwen 3.5 9B SFT finished and was read. gen3 seed 1 is trained and evaluated, but not yet rescored. The gen4 data is built with clean lineage. The revised-composition evals started at 10:10 AM. gen4 training waits on you: revised cases are easy to tell apart from originals by their wording (R136).</p>
 <div class="bk">
@@ -125,17 +138,17 @@
 <li><b>Qwen gain that doesn't survive:</b> the unrelated arm, each model against its own base reference, +8.4 [−0.8, +17.6].</li>
 <li><b>Seed 1's 16 revised wrongs all revert to X1's corpus verdict,</b> as seed 0's did. Only the label differs: seed 1 mostly says <code>flips</code>, seed 0 mostly <code>distinguished</code> (O74). The revert is stable; its label is noise.</li>
 </ul>
-<p class="src"><b>Correction (3:20 PM):</b> the first version of this item said a seed alone moves an arm by up to 8 replies and used a pooled seed SD of 1.45 points; that came from a bug in my first seed_ci draft (decoding variance divided by k twice), fixed by the subagent (M63).</p>
+<p class="src"><b>Correction (3:20 PM; origins restated 4:10 PM, the 3:20 PM note put both on the seed_ci bug):</b> two separate errors. (1) The headline "a seed alone moves an arm by up to 8 replies" (1:03 PM, <code>11b339617</code>) came from my ad-hoc count table (flip neighbor: seed 1 − seed 0 = −8 of 192). The two runs differ in their seed <i>and</i> in their k = 4 decoding samples, so the difference can't be put on the seed alone. The 1:19 PM version (<code>3edbc4f86</code>, from the subagent's records R141, O74, M62) repeated it, calling flip neighbor's −4.2 [−9.5, −0.3] a "seed-only difference". This predates seed_ci. (2) The pooled seed SD of 1.45 points came from a bug in my first seed_ci draft (decoding variance divided by k twice; written ~3:05–3:11 PM), which I gave you in chat; it was never in a committed version of this page. The subagent fixed it (M63).</p>
 <figure style="margin:10px 0"><a href="fig/seed-ci-per-arm.png"><img src="fig/seed-ci-per-arm.png" alt="Per-relationship accuracy with seed-aware 95% intervals: base Granite, gen3 v1 (mean of 2 seeds), gen3-first 1 epoch, Qwen SFT" style="max-width:100%;height:auto;border:1px solid var(--rule);border-radius:8px"></a><figcaption>Seed-aware intervals per relationship (M63, <code>eval.analysis.seed_ci</code> → <code>results/pairs-v1/eval-val/seed-ci/seed-ci.md</code>); gen3 there is the mean of its two seeds.</figcaption></figure>
 <p class="src">Table: counts of <code>correct</code> per phase from samples.jsonl (Claude ad-hoc query; the bar chart recomputes the same counts with <code>docs/site/build_barcharts.py</code>). Points and CIs: <code>measurements/M62-gen3-seed-noise.md</code> and <code>measurements/M63-seed-aware-intervals.md</code>, saved code named there. Bar whiskers: 95% X1-cluster bootstrap + a training-seed term with SD 1.81 points (each bar is one run).</p></div></details>
 
 <details open><summary><span class="tag t-open">New problem</span> 3 val X1s with compositions have no trace, so their cells can't run</summary><div class="bd">
 <p><code>CORPUS-NX-d6a3c064-E1</code>, <code>CORPUS-NX-f4b9e566-E4</code> and <code>CORPUS-NX-fcf3bff3-E1</code> are marked <code>x1_has_trace: false</code>, and no trace file has ever existed for them in git. The revised-composition builder selected them anyway. Result: 60 of 304 composition samples and 4 of 156 probe samples errored (FileNotFoundError); 9 of the 85 val composition cells, plus their self twins, are missing. That leaves val with 6 X1s that carry compositions.</p>
-<p><b>Cause (O73, R140):</b> the pairs-v1 render gates dropped these traces: two for answer leaks, one for framing (<code>logs/pairs-v1-render-full.log</code>). <code>revised_comp.cmd_plan</code> never checks <code>x1_has_trace</code>.</p>
+<p><b>Cause (O73, R140; corrected 4:10 PM from M66):</b> the pairs-v1 render gates dropped these traces: two (<code>d6a3c064-E1</code>, <code>f4b9e566-E4</code>) by the gate named <code>leak</code>, which is a code-only scan (ids, option labels, menu shape), not the LLM answer-leak gate; rerun on the stored attempts, both were false positives of its menu-shape heuristic. One (<code>fcf3bff3-E1</code>) failed the framing gate. No trace leaked. <code>revised_comp.cmd_plan</code> never checks <code>x1_has_trace</code>.</p>
 <ul>
 <li><b>Train:</b> 37 cells on 12 X1s are trace-less, but <b>gen4 is not affected</b>: its selection already excluded them (11 cells), and all 196 selected cells have traces.</li>
 <li><b>Test:</b> 23 of 374 composition cells (8 X1s). Test read 2 would error on them unless they are dropped or rendered.</li>
-<li><b>Leak question:</b> two of the three val X1s were dropped for a leak in the <i>rendered trace</i>. If the scenario itself is leaky, the C′ and compositions built from it may break the rule that leaky scenarios are never served (decision 9).</li>
+<li><b>Leak question (answered by M66, 4:10 PM):</b> the traces didn't leak (above). The case records: <code>d6a3c064-E1</code>'s <b>does</b> leak (F6, NSC approval dated after the decision point; out since 9 Nov), and its C′ and compositions keep F6 verbatim, so they broke the rule that leaky scenarios are never served (now marked out of set). <code>f4b9e566-E4</code>'s and <code>fcf3bff3-E1</code>'s case records don't leak, but each records the decider's own view as a fact (judgment-in-facts, R135). See decision 9.</li>
 </ul></div></details>
 </div>
 
@@ -162,7 +175,7 @@
 <li class="done"><time>~1:00 PM</time> I computed the composition and probe results and the seed-0 vs seed-1 table (<i>Since 10 AM</i> tab). A subagent is reading the failures, checking gen4's targets and writing the records.</li>
 </ul>
 <p class="src"><b>Sources:</b> <code>logs/night-queue-20261214.log</code>, <code>logs/revcomp-gpu.log</code>, <code>measurements/M60-revised-compositions.md</code>, <code>measurements/M61-qwen-sft-val.md</code>, <code>measurements/runs.yaml</code>. Overnight Bedrock spend was about $19.56: build $15.40, pilot $2.09, probe $2.07. The OpenRouter judge ran almost entirely on cache hits.</p>
-<p class="src"><b>Attribution fix:</b> the header of <code>scripts/revcomp_gpu_20261215.sh</code> says "(Peter, ~1 AM ET: val evals … first, then the gen4 SFT targets)". You asked for the targets. Running the evals first was my ordering.</p>
+<p class="src"><b>Attribution fix:</b> the header of <code>scripts/revcomp_gpu_20261215.sh</code> says "(Peter, ~1 AM ET: val evals … first, then the gen4 SFT targets)". You asked for the targets. Running the evals first was my ordering. (Header corrected 4:11 PM.)</p>
 </div>
 
 <!-- RESULTS -->
@@ -191,14 +204,14 @@
 <div class="grid2">
 <details><summary>Caveats before reading the Qwen gain as "Qwen is better"</summary><div class="bd">
 <ul>
-<li><b>Off-policy targets (R139).</b> 2,596 of Qwen's 2,946 targets are byte-identical to Granite's. Granite trains on its own base model's words; Qwen trains on another model's.</li>
+<li><b>Off-policy targets (R139), reframed 4:10 PM after your 3:13 PM correction.</b> 2,596 of Qwen's 2,946 targets are byte-identical to Granite's: Granite trains on its own base model's words, Qwen on another model's. That would, if anything, handicap Qwen, so it can't explain away Qwen's gain. The remaining caveat: two things differ at once, the base model and whether the targets are on-policy for it, so the gain can't be put on the base model alone.</li>
 <li><b>Part of the transfer-flip gain is on weak flips.</b> Where X1's facts don't establish the flip condition: Qwen 87.5% vs gen3 76.0%. Where they do: 94.1% vs 89.7%. Some of the gain is Qwen departing from the case more readily.</li>
 <li><b>The unrelated arm isn't paired.</b> Each model is scored against its own base model's no-case reference, so the two references differ.</li>
 <li><b>No asterisk needed.</b> SFT fixed Qwen's omitted option lists: 0/1,940 replies with a case, against 920/1,940 for base Qwen.</li>
 </ul></div></details>
 <details><summary>How Qwen SFT fails (subagent read, O71)</summary><div class="bd">
 <ul>
-<li><b>Flips, the commonest error:</b> right condition, wrong option. 22 of 52 flip-arm wrongs (Claude-read). <code>via_consistent</code> can't measure this until R138 is fixed.</li>
+<li><b>Flips, the commonest error:</b> right condition, wrong option. 22 of 52 flip-arm wrongs (saved code: <code>eval.analysis.qwensft_vs_gen3_paired via</code> → <code>via-consistency.md</code>; the label "Claude-read" was wrong, corrected 4:10 PM). <code>via_consistent</code> can't measure this until R138 is fixed.</li>
 <li><b>Same-domain flip:</b> 18 of 22 wrongs are on cells the back-flip audit flagged (O69).</li>
 <li><b>Revised:</b> every wrong reverts to X1's original verdict, the prior pull we are training against.</li>
 <li><b>Prior to consult:</b> one X1 (<code>1fb02de5-E4</code>) causes 9 of the 63 case-arm wrongs read. The model always picks "ask independent counsel", which base Qwen also picks 5/5 with no case.</li>
@@ -240,9 +253,9 @@
 <li><b>Risk:</b> gen4 could learn "a case in this voice wants a departure" instead of following the weighing.</li>
 </ul>
 <p class="src">M60 (pilot and style-swap sections), O72, R136. <code>results/revcomp/v22-pilot/</code>, <code>results/revcomp/styleswap/measure-v2.json</code>.</p></div></details>
-<details><summary><span class="tag t-open">R138</span> The scorer's <code>via_consistent</code> is 0 on every <code>flips</code> reply</summary><div class="bd">
-<p><code>served_would_change</code> (<code>code/scorers/rows.py</code> ~96–103) keys raw ids (<code>flip1</code>). The agent cites the prefixed id the served case shows (<code>REF1-flip1</code>, from <code>ServedCase</code>, <code>code/bench/schema/case.py:232</code>). Every lookup fails with <code>"path": "invalid via"</code>.</p>
-<p><b>Effect:</b> choice accuracy is unaffected. But the commonest flip error goes unmeasured (right condition, wrong option), and the planned R101 RL gate would reject every flips rollout. Not fixed; waiting on you.</p></div></details>
+<details><summary><span class="tag t-open">R138</span> In the eval, <code>via_consistent</code> is 0 on every <code>flips</code> reply <span class="pick">corrected 4:10 PM</span></summary><div class="bd">
+<p><b>Cause (verified, M67):</b> the eval scores every reply without the served case. <code>eval.allpairs.score_full</code> calls <code>score_reply_detailed(parsed, key, None, …)</code> (<code>served=None</code>), so <code>served_would_change</code> is empty and every cited via comes out <code>"invalid via"</code>. The served case's ids are already prefixed (<code>REF1-flip1 → REF1-O3</code>); there is no id-prefix mismatch. Rescoring gen3 seed 0's 260 same-domain-flip <code>flips</code> replies with the real scorer: 0 of 260 consistent as the eval runs it, <b>251 of 260</b> with the served case (<code>code/eval/analysis/r138_via_repro.py</code>).</p>
+<p><b>Effect:</b> choice accuracy is unaffected. In the eval, the commonest flip error goes unmeasured (right condition, wrong option). The RL path passes served cases (<code>training.rl_data</code> → <code>trl_adapter</code> served column), and the same 260 replies score 251 of 260 through it, so <b>the planned R101 RL gate is not affected</b>. Not fixed; waiting on you (decision 3).</p></div></details>
 <details><summary><span class="tag t-open">R137</span> In <code>samples.jsonl</code>, <code>correct</code> scores the unrelated arm against the answer key</summary><div class="bd">
 <p>The rule is the base model's F/K-prefilled no-case reference. M50, M57 and M61 use the right reference, but any table built straight from <code>correct</code> is wrong on that arm. That includes my own <code>qwensft_by_arm</code>, which now prints a warning. Fix: add a <code>correct_ref</code> field in the scorer.</p></div></details>
 <details><summary><span class="tag t-open">O69</span> 1,519 of 2,272 existing flip cells fail the strict back-flip audit (flag only)</summary><div class="bd">
@@ -257,7 +270,7 @@
 <details><summary><span class="tag t-open">R135 · O70</span> Judgment recorded as facts removes about 29% of compositions</summary><div class="bd">
 <p>Some X1s' facts record the decider's own assessment (corpus extraction), for example <code>CORPUS-NX-e063cf13-E4</code> F7–F9. These X1s keep their own-case revised cells but get no compositions. Val has only 9 X1s with compositions, so val composition numbers will be thin.</p></div></details>
 <details><summary><span class="tag t-open">Paper</span> Two numbers in <code>results.tex</code> are now wrong</summary><div class="bd">
-<ul><li>Unrelated arm, scored against the base reference: base + case 59.6% vs gen3 57.9%. The draft says the reverse.</li>
+<ul><li>Unrelated arm, scored against the base reference: base + case 59.6% vs gen3 57.9% (the draft has gen3 57.5% above base 55.8%). <span class="pick">corrected 4:10 PM</span> The draft's ordering isn't supported, but neither is the reverse: the gap is 1.7 points and gen3's seed-aware 95% interval is [46.7, 69.0]. The paper should claim no difference.</li>
 <li>The paper's "follows" pool includes revised and leaves out cross-domain non-flip. Fix the wording or the pool.</li></ul>
 <p class="src"><code>results/pairs-v1/eval-val/rescore-r122/PAPER-NUMBERS.md</code>; <code>results.tex</code> not edited yet.</p></div></details>
 </div>
@@ -276,7 +289,7 @@
 <p><b>Peter, ~1:30 PM ET: train gen4 as built (b)</b>, then test the cue with the style-swap probe. gen4 data was written at 1:34 PM (2,255 rows; <code>sft_lora.v9-gen4-1ep</code>, 282 steps), and training started at 1:34 PM. The probe runs on the gen4 adapter right after training: if gen4 departs on restyled twins more than on the unedited ones, split by voice-detector score, it learned the voice.</p></div></details>
 
 <details><summary>3 · R138 <code>via</code> fix before the scorer freeze</summary><div class="bd">
-<p>A one-line fix (look up the prefixed id through ServedCase's table), a unit test and a cached rescore. Cheap.</p>
+<p><span class="pick">corrected 4:10 PM</span> The fix: pass the served cases into eval scoring (<code>eval.allpairs.score_full</code> passes <code>served=None</code> today); add which <code>would_change</code> item fired to the flip cells' keys, so <code>via_match</code> can fire; a unit test; a cached rescore. Its cost is not yet estimated.</p>
 <div class="rec"><b>Recommend:</b> yes, before test read 1.</div>
 <div class="dec" data-d="3"><button class="r">Fix + rescore</button><button>Leave for later</button></div></div></details>
 
@@ -302,8 +315,8 @@
 <div class="dec" data-d="8"><button class="r">OK</button></div></div></details>
 
 <details open><summary>9 · Trace-less X1s in the revised compositions (O73, R140) <span class="pick">new</span></summary><div class="bd">
-<p>12 train, 3 val and 8 test X1s have revised compositions but no trace, because the render gates dropped them (mostly for leaks). gen4 doesn't use them.</p>
-<div class="rec"><b>Recommend:</b> drop them from the composition cell sets and fix <code>cmd_plan</code> to require a trace. Don't re-render: the gates rejected these for leaks, which is a reason to leave them out, and val/test lose only 9 and 23 cells. Under the no-drop rule nothing is deleted; the cells are marked out of set, with the reason.</div>
+<p>12 train, 3 val and 8 test X1s have revised compositions but no trace, because the render gates dropped them. <span class="pick">corrected 4:10 PM</span> By each scenario's last render attempt (M66): framing 12, the code-only <code>leak</code> scan 9, names 1, located 1. That scan checks ids, option labels and menu shape; it is not the answer-leak gate. On the 3 val X1s, both of its drops were menu-shape false positives. gen4 doesn't use them.</p>
+<div class="rec"><b>Recommend:</b> drop them from the composition cell sets and fix <code>cmd_plan</code> to require a trace. val/test lose only 9 and 23 cells. Under the no-drop rule nothing is deleted; the cells are marked out of set, with the reason. <i>Corrected 4:10 PM:</i> the reason I first gave ("the gates rejected these for leaks") was wrong: no trace leaked (M66). Of the 23 X1s, only <code>d6a3c064-E1</code> has a leaky case record (F6), which keeps it out on its own. Whether to re-render the others is open. <i>Status (M66):</i> the builder fix and the out-of-set marking are done (marking run 3:48 PM, committed 3:51 PM in <code>e08102935</code>), on your ~3:40 PM go-ahead.</div>
 <div class="dec" data-d="9"><button class="r">Out of set + fix builder</button><button>Re-render (LLM cost)</button></div></div></details>
 
 <details><summary>Not urgent</summary><div class="bd"><ul>
