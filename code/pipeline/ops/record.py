@@ -23,7 +23,9 @@ CODES = {("permute", None): "pm", ("surface_edit", "reword"): "sr", ("surface_ed
          ("frame_edit", "drop_option"): "fd", ("judgment_edit", None): "je",
          # revised compositions v1 (2026-12-15): C′ v2.1, its port onto a surface case, and flip / noflip on C′'s own items
          ("judgment_edit", "v21"): "jv", ("judgment_edit", "port"): "jp",
-         ("structural_edit", "flip_rev"): "jf", ("structural_edit", "target_f_rev"): "jn"}
+         ("structural_edit", "flip_rev"): "jf", ("structural_edit", "target_f_rev"): "jn",
+         # v2.2 wording pass (R136 pilot, 2026-12-15): same judgment, reworded
+         ("judgment_edit", "restyle"): "jw"}
 BUCKETS = ("accepted", "hard", "rejected")
 INHERIT = ("family", "split", "held_out", "content_domain", "refusal_sensitivity")
 

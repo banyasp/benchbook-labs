@@ -23,6 +23,9 @@ def judgment_edit(X: Scenario, store, *, target: str = "auto", seed: int = 0, ta
     if mode == "port":
         from .revcomp import port_judgment
         return port_judgment(X, store, **kw)
+    if mode == "restyle":                     # v2.2 wording pass (R136): same judgment, reworded (revcomp.restyle_v22)
+        from .revcomp import restyle_v22
+        return restyle_v22(X, store, **kw)
     if mode is not None:
         raise ValueError(f"judgment_edit mode {mode!r} is not built")
     from pipeline.perturb.common import OperatorError, seed_rng

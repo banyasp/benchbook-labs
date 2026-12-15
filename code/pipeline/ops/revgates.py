@@ -493,3 +493,23 @@ def judgment_in_facts(case: dict, stage: str = "revgates.judgment_in_facts") -> 
         return {"flag": None, "error": str(e)[:200], **meta}
     return {"flag": o["flag"], "fact_ids": o.get("fact_ids") or [], "favors_option": o.get("favors_option"),
             "holder": o.get("holder"), "why": str(o.get("why", ""))[:400], **meta}
+
+
+def same_meaning(pairs: list[tuple[str, str, str]], stage: str = "revgates.same_meaning") -> dict:
+    """v2.2 wording pass: each (field, original, reworded) must make the same claim (prompt same_meaning.v1.md, data_audit)."""
+    meta = {"role": "data_audit", "model": _model("data_audit"), "prompt": prompt_tag("same_meaning.v1.md")}
+    if not pairs:
+        return {"pass": True, "items": [], **meta}
+    user = "\n\n".join(f"{i + 1}. FIELD {f}\nORIGINAL: {a}\nREWORDED: {b}" for i, (f, a, b) in enumerate(pairs))
+
+    def check(o):
+        rs = o.get("results")
+        if not isinstance(rs, list) or len(rs) != len(pairs) or not all(isinstance(r.get("same"), bool) for r in rs):
+            raise ValueError(f"results must be a list of {len(pairs)} objects with boolean same")
+    try:
+        o = _ask_json("data_audit", "same_meaning.v1.md", user, check, stage=stage)
+    except Exception as e:                                               # noqa: BLE001
+        return {"pass": False, "error": str(e)[:200], **meta}
+    items = [{"field": f, "same": r["same"], "why": str(r.get("why", ""))[:300]} for (f, _, _), r in zip(pairs, o["results"])]
+    bad = [i["field"] for i in items if not i["same"]]
+    return {"pass": not bad, "failed": bad, "items": items, **meta}

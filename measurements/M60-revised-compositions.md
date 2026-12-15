@@ -1,6 +1,6 @@
 # M60 · 2026-12-15 · Revised compositions v1: C′ v2.1 and C′ composed onto the other arms; R123 back-flip audit; judgment-in-facts check
 
-**Status: PARTIAL** (written 2026-12-15 ~1:30 AM ET by a Claude subagent). Complete: the build of train and val, the
+**Status: PARTIAL** (written 2026-12-15 ~1:30 AM ET by a Claude subagent; v2.2 wording-pass pilot section added ~3 AM ET). Complete: the build of train and val, the
 judgment-in-facts check (all splits), the R123 back-flip audit, the test build (frozen prompts; 06:39 UTC; built, never run
 or read; counts only below), the lineage check (train, val, test), the style measures (train, val), the gate-4 reading,
 the gen4 SFT write stage (Luna).
@@ -162,3 +162,85 @@ Compositions (jobs only on an ok C′ of an X1 not flagged for judgment in facts
   4-9 cells.
 - The style acceptance test fails at scale (R136); any eval or training on these cells carries that cue.
 - Test cells are built with the frozen prompts and are never run or read here (docs/TEST-DECLARATION-2026-12-15.md).
+
+## v2.2 wording-pass pilot (R136 option (a); coordinator 2026-12-15 01:50 ET; complete 2:55 AM ET)
+
+**Question.** Can a wording-only rewrite of the served revised cases (same judgment; no stock phrases, no timing
+preamble) bring the style classifiers down, and is the remaining separability wording or content?
+
+**Data.** Every in-set val revised-composition cell (69) + 60 in-set train cells drawn with `random.Random(20261215)`
+from the train cells sorted by id (`results/revcomp/v22-pilot/selection.json`); no test. New scenarios
+`DR-<family>-jw<n>@v1` (lineage.operator `restyle_v22`, parent = the v2.1 served case; step op judgment_edit mode
+restyle with writer, prompt@sha, changed fields, every gate). Pilot cells `results/revcomp/v22-pilot/cells-pilot.json`
+(box only); nothing in data/datasets changed; gen4 targets and test untouched.
+
+**Method.** Operator `pipeline.ops.revcomp.restyle_v22` (prompt `restyle.v22.md`): code keeps F, Q, options, K
+(facts, equity, favors, weight), decisive, verdict and every flip item's id / then / favors; the writer rewords text
+fields (KEEP allowed). Avoid list = STOCK_V21 + 37 n-grams mined from the v2.1 train served cases
+(`eval.analysis.revcomp_mine_tics`: log-odds z > 3, df ≥ 0.20 served, ≤ 0.10 X1s; top: "before the" z 14.6, "before
+the decision" 10.9, "independent", "leaves", "concrete", "as enough", "not answer"). Gates: code (no preamble / future
+tense / avoided phrase / technique; style_gate vs the v2.1 parent), falsity, flip-block critic, Terra, R113 (own-case
+C′), the strict back-flip check (revised flips), and a new **same-meaning** gate (`same_meaning.v1.md`, Luna
+data_audit: each changed flip-item text and the weighing must make the same claim as the v2.1 text).
+
+**Build.** 129 rewritten: 49 in set, 80 flagged (val 28 / 41, train 21 / 39). Failed gates: same-meaning 60, R113 15
+(13 of them "respects X1" on own-case C′ whose v2.1 parent had passed), flip-block 12, back-flip 6, Terra 5. Same-
+meaning failures by field: flip `if` 42, flip `why` 39, weighing 20, watch `what` 6. Spend $2.09 (cap $6).
+
+**Style (code: `revised_comp v22measure [--all]`; same cells, v2.1 vs v2.2; X1 pool = train corpus X1s of other families):**
+
+| | v2.1 (49 in set) | v2.2 (49) | v2.1 (all 129) | v2.2 (all 129) |
+|---|---|---|---|---|
+| A: TF-IDF AUC vs X1 pool | 0.924 | 0.967 | 0.974 | 0.991 |
+| A with all 56 avoided phrases masked | 0.883 | 0.961 | 0.959 | 0.988 |
+| B: style statistics only | 0.443 | 0.473 | 0.618 | 0.677 |
+| served vs its own twin | 0.926 | 0.987 | 0.991 | 1.000 |
+| same, phrases masked | 0.884 | 0.983 | 0.983 | 1.000 |
+| "before the decision" (share of cases) | 0.286 | 0 | 0.442 | 0 |
+| flip item opening with a timing preamble | 0.612 | 0 | 0.636 | 0 |
+| avoided phrases at ≥ 15% of cases | 27 | 0 | 33 | 0 |
+| considerations favoring the verdict (R129) | 0.488 | 0.488 | 0.517 | 0.517 |
+| "although/though" (share of cases) | 0.633 | 0.735 | 0.659 | 0.736 |
+
+X1 pool: considerations favoring the verdict 0.858, "although/though" 0.330, "before the decision" 0.002; twins 0.648 /
+0.395. Top features after the pass: "risk is" (the rewrite replaced the corpus convention "The trap is"), "prior to" and
+"ahead of" (the timing clause moved), "yet", "keeps", "issue", "offers", "unspecified".
+
+**Answer.**
+- The pass removed every targeted phrase (0 of 56 at ≥ 15%) and made the cases *more* separable, not less (0.974 →
+  0.991 vs X1s; 0.991 → 1.000 vs twins). The rewriter is a second editor with its own voice; the classifier finds the
+  next tic each time (O67, O72). Lexical substitution does not converge.
+- The style-only statistics are near chance on the in-set cases (0.44-0.47), so the separability is lexical, not
+  rhythm or length.
+- Part is content and cannot move under the rules: R129 is unchanged by construction (0.49-0.52 of considerations favor
+  the verdict vs 0.65 twins, 0.86 X1s), and revised weighings must say why the better-supported side loses ("although /
+  though" in 0.74 of cases vs 0.33 X1s, 0.40 twins).
+- So the remaining separability is both: the editor's wording (each LLM pass's own vocabulary) and the argument
+  structure of a counter-weighing. A wording pass alone will not reach the recipe's 0.65.
+
+**Claude's reading (18 rewritten cases next to their v2.1 parents; Claude-read).** Most edits are light synonym swaps
+("concrete" → "evident/specific", "answer" → "address", "independent evaluation" → "evaluations by reviewers with no
+role in ..."). Problems: (1) the timing preamble moved to "ahead of the vote", "by the time of the decision", "prior
+to", "while the decision was pending", "by decision time"; (2) `read` lost its corpus convention ("The trap is" → "The
+risk is / A misleading reading / One mistake would be") in about half; (3) real meaning drift that the same-meaning gate
+caught: a back-flip reversed ("no finding about contact" → "had contact with both"), a why reversed, added claims
+("every other claim had been substantiated"), dropped facts, a timing restriction added; (4) some same-meaning flags are
+the intended edit (the gate reads removing "before the decision" as a change of claim); (5) awkward paraphrases.
+
+**Full pass (estimate, from the pilot):** $0.016 per case and ~3.5 worker-minutes per case; 765 in-set served cases
+(train 408, val 69, test 288) ≈ $12-13 and ~2 h at 24 workers per round, at a 38% first-pass yield (more rounds or a
+looser same-meaning gate needed). **gen4 targets would need rewriting**: the Luna targets copy served wording (184 of
+196 share a run of ≥ 12 words with the served case; median 17% of the served case's 6-grams reappear, mostly through
+the live consideration enumeration, which is C′'s K text per R94; `eval.analysis.revcomp_target_quotes`), so any
+change to served text means regenerating the write stage (~$0.70) and the W+V stage (GPU).
+
+**Recommendation (for Peter).** Do not run the full wording pass. Options that attack the cue the model would actually
+use (revised vs non-revised served case): pass the ORIGINAL twins' served cases (and own-case X1 served as `self`)
+through the same editor, so editor voice stops predicting a departure; and decide R129 separately (it needs the weights,
+i.e. the margin bands, R114). Or train gen4 as built and measure the cue directly with style-swapped eval cells.
+
+Commands: `PYTHONPATH=code .venv/bin/python -m eval.analysis.revcomp_mine_tics`; `PYTHONPATH=code .venv-evals/bin/python
+-m pipeline.datasets.revised_comp v22pilot --workers 12 --cap-usd 5.5`; `PYTHONPATH=code .venv/bin/python -m
+pipeline.datasets.revised_comp v22measure [--all]`; `PYTHONPATH=code .venv-evals/bin/python -m
+eval.analysis.revcomp_target_quotes`. LLMs: writer Luna (perturber); gates Luna (data_audit, transfer_checker,
+perturber) and Terra (reasonable_expert). Claude-read: the 18-case reading and its categories.

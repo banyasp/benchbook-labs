@@ -10,6 +10,18 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O72 · 2026-12-15 · A second LLM editor removes the first editor's tics and adds its own
+- The v2.2 wording pass (R136 pilot, M60) asked GPT-6 Luna to reword 129 revised served cases without 56 mined stock
+  phrases and without timing preambles. Every targeted phrase disappeared, yet a TF-IDF classifier separated the cases
+  from corpus X1s better than before (0.974 → 0.991) and from their own twins perfectly (1.000). New top features: "risk
+  is" (it rewrote the corpus convention "The trap is"), "prior to" / "ahead of" (the timing clause moved), "yet",
+  "keeps", "issue". Same lesson as O17 and O67, one level up: banning words moves the tic, and a rewrite pass is a new
+  voice.
+- Asked for wording only, the editor still changed claims in 60 of 129 cases (a reversed back-flip, a reversed why,
+  added or dropped facts), caught by a same-meaning gate.
+- Sources: `results/revcomp/v22-pilot/{pilot.jsonl,measure.json,measure-all.json}` (box only); scenarios
+  `DR-*-jw<n>@v1`; M60 §"v2.2 wording-pass pilot"; R136.
+
 ### O71 · 2026-12-15 · Qwen SFT flips more readily than Granite gen3 on transfer flips; both models' commonest flip error is the right via with the wrong option
 - Qwen 3.5 9B trained on gen3 v1's cells (M61) against Granite gen3 v1 on the same val cells, paired: transfer_flip
   155/172 (90.1%) vs 140/172 (81.4%), +8.7 [+2.6, +18.0]; same_domain_flip 250/272 vs 255/272, −1.8 [−6.2, +2.7];

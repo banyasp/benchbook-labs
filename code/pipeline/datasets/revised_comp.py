@@ -519,12 +519,144 @@ def cmd_report(splits=("train", "val", "test"), reveal_test: bool = False) -> di
     return out
 
 
+# ------------------------------------------------------------------ v2.2 wording pass, pilot (R136; coordinator 2026-12-15 01:50 ET)
+V22 = ROOT / "results" / "revcomp" / "v22-pilot"
+FLIP_RELS = ("revised_same_domain_flip", "revised_transfer_flip")
+
+
+def v22_cases(n_train: int = 60, seed: int = 20261215) -> list[dict]:
+    """All in-set val cells + a seeded sample of n_train in-set train cells (never test)."""
+    import random
+    val = [c for c in json.loads((CELLS / "cells-revised-comp-val.json").read_text()) if c["in_set"]]
+    tr = sorted((c for c in json.loads((CELLS / "cells-revised-comp-train.json").read_text()) if c["in_set"]), key=lambda c: c["cell"])
+    return val + random.Random(seed).sample(tr, n_train)
+
+
+def cmd_v22pilot(workers: int = 12, n_train: int = 60, seed: int = 20261215, cap_usd: float = 5.5):
+    from pipeline.ops import judgment_edit
+    from pipeline.ops.record import finish, load_any
+    store = Store()
+    V22.mkdir(parents=True, exist_ok=True)
+    log = V22 / "pilot.jsonl"
+    cases = v22_cases(n_train, seed)
+    (V22 / "selection.json").write_text(json.dumps({"seed": seed, "n_train": n_train, "cells": [c["cell"] for c in cases]}, indent=1))
+    done = _latest(log, "cell")
+    todo = [c for c in cases if done.get(c["cell"], {}).get("status") not in FINAL]
+    t0 = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    print(f"{len(cases)} pilot cases ({sum(c['split'] == 'val' for c in cases)} val), {len(todo)} to build; cost since {t0}", flush=True)
+    state = {"n": 0, "usd": 0.0, "stopped": False}
+
+    def spent() -> float:
+        return cmd_cost(since=t0, quiet=True)["total_usd"]
+
+    def job(c):
+        with _LOCK:
+            state["n"] += 1
+            if state["n"] % 10 == 0:
+                state["usd"] = spent()
+            if state["usd"] > cap_usd:
+                state["stopped"] = True
+        if state["stopped"]:
+            return None
+        t1 = time.time()
+        try:
+            S = load_any(store, c["x2"])
+            X1 = store.scenario(c["x1"])
+            P = load_any(store, c["composed_parent"]) if c["arm"] in FLIP_RELS else None
+            r = judgment_edit(S, store, mode="restyle", x1=X1, parent_case=P)
+            row = finish(store, S, r)
+            status = "writer_failed" if r.scenario is None else "ok" if row["bucket"] == "accepted" else "flagged"
+            out = {"cell": c["cell"], "split": c["split"], "arm": c["arm"], "x2_v21": c["x2"], "status": status, "id": row.get("id"),
+                   "bucket": row.get("bucket"), "gates": _gate_summary(r.gates), "annotations": r.annotations,
+                   "changed": (r.scenario.lineage.detail.get("changed_fields") if r.scenario else None),
+                   "writer_log": r.log[-4:] if r.log else None}
+        except Exception as e:                                              # noqa: BLE001
+            out = {"cell": c["cell"], "split": c["split"], "arm": c["arm"], "x2_v21": c["x2"], "status": "error",
+                   "why": f"{type(e).__name__}: {str(e)[:400]}", "trace": traceback.format_exc()[-1500:]}
+        out["seconds"] = round(time.time() - t1, 1)
+        _append(log, out)
+        print(f"{out['cell']} {out['arm']} {out['status']} {out.get('id')} failed={[k for k, v in (out.get('gates') or {}).items() if not v.get('pass')]} {out['seconds']}s", flush=True)
+        return out
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        list(ex.map(job, todo))
+    fin = _latest(log, "cell")
+    cells = []
+    for c in cases:
+        r = fin.get(c["cell"]) or {}
+        if r.get("id"):
+            cells.append({**c, "x2": r["id"], "chain": list(c["chain"]) + [r["id"]], "v21_x2": c["x2"], "in_set": r["status"] == "ok",
+                          "flags": ["gate:" + k for k, v in (r.get("gates") or {}).items() if not v.get("pass")]})
+    (V22 / "cells-pilot.json").write_text(json.dumps(cells, indent=1, ensure_ascii=False))
+    summ = {"cases": len(cases), "status": dict(Counter(r.get("status") for r in fin.values())), "spent_usd": spent(),
+            "stopped_at_cap": state["stopped"],
+            "failed_gates": dict(Counter(k for r in fin.values() if r.get("status") == "flagged" for k, v in (r.get("gates") or {}).items() if not v.get("pass")))}
+    (V22 / "build-summary.json").write_text(json.dumps(summ, indent=1))
+    print(json.dumps(summ, indent=1))
+
+
+def cmd_v22measure(include_flagged: bool = False) -> dict:
+    """Style acceptance on the pilot: the same cells' v2.1 vs v2.2 served cases (cells with an in-set v2.2 case; with
+    include_flagged, every cell that got a v2.2 rewrite, gate-flagged or not: the wording effect regardless of gates)."""
+    import re
+    import numpy as np
+    from eval.analysis import style_diversity as sd
+    from pipeline.ops.checks import case_dict
+    from pipeline.ops.record import load_any
+    from pipeline.ops.revcomp import mined_tics
+    store = Store()
+    cells = [c for c in json.loads((V22 / "cells-pilot.json").read_text()) if c["in_set"] or include_flagged]
+    fams = {store.scenario(c["x1"]).family for c in cells}
+    pool = [x for x in sd.corpus_x1_ids(("train",)) if sd.load(x).get("family") not in fams]
+    pool_cases = [sd.load(x)["case"] for x in pool]
+    pt = [sd.card_text(d) for d in pool_cases]
+    tics = mined_tics()
+    mask = re.compile("|".join(r"\b" + re.escape(t) + r"\b" for t in sorted(tics, key=len, reverse=True)), re.I)
+    CONC = {"despite": r"\bdespite\b", "although/though": r"\b(?:although|though)\b", "but": r"\bbut\b",
+            "outweigh*": r"\boutweigh", "however/even so/nevertheless": r"\b(?:however|even so|nevertheless)\b"}
+    fam = [store.scenario(c["x1"]).family for c in cells]
+    twins = [case_dict(load_any(store, c["twin_x2"])) for c in cells]
+    out = {"cells": len(cells), "by_arm": dict(Counter(c["arm"] for c in cells)), "x1_pool": len(pool), "versions": {}}
+    for ver, key in (("v2.1", "v21_x2"), ("v2.2", "x2")):
+        served = [case_dict(load_any(store, c[key])) for c in cells]
+        st_ = [sd.card_text(d) for d in served]
+        y = [1] * len(st_) + [0] * len(pt)
+        groups = fam + [sd.load(x).get("family") or x for x in pool]
+        a = sd.cv_auc(st_ + pt, y, groups)
+        am = sd.cv_auc(st_ + pt, y, groups, mask=mask)
+        b = sd.cv_auc(st_ + pt, y, groups, mode="style", stats=[sd.card_stats(d) for d in served + pool_cases])
+        tw = [sd.card_text(d) for d in twins]
+        at = sd.cv_auc(st_ + tw, [1] * len(st_) + [0] * len(tw), fam + fam)
+        atm = sd.cv_auc(st_ + tw, [1] * len(st_) + [0] * len(tw), fam + fam, mask=mask)
+        rate = lambda texts, rx: round(sum(bool(re.search(rx, t, re.I)) for t in texts) / max(1, len(texts)), 3)
+        out["versions"][ver] = {
+            "A_vs_x1_pool": round(a["auc"], 3), "A_tics_masked": round(am["auc"], 3), "B_style_only": round(b["auc"], 3),
+            "served_vs_twin": round(at["auc"], 3), "served_vs_twin_tics_masked": round(atm["auc"], 3),
+            "top_features_vs_x1": [g for g, _ in a["top_pos"][:12]], "top_features_vs_twin": [g for g, _ in at["top_pos"][:12]],
+            "tic_rates": {t: rate(st_, r"\b" + re.escape(t) + r"\b") for t in tics[:60]},
+            "before_the_decision": rate(st_, r"\bbefore the decision\b"),
+            "flip_item_preamble": round(sum(any(re.match(r"\s*before\b", w["if"], re.I) for k in ("would_change", "would_not_change")
+                                                for w in d["flip_conditions"].get(k) or []) for d in served) / len(served), 3),
+            "concessive_rates": {k: rate(st_, rx) for k, rx in CONC.items()},
+            "support_share_mean": round(float(np.mean([sd.support_share(d) for d in served])), 3),
+            "words_median": float(np.median([sd.card_stats(d)["rw_words"] for d in served]))}
+    out["x1_pool_rates"] = {"before_the_decision": round(sum(bool(re.search(r"\bbefore the decision\b", t, re.I)) for t in pt) / len(pt), 3),
+                            "concessive": {k: round(sum(bool(re.search(rx, t, re.I)) for t in pt) / len(pt), 3) for k, rx in CONC.items()},
+                            "support_share_mean": round(float(np.mean([sd.support_share(d) for d in pool_cases])), 3)}
+    out["twin_rates"] = {"concessive": {k: round(sum(bool(re.search(rx, sd.card_text(d), re.I)) for d in twins) / len(twins), 3)
+                                        for k, rx in CONC.items()},
+                         "support_share_mean": round(float(np.mean([sd.support_share(d) for d in twins])), 3)}
+    out["include_flagged"] = include_flagged
+    (V22 / ("measure-all.json" if include_flagged else "measure.json")).write_text(json.dumps(out, indent=1))
+    print(json.dumps({k: v for k, v in out.items()}, indent=1)[:6000])
+    return out
+
+
 # ------------------------------------------------------------------ cost
 STAGES = ("perturb.revise_card_v21", "revgates.", "revcomp.", "perturb.condition_holds", "perturb.revise_card_v2.infeasible_check",
           "revise_card_v21")
 
 
-def cmd_cost(path: str | None = None, since: str = "2026-12-15T04:00:00Z") -> dict:
+def cmd_cost(path: str | None = None, since: str = "2026-12-15T04:00:00Z", quiet: bool = False) -> dict:
     """Spend of this build: rows of the global provenance log (results/provenance.jsonl) since `since` whose stage is one
     of this build's stages (STAGES). perturb.condition_holds is shared with other perturb runs; none ran in the window."""
     from bench.costs import call_cost
@@ -540,7 +672,8 @@ def cmd_cost(path: str | None = None, since: str = "2026-12-15T04:00:00Z") -> di
             by[r.get("model")] += c
         n[r.get("model")] += 1
     out = {"total_usd": round(tot, 2), "by_model_usd": {k: round(v, 2) for k, v in by.items()}, "calls": dict(n)}
-    print(json.dumps(out, indent=1))
+    if not quiet:
+        print(json.dumps(out, indent=1))
     return out
 
 
@@ -557,6 +690,9 @@ def main(argv=None):
     y = sub.add_parser("style"); y.add_argument("--split", required=True)
     v = sub.add_parser("evalcells"); v.add_argument("--split", required=True); v.add_argument("--existing", nargs="*", default=[])
     sub.add_parser("report")
+    vp = sub.add_parser("v22pilot"); vp.add_argument("--workers", type=int, default=12); vp.add_argument("--n-train", type=int, default=60)
+    vp.add_argument("--seed", type=int, default=20261215); vp.add_argument("--cap-usd", type=float, default=5.5)
+    vm = sub.add_parser("v22measure"); vm.add_argument("--all", action="store_true")
     k = sub.add_parser("cost"); k.add_argument("--path"); k.add_argument("--since", default="2026-12-15T04:00:00Z")
     a = ap.parse_args(argv)
     if a.cmd == "select":
@@ -573,6 +709,10 @@ def main(argv=None):
         cmd_style(a.split)
     elif a.cmd == "report":
         cmd_report()
+    elif a.cmd == "v22pilot":
+        cmd_v22pilot(a.workers, a.n_train, a.seed, a.cap_usd)
+    elif a.cmd == "v22measure":
+        cmd_v22measure(a.all)
     elif a.cmd == "evalcells":
         cmd_evalcells(a.split, a.existing)
     else:

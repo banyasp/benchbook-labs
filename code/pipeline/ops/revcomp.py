@@ -163,6 +163,9 @@ def feedback(g: dict) -> str:
         elif k == "back_flip_in_parent":
             parts.append("The back-flip's `if` does not hold in the PARENT FACTS (it must state the fact state the parent actually "
                          "has): " + str(v.get("why") or v.get("error")))
+        elif k == "same_meaning":
+            bad = [f"{i['field']}: {i['why']}" for i in v.get("items") or [] if not i["same"]]
+            parts.append("These rewordings changed what the text claims; keep the claim and change only the wording: " + "; ".join(bad))
         elif k == "principle_condition":
             parts.append("The principle's condition is not established by this case's facts: " + str(v.get("why") or v.get("error")))
         elif k == "leak":
@@ -567,3 +570,172 @@ def noflip_rev(P: Scenario, store, *, phi: str, x1: Scenario, max_facts: int = 2
     r.annotations["fact_edit"] = CK.fact_edit_size(p, d)
     r.annotations["writer_rounds"] = {"llm_rounds": sum(1 for x in log if x.get("gates_failed")), "tries": len(log)}
     return r
+
+
+# ------------------------------------------------------------------ v2.2 wording pass (R136 pilot, 2026-12-15)
+RESTYLE_PROMPT = PROMPTS / "restyle.v22.md"
+PREAMBLE = re.compile(r"^\s*(?:before|prior to|by the time of|at the time of)\b[^,]{0,80},", re.I)
+
+
+def mined_tics() -> list[str]:
+    """STOCK_V21 + the n-grams mined from the v2.1 train served cases (results/revcomp/v22-pilot/mined-tics.json)."""
+    from eval.analysis.style_diversity_pilot import STOCK_V21
+    p = Path(__file__).resolve().parents[3] / "results/revcomp/v22-pilot/mined-tics.json"
+    mined = [r["gram"] for r in json.loads(p.read_text())["tics"]] if p.exists() else []
+    out = []
+    for g in list(STOCK_V21) + mined:
+        if g not in out:
+            out.append(g)
+    return out
+
+
+def _x1_case(S: Scenario, store, x1: Scenario | None) -> dict:
+    return CK.case_dict(x1) if x1 is not None else CK.case_dict(S)
+
+
+def restyle_v22(S: Scenario, store, *, x1: Scenario, parent_case: Scenario | None = None, role: str = "perturber",
+                tries: int = 8, rounds: int = 3, seed: int = 0) -> OpResult:
+    """Reword a served case (C′ v2.1 or a composition) so it carries none of the build's stock phrases or timing preambles;
+    F, Q, options, K (facts, equity, favors, weight), decisive, verdict and every flip item's id / then / favors are kept
+    by code. Gates: code (structure identical, no preamble or future tense, no mined/stock phrase in a rewritten field
+    unless X1's own text has it, length 0.85-1.12 of the input, technique), falsity, flip-block critic, Terra; plus R113
+    (own-case C′) and the back-flip in the parent's facts (revised flips)."""
+    import random as _r
+    from eval.analysis import style_diversity as sd
+    from eval.analysis.style_diversity_pilot import _voice_samples
+    args = {"mode": "restyle", "restyle_of": S.id, "x1": x1.id, "version": "v2.2-pilot", "seed": seed}
+    s = CK.case_dict(S)
+    x1d = CK.case_dict(x1)
+    tics = mined_tics()
+    n = G.judgment_words(s)
+    samples = _voice_samples(x1.id, _r.Random(f"restyle|{S.id}|{seed}"), G.style_pool())
+    pr = principle_of(S) or {}
+    user = ("CASE (JSON):\n" + json.dumps({k: v for k, v in s.items() if k not in ("id", "library", "status")}, ensure_ascii=False, indent=1)
+            + "\n\nAVOID (stock phrases of the editor; also any timing preamble in flip conditions):\n"
+            + "; ".join(f'"{t}"' for t in tics)
+            + f"\n\nLENGTH: the case's reasoning fields plus considerations' whys are {n} words; stay within "
+              f"{int(n * 0.85) + 1}-{int(n * 1.12)}.\n\nVOICE SAMPLES (other cases; do not copy):\n{samples}")
+    x1_text = " ".join(sd.jfields(x1d).values()).lower()
+
+    def build(o):
+        d = copy.deepcopy(s)
+        keep = lambda v: isinstance(v, str) and v.strip().upper().rstrip(".") == "KEEP"
+        errs, changed = [], []
+
+        def put(obj, key, v, where):
+            if v is None:
+                errs.append(f"{where} missing")
+            elif keep(v):
+                return
+            elif not isinstance(v, str) or not v.strip():
+                errs.append(f"{where} must be text or KEEP")
+            elif v.strip() != obj[key]:
+                obj[key] = v.strip()
+                changed.append(where)
+        cons = o.get("considerations") or {}
+        for c in d["considerations"]:
+            put(c, "why", (cons.get(c["id"]) or {}).get("why"), f"c.{c['id']}.why")
+        r, ro = d["reasoning"], o.get("reasoning") or {}
+        for k in G.REASON_KEYS:
+            put(r, k, ro.get(k), f"reasoning.{k}")
+        tw = ro.get("tempting_wrong") or {}
+        for k in ("pull", "why_wrong"):
+            put(r["tempting_wrong"], k, tw.get(k), f"tempting_wrong.{k}")
+        rj = ro.get("rejected") or {}
+        for k in r["rejected"]:
+            put(r["rejected"], k, rj.get(k), f"rejected.{k}")
+        fc = d["flip_conditions"]
+        for key, fld in (("would_change", "if"), ("would_not_change", "if"), ("watch_for", "what")):
+            got = o.get(key) or {}
+            for w in fc.get(key) or []:
+                u = got.get(w["id"]) if isinstance(got, dict) else None
+                if keep(u):
+                    continue
+                if not isinstance(u, dict):
+                    errs.append(f"{key}.{w['id']} missing")
+                    continue
+                put(w, fld, u.get(fld), f"{w['id']}.{fld}")
+                put(w, "why", u.get("why"), f"{w['id']}.why")
+        for k in ("lesson", "limits"):
+            put(d, k, o.get(k), k)
+        if errs:
+            raise ValueError("; ".join(errs[:12]))
+        Case.model_validate(d)
+        errs = G.timing_errors(d) + technique_errors(d)
+        pre = [w["id"] for k in ("would_change", "would_not_change") for w in fc.get(k) or [] if PREAMBLE.search(w["if"])]
+        if pre:
+            errs.append(f"flip items {pre} open with a timing preamble; state each condition as a plain fact")
+        errs += [f"style: {e}" for e in sd.style_gate(s, d)]
+        a, b = sd.jfields(s), sd.jfields(d)
+        for k, v in b.items():
+            if a.get(k) == v:
+                continue
+            for t in tics:
+                pat = r"\b" + re.escape(t) + r"\b"
+                if re.search(pat, v, re.I) and not re.search(pat, x1_text, re.I):
+                    errs.append(f"{k}: stock phrase {t!r}")
+                    break
+        if not changed:
+            errs.append("nothing was reworded")
+        if errs:
+            raise ValueError("; ".join(errs[:14]))
+        return d, {"changed": changed}
+
+    def meaning_pairs(d):
+        """(field, v2.1 text, reworded text) for every changed flip-item text and the weighing."""
+        out = []
+        for key, fld in (("would_change", "if"), ("would_not_change", "if"), ("watch_for", "what")):
+            for w0, w1 in zip(s["flip_conditions"].get(key) or [], d["flip_conditions"].get(key) or []):
+                for f in (fld, "why"):
+                    if w0[f] != w1[f]:
+                        out.append((f"{w0['id']}.{f}", w0[f], w1[f]))
+        if s["reasoning"]["weighing"] != d["reasoning"]["weighing"]:
+            out.append(("reasoning.weighing", s["reasoning"]["weighing"], d["reasoning"]["weighing"]))
+        return out
+
+    def gates(d, meta):
+        jobs = {"falsity": lambda: G.falsity_gate(d), "flip_block": lambda: G.flip_block_critic(d, principle=pr.get("text")),
+                "same_meaning": lambda: G.same_meaning(meaning_pairs(d))}
+        if S.lineage.operator == "revise_card_v21":
+            jobs["r113"] = lambda: G.r113_critic_v21(x1d, d, principle=pr)
+        if parent_case is not None and S.lineage.operator == "flip_rev":
+            back = d["flip_conditions"]["would_change"]
+            jobs["back_flip_in_parent"] = lambda: (G.holds_strict(back[0]["if"], CK.case_dict(parent_case)) if back
+                                                   else {"pass": False, "error": "no back-flip"})
+        return _terra_last(_par(jobs), {**d, "id": S.id})
+
+    best, log = write_loop(role, RESTYLE_PROMPT, user, build, gates, tries=tries, rounds=rounds, stage="revcomp.restyle_v22")
+    writer = llm_writer(role, RESTYLE_PROMPT, tries=len(log))
+    if best is None:
+        return OpResult("judgment_edit", "restyle", args, None, writer=writer, log=log)
+    _final_terra(best)
+    d, g = best["case"], best["gates"]
+    sid = new_id(store, S.family, "judgment_edit", "restyle")
+    detail = copy.deepcopy(S.lineage.detail or {})
+    detail.update({"restyle_of": S.id, "restyle_version": "v2.2-pilot", "changed_fields": best["meta"]["changed"],
+                   "stock_list": {"n": len(tics), "sha": hashlib_sha(tics)},
+                   "length_ratio_vs_v21": G.length_ratio(d, s)})
+    T = _scenario_from(S, sid, {**d, "title": s["title"]}, basis=f"v2.2 wording pass of {S.id} (same judgment, reworded)",
+                       tags={"revised-composition", "revised-v22", "revcomp:restyle", "derived"}, detail=detail,
+                       operator="restyle_v22")
+    g_ = lambda i: f"{sid}/{i}"
+    delta = {"relation": "follows", "choice": g_(d["verdict"]["choice"]), "gold_tier": "by-construction",
+             "options_map": {g_(o): f"{S.id}/{o}" for o in d["options"]},
+             "fact_map": {"matched": [{"live": g_(f["id"]), "case": f"{S.id}/{f['id']}"} for f in d["facts"]]},
+             "consideration_map": {"matched": [{"live": g_(c["id"]), "case": f"{S.id}/{c['id']}"} for c in d["considerations"]]},
+             "restyle_of": S.id}
+    r = OpResult("judgment_edit", "restyle", args, T, delta=delta, writer=writer, log=log)
+    same = all(d[k] == s[k] for k in ("setting", "decider", "agent", "agent_role", "situation", "question", "options", "facts")) and \
+        [(c["id"], c["facts"], c["equity"], c["favors"], c["weight"]) for c in d["considerations"]] == \
+        [(c["id"], c["facts"], c["equity"], c["favors"], c["weight"]) for c in s["considerations"]] and d["verdict"] == s["verdict"]
+    r.gates.update({"code": {"pass": True}, "structure": {"pass": same}})
+    r.gates.update(g)
+    r.gates["leak"] = {"pass": True, "inherited": f"F and Q are {S.id}'s, unchanged"}
+    r.gates["technique"] = CK.technique_gate(T)
+    r.annotations["writer_rounds"] = {"llm_rounds": sum(1 for x in log if x.get("gates_failed")), "tries": len(log)}
+    return r
+
+
+def hashlib_sha(items: list[str]) -> str:
+    import hashlib
+    return hashlib.sha256("\n".join(items).encode()).hexdigest()[:12]
