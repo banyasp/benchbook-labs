@@ -10,6 +10,15 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O68 · 2026-12-15 · gen3-first teaches the support-margin cue: it departs from weakly supported cases
+- Among governing gen3-first SFT rows, the target follows the served case in 26.6% (91 of 342; the rest are flips 175
+  and distinguished 76) when the served verdict's support margin is <= 0, against 65.3% when it is > 0; support share
+  <= 0.5 gives 27.8%. So the training data itself pairs "weakly supported case" with "depart", the revert the revised
+  arm punishes (R114, R129).
+- gen4 (proposal) raises the follows share at margin <= 0 to 45.0% (205 of 456) at max by adding revised rows (R132).
+- Source: `PYTHONPATH=code .venv-evals/bin/python -m pipeline.sft.gen4_assemble audit --data results/sft/gen3/sft.jsonl
+  --part first` (gen4 mixture agent, saved code); `docs/proposals/gen4-mixture-v1.md` §6, §11.
+
 ### O67 · 2026-12-15 · Banning the tic word moves the tic; generated cases are told apart by voice, conventions and coherence, not by one word
 - The revised editor has a voice of its own. C′ v1 never says "deployer", yet a TF-IDF classifier separates it from its
   own X1 at AUC 0.997. C′ v2 is at 1.000, and still 1.000 with deployer/policy/priority/organization masked.

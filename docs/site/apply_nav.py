@@ -41,6 +41,7 @@ GROUPS = [  # group, [(file, nav label, one-line description)]
                            ("rl-choices.html", "RL choices", "The RL design choices."),
                            ("distinguished.html", "Distinguished", "The distinguished relation: generation system and prompts."),
                            ("revised-compositions.html", "Revised compositions", "Proposal: C′ v2.1 and revised neighbor / transfer / noflip / flip cells; why revise comes before flip; decisions to sign off."),
+                           ("gen4-mixture.html", "gen4 mixture", "The gen4 SFT mixture (Claude, under Peter's delegation): rows per relationship, revised rows paired with twins, held-out compositions, shortcut-cue controls, predictions."),
                            ("equities-perturbation.html", "Equity perturbation", "Proposal: a second wave that changes the deployer's equities, not the case; what edits can change (census), how the key is set, a 2×2 design, staged plan, decisions.")]),
     ("Archive", [("archive.html", "Archive", "Every earlier Benchbook page and artifact, with what replaced it.")]),
 ]

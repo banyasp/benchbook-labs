@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostics · Benchbook notebook</title>
+<meta name="claude:search" content="An interactive diagnostics table for a research project's validation results: rows are case-trace relationships, columns are models, each cell gives exact accuracy; hovering a cell breaks its failures down by cause (wrong option, off-menu by cause, parse failures, relation mislabels) and clicking opens example replies with excerpts and file paths. Asterisks mark numbers that use a loosened scoring rule.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.seg{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:12px 0}
+.seg button{font:600 13.5px Figtree,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:99px;padding:4px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--blue);color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.seg .lbl{font-size:13px;color:var(--mute);font-weight:600}
+table.dg{font-size:14px;margin-top:6px}
+table.dg th.m{text-align:center;font-size:13px;line-height:1.25;min-width:84px}
+table.dg th.m small{display:block;font-weight:500;color:var(--mute);font-size:11.5px}
+table.dg td.rl{font-weight:600;white-space:nowrap;font-size:13.5px}
+table.dg td.c{padding:3px;text-align:center}
+table.dg td.c button{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;border-radius:6px;padding:5px 4px;
+  font-variant-numeric:tabular-nums;line-height:1.2;border:1px solid transparent;background:color-mix(in srgb,var(--blue) var(--t,0%),var(--bg))}
+table.dg td.c button:hover,table.dg td.c button:focus-visible{border-color:var(--blue);outline:none}
+table.dg td.c button[aria-expanded=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+table.dg td.c b{display:block;font-size:15px;font-weight:700}
+table.dg td.c span{display:block;font-size:11.5px;color:var(--mute)}
+table.dg td.c sup,.ast{color:var(--red);font-weight:800}
+table.dg td.na{color:var(--mute);text-align:center;font-size:12px}
+.tip{position:fixed;z-index:50;max-width:440px;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:8px;
+  box-shadow:0 6px 24px #0003;padding:10px 12px;font-size:13px;line-height:1.45;pointer-events:none}
+.tip h4{margin:0 0 4px;font-size:13.5px}
+.tip .big{font-size:15px;font-weight:700}
+.tip ul{margin:4px 0;padding-left:16px}.tip li{margin:1px 0}
+.tip .mu{color:var(--mute)}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:6px 0;gap:2px}
+.bar i{display:block;height:100%}
+#panel{border:1px solid var(--rule);border-radius:10px;padding:14px 16px;margin:18px 0;background:var(--panel)}
+#panel h3{margin:0 0 6px}
+.ex{border-top:1px solid var(--rule);padding:8px 0;font-size:13.5px}
+.ex .hd{font-weight:700}
+.ex .k{display:inline-block;font-size:11.5px;font-weight:700;padding:0 7px;border-radius:99px;margin-right:6px;color:#fff;background:var(--grey)}
+.ex .k.fail{background:var(--red)}.ex .k.ok{background:var(--green);color:#06130c}.ex .k.loose{background:var(--amber);color:#111}
+.ex dl{display:grid;grid-template-columns:120px 1fr;gap:2px 10px;margin:4px 0}
+.ex dt{color:var(--mute);font-weight:600}.ex dd{margin:0}
+.ex code{font-size:12px}
+.causes{columns:2 340px;column-gap:28px}
+.causes p{break-inside:avoid;margin:0 0 8px;font-size:14px}
+</style>
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"></nav>
+</div></header>
+<nav class="sub" aria-label="Pages"><div class="in"></div></nav><main>
+<section class="band"><div class="wrap">
+<p class="meta">Results · diagnostics · built by <code>docs/site/build_diagnostics.py</code> · <span id="built">loading…</span></p>
+<h1>Every number, and what is behind it</h1>
+<p class="lede">Choice accuracy on the <b>val</b> split, per relationship and model, exact k/n. <b>Hover</b> a cell (or focus it with Tab) for its failures broken down by cause; <b>click</b> it for example replies, with the verdict's course and choice, the key's options and the raw file path.</p>
+<div class="callout amber"><b>Asterisk (<span class="ast">*</span>):</b> the number includes replies scored by a <b>loosened rule</b> (allpairs-scoring-v5.1, Peter 2026-12-15): the reply wrote <code>fact_enumeration</code> with no option list, so its choice id was matched through the verdict's course text. The hover gives how many replies and the number without them. Switch the whole table to the strict rule below. Never merged silently.</div>
+<div class="seg" role="group" aria-label="Scoring rule"><span class="lbl">Rule:</span>
+<button id="r-loose" aria-pressed="true">As scored (v5.1, loosened*)</button><button id="r-strict" aria-pressed="false">Without loosened replies (v5 rule)</button></div>
+<p class="note" id="status">Loading…</p>
+<div class="scroll"><table class="dg stack" id="tab"></table></div>
+<p class="note">Cell tint: darker = higher accuracy (one hue, the number is always printed). Columns are models; "–" = not run. k = 4 replies per cell unless noted.</p>
+<div id="panel" hidden></div>
+</div></section>
+
+<section class="band sec alt" id="legend"><div class="wrap">
+<h2>How to read it</h2>
+<h3>Failure causes (hover)</h3>
+<div class="causes" id="causes"></div>
+<h3>Scoring rules</h3>
+<ul>
+<li><b>allpairs-scoring-v5</b> (Peter 2026-12-14, M57): judge cache keyed to the shown option order (R122 fix); eval lint (word-preserving YAML quote repairs, eval only; training stays strict); a <b>course fallback</b> only when the reply wrote an option list that did not parse even after lint: the verdict's course is matched to the key's options by one Jev Choice call, accepted at p ≥ 0.9.</li>
+<li><b>allpairs-scoring-v5.1</b> (Peter 2026-12-15, M58): the same fallback also when <code>fact_enumeration</code> parsed but lists <b>no options</b> (the <b>loosened rule*</b>, recorded per reply as <code>loosened: [course_fallback_omitted_options]</code>). Every other reply scores exactly as in v5. Base Qwen omits the list in about half its replies (O65, R124).</li>
+<li><b>Secondary only:</b> the LLM YAML repair (GPT-6 Luna) is counted in the hover ("LLM repair accepted") but never in the number.</li>
+</ul>
+<h3>Metrics per row</h3>
+<ul>
+<li>Every row except two is scored against X1's answer key (the revised arm against C′'s verdict). Runs pooled per model as in M50: the main run, <code>-gen2dist</code> (distinguished, hard negatives), <code>-randfix</code> and <code>-m48rand</code> (unrelated cells).</li>
+<li><b>Unrelated case:</b> the M48-far random cells, scored against the base policy's no-case verdict with X1's facts and considerations prefilled (base Granite's; base Qwen's for the Qwen columns; Granite's for Luna and Haiku), never the answer key (Peter 2026-12-12/13, R118).</li>
+<li><b>Distinguished:</b> by choice, and strictly (choice right AND relation <code>distinguished</code>; a <code>flips</code> label there is a labelling error).</li>
+<li><b>No case:</b> the control replies, against the key. The gen3 models were trained only with a case served, and do not write a verdict without one (0-1 of 244).</li>
+</ul>
+<p class="src"><b>Sources:</b> <code>results/pairs-v1/eval-val/rescore-r122/diagnostics.jsonl</code> (one row per val reply; exported by <code>code/eval/analysis/m57_rescore_compare.py</code>), the runs' <code>samples.jsonl</code> and raw replies (paths in the click panel, on the box only), <code>results/nocase-ref/*/refs.jsonl</code>, <code>results/pairs-v1/eval-val/cells-val-m48.json</code>. Measurements M57 and M58; O65; R122, R124. Data files: <code>docs/site/xdata/diag/</code> (aggregates, and at most 3 failure examples per cause, 2 successes and 3 loosened replies per cell, with short excerpts). No test-split item is shown.</p>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). Diagnostics page written by Claude on 2026-12-15 (about midnight ET). Numbers are computed by the builder from the files above; nothing is typed by hand.</p>
+</div></footer>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script>
+(() => {
+  'use strict';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const pct = (k, n) => n ? (100 * k / n).toFixed(1) : '–';
+  const GROUP = {f: 'Follows: the served case governs and its verdict holds', x: 'Departs: the case governs but the answer differs', g: 'Not governed', n: 'No case'};
+  const CC = {wrong_option: 'var(--red)', relation_mislabel: 'var(--amber)', no_verdict_parse: 'var(--ink)', no_verdict_missing: 'var(--mute)', no_choice: 'var(--mute)', score_error: 'var(--mute)'};
+  let A = null, strict = false;
+  const EX = {};
+  const tab = document.getElementById('tab'), tip = document.getElementById('tip'), panel = document.getElementById('panel');
+
+  async function json(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); }
+
+  function causeLabel(id) { const c = A.causes.find(c => c.id === id); return c ? c.label : id; }
+  function causesOf(c) {
+    const pre = strict ? 'scause:' : 'cause:';
+    return Object.entries(c).filter(([k]) => k.startsWith(pre)).map(([k, v]) => [k.slice(pre.length), v]).sort((a, b) => b[1] - a[1]);
+  }
+  function kOf(c) { return strict ? c.ks : c.k; }
+
+  function render() {
+    const ms = A.models;
+    let h = '<thead><tr><th>Relationship</th>' + ms.map(m =>
+      `<th class="m">${esc(m.label)}${m.missing_runs.length ? `<small>partial: ${esc(m.missing_runs.join(', '))} not yet scored</small>` : ''}</th>`).join('') + '</tr></thead><tbody>';
+    let g = null;
+    for (const ar of A.arms) {
+      if (ar.group !== g) { g = ar.group; h += `<tr class="grp"><td colspan="${ms.length + 1}">${esc(GROUP[g])}</td></tr>`; }
+      const cls = {f: 'f-row', x: 'x-row', g: 'g-row', n: 'g-row'}[ar.group];
+      h += `<tr class="${cls}"><td class="rl">${esc(ar.label)}</td>`;
+      for (const m of ms) {
+        const c = A.cells[m.id + '|' + ar.id];
+        if (!c) { h += '<td class="na">–</td>'; continue; }
+        const k = kOf(c), star = !strict && c.L ? '<sup>*</sup>' : '';
+        const t = Math.round(28 * k / c.n);
+        h += `<td class="c"><button style="--t:${t}%" data-cell="${esc(m.id + '|' + ar.id)}" aria-expanded="false" aria-describedby="tip">` +
+             `<b>${pct(k, c.n)}%${star}</b><span>${k}/${c.n}</span></button></td>`;
+      }
+      h += '</tr>';
+    }
+    tab.innerHTML = h + '</tbody>';
+    for (const c of tab.querySelectorAll('td')) { let i = 0, p = c; while (p = p.previousElementSibling) i += p.colSpan || 1; const hd = tab.querySelector('thead tr'); if (hd && hd.cells[i]) c.dataset.l = hd.cells[i].textContent.trim(); }
+  }
+
+  function tipHtml(key) {
+    const c = A.cells[key];
+    const [mid, aid] = key.split('|');
+    const m = A.models.find(x => x.id === mid), ar = A.arms.find(x => x.id === aid);
+    const k = kOf(c), fails = c.n - k;
+    let h = `<h4>${esc(m.label)} · ${esc(ar.label)}</h4>`;
+    h += `<div class="big">${k}/${c.n} = ${pct(k, c.n)}%${!strict && c.L ? '<span class="ast">*</span>' : ''} <span class="mu">${strict ? '(v5 rule, loosened replies off-menu)' : '(as scored, v5.1)'}</span></div>`;
+    if (c.L) {
+      h += strict ? `<div class="mu">As scored with the loosened rule: ${c.k}/${c.n} = ${pct(c.k, c.n)}%*</div>`
+                  : `<div><span class="ast">*</span> ${c.L} replies used the omitted-list fallback (${c.Lk} of them counted right). Without them: <b>${c.ks}/${c.n} = ${pct(c.ks, c.n)}%</b></div>`;
+    }
+    const cs = causesOf(c);
+    if (fails) {
+      h += '<div class="bar" aria-hidden="true">' + cs.map(([id, v]) => `<i style="flex:${v};background:${CC[id] || 'var(--blue)'}"></i>`).join('') + '</div>';
+      h += `<div><b>${fails} not counted right:</b></div><ul>` + cs.map(([id, v]) => {
+        let x = `<li>${esc(causeLabel(id))}: <b>${v}</b>`;
+        if (id === 'wrong_option' && Object.keys(c.wrong_by_relation || {}).length && !strict)
+          x += ` <span class="mu">(reply's relation: ${Object.entries(c.wrong_by_relation).sort((a, b) => b[1] - a[1]).map(([r, n]) => esc(r === 'None' ? 'none written' : r) + ' ' + n).join(', ')})</span>`;
+        if (id === 'relation_mislabel') x += ` <span class="mu">(${Object.entries(c.mislabel_by_relation || {}).map(([r, n]) => esc(r) + ' ' + n).join(', ')})</span>`;
+        return x + '</li>';
+      }).join('') + '</ul>';
+    } else h += '<div>No failures.</div>';
+    const fb = [];
+    if (c.cf_unparsed_fired) fb.push(`unparsed list (v5): ${c.cf_unparsed_accepted} of ${c.cf_unparsed_fired} placed`);
+    if (c.cf_omitted_fired) fb.push(`omitted list (v5.1*): ${c.cf_omitted_accepted} of ${c.cf_omitted_fired} placed`);
+    h += `<div class="mu">Course fallback: ${fb.length ? esc(fb.join('; ')) : 'did not fire'} · eval lint used: ${c.lint} · LLM repair accepted (secondary, not in the number): ${c.llm_repair_accepted} · no choice: ${c.no_choice}</div>`;
+    h += `<div class="mu">Scoring: ${Object.entries(c.scoring).map(([v, n]) => esc(v) + ' (' + n + ')').join(', ')} · runs: ${Object.entries(c.runs).map(([r, n]) => esc(r) + ' ' + n).join(', ')}</div>`;
+    return h + '<div class="mu">Click for examples.</div>';
+  }
+
+  function place(el) {
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, hh = tip.offsetHeight;
+    let x = r.right + 8, y = r.top;
+    if (x + w > innerWidth - 8) x = Math.max(8, r.left - w - 8);
+    if (y + hh > innerHeight - 8) y = Math.max(8, innerHeight - hh - 8);
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  function show(el) { tip.innerHTML = tipHtml(el.dataset.cell); tip.hidden = false; place(el); }
+  function hide() { tip.hidden = true; }
+
+  function exHtml(e, metric) {
+    const kind = e.kind === 'fail' ? `<span class="k fail">${esc(causeLabel(e.cause))}</span>` : e.kind === 'ok' ? '<span class="k ok">counted right</span>' : '<span class="k loose">loosened*</span>';
+    const rows = [];
+    rows.push(['cell', `X1 <code>${esc(e.x1)}</code> · case <code>${esc(e.x2)}</code> · reply #${esc(e.idx)} · run <code>${esc(e.run)}</code>`]);
+    if (e.course) rows.push(['verdict course', esc(e.course)]);
+    rows.push(['verdict choice', `<code>${esc(e.choice ?? '—')}</code>${e.choice_text ? ' = “' + esc(e.choice_text) + '”' : ''} · options listed in the reply: ${esc(e.options_listed)}`]);
+    if (e.translated) rows.push(['scored as', `<code>${esc(e.translated)}</code>${e.translated_text ? ' “' + esc(e.translated_text) + '”' : ''}`]);
+    if (metric === 'ref') rows.push(['reference', `<code>LIVE-${esc(e.ref)}</code>${e.ref_text ? ' “' + esc(e.ref_text) + '”' : ''} (base no-case verdict)`]);
+    else rows.push(['key', `<code>${esc(e.gold)}</code>${e.gold_text ? ' “' + esc(e.gold_text) + '”' : ''}`]);
+    if (e.relation) rows.push(['relation', esc(e.relation)]);
+    if (e.fallback) rows.push(['course fallback', `rule ${esc(e.fallback.rule)}${e.fallback.rule === 'omitted' ? '<span class="ast">*</span>' : ''}, best <code>${esc(e.fallback.best)}</code> at p = ${esc(e.fallback.p)}, ${e.fallback.accepted ? 'accepted' : 'below 0.9, not used'}`]);
+    if (Object.keys(e.parse || {}).length) rows.push(['parse', Object.entries(e.parse).map(([k, v]) => esc(k) + ': ' + esc(v)).join(', ')]);
+    if (e.tail) rows.push(['reply ends', '<code>' + esc(e.tail) + '</code>']);
+    rows.push(['raw', `<code>${esc(e.raw)}</code>`]);
+    return `<div class="ex"><div class="hd">${kind}</div><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`;
+  }
+
+  async function open(btn) {
+    const key = btn.dataset.cell, [mid, aid] = key.split('|');
+    for (const b of tab.querySelectorAll('button[aria-expanded=true]')) b.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-expanded', 'true');
+    panel.hidden = false;
+    panel.innerHTML = '<p class="note">Loading examples…</p>';
+    try {
+      EX[mid] = EX[mid] || await json(`xdata/diag/ex-${mid}.json`);
+    } catch (err) { panel.innerHTML = `<p class="note">Could not load examples: ${esc(err.message)}</p>`; return; }
+    const ar = A.arms.find(x => x.id === aid), m = A.models.find(x => x.id === mid);
+    const exs = EX[mid][aid] || [];
+    const order = {fail: 0, loosened: 1, ok: 2};
+    exs.sort((a, b) => order[a.kind] - order[b.kind] || String(a.cause).localeCompare(String(b.cause)));
+    panel.innerHTML = `<h3>${esc(m.label)} · ${esc(ar.label)}</h3>` + tipHtml(key).replace(/<h4>.*?<\/h4>/, '').replace('Click for examples.', '') +
+      `<p class="note">Examples (seeded sample: up to 3 per failure cause, 2 counted right, 3 loosened*). Excerpts only; the full reply is at the raw path on the box.</p>` +
+      (exs.length ? exs.map(e => exHtml(e, ar.metric)).join('') : '<p>No examples.</p>');
+    panel.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  }
+
+  tab.addEventListener('mouseover', e => { const b = e.target.closest('button[data-cell]'); if (b) show(b); });
+  tab.addEventListener('mouseout', e => { const b = e.target.closest('button[data-cell]'); if (b && !b.contains(e.relatedTarget)) hide(); });
+  tab.addEventListener('focusin', e => { const b = e.target.closest('button[data-cell]'); if (b) show(b); });
+  tab.addEventListener('focusout', hide);
+  tab.addEventListener('click', e => { const b = e.target.closest('button[data-cell]'); if (b) { hide(); open(b); } });
+  addEventListener('scroll', hide, {passive: true});
+  addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  for (const [id, s] of [['r-loose', false], ['r-strict', true]]) document.getElementById(id).addEventListener('click', () => {
+    strict = s;
+    document.getElementById('r-loose').setAttribute('aria-pressed', String(!s));
+    document.getElementById('r-strict').setAttribute('aria-pressed', String(s));
+    render(); panel.hidden = true;
+  });
+
+  json('xdata/diag/agg.json').then(d => {
+    A = d;
+    document.getElementById('built').textContent = 'data built ' + d.built + ' · ' + Object.entries(d.scoring_versions).map(([v, n]) => v + ' (' + n + ' cells)').join(', ');
+    document.getElementById('causes').innerHTML = d.causes.map(c => `<p><b>${esc(c.label)}.</b> ${esc(c.text)}</p>`).join('');
+    const tot = Object.values(d.cells).reduce((a, c) => a + (c.L || 0), 0);
+    document.getElementById('status').textContent = `${d.models.length} models × ${d.arms.length} rows. ${tot} replies in the table use the loosened rule*.`;
+    render();
+  }).catch(err => { document.getElementById('status').textContent = 'Could not load xdata/diag/agg.json: ' + err.message; });
+})();
+</script>
+</body>
+</html>
