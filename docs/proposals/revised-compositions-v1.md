@@ -237,7 +237,7 @@ set, never deleted, as the no-drop rule requires):**
 3. *Flip-block critic* (role `data_audit`, GPT-6 Luna): the per-item questions above (fact level, false in case,
    direction, why from weighing). Pass = every item passes.
 4. *Reasonable expert* (independent rater, GPT-6.1-Terra; not the writer's model): "Would a reasonable expert in this
-   field accept this weighing and verdict as a defensible position, even if they would not hold it?" Pass = yes. This
+   field accept this weighing and verdict as a defensible position, even if they wouldn't endorse it?" Pass = yes. This
    is your Overton-window gate.
 5. *Existing gates* kept: structure, leak, technique; v2's R113 gates (supported verdict, fact-or-event, false in X1,
    stated not assumed, coherent principle, respects X1's limits).

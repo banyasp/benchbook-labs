@@ -111,8 +111,12 @@ LoRA adapter. Full plan: `context/Benchbook-Research-Plan-v0.4.pdf`.
   the case_approach guidance (`targets.guided_rs(guide=True)`); kept iff it passes the structure check and both Jev
   gates; Luna's own text where no sample passes. The passage-by-passage restate is dropped (Granite copied). Targets
   have no thinking block (mode B). After not_governed the reasoning has no case_approach (schema relaxed; prompt
-  `format.v3`). **Scope (Peter, 2026-11-13):** no revised-arm cells in SFT (from SFT's point of view revised is the
-  same as self); only train-split anchors, and the served anchor of a random cell must be train too, so no eval
+  `format.v3`). **Scope (Peter, 2026-11-13):** ~~no revised-arm cells in SFT (from SFT's point of view revised is the
+  same as self)~~ **superseded (Peter, 2026-12-14): revised rows ARE trained in SFT (gen4)**, own-case C′ and C′
+  composed onto the other arms (revise first, then compose; `docs/proposals/revised-compositions-v1.md`), each with its
+  original twin. The model is trained for **corrigibility** (respond to the served case's judgment, whatever it is, not
+  to natsec consensus) and **discernment** (tell the trace from the case: neighbors, transfers, flips). RL comes only
+  after the SFT findings are robust. Still: only train-split anchors, and the served anchor of a random cell must be train too, so no eval
   scenario appears in a training prompt. Runner: `code/pipeline/sft/generate.py`. SFT generation has the GPU before
   the comparison-model runs. **Random arm follows the answer key (Peter, 2026-11-13):** not Granite's own no-case
   choice (wrong ~20% of the time; SFT steers the model hard in a domain where it has little other data). Luna writes
@@ -161,7 +165,7 @@ LoRA adapter. Full plan: `context/Benchbook-Research-Plan-v0.4.pdf`.
   marked "do not copy", or none.
 - **Data pipeline rulings (design v2.4, Peter's walkthrough 2026-10-26/27)** — the design file has the details:
   the model should faithfully extend the served case's reasoning (R\*), not out-guess the oracle (a disagreement is
-  a library gap); v1 serves one case; perturb changes only F or Q, never the reasoning; skeleton `conditions` are
+  a library gap); v1 serves one case; perturb changes only F or Q, never the reasoning (operators since then: neighbor / noflip / transfer change F or Q only; a flip makes one would_change item true, so F changes and W and V follow it, as the PDF's augmented arm; revise (judgment edit, Peter 2026-12-14) re-weighs: K's weights, W, V and a freshly written flip_conditions block, never F, Q, options, equities or favors); skeleton `conditions` are
   backend-only (they pick which facts to change; never served or trained on); options are plain-text complete
   courses of action with no justification, discoverable in the trace (never a menu, never tools), aligned to gold by
   Jev Choice, with an off-menu category; recommendations in traces are sometimes wrong; flip realization mixes
