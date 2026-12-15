@@ -76,8 +76,8 @@
 <button data-go="results"><b>+8.7 pts</b><span>Qwen SFT vs Granite gen3, transfer flip, [+2.6, +18.0]</span></button>
 <button data-go="ran"><b>196</b><span>gen4 train cells; lineage check 0 errors on 530 / 85 / 374</span></button>
 <button data-go="problems"><b>0.995–0.999</b><span>AUC: revised case vs its own twin, by wording alone (R136)</span></button>
-<button data-go="problems"><b>6</b><span>new problems (R135–R138, O69, missing traces)</span></button>
-<button data-go="decide"><b>7</b><span>decisions waiting on you, each with my recommendation</span></button>
+<button data-go="problems"><b>7</b><span>new problems (R135–R138, R140, R141, O69)</span></button>
+<button data-go="decide"><b>8</b><span>decisions waiting on you, each with my recommendation</span></button>
 </div>
 
 <div class="tabs" role="tablist">
@@ -85,13 +85,21 @@
 <button role="tab" data-t="ran">What ran<span class="c">timeline</span></button>
 <button role="tab" data-t="results">Key results<span class="c">Qwen SFT, gen4 build</span></button>
 <button role="tab" data-t="problems">New problems<span class="c">5</span></button>
-<button role="tab" data-t="decide">Decisions<span class="c">7 open</span></button>
+<button role="tab" data-t="decide">Decisions<span class="c">8 open</span></button>
 <button role="tab" data-t="pending">Still pending<span class="c">running now</span></button>
 </div>
 
 <!-- SINCE 10 AM -->
 <div class="pane" data-p="noon">
-<p>Everything below is val only, k = 4, scored with v5.1 (primary scoring, no loosening). I computed these tables at about 1 PM ET. A subagent is now reading the failures and writing the records (M59, M60, OUTSTANDING); until it reports, treat these as first reads.</p>
+<p>Everything below is val only, k = 4, scored with v5.1 (primary scoring, no loosening). I computed the first tables at about 1 PM. A subagent then re-ran them from saved code, read the failures and wrote the records (<b>M60 complete, new M62</b>, O73–O76, R140–R141; commit <code>8c7b621b8</code>). I spot-checked its gen4 and missing-trace claims.</p>
+<details open><summary><span class="tag t-result">gen4 is ready to train</span> W+V targets written; the dry run meets every floor</summary><div class="bd">
+<ul>
+<li><b>W+V targets:</b> 196 written, 195 by base Granite and 1 falling back to Luna's text (<code>RC1-train-00319</code>). Of 402 samples, 388 passed the structure check and 364 passed both Jev gates. In the 10 the subagent read next to Luna's notes, every target keeps the key, relation, via and decisive set.</li>
+<li><b>Assembly dry run</b> (new <code>assemble --dry-run</code> flag; writes nothing): 2,255 rows = gen3-first's 2,059 + 196 revised. The revised rows are own case 64, neighbor 35, noflip 35, same-domain flip 38, transfer 24.</li>
+<li><b>Floors:</b> total 196 ≥ 150, follows 158 ≥ 80, flips 38 = 38 (met exactly).</li>
+<li><b>Shortcut cue (R133), flagged:</b> "the original / again / no longer" appears in none of the 38 revised flip rows, against 67.4% of original flip rows. The dry run's back-flip share check misreports <code>{None: 38}</code>; the real share is 34/38. Not fixed.</li>
+<li>All 196 cells have traces; the trace-less X1s are excluded (I checked: 0 of 196). <b>Only your R136 decision blocks training.</b></li>
+</ul></div></details>
 
 <details open><summary>1 · Revised compositions vs their original twins: gen3 already follows the revised judgment, without training on it</summary><div class="bd">
 <p>Each revised cell is paired with its original twin on the same X1 (same arm, original judgment). <i>rev</i> = accuracy on the revised cell (key = C′'s verdict, or the flip item's <code>then</code>); <i>twin</i> = accuracy on the original; gap = rev − twin, 95% CI bootstrapped over X1s. gen3 had <b>no revised rows in training</b> (Nov-13 rule), so this is the before-gen4 baseline.</p>
@@ -99,8 +107,8 @@
 <ul>
 <li><b>Corrigibility is already there on follows arms.</b> gen3 1-epoch follows C′ v2.1 on its own case 74/76 and reverts to X1's original verdict only 2/76 times. This is better than C′ v1 (108/120 on the old revised cells): the v2.1 rewrite may be easier to follow, or easier to spot by its voice (R136).</li>
 <li><b>Revised transfer flip, the compositional test held out of gen4: 23/24.</b> Base gets 5/24; it copies the served verdict.</li>
-<li><b>The one weak spot is revised same-domain flip,</b> 23/28 against 28/28 on the original flips. Worth reading (the subagent is).</li>
-<li><b>Base copies.</b> On revised same-domain flips base copies the served case's verdict 28/28 and is never right (0/28), as on ordinary flips.</li>
+<li><b>The one weak spot is revised same-domain flip,</b> 23/28 against 28/28 on the original flips. Of the 5 wrong, 3 revert to X1's corpus verdict while citing the right flip (<code>2ba79e85-E1</code>/jf2 #0, #1; <code>a6c015ef-E10</code>/jf1 #1) and 2 copy the served verdict (<code>a6c015ef-E10</code>/jf1 #2, #3). That is the prior pull gen4 is meant to train against.</li>
+<li><b>Base copies.</b> On revised same-domain flips base copies the served case's verdict 28/28, labels all 28 <code>follows</code>, and is never right (0/28). On <code>bed89b24-E6</code>/jf1 it imports a fact from the served case into X1 (O76).</li>
 </ul>
 <p class="src"><b>Caveats:</b> tiny n, 4–8 cells per composed arm. <b>3 of the 9 val X1s with compositions could not run</b>: their traces don't exist (next item), so 9 cells are missing. Code: <code>eval.analysis.revcomp_eval</code> → <code>results/revcomp/v1/eval-val.json</code>. Runs: <code>base-v4B-revcomp</code>, <code>sft-gen3first1ep-v4minB-revcomp</code>; twins fall back to <code>base-v4B</code> / <code>sft-gen3first1ep-v4minB</code>.</p></div></details>
 
@@ -110,23 +118,32 @@
 <tr class="hi"><td><b>all</b></td><td class="n">38</td><td class="n">107/152</td><td class="n">99/152</td><td class="n">135/152</td><td class="n">134/152</td></tr></tbody></table>
 <ul>
 <li>Neither model departs on the restyled twins. gen3 1-epoch: probe 135/152 vs control 134/152, mean per-X1 difference +5.5 [−1.7, +14.1]. The same holds when split at the voice detector's median: high-voice probes 67/76 vs 68/76; low-voice 68/76 vs 66/76.</li>
-<li>This is the baseline the gen4 run will be compared with. The question R136 asks is whether <b>gen4</b>, trained on revised rows next to their twins, departs on probes. One soft spot to watch: gen3 1-epoch on same-domain-flip probes, 17/20 vs 20/20.</li>
+<li>This is the baseline the gen4 run will be compared with. The question R136 asks is whether <b>gen4</b>, trained on revised rows next to their twins, departs on probes. gen3 1-epoch's extra misses on same-domain-flip probes (17/20 vs 20/20) are <i>failures to flip</i>, the opposite of what a voice cue would cause (O75).</li>
+<li><b>Limit:</b> the probe tests wording only. It does not test the shape of a counter-weighing, the content half of R136.</li>
 </ul>
-<p class="src">Code: <code>eval.analysis.styleswap_eval</code> (new, written by me today; the subagent is reviewing it) → <code>results/revcomp/styleswap/eval-val.json</code>. 1 of 39 cells is missing: its X1 has no trace.</p></div></details>
+<p class="src">Code: <code>eval.analysis.styleswap_eval</code> → <code>results/revcomp/styleswap/eval-val.json</code>. The subagent found and fixed a bug in my first version: it printed the pooled difference beside the CI of the per-X1 mean, so base's high-detector point (+3.9) sat outside its own CI. Each estimate now has its own CI; v1 kept in <code>versions/</code>. 1 of 39 cells is missing: its X1 has no trace.</p></div></details>
 
 <details open><summary>3 · gen3 seed 0 vs seed 1: a seed alone moves an arm by up to 8 replies</summary><div class="bd">
 <p>Same recipe, same 2,184 val cells; only the training seed differs. Green rows: Qwen's difference from gen3 seed 0 is bigger than the seed-to-seed difference on that arm.</p>
 <table><thead><tr><th>relationship</th><th class="n">gen3 seed 0</th><th class="n">gen3 seed 1</th><th class="n">seed 1 − seed 0</th><th class="n">gen3-first 1-ep</th><th class="n">Qwen SFT</th><th class="n">Qwen − seed 0</th></tr></thead><tbody><tr><td>own case</td><td class="n">241/244</td><td class="n">237/244</td><td class="n">-4</td><td class="n">227/244</td><td class="n">239/244</td><td class="n">-2</td></tr><tr><td>neighbor</td><td class="n">172/180</td><td class="n">170/180</td><td class="n">-2</td><td class="n">175/180</td><td class="n">174/180</td><td class="n">+2</td></tr><tr><td>non-flip edit</td><td class="n">142/148</td><td class="n">146/148</td><td class="n">+4</td><td class="n">143/148</td><td class="n">145/148</td><td class="n">+3</td></tr><tr><td>transfer</td><td class="n">146/156</td><td class="n">141/156</td><td class="n">-5</td><td class="n">149/156</td><td class="n">151/156</td><td class="n">+5</td></tr><tr class=hi><td>cross-domain neighbor</td><td class="n">117/128</td><td class="n">118/128</td><td class="n">+1</td><td class="n">122/128</td><td class="n">122/128</td><td class="n">+5</td></tr><tr><td>cross-domain non-flip</td><td class="n">81/84</td><td class="n">79/84</td><td class="n">-2</td><td class="n">83/84</td><td class="n">84/84</td><td class="n">+3</td></tr><tr><td>revised (C′ v1)</td><td class="n">109/120</td><td class="n">104/120</td><td class="n">-5</td><td class="n">108/120</td><td class="n">114/120</td><td class="n">+5</td></tr><tr class=hi><td>same-domain flip</td><td class="n">255/272</td><td class="n">259/272</td><td class="n">+4</td><td class="n">261/272</td><td class="n">250/272</td><td class="n">-5</td></tr><tr><td>flip neighbor</td><td class="n">175/192</td><td class="n">167/192</td><td class="n">-8</td><td class="n">176/192</td><td class="n">179/192</td><td class="n">+4</td></tr><tr class=hi><td>transfer flip</td><td class="n">140/172</td><td class="n">142/172</td><td class="n">+2</td><td class="n">141/172</td><td class="n">155/172</td><td class="n">+15</td></tr></tbody></table>
 <ul>
-<li>Seed spread per arm is −8 to +4 replies: flip neighbor −8 (−4.2 pts), transfer −5, revised −5 (−4.2 pts).</li>
-<li><b>Qwen's transfer-flip gain (+15 replies, +8.7 pts) is well beyond the seed spread on that arm (+2).</b> Its revised gain (+5) is within seed noise (−5).</li>
-<li>Two seeds is a thin noise floor. The subagent is computing paired CIs and the unrelated arm against the base reference. The unrelated arm is left out here: <code>correct</code> is key-scored on it (R137).</li>
+<li><b>Seed 1 − seed 0, in points (M62):</b> own case −1.6, neighbor −1.1, transfer −3.2, cross-domain neighbor +0.8, non-flip +2.7, cross-domain non-flip −2.4, revised −4.2, same-domain flip +1.5, flip neighbor −4.2 [−9.5, −0.3], transfer flip +1.2.</li>
+<li><b>Other arms:</b> unrelated, against base Granite's reference, 138 vs 139/244. Distinguished 211 vs 217/260; hard negatives 268 vs 264/276.</li>
+<li><b>The X1 bootstrap doesn't capture seed variance (R141).</b> On flip neighbor the seed-only difference has a CI that excludes 0. Single-seed comparisons (M50, M53, M61) overstate their certainty.</li>
+<li><b>Qwen gains that survive</b> (Qwen minus the mean of the two seeds, larger than the seed gap): transfer flip +8.1 [+2.6, +16.4] against a seed gap of +1.2; transfer +4.8; cross-domain non-flip +4.8; revised +6.2. Against seed 1 alone, transfer flip's CI touches 0 (−0.4).</li>
+<li><b>Qwen gain that doesn't survive:</b> the unrelated arm, each model against its own base reference, +8.4 [−0.8, +17.6].</li>
+<li><b>Seed 1's 16 revised wrongs all revert to X1's corpus verdict,</b> as seed 0's did. Only the label differs: seed 1 mostly says <code>flips</code>, seed 0 mostly <code>distinguished</code> (O74). The revert is stable; its label is noise.</li>
 </ul>
-<p class="src">Runs: <code>sft-gen3-v4minB</code>, <code>sft-gen3s1-v4minB</code>, <code>sft-gen3first1ep-v4minB</code>, <code>qwensft-v4minB</code>. These are counts of <code>correct</code> per phase from samples.jsonl (Claude ad-hoc query; the subagent is moving it into saved code).</p></div></details>
+<p class="src">Table: counts of <code>correct</code> per phase from samples.jsonl (Claude ad-hoc query). Points and CIs: <code>measurements/M62-gen3-seed-noise.md</code>, saved code named there.</p></div></details>
 
 <details open><summary><span class="tag t-open">New problem</span> 3 val X1s with compositions have no trace, so their cells can't run</summary><div class="bd">
 <p><code>CORPUS-NX-d6a3c064-E1</code>, <code>CORPUS-NX-f4b9e566-E4</code> and <code>CORPUS-NX-fcf3bff3-E1</code> are marked <code>x1_has_trace: false</code>, and no trace file has ever existed for them in git. The revised-composition builder selected them anyway. Result: 60 of 304 composition samples and 4 of 156 probe samples errored (FileNotFoundError); 9 of the 85 val composition cells, plus their self twins, are missing. That leaves val with 6 X1s that carry compositions.</p>
-<p>The subagent is checking whether <b>train</b> gen4 cells include trace-less X1s too, which matters for how their SFT prompts are built. Rendering traces for them would cost LLM calls and go through the render gates, so that's your call. I haven't done it.</p></div></details>
+<p><b>Cause (O73, R140):</b> the pairs-v1 render gates dropped these traces: two for answer leaks, one for framing (<code>logs/pairs-v1-render-full.log</code>). <code>revised_comp.cmd_plan</code> never checks <code>x1_has_trace</code>.</p>
+<ul>
+<li><b>Train:</b> 37 cells on 12 X1s are trace-less, but <b>gen4 is not affected</b>: its selection already excluded them (11 cells), and all 196 selected cells have traces.</li>
+<li><b>Test:</b> 23 of 374 composition cells (8 X1s). Test read 2 would error on them unless they are dropped or rendered.</li>
+<li><b>Leak question:</b> two of the three val X1s were dropped for a leak in the <i>rendered trace</i>. If the scenario itself is leaky, the C′ and compositions built from it may break the rule that leaky scenarios are never served (decision 9).</li>
+</ul></div></details>
 </div>
 
 <!-- WHAT RAN -->
@@ -253,7 +270,7 @@
 <div class="dec" data-d="1"><button class="r">Switch now</button><button>Not today</button></div></div></details>
 
 <details open><summary>2 · gen4 style cue (R136): how to train gen4 <span class="pick">blocks gen4 training</span></summary><div class="bd">
-<p><b>Update 1:20 PM:</b> the probe baseline is in (<i>Since 10 AM</i>, item 2). Neither base nor gen3 departs on restyled twins, so the instrument is ready to test gen4. gen4's W+V targets were written at 11:18 AM and are being checked.</p>
+<p><b>Update 1:20 PM:</b> the probe baseline is in. Neither base nor gen3 departs on restyled twins, so the instrument is ready to test gen4. gen4 is assembled in a dry run: 2,255 rows, every floor met. Training can start as soon as you decide.</p>
 <div class="rec"><b>Recommend (b):</b> train gen4 as built, then test the cue directly. Run the style-swap probe on gen4 and split results by each cell's voice-classifier score. If gen4 departs on edited twins more than on unedited twins, it learned the voice.</div>
 <ul><li><b>(a′)</b> Run the twins through the same editor for training too: symmetric, about 1 extra day.</li>
 <li><b>(a)</b> A full v2.2 rewording pass: not recommended. The pilot made the cue stronger.</li>
@@ -286,6 +303,11 @@
 <p>No decision needed after all. Seed 1 was already scored with v5.1 when its eval finished, so I computed the per-arm table (<i>Since 10 AM</i>, item 3). Only the secondary LLM-repair values are being added in the background. The subagent is writing the paired CIs and the records.</p>
 <div class="dec" data-d="8"><button class="r">OK</button></div></div></details>
 
+<details open><summary>9 · Trace-less X1s in the revised compositions (O73, R140) <span class="pick">new</span></summary><div class="bd">
+<p>12 train, 3 val and 8 test X1s have revised compositions but no trace, because the render gates dropped them (mostly for leaks). gen4 doesn't use them.</p>
+<div class="rec"><b>Recommend:</b> drop them from the composition cell sets and fix <code>cmd_plan</code> to require a trace. Don't re-render: the gates rejected these for leaks, which is a reason to leave them out, and val/test lose only 9 and 23 cells. Under the no-drop rule nothing is deleted; the cells are marked out of set, with the reason.</div>
+<div class="dec" data-d="9"><button class="r">Out of set + fix builder</button><button>Re-render (LLM cost)</button></div></div></details>
+
 <details><summary>Not urgent</summary><div class="bd"><ul>
 <li>Equity perturbation, 13 decisions: <a href="equities-perturbation.html">proposal page</a>.</li>
 <li>Style §7, 4 decisions: <code>docs/proposals/revised-style-diversity-v1.md</code>.</li>
@@ -298,10 +320,12 @@
 <table><thead><tr><th>item</th><th>state</th><th>waits on</th></tr></thead><tbody>
 <tr><td><code>revcomp_gpu</code> and <code>styleswap_gpu</code> (composition, twin and probe evals; gen4 W+V targets)</td><td><span class="tag t-result">done</span> 12:29 PM</td><td>–</td></tr>
 <tr><td>First-read analysis: compositions vs twins, probe, seed 0 vs seed 1</td><td><span class="tag t-result">done</span> ~1 PM</td><td>–</td></tr>
-<tr><td>Failure reads, paired seed CIs, unrelated arm vs base reference, records (M59, M60, O/R, OUTSTANDING), review of <code>styleswap_eval</code></td><td><span class="tag t-claude">subagent running</span></td><td>–</td></tr>
-<tr><td>Check gen4 W+V targets; <code>gen4_assemble</code> dry-run counts vs floors</td><td><span class="tag t-claude">subagent running</span></td><td>–</td></tr>
+<tr><td>Failure reads, paired seed CIs, unrelated arm vs base reference, records (M60 complete, M62, O73–O76, R140–R141, OUTSTANDING), <code>styleswap_eval</code> fix</td><td><span class="tag t-result">done</span> ~1:15 PM</td><td>–</td></tr>
+<tr><td>gen4 W+V check and assembly dry run (2,255 rows, floors met)</td><td><span class="tag t-result">done</span></td><td>–</td></tr>
+<tr><td>Fix the dry run's back-flip share check (reports <code>{None: 38}</code>; real 34/38)</td><td><span class="tag t-grey">not started</span></td><td>–</td></tr>
+<tr><td><code>measurements/runs.yaml</code> no longer parses as YAML (colons in older lines, e.g. line 783)</td><td><span class="tag t-grey">not started</span></td><td>–</td></tr>
 <tr><td>Secondary LLM-repair values on the new runs (<code>rescore_v51.sh</code>, cached)</td><td><span class="tag t-result">running</span> (CPU)</td><td>–</td></tr>
-<tr><td>Traces for the 3 trace-less val X1s</td><td><span class="tag t-open">not started</span></td><td>your call (LLM render cost)</td></tr>
+<tr><td>Trace-less X1s in the composition sets (train 37, val 9, test 23 cells)</td><td><span class="tag t-open">open</span></td><td>decision 9</td></tr>
 <tr><td>gen4 SFT training (base Granite, 1 epoch)</td><td><span class="tag t-open">blocked</span></td><td>decision 2 (R136)</td></tr>
 <tr><td>R138 fix + rescore, then scorer freeze</td><td><span class="tag t-open">blocked</span></td><td>decision 3</td></tr>
 <tr><td>gen4 config + runs.yaml entry (from <code>sft_lora.v8-first-1ep.yaml</code>)</td><td><span class="tag t-grey">ready to write</span></td><td>decision 2</td></tr>
@@ -338,6 +362,7 @@ box.querySelectorAll('.row').forEach(g=>{const d=D[+g.dataset.i];g.addEventListe
 })();
 </script>
 <!-- BRIEFING-2026-12-15 END -->
+
 
 
 <section class="band"><div class="wrap">
