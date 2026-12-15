@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from bench.schema import parse_reply
+from bench.schema.reply import KIND_LINE, STEPS as STEP_ORDER
 
 from .core import read_samples, safe_name, usage_tokens
 
@@ -111,9 +112,114 @@ SECONDARY = ("facts_enum", "facts_enum.found", "facts_enum.n_gold", "options_enu
 # `rescore` (the judge cache makes that free) without generating again.
 # v4 (2026-11-15, R98, Peter): options are aligned by exact text, without the judge, when every option the reply lists
 # repeats a key option's text (alignment.exact_text_alignment); otherwise by the judge as in v3.
-SCORING = {"version": "allpairs-scoring-v4", "threshold": 0.5, "option_threshold": 0.5, "judge_prompts": "v2 (option instruction tuned 2026-11-09)",
+# v5 (2026-12-14, Peter; M55, M57): (1) R122 fix: the judge cache stores choice answers in shown-label order
+# (scorers.judge.CachedJudge), so a reply no longer reads another caller's crossed answer; (2) eval lint: replies are
+# parsed with parse_reply(lint=True), word-preserving quote fixes for documents that do not load otherwise (eval only;
+# training stays strict); (3) course fallback: ONLY when the reply wrote an option list (fact_enumeration) that did not
+# parse even after lint, and its verdict choice id cannot be resolved, the verdict's course text is aligned to the key's
+# options with one Jev Choice call and accepted at p >= 0.9 (recorded in the sample's `course_fallback`).
+SCORING = {"version": "allpairs-scoring-v5", "threshold": 0.5, "option_threshold": 0.5, "judge_prompts": "v2 (option instruction tuned 2026-11-09)",
            "option_exact_text": "all-or-nothing pre-pass (R98, Peter 2026-11-15)",
-           "weights": "alignment.py defaults"}   # v3 = v4 without the pre-pass; v2 had option_threshold 0.7 with judge prompts v1
+           "judge_cache": "label-order (R122 fix, 2026-12-14)",
+           "parse": "eval lint (parse_reply lint=True; Peter 2026-12-14)",
+           "course_fallback": "unparsed option list only, one Jev Choice pass, p >= 0.9 (Peter 2026-12-14)",
+           "weights": "alignment.py defaults"}   # v4 = v5 with the caller-order cache, strict parse, no course fallback;
+                                                # v3 = v4 without the pre-pass; v2 had option_threshold 0.7, judge prompts v1
+COURSE_FALLBACK_P = 0.9
+
+
+def parse_eval(raw: str, noref: bool):
+    """Eval parse (allpairs-scoring-v5): tolerant of tiny YAML quote slips. Training never uses this."""
+    return parse_reply(raw, noref=noref, lint=True)
+
+
+def parse_status(parsed) -> dict:
+    """Per step: strict | repaired (the parser's own repairs) | lint (eval lint) | failed (written, did not parse) |
+    missing (not written)."""
+    out = {}
+    failed = set()
+    for u in parsed.unparsed:
+        m = KIND_LINE.match(u.split("\n", 1)[0])
+        if m:
+            failed.add(m.group(1))
+    for k in dict.fromkeys(list(STEP_ORDER) + list(parsed.steps)):
+        if k in parsed.steps:
+            reps = parsed.repairs.get(k) or []
+            out[k] = ("lint" if any(str(x).startswith("eval lint") for x in reps) else "repaired" if reps else "strict")
+        else:
+            out[k] = "failed" if k in failed else "missing"
+    return out
+
+
+def options_unparsed(parsed) -> str | None:
+    """'fact_enumeration did not parse' when the reply wrote a fact_enumeration document (the option list) that did not
+    load even after lint; None otherwise (it loaded, or the reply never wrote one: an omitted list is not a parse
+    failure, Peter 2026-12-14)."""
+    if parsed.steps.get("fact_enumeration") is not None:
+        return None
+    for u in parsed.unparsed:
+        m = KIND_LINE.match(u.split("\n", 1)[0])
+        if m and m.group(1) == "fact_enumeration":
+            return "fact_enumeration did not parse"
+    return None
+
+
+def offmenu_cause(parsed, rows: dict, details: dict | None) -> str | None:
+    """Diagnostic only (Peter 2026-12-14; scores unchanged): why a reply's choice did not translate to a key option.
+    None when it translated. no_verdict | no_choice | options_unparsed_after_lint | options_missing |
+    choice_not_in_options | duplicate_option (the chosen option is unpaired but covers, S > threshold, a key option that
+    another reply option claimed) | unmatched."""
+    from scorers.rows import _s
+    v = parsed.steps.get("verdict")
+    if v is None:
+        return "no_verdict"
+    raw = v.get("choice")
+    if isinstance(raw, dict):
+        raw = raw.get("id") or raw.get("option")
+    ch = _s(raw)
+    if not ch:
+        return "no_choice"
+    if rows.get("translated_choice") is not None:
+        return None
+    if options_unparsed(parsed):
+        return "options_unparsed_after_lint"
+    al = (details or {}).get("option_alignment") or {}
+    if not al.get("gen_ids"):
+        return "options_missing"
+    if ch not in al["gen_ids"]:
+        return "choice_not_in_options"
+    if (al.get("covers") or {}).get(ch):
+        return "duplicate_option"
+    return "unmatched"
+
+
+def course_fallback(parsed, key, judge, rows: dict) -> dict | None:
+    """Course-text fallback (allpairs-scoring-v5). Applies only when the verdict has a choice that did not translate and
+    the option list did not parse; then one Jev Choice call: the verdict's course vs the key's options (key order,
+    option instruction), argmax accepted at p >= COURSE_FALLBACK_P. Updates rows in place; returns the record."""
+    from scorers.judge import instruction
+    v = parsed.steps.get("verdict") or {}
+    if rows.get("translated_choice") is not None or v.get("choice") in (None, ""):
+        return None
+    why = options_unparsed(parsed)
+    if why is None:
+        return None
+    rec = {"reason": why, "accepted": False, "p": None, "best": None, "threshold": COURSE_FALLBACK_P}
+    course = str(v.get("course") or "").strip()
+    if not course:
+        rec["reason"] += "; verdict has no course"
+        return rec
+    gids = list(key.options)
+    dist = judge.choice(course, [key.options[g].do for g in gids], None, instruction("option"))
+    b = max(range(len(gids)), key=lambda i: dist[i])
+    rec.update(p=round(float(dist[b]), 4), best=gids[b])
+    if dist[b] >= COURSE_FALLBACK_P:
+        rec["accepted"] = True
+        ok = int(key.correct(gids[b]))
+        rows["translated_choice"] = gids[b]
+        rows["verdict_choice_ungated"] = ok
+        rows["verdict_choice"] = None if rows.get("format.agent_not_governed") else ok
+    return rec
 
 
 def score_full(parsed, key, judge) -> tuple[dict, dict]:
@@ -124,6 +230,11 @@ def score_full(parsed, key, judge) -> tuple[dict, dict]:
     rows["translated_choice"] = ((r.details.get("notes") or {}).get("choice") or {}).get("gold_id")
     om = rows.get("options_correct_omitted")
     rows["gold_option_present"] = None if om is None else 1 - om
+    cf = course_fallback(parsed, key, judge, rows)
+    if cf is not None:
+        r.details.setdefault("notes", {})["course_fallback"] = cf
+    rows["course_fallback"] = cf
+    rows["offmenu_cause"] = offmenu_cause(parsed, rows, r.details)
     return rows, r.details
 
 
@@ -136,8 +247,11 @@ def score_fields(parsed, key, rows: dict | None, err: str | None) -> dict:
     return {"parsed_choice": choice, "translated_choice": tc, "gold_choice": key.choice,
             "correct": 0.0 if choice is None else (None if cu is None else float(cu)),
             "off_menu": bool(choice is not None and tc is None), "model_relation": verdict.get("relation"),
-            "secondary": {k: s.get(k) for k in SECONDARY}, "scores": rows, "score_error": err,
-            "scoring": SCORING}
+            "course_fallback": s.get("course_fallback"), "offmenu_cause": s.get("offmenu_cause"),
+            "parse_status": parse_status(parsed),
+            "eval_lint": sorted(k for k, v in (parsed.repairs or {}).items() if any(str(x).startswith("eval lint") for x in v or [])),
+            "secondary": {k: s.get(k) for k in SECONDARY}, "scores": {k: v for k, v in s.items() if k not in ("course_fallback", "offmenu_cause")},
+            "score_error": err, "scoring": SCORING}
 
 
 def write_details(run_dir: Path, sid: str, details: dict | None) -> str | None:
@@ -380,7 +494,7 @@ async def run_one(ctx: Ctx, it: dict, done: set) -> dict | None:
             else:
                 out = await ctx.arun(ep, settings)
         raw = out.raw_text
-        parsed = parse_reply(raw, noref=it["x2"] is None)
+        parsed = parse_eval(raw, noref=it["x2"] is None)
         rows, details, err = None, None, None
         try:   # scored against X1's key only: served=None, so no mapping gold is consulted
             rows, details = await asyncio.to_thread(score_full, parsed, key, ctx.judge)
@@ -431,7 +545,26 @@ async def run_items(ctx: Ctx, items: list[dict], progress_every: int = 50) -> di
             "errors_total": sum(1 for _ in errs.open()) if errs.exists() else 0}
 
 
-def rescore_run(run_dir: Path, store, judge, workers: int = 16) -> dict:
+def llm_repair_fields(raw: str, parsed, key, judge, repairer) -> dict:
+    """Secondary score (M57): the same reply after an accepted LLM YAML repair (eval.llm_repair). Never the default."""
+    fixed, rec = repairer.repair_reply(raw, parsed)
+    out = {"llm_repair": rec}
+    if fixed is None:
+        return out
+    p2 = parse_eval(fixed, noref=parsed.noref)
+    try:
+        rows2, _ = score_full(p2, key, judge)
+    except Exception as e:                                       # noqa: BLE001
+        rec["score_error"] = f"{type(e).__name__}: {e}"[:300]
+        return out
+    f2 = score_fields(p2, key, rows2, None)
+    rec["parse_status"] = f2["parse_status"]
+    out.update(correct_with_llm_repair=f2["correct"], translated_choice_with_llm_repair=f2["translated_choice"],
+               off_menu_with_llm_repair=f2["off_menu"], offmenu_cause_with_llm_repair=f2["offmenu_cause"])
+    return out
+
+
+def rescore_run(run_dir: Path, store, judge, workers: int = 16, llm_repair: bool = False) -> dict:
     """Re-parse every saved raw reply and re-score it with the current SCORING (judge answers come from the cache when
     unchanged). Generation fields (tokens, seconds, seed, ...) are kept. samples.jsonl is copied to versions/ first."""
     import shutil
@@ -439,6 +572,10 @@ def rescore_run(run_dir: Path, store, judge, workers: int = 16) -> dict:
     from concurrent.futures import ThreadPoolExecutor
     sp = run_dir / "samples.jsonl"
     old = [json.loads(l) for l in sp.read_text().splitlines() if l.strip()]
+    repairer = None
+    if llm_repair:
+        from .llm_repair import Repairer
+        repairer = Repairer()
     keys: dict[str, Any] = {}
 
     def key_of(x1):
@@ -454,7 +591,8 @@ def rescore_run(run_dir: Path, store, judge, workers: int = 16) -> dict:
         rp = run_dir / r["raw_path"]
         if not rp.exists():
             return r, "kept (no raw)"
-        parsed = parse_reply(rp.read_text(), noref=r["x2"] is None)
+        raw = rp.read_text()
+        parsed = parse_eval(raw, noref=r["x2"] is None)
         key = keys[r["x1"]]
         if r.get("cell_key"):                                    # R94: the revised arm is keyed to C''s verdict
             key = cell_key(store, r["x1"], key, r["cell_key"])   # (missing before 2026-11-15: rescore used X1's key)
@@ -465,15 +603,31 @@ def rescore_run(run_dir: Path, store, judge, workers: int = 16) -> dict:
             err = f"{type(e).__name__}: {e}"
         new = {**r, **score_fields(parsed, key, rows, err), "details_path": write_details(run_dir, r["sample_id"], details),
                "rescored": time.time()}
+        if repairer is not None:
+            sec = llm_repair_fields(raw, parsed, key, judge, repairer)
+            if "correct_with_llm_repair" not in sec:              # did not fire, or nothing accepted: = the default
+                sec.update(correct_with_llm_repair=new["correct"], translated_choice_with_llm_repair=new["translated_choice"],
+                           off_menu_with_llm_repair=new["off_menu"], offmenu_cause_with_llm_repair=new["offmenu_cause"])
+            new.update(sec)
         return new, "rescored" if err is None else "score error"
 
+    ts = time.strftime('%Y%m%dT%H%M%S')
+    (run_dir / "versions").mkdir(exist_ok=True)
+    if (run_dir / "details").is_dir():      # keep every version: the details files are rewritten in place below
+        prev = sorted({(r.get("scoring") or {}).get("version") or "unknown" for r in old})
+        shutil.copytree(run_dir / "details", run_dir / "versions" / f"details-{'+'.join(prev)}-{ts}")
     with ThreadPoolExecutor(workers) as ex:
         res = list(ex.map(one, old))
-    (run_dir / "versions").mkdir(exist_ok=True)
-    shutil.copy2(sp, run_dir / "versions" / f"samples.{time.strftime('%Y%m%dT%H%M%S')}-before-rescore.jsonl")
+    shutil.copy2(sp, run_dir / "versions" / f"samples.{ts}-before-rescore.jsonl")
     sp.write_text("".join(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r, _ in res))
     flips = sum(1 for (r, _), o in zip(res, old) if r.get("correct") != o.get("correct"))
-    return {**dict(Counter(st for _, st in res)), "correct_changed": flips, "scoring": SCORING}
+    stats = dict(getattr(judge, "stats", {}) or {})
+    if repairer is not None:
+        stats["llm_repair"] = dict(repairer.stats)
+    if getattr(judge, "old_7plus_sample", None):           # M57: reused 7+-candidate old cache entries, for re-asking
+        (run_dir / f"judge-old7plus-sample.{ts}.jsonl").write_text(
+            "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in judge.old_7plus_sample))
+    return {**dict(Counter(st for _, st in res)), "correct_changed": flips, "judge_cache": stats, "scoring": SCORING}
 
 
 def read_ids(path: str) -> list[str]:
@@ -504,6 +658,8 @@ def main(argv=None):
     ap.add_argument("--max-tokens", type=int, default=8000)
     ap.add_argument("--judge", default="jev", choices=["jev", "stub"])
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--llm-repair", action="store_true",
+                    help="rescore only: also compute the SECONDARY score after an LLM YAML repair (eval.llm_repair, M57)")
     ap.add_argument("--limit", type=int, help="first N scheduled items only (smoke test)")
     ap.add_argument("--cells", help="JSON list of {x1, x2, arm}: explicit cells instead of the full grid (transfer pilot)")
     ap.add_argument("--allow-test-x2", action="store_true",
@@ -556,7 +712,10 @@ def main(argv=None):
     if ctx.scaffold in ("guided", "free") and ctx.model not in API_ROLES and ctx.mode != "A":
         raise SystemExit("--scaffold guided/free has no structure to put inside <think>: use --mode A for Granite")
     if a.phase == "rescore":
-        print(json.dumps(rescore_run(run_dir, store, ctx.judge), indent=1))
+        m = rescore_run(run_dir, store, ctx.judge, llm_repair=a.llm_repair)
+        m.update(phase="rescore", ts=time.strftime("%Y-%m-%dT%H:%M:%S"))
+        (run_dir / f"manifest.rescore.{time.strftime('%Y%m%dT%H%M%S')}.json").write_text(json.dumps(m, indent=1, default=str))
+        print(json.dumps(m, indent=1, default=str))
         return 0
     if a.phase == "run":
         items = (pairs_schedule(cfg["cells"], cfg["k"], cfg.get("control_only", False), cfg.get("no_control", False)) if cfg.get("cells")

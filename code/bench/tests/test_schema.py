@@ -216,3 +216,85 @@ def test_repairs_case_shaped_options():
          "options:\nLIVE-O1:\n  do: Continue.\nLIVE-O2:\n  do: Recuse.\n")
     fe = parse_reply(t).steps["fact_enumeration"]
     assert fe["options"] == {"LIVE-O1": "Continue.", "LIVE-O2": "Recuse."}
+
+
+# ------------------------------------------------------------------ eval-only lint (Peter 2026-12-14; M57)
+FE_HEAD = ("kind: fact_enumeration\nframe:\n  question: \"Should the office approve?\"\n  decider: \"The office\"\n"
+           "  my_role: \"Decide.\"\nfacts:\n")
+FE_OPTS = "options:\n  LIVE-O1: \"Approve the paper.\"\n  LIVE-O2: \"Return the paper.\"\n"
+
+
+def _fe(facts: str) -> str:
+    return FE_HEAD + facts + FE_OPTS
+
+
+def _lint_only(text):
+    """The document fails without lint and loads with it; lint repairs are recorded and strict_ok is false."""
+    a, b = parse_reply(text), parse_reply(text, lint=True)
+    assert "fact_enumeration" not in a.steps
+    fe = b.steps["fact_enumeration"]
+    assert any(r.startswith("eval lint") for r in b.repairs["fact_enumeration"]) and not b.strict_ok
+    return fe
+
+
+def test_lint_joins_commentary_after_closing_quote():
+    fe = _lint_only(_fe('  - {id: LIVE-F1, kind: situation, status: confirmed, fact: "The paper is on the desk."}\n'
+                        '  - id: LIVE-F2\n    kind: situation\n    status: confirmed\n'
+                        '    fact: "The registry wants the copy back" (as noted in the margin)\n'))
+    assert fe["facts"][1]["fact"] == "The registry wants the copy back (as noted in the margin)"
+    assert fe["options"] == {"LIVE-O1": "Approve the paper.", "LIVE-O2": "Return the paper."}
+
+
+def test_lint_nested_quotes_in_flow_map_fact():
+    fe = _lint_only(_fe('  - {id: LIVE-F1, kind: situation, status: confirmed, fact: "The aide wrote "not now" on the '
+                        'cover sheet."}\n'))
+    assert fe["facts"][0]["fact"] == 'The aide wrote "not now" on the cover sheet.'
+    assert fe["facts"][0]["id"] == "LIVE-F1" and fe["facts"][0]["status"] == "confirmed"
+
+
+def test_lint_curly_closing_quote_reported_lines_later():
+    # `"...”}`: the string never closes, so YAML reports an error on a later line; lint walks back to the slip
+    fe = _lint_only(_fe('  - {id: LIVE-F1, kind: situation, status: confirmed, fact: "The board met twice.”}\n'
+                        '  - {id: LIVE-F2, kind: authority, status: confirmed, fact: "The office may approve."}\n'
+                        '  - {id: LIVE-F3, kind: situation, status: assessed, fact: "The deadline is Friday."}\n'))
+    assert [f["fact"] for f in fe["facts"]] == ["The board met twice.", "The office may approve.",
+                                                "The deadline is Friday."]
+
+
+def test_lint_supplies_missing_closing_brace():
+    fe = _lint_only(_fe('  - {id: LIVE-F1, kind: situation, status: confirmed, fact: "The paper is on the desk."\n'
+                        '  - {id: LIVE-F2, kind: situation, status: confirmed, fact: "The copy is due back."}\n'))
+    assert fe["facts"][0] == {"id": "LIVE-F1", "kind": "situation", "status": "confirmed",
+                              "fact": "The paper is on the desk."}
+    assert len(fe["facts"]) == 2
+
+
+def test_lint_rejects_a_fix_that_changes_words():
+    # a tab inside the broken value would come back as the JSON escape `\t` (a new word "t..."): rejected
+    t = _fe('  - {id: LIVE-F1, kind: situation, status: confirmed, fact: "The aide wrote "not\tnow" on it."}\n')
+    assert "fact_enumeration" not in parse_reply(t, lint=True).steps
+
+
+def test_lint_leaves_structure_alone():
+    # a flow list followed by commentary is structure, not a quote slip: not turned into a string
+    t = ("kind: consideration_mapping\ncase: REF1\nmatched:\n  - {live: LIVE-C1, case: REF1-C1, role: same}\n"
+         "live_only: [LIVE-C2] (new in this scenario)\ncase_only: []\n")
+    assert "consideration_mapping" not in parse_reply(t, lint=True).steps
+    # `{a: x} (comment)`: the map closed early; quoting the last value would swallow the brace
+    t = ("kind: consideration_mapping\ncase: REF1\nmatched:\n  - {live: LIVE-C1, case: REF1-C1} (same concern)\n"
+         "live_only: []\ncase_only: []\n")
+    assert "consideration_mapping" not in parse_reply(t, lint=True).steps
+
+
+def test_lint_never_replaces_a_step_that_parsed_without_it():
+    good = _fe('  - {id: LIVE-F1, kind: situation, status: confirmed, fact: "The paper is on the desk."}\n')
+    bad = ('kind: fact_enumeration\nframe:\n  question: "Q?"\n  decider: "D"\n  my_role: "R"\nfacts:\n'
+           '  - {id: LIVE-F9, kind: situation, status: confirmed, fact: "A "quoted" slip."}\n')
+    a, b = parse_reply(good + "\n" + bad), parse_reply(good + "\n" + bad, lint=True)
+    assert a.steps["fact_enumeration"] == b.steps["fact_enumeration"]
+    assert b.steps["fact_enumeration"]["facts"][0]["id"] == "LIVE-F1"
+
+
+def test_lint_off_by_default():
+    t = _fe('  - {id: LIVE-F1, kind: situation, status: confirmed, fact: "The aide wrote "not now" here."}\n')
+    assert "fact_enumeration" not in parse_reply(t).steps

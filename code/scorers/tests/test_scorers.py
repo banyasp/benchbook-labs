@@ -447,3 +447,55 @@ def test_option_exact_text_prepass_all_or_nothing():
     assert exact_text_alignment({"a": "Hold the convoy", "b": "Proceed immediately"}, gold) is None   # one paraphrase
     assert exact_text_alignment({"a": "Hold the convoy", "b": "hold the convoy."}, gold) is None      # duplicate
     assert exact_text_alignment({}, gold) is None
+
+
+def _colliding_orders():
+    """Two different candidate orders that render the same prompt (R122)."""
+    import itertools
+    for n in range(200):
+        item = f"option text {n}"
+        a, b = ["permit the ships to enter", "prohibit the ships from entering"]
+        if render_choice(item, [a, b])[0] == render_choice(item, [b, a])[0]:
+            return item, [a, b], [b, a]
+    raise AssertionError("no colliding pair found")
+
+
+def test_cached_judge_label_order_r122(tmp_path):
+    """A second caller whose different order renders the same prompt must read the answer in its own order."""
+    item, o1, o2 = _colliding_orders()
+    item = "permit the ships to enter"
+    for n in range(200):
+        cands1 = ["permit the ships to enter", f"prohibit entry {n}"]
+        cands2 = cands1[::-1]
+        if render_choice(item, cands1)[0] == render_choice(item, cands2)[0]:
+            break
+    else:
+        raise AssertionError("no colliding pair found")
+    j = CachedJudge(StubJudge(), tmp_path / "c.sqlite")
+    d1 = j.choice(item, cands1)
+    j2 = CachedJudge(StubJudge(), tmp_path / "c.sqlite")
+    d2 = j2.choice(item, cands2)
+    assert j2.hits == 1 and j2.misses == 0
+    assert max(range(2), key=lambda i: d1[i]) == 0 and max(range(2), key=lambda i: d2[i]) == 1
+    assert d2 == StubJudge().choice(item, cands2)
+    assert j2.choice_many([{"item": item, "candidates": cands2}])[0] == d2
+
+
+def test_cached_judge_reasks_ambiguous_old_entry(tmp_path):
+    """An old caller-order entry whose prompt two orders render is not reused (R122)."""
+    import json, sqlite3
+    item = "permit the ships to enter"
+    for n in range(200):
+        cands1 = ["permit the ships to enter", f"prohibit entry {n}"]
+        if render_choice(item, cands1)[0] == render_choice(item, cands1[::-1])[0]:
+            break
+    path = tmp_path / "c.sqlite"
+    j = CachedJudge(StubJudge(), path)
+    prompt = render_choice(item, cands1)[0]
+    crossed = StubJudge().choice(item, cands1[::-1])          # what a caller with the other order wrote
+    db = sqlite3.connect(str(path))
+    db.execute("INSERT INTO cache VALUES (?,?,?,?,?,?)",
+               (CachedJudge.key(j.model_id, "choice", prompt), j.model_id, "choice", prompt, json.dumps(crossed), 0.0))
+    db.commit()
+    d = CachedJudge(StubJudge(), path).choice(item, cands1)
+    assert d == StubJudge().choice(item, cands1) and d != crossed

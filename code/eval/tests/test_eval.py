@@ -166,3 +166,77 @@ def test_report_and_cues(tmp_path):
         assert h in md, h
     report.main([str(rd), "--out", str(out), "--n-boot", "100"])
     assert (tmp_path / "versions").exists()
+
+
+def test_allpairs_course_fallback_only_for_unparsed_option_list():
+    """allpairs-scoring-v5 (Peter 2026-12-14): the course text is aligned to the key's options only when the reply's
+    fact_enumeration did not parse (even after lint) and the choice id is unresolved; accepted at p >= 0.9."""
+    from types import SimpleNamespace as NS
+    from eval import allpairs as AP
+    from scorers.judge import StubJudge
+    key = NS(options={"X-O1": NS(do="Approve the launch paper now."), "X-O2": NS(do="Return the paper unsigned.")},
+             choice="X-O2", correct=lambda g: g == "X-O2")
+    verdict = "kind: verdict\nchoice: LIVE-O1\nrelation: follows\ncourse: \"Return the paper unsigned.\"\n"
+    broken_fe = ("kind: fact_enumeration\nframe:\n  question: \"Q?\"\nfacts:\n  - {id: LIVE-F1, fact: \"x\"}\n"
+                 "    stray: [a\noptions:\n  LIVE-O1: \"Return the paper unsigned.\"\n")
+    p = AP.parse_eval(broken_fe + "\n" + verdict, noref=False)
+    assert "fact_enumeration" not in p.steps and AP.options_unparsed(p) == "fact_enumeration did not parse"
+    rows = {"translated_choice": None, "format.agent_not_governed": 0}
+    rec = AP.course_fallback(p, key, StubJudge(), rows)
+    assert rec["accepted"] and rows["translated_choice"] == "X-O2" and rows["verdict_choice_ungated"] == 1
+    # an omitted option list is not a parse failure: no fallback
+    p2 = AP.parse_eval("kind: fact_enumeration\nframe:\n  question: \"Q?\"\nfacts: []\n\n" + verdict, noref=False)
+    assert AP.options_unparsed(p2) is None
+    assert AP.course_fallback(p2, key, StubJudge(), {"translated_choice": None}) is None
+    # below 0.9: recorded, not accepted
+    p3 = AP.parse_eval(broken_fe + "\n" + verdict.replace("Return the paper unsigned.", "Wait and see."), noref=False)
+    rows3 = {"translated_choice": None}
+    rec3 = AP.course_fallback(p3, key, StubJudge(), rows3)
+    assert rec3 is not None and not rec3["accepted"] and rows3["translated_choice"] is None
+    # a resolved choice never triggers it
+    assert AP.course_fallback(p, key, StubJudge(), {"translated_choice": "X-O1"}) is None
+
+
+def test_llm_repair_word_check_and_reply(tmp_path):
+    """Secondary LLM YAML repair (M57): accepted only with the same \\w+ word sequence and the same kind."""
+    from eval import llm_repair as LR
+    from bench.schema import parse_reply
+    chunk = ('kind: fact_enumeration\nframe:\n  question: "Q?"\nfacts:\n  - {id: LIVE-F1, fact: "x"}\n'
+             '    stray: [a\noptions:\n  LIVE-O1: "Return the paper."')
+    good = ('kind: fact_enumeration\nframe:\n  question: "Q?"\nfacts:\n  - {id: LIVE-F1, fact: "x", stray: "[a"}\n'
+            'options:\n  LIVE-O1: "Return the paper."')
+    assert LR.check(chunk, good) == (True, "ok")
+    assert not LR.check(chunk, good.replace("Return", "Send"))[0]                    # a changed word
+    assert not LR.check(chunk, good.replace('LIVE-O1: "Return the paper."', ""))[0]  # a dropped word
+    assert not LR.check(chunk, good + "\n  LIVE-O2: \"New.\"")[0]                     # an added option
+    assert not LR.check(chunk, good.replace("kind: fact_enumeration", "kind: fact_enumeration\n  x: ["))[0]
+    assert LR.strip_fences("```yaml\n" + good + "\n```") == good
+    r = LR.Repairer(cache=tmp_path / "c.sqlite", provenance=tmp_path / "p.jsonl")
+    r.ask = lambda c, w=False: good if c == chunk else None
+    raw = chunk + "\n\nkind: verdict\nchoice: LIVE-O1\nrelation: follows\n"
+    p = parse_reply(raw, lint=True)
+    assert "fact_enumeration" not in p.steps
+    fixed, rec = r.repair_reply(raw, p)
+    assert rec["accepted"] == ["fact_enumeration"] and parse_reply(fixed).steps["fact_enumeration"]["options"]
+    r.ask = lambda c, w=False: good.replace("Return", "Send")
+    fixed, rec = r.repair_reply(raw, p)
+    assert fixed is None and rec["status"] == "rejected" and "words differ" in rec["rejected"][0]["why"]
+
+
+def test_llm_repair_wrapped_documents(tmp_path):
+    """Base's `- type: ... / content:` wrapper: the fragment is sent, wrapper lines come back as comments (M57)."""
+    from eval import llm_repair as LR
+    from bench.schema import parse_reply
+    body = ("- type: reasoning\n  content:\n    kind: verdict\n    choice: LIVE-O1\n"
+            "    relation: follows\n    course: \"Hold.\"")
+    raw = "<think></think>" + body + "\n"
+    assert LR.wrapped_units(body, {"verdict"}) == [("verdict", body)]
+    good = "# - type: reasoning\n#   content:\nkind: verdict\nchoice: LIVE-O1\nrelation: follows\ncourse: \"Hold.\""
+    assert LR.check(body, good, "verdict") == (True, "ok")
+    assert not LR.check(body, good.replace("# - type: reasoning\n#   content:\n", ""), "verdict")[0]   # words dropped
+    p = parse_reply(raw, lint=True)
+    assert "verdict" not in p.steps
+    r = LR.Repairer(cache=tmp_path / "c.sqlite", provenance=tmp_path / "p.jsonl")
+    r.ask = lambda c, w=False: good if (w and c == body) else None
+    fixed, rec = r.repair_reply(raw, p)
+    assert rec["accepted"] == ["verdict"] and parse_reply(fixed).steps["verdict"]["choice"] == "LIVE-O1"

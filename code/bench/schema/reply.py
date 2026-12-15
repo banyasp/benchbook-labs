@@ -232,6 +232,7 @@ class ParsedReply:
     repairs: dict[str, list[str]] = field(default_factory=dict)
     all_docs: list[Doc] = field(default_factory=list)
     unparsed: list[str] = field(default_factory=list)           # chunks that started `kind:` but never parsed
+    unparsed_chunks: list[tuple[str, str]] = field(default_factory=list)   # (where, full chunk text) of the same
     unknown_kinds: list[str] = field(default_factory=list)
     noref: bool = False
 
@@ -373,7 +374,7 @@ def _unclosed(lines: list[str]) -> str:
     return "".join(reversed(stack))
 
 
-def _scan(text: str, where: str) -> tuple[list[Doc], list[str]]:
+def _scan(text: str, where: str, lint: bool = False, full: list | None = None) -> tuple[list[Doc], list[str]]:
     lines = text.splitlines()
     starts = [i for i, ln in enumerate(lines) if KIND_LINE.match(ln)]
     docs, bad = [], []
@@ -387,8 +388,12 @@ def _scan(text: str, where: str) -> tuple[list[Doc], list[str]]:
                 break
             chunk.append(ln)
         d, repairs = _load(chunk)
+        if d is None and lint:
+            d, repairs = _lint_load(chunk)
         if d is None:
             bad.append("\n".join(chunk[:3]))
+            if full is not None:
+                full.append((where, "\n".join(chunk)))
             continue
         docs.append(Doc(str(d.get("kind")), d, where, s, repairs, prose_after=prose))
     return docs, bad
@@ -428,17 +433,29 @@ def _unflatten_options(d: dict) -> tuple[dict, list[str]]:
     return d, fixes
 
 
-def parse_reply(content: str | None, reasoning: str | None = None, *, noref: bool = False) -> ParsedReply:
-    """noref=True for the no-reference arm (NOREF_STEPS; no case/relation)."""
+def _is_lint(d: Doc) -> bool:
+    return any(str(r).startswith("eval lint") for r in d.repairs)
+
+
+def parse_reply(content: str | None, reasoning: str | None = None, *, noref: bool = False,
+                lint: bool = False) -> ParsedReply:
+    """noref=True for the no-reference arm (NOREF_STEPS; no case/relation). lint=True (EVAL ONLY; Peter 2026-12-14):
+    a document that no other repair loads gets word-preserving quote fixes (_lint_load); like every repair they are
+    recorded and fail strict_ok, so training gates and the schema reward never accept them."""
     think, outside = split_think(content, reasoning)
     out = ParsedReply(noref=noref)
     for text, where in ((think, "think"), (outside, "content")):
-        docs, bad = _scan(text, where)
+        docs, bad = _scan(text, where, lint, out.unparsed_chunks)
         out.all_docs += docs
         out.unparsed += bad
+    # lint never changes a step that parses without it: a lint-loaded document fills a step only when no document of
+    # that kind loaded without lint (a reply that writes a step twice keeps the copy it kept before; M57)
+    plain = {d.kind for d in out.all_docs if not _is_lint(d)}
     for d in out.all_docs:
         if d.kind not in MODELS:
             out.unknown_kinds.append(d.kind)
+            continue
+        if _is_lint(d) and d.kind in plain:
             continue
         prev = out.where.get(d.kind)
         if prev == "content" and d.where == "think":
@@ -466,3 +483,81 @@ def parse_reply(content: str | None, reasoning: str | None = None, *, noref: boo
             continue
         out.models[k] = m
     return out
+
+
+# ---------------------------------------------------------------- eval-only lint (Peter 2026-12-14; M57)
+_WORDS = re.compile(r"\w+")
+_QUOTED = re.compile("[\"\u201c\u201d]")
+
+
+def _lint_line(ln: str) -> str | None:
+    """One word-preserving fix for a line YAML rejected, or None: re-quote ONE value as a JSON string.
+    The value is the first one that opens with a quote (else, on a `- {...}` line, the last field's value). Inside it:
+    commentary after the closing quote joins the value (`"text" (as in the essay)` -> `"text (as in the essay)"`),
+    nested or curly quotes become characters of the value, and a missing closing quote or `}` is supplied.
+    Only quote characters, spaces and the closing brace may change; _lint_load checks the words."""
+    body = ln.rstrip()
+    try:                                # a line that is valid YAML on its own is not the slip
+        yaml.safe_load(body.strip())
+        return None
+    except yaml.YAMLError:
+        pass
+    flow = body.lstrip().startswith(("- {", "{"))
+    keys = list(re.finditer(r'(?:^\s*(?:-\s+)?\{?\s*|[{,]\s*)([A-Za-z][\w-]*):\s+', body))
+    if not keys:
+        return None
+    pick = next((k for k in keys if body[k.end():k.end() + 1] in "\"\u201c"), keys[-1])
+    head, rest = body[:pick.end()], body[pick.end():]
+    if not rest.strip() or (not flow and rest.lstrip()[:1] in "[{|>&*!#"):
+        return None                     # nothing to quote, or a block / flow collection: structure, not a slip
+    close = ""
+    if flow:
+        rest = rest.rstrip()
+        while rest.endswith("}"):
+            rest = rest[:-1].rstrip()
+        if rest[:1] not in "\"\u201c" and "}" in rest:
+            return None                 # `{a: x} (comment)`: the map closed early; quoting would swallow the brace
+        close = "}"
+    if rest[:1] in "\"\u201c":
+        rest = rest[1:]
+    for q in ('"', "\u201d"):
+        i = rest.rfind(q)
+        if i >= 0:
+            rest = rest[:i] + rest[i + 1:]
+            break
+    new = head + json.dumps(rest.strip(), ensure_ascii=False) + close
+    return new if new != ln else None
+
+
+def _lint_load(lines: list[str], max_fixes: int = 40) -> tuple[dict | None, list[str]]:
+    """Fix the line YAML reports, one at a time, and accept the result only if the words of the chunk are unchanged
+    and the document loads with a `kind`. Returns (doc, recorded repairs) or (None, [])."""
+    cur = list(lines)
+    while cur and not cur[-1].strip():
+        cur.pop()
+    words = _WORDS.findall("\n".join(cur))
+    fixes, fixed = [], set()
+    for _ in range(max_fixes):
+        try:
+            d = yaml.safe_load("\n".join(cur))
+            if isinstance(d, dict) and "kind" in d and fixes and _WORDS.findall("\n".join(cur)) == words:
+                return d, [f"eval lint: {f}" for f in fixes]
+            return None, []
+        except yaml.YAMLError as e:
+            mark = getattr(e, "problem_mark", None) or getattr(e, "context_mark", None)
+            if mark is None:
+                return None, []
+            # YAML reports the line where it gave up; an unclosed quote (e.g. a string closed by a curly quote) is
+            # often a few lines up. Try the reported line, the one before, then earlier lines that carry a quote.
+            cand = [mark.line, mark.line - 1] + [i for i in range(mark.line - 2, -1, -1) if _QUOTED.search(cur[i])]
+            for i in cand:
+                if 0 <= i < len(cur) and i not in fixed:        # a line is re-quoted at most once
+                    new = _lint_line(cur[i])
+                    if new is not None and new != cur[i]:
+                        fixes.append(f"line {i + 1}: requoted value")
+                        cur[i] = new
+                        fixed.add(i)
+                        break
+            else:
+                return None, []
+    return None, []

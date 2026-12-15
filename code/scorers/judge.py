@@ -12,7 +12,7 @@ One interface, three implementations:
                     probabilities from OpenRouter's Decisions API (choice -> `probabilities`, noul -> P(yes)).
     StubJudge()     deterministic offline stand-in: normalized token overlap; identical text (after normalization)
                     is an exact match. For tests and dry runs only; its numbers mean nothing.
-    CachedJudge(inner, path)   SQLite cache keyed by sha256(model id, method, rendered prompt).
+    CachedJudge(inner, path)   SQLite cache: choice answers in label order keyed by the rendered prompt (R122 fix).
 
 Prompts live in scorers/prompts/*.v1.md + instructions.v1.yaml (PROMPT_VERSION). The candidate order is permuted
 deterministically per call (seeded by the call's content) so position bias does not line up with id order, and the
@@ -312,20 +312,61 @@ class JevJudge(Judge):
 
 
 # ---------------------------------------------------------------- CachedJudge
-class CachedJudge(Judge):
-    """SQLite cache in front of any judge. Key = sha256(model id, method, rendered prompt): a prompt-version bump,
-    a model swap or a different candidate order are all cache misses. Thread-safe."""
+def n_orders_rendering(item, candidates, context, instruction, prompt, max_n=6):
+    """How many distinct orders of `candidates` render exactly `prompt` (>= 1: the caller's own). None above max_n.
+    (R122: render_choice shuffles with a seed taken from the caller's order, so two orders can render one prompt.)"""
+    import itertools
+    if len(candidates) > max_n:
+        return None
+    seen, n = set(), 0
+    for order in itertools.permutations(candidates):
+        if order in seen:
+            continue
+        seen.add(order)
+        if render_choice(item, list(order), context, instruction)[0] == prompt:
+            n += 1
+    return n
 
-    def __init__(self, inner: Judge, path: str | os.PathLike = "results/judge_cache.sqlite"):
+
+class CachedJudge(Judge):
+    """SQLite cache in front of any judge. Thread-safe.
+
+    Choice answers (R122 fix, 2026-12-14) are stored in table `cache_label`, keyed by sha256(model id,
+    "choice-label", rendered prompt), as a distribution over the prompt's LABELS (A, B, ... none), so every caller
+    whose candidates render that prompt reads the same answer, whatever its own candidate order. The earlier table
+    `cache` stored choice answers in the writing caller's candidate order, so a second caller whose different order
+    rendered the same prompt read a crossed answer. Old `cache` entries are reused only when that cannot happen:
+    exactly one order of the candidates renders the prompt (checked for up to 6 candidates), or 7+ candidates
+    (two distinct orders render the same prompt with probability 1/n! <= 1/5040; sampled check in M57).
+    Anything else is asked afresh. Noul answers have no candidate order and stay in `cache`."""
+
+    OLD_MAX_CHECK = 6
+
+    def __init__(self, inner: Judge, path: str | os.PathLike = "results/judge_cache.sqlite", reuse_old: bool = True):
         self.inner = inner
         self.model_id = inner.model_id
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(str(path), check_same_thread=False)
+        self._db = sqlite3.connect(str(path), check_same_thread=False, timeout=60)
+        # WAL + synchronous=NORMAL (M57, 2026-12-15): with the old rollback journal every insert fsynced, which capped
+        # several concurrent rescores at ~30 judge answers/s in total. A cache: losing the last answers on power loss
+        # only means asking again.
+        try:
+            self._db.execute("PRAGMA journal_mode=WAL")
+        except sqlite3.OperationalError:          # another connection holds the file in rollback mode: keep going
+            pass
+        self._db.execute("PRAGMA synchronous=NORMAL")
         self._db.execute("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, model TEXT, method TEXT, "
                          "prompt TEXT, result TEXT, created REAL)")
+        self._db.execute("CREATE TABLE IF NOT EXISTS cache_label (key TEXT PRIMARY KEY, model TEXT, prompt TEXT, "
+                         "label_dist TEXT, source TEXT, created REAL)")
         self._db.commit()
         self._lock = threading.Lock()
+        self.reuse_old = reuse_old
         self.hits = self.misses = 0
+        self.stats = {"label_hit": 0, "old_reused": 0, "old_reused_7plus": 0, "old_ambiguous": 0, "fresh": 0}
+        # reservoir sample of reused 7+-candidate old entries (requests + the reused answer), for the M57 check
+        self.old_7plus_sample: list[dict] = []
+        self._rng = random.Random(20261214)
 
     @staticmethod
     def key(model_id: str, method: str, prompt: str) -> str:
@@ -342,41 +383,98 @@ class CachedJudge(Judge):
                              (k, self.model_id, method, prompt, json.dumps(result), time.time()))
             self._db.commit()
 
+    # -- choice, label order
+    @staticmethod
+    def _to_label(caller, perm):
+        return [caller[i] for i in perm] + [caller[-1]]
+
+    @staticmethod
+    def _to_caller(label, perm):
+        out = [0.0] * (len(perm) + 1)
+        for k, i in enumerate(perm):
+            out[i] = label[k]
+        out[-1] = label[-1]
+        return out
+
+    def _lookup(self, r):
+        """-> (caller-order answer or None, perm, prompt). Counts label hits and reused old entries."""
+        prompt, perm, _ = render_choice(r["item"], r["candidates"], r.get("context"), r.get("instruction"))
+        with self._lock:
+            row = self._db.execute("SELECT label_dist FROM cache_label WHERE key=?",
+                                   (self.key(self.model_id, "choice-label", prompt),)).fetchone()
+        if row:
+            self._inc("label_hit")
+            return self._to_caller(json.loads(row[0]), perm), perm, prompt
+        if self.reuse_old:
+            old = self._get(self.key(self.model_id, "choice", prompt))
+            if old is not None:
+                n = n_orders_rendering(r["item"], r["candidates"], r.get("context"), r.get("instruction"), prompt,
+                                       self.OLD_MAX_CHECK)
+                if n is None or n == 1:
+                    self._inc("old_reused")
+                    if n is None:
+                        self._note_7plus(r, old)
+                    self._put_label(prompt, self._to_label(old, perm), "old")
+                    return old, perm, prompt
+                self._inc("old_ambiguous")
+        return None, perm, prompt
+
+    def _inc(self, k: str):
+        with self._lock:
+            self.stats[k] += 1
+
+    def _note_7plus(self, r, old, k: int = 1000):
+        with self._lock:
+            self.stats["old_reused_7plus"] += 1
+            rec = {**{x: r.get(x) for x in ("item", "candidates", "context", "instruction")}, "old": old}
+            n = self.stats["old_reused_7plus"]
+            if len(self.old_7plus_sample) < k:
+                self.old_7plus_sample.append(rec)
+            elif (j := self._rng.randrange(n)) < k:
+                self.old_7plus_sample[j] = rec
+
+    def _put_label(self, prompt, label, source):
+        with self._lock:
+            self._db.execute("INSERT OR REPLACE INTO cache_label VALUES (?,?,?,?,?,?)",
+                             (self.key(self.model_id, "choice-label", prompt), self.model_id, prompt,
+                              json.dumps(label), source, time.time()))
+            self._db.commit()
+
     def _choice_call(self, item, candidates, context, instruction):
-        prompt = render_choice(item, candidates, context, instruction)[0]
-        k = self.key(self.model_id, "choice", prompt)
-        got = self._get(k)
+        r = {"item": item, "candidates": candidates, "context": context, "instruction": instruction}
+        got, perm, prompt = self._lookup(r)
         if got is not None:
             self.hits += 1
             return got
         self.misses += 1
+        self._inc("fresh")
         res = self.inner._choice_call(item, candidates, context, instruction)
-        self._put(k, "choice", prompt, res)
+        self._put_label(prompt, self._to_label(res, perm), "fresh")
         return res
 
     def choice_many(self, requests):
         out: list = [None] * len(requests)
-        todo = []
+        todo, meta = [], {}
         for n, r in enumerate(requests):
             cands = r["candidates"]
             if not cands or len(cands) > MAX_PER_CALL:
                 todo.append(n)
                 continue
-            prompt = render_choice(r["item"], cands, r.get("context"), r.get("instruction"))[0]
-            got = self._get(self.key(self.model_id, "choice", prompt))
+            got, perm, prompt = self._lookup(r)
             if got is not None:
                 self.hits += 1
                 out[n] = got
             else:
                 todo.append(n)
+                meta[n] = (perm, prompt)
         if todo:
             self.misses += len(todo)
             res = self.inner.choice_many([requests[n] for n in todo])
             for n, v in zip(todo, res):
-                r = requests[n]
-                if r["candidates"] and len(r["candidates"]) <= MAX_PER_CALL:
-                    prompt = render_choice(r["item"], r["candidates"], r.get("context"), r.get("instruction"))[0]
-                    self._put(self.key(self.model_id, "choice", prompt), "choice", prompt, v)
+                if n in meta:
+                    self._inc("fresh")
+                    perm, prompt = meta[n]
+                    self._put_label(prompt, self._to_label(v, perm), "fresh")
                 out[n] = v
         return out
 

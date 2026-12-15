@@ -10,6 +10,20 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O65 · 2026-12-15 · After the cache fix, off-menu replies are mostly hybrids, threshold misses, and base Qwen's missing option lists
+- In the 28 val runs rescored with allpairs-scoring-v5 (M57), gen3 v1's off-menu replies fall from 91 to 33 of 1,940
+  case-arm replies; 249 replies across the runs go wrong → correct, and 40 of 40 sampled were right (most copy or
+  paraphrase the key's options in another order, the R122 collision shape).
+- Re-asking an ambiguous cached answer moves decisions at S ≈ 0.5 both ways: 6 replies went correct → wrong, the R and C
+  matrices nearly unchanged (S 0.51 → 0.48); 3 of the 6 plainly took the gold option. Judge noise at the threshold.
+- Base Qwen (raw harness) writes fact_enumeration without the option list: 248 of its 253 off-menu replies in
+  qwenraw-v4B-gen2dist are `options_missing`, and qwenraw-v4B (still v4) has 1,118 of 2,184 replies off-menu. Its
+  verdict `course` usually names a key option, but the course fallback is limited to option lists that failed to parse
+  (Peter 2026-12-14), so base Qwen is understated (R124).
+- Sources: `results/pairs-v1/eval-val/rescore-r122/{READING.md,changed.jsonl,diagnostics.jsonl,before-after.md}`; e.g.
+  sft-final-v4B-m48rand random a6c015ef-E5 / d2411650-E6 #1 (false loss), qwenraw-v4B-gen2dist hardneg f5ff7259-E6 / so1
+  #3 (options missing); M57; R122, R124.
+
 ### O64 · 2026-12-14 · A back-flip is the parent's fact state, not a logical inversion; flip_conditions are copied, not rewritten
 - The flip operator keeps one would_change item, the back-flip, in 1,813 of 1,823 flipped cases. For a realized item
   "A and B" the writer produces De Morgan ("not A or not B"), a negation of the whole, or a narrower "not A and not B";

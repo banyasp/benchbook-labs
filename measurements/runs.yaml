@@ -927,3 +927,13 @@ runs:
     policy: none (audit). Critic role data_audit = bedrock/us.openai.gpt-6-luna (temperature dropped by llm.py for GPT-6); also audit-v1-rep2 (repeat) and audit-v{1,2}-terra (second rater bedrock/us.openai.gpt-6.1-terra via BENCHBOOK_MODEL_DATA_AUDIT)
     status: complete 2026-12-13 21:45-22:05 ET
     measurement: M54
+  # M57 (2026-12-14/15, Claude subagent; Peter approved 2026-12-14): R122 cache fix + eval lint + course fallback, rescore
+  - run: results/pairs-v1/eval-val/*/samples.jsonl and results/pairs-v1/eval-val-rlready/*/samples.jsonl (every val run
+      except qwensft-* and sft-gen3s1-*, which the night queue 2026-12-14 is still producing)
+    policy: none (rescore of stored replies; no generation). Judge Jev 1.14 (openrouter/typesafe/jev-1.14) through
+      CachedJudge (label-order cache); fresh calls only for entries the cache cannot answer safely
+    scoring: allpairs-scoring-v5 (R122 label-order cache; eval lint parse; course fallback for unparsed option lists, p >= 0.9)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.allpairs rescore --run <run dir>
+    status: partial (22:09-22:59 ET 2026-12-14; OpenRouter credits ran out 22:49 ET): 28 of 62 runs v5, the other 34
+      restored to v4 (rescore-r122/RESTORE-402.log); rerun with P=10 bash scripts/rescore_r122.sh (with --llm-repair)
+    measurement: M57
