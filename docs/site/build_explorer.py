@@ -10,8 +10,11 @@ Writes docs/site/xdata/ (gitignored: it holds scenario text, prompts, targets an
   xdata/s/<n>.json      scenario shards: structured case (+ trace for anchors), grouped by family
 
 The test split is never written out as items: only aggregate counts (split metadata) go into index.json.
+Unrelated-case (random / lookalike) val replies are re-scored against the base policy's F/K-prefilled no-case reference
+(results/nocase-ref/<base>/refs.jsonl; R118, R137), never samples.jsonl's key-scored `correct` (kept as `kok`).
 
-    python3 docs/site/build_explorer.py            # ~2 min, 2 processes
+    python3 docs/site/build_explorer.py            # ~1 min (2026-12-15: gen1..gen4, 8 models; ~183 MB of xdata)
+    BB_XDATA_OUT=/some/dir python3 docs/site/build_explorer.py   # dry run elsewhere (size checks)
 """
 from __future__ import annotations
 
@@ -28,31 +31,61 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "docs/site/xdata"
+OUT = Path(os.environ["BB_XDATA_OUT"]) if os.environ.get("BB_XDATA_OUT") else ROOT / "docs/site/xdata"  # override: dry runs
 L = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 SHARD_BYTES = 600_000
 
-GENS = [  # dataset key, label, golden.jsonl
+GENS = [  # dataset key, label, golden.jsonl. Texts are deduplicated by content, so rows shared between generations
+    # (gen3-first = gen3's 2,059 'first' rows; gen4 = those + 196 revised rows) cost only their index entries.
     ("gen1", "SFT gen1 (train)", "results/sft/gen1/golden.jsonl"),
     ("gen1min", "SFT gen1-min (train)", "results/sft/gen1-min/golden.jsonl"),
     ("gen2", "SFT gen2 (train)", "results/sft/gen2/golden.jsonl"),
     ("gen2val", "SFT gen2 val rows (val loss)", "results/sft/gen2/val/golden.jsonl"),
+    ("gen3", "SFT gen3 v1 (train: first = SFT side, second = RL pool)", "results/sft/gen3/golden.jsonl"),
+    ("gen3first", "SFT gen3-first (train; the RL-start set)", "results/sft/gen3-first/golden.jsonl"),
+    ("gen4", "SFT gen4 (train; gen3-first + revised compositions)", "results/sft/gen4/golden.jsonl"),
 ]
+# Cell files, first hit wins (setdefault). Ids never conflict across these files (checked 2026-12-15: every shared id
+# has the same x1/x2). gen3-ng: gen3's random + lookalike cells; gen4/cells.json: the 196 revised-composition cells
+# (key = C′'s verdict, twin_cell = the original cell of the same X1).
 CELL_FILES = ["results/sft/gen1/cells.json", "results/sft/gen2/new/cells.json", "data/datasets/pairs-v1/cells-full.json",
-              "results/pairs-v1/eval-val/cells-val.json",
+              "results/sft/gen3-ng/cells.json", "results/sft/gen4/cells.json",
+              "results/pairs-v1/eval-val/cells-val-m48.json",
               "results/pairs-v1/eval-val/cells-val-gen2dist.json"]
 EV = "results/pairs-v1/eval-val"
-VAL_CELLS = [f"{EV}/cells-val.json", f"{EV}/cells-val-gen2dist.json"]
-MODELS = [  # key, label, then runs: cells-val (+control), gen2dist cells, and the M42 re-run of the 23 rebuilt random
-    # cells. Samples are matched to cells by (arm, x1, x2), so the full runs' replies on the old test-served X2 drop out.
-    ("base", "base Granite · v4 prompt", "base-v4B", "base-v4B-gen2dist", "base-v4B-randfix"),
-    ("gen1", "SFT gen1 · v4 prompt", "sft-final-v4B", "sft-final-v4B-gen2dist", "sft-final-v4B-randfix"),
-    ("gen1min", "SFT gen1-min · v4min prompt", "sft-gen1min-v4minB", "sft-gen1min-v4minB-gen2dist"),
-    ("gen2", "SFT gen2 · v4min prompt", "sft-gen2-v4minB", "sft-gen2-v4minB-gen2dist", "sft-gen2-v4minB-randfix"),
+# Val cells: cells-val-m48.json is cells-val.json with 26 unrelated-case (random) cells redrawn by M48 (zero decisive
+# counterpart); the gen3-era runs ran on it. Older models' replies on the 26 redrawn cells come from their -m48rand runs.
+VAL_CELLS = [f"{EV}/cells-val-m48.json", f"{EV}/cells-val-gen2dist.json"]
+# Revised compositions (cells-val-revcomp.json) and the style-swap probe (cells-val-styleswap.json) are not in the val
+# view yet: their samples' phase names need checking against the cell arms before they are matched by (arm, x1, x2).
+NOCASE_REF = {"granite": "results/nocase-ref/granite-4.2-8b/refs.jsonl", "qwen": "results/nocase-ref/qwen3.5-9b/refs.jsonl"}
+MODELS = [  # key, label, base policy (whose F/K-prefilled no-case reference scores the unrelated arm, R118/R137), runs.
+    # Samples are matched to cells by (arm, x1, x2), so replies on cells that are not in VAL_CELLS (old random draws)
+    # drop out. Runs: main (cells-val + no-case control), -gen2dist (hardneg, distinguished), -randfix (M42 re-run of
+    # 23 rebuilt random cells), -m48rand (the 26 M48 redraws). All scored allpairs-scoring-v5.1.
+    ("base", "base Granite · v4 prompt", "granite", "base-v4B", "base-v4B-gen2dist", "base-v4B-randfix", "base-v4B-m48rand"),
+    ("gen1", "SFT gen1 · v4 prompt", "granite", "sft-final-v4B", "sft-final-v4B-gen2dist", "sft-final-v4B-randfix",
+     "sft-final-v4B-m48rand"),
+    ("gen1min", "SFT gen1-min · v4min prompt", "granite", "sft-gen1min-v4minB", "sft-gen1min-v4minB-gen2dist"),
+    ("gen2", "SFT gen2 · v4min prompt", "granite", "sft-gen2-v4minB", "sft-gen2-v4minB-gen2dist", "sft-gen2-v4minB-randfix",
+     "sft-gen2-v4minB-m48rand"),
+    ("gen3", "SFT gen3 v1 seed 0 · v4min prompt", "granite", "sft-gen3-v4minB", "sft-gen3-v4minB-gen2dist"),
+    ("gen3s1", "SFT gen3 v1 seed 1 · v4min prompt", "granite", "sft-gen3s1-v4minB", "sft-gen3s1-v4minB-gen2dist"),
+    ("gen3first1ep", "SFT gen3-first 1 epoch · v4min prompt", "granite", "sft-gen3first1ep-v4minB",
+     "sft-gen3first1ep-v4minB-gen2dist"),
+    ("qwensft", "Qwen3.5 9B SFT (gen3 rows) · v4min prompt", "qwen", "qwensft-v4minB", "qwensft-v4minB-gen2dist"),
+    # gen4 (training 2026-12-15; evals queued by scripts/gen4_queue_20261215.sh). When they finish, add:
+    # ("gen4", "SFT gen4 · v4min prompt", "granite", "sft-gen4-v4minB", "sft-gen4-v4minB-gen2dist"),
+    # sft-gen4-v4minB-revcomp / -styleswap run on cells-val-revcomp.json / cells-val-styleswap.json: add those cell files
+    # to VAL_CELLS first (see the note above), then append the two runs to the gen4 entry.
 ]
+NG_ARMS = ("random", "lookalike")   # not_governed arms: scored against the base no-case reference, never the key
 REL_OF_ARM = {"self": "follows", "neighbor": "follows", "transfer": "follows", "noflip": "follows", "revised": "follows",
               "xd_neighbor": "follows", "xd_noflip": "follows", "hardneg": "follows",
+              "revised_neighbor": "follows", "revised_transfer": "follows", "revised_noflip": "follows",
+              "revised_xd_neighbor": "follows", "revised_xd_noflip": "follows",
               "same_domain_flip": "flips", "transfer_flip": "flips", "flip_neighbor": "flips",
+              "revised_same_domain_flip": "flips", "revised_transfer_flip": "flips",
               "random": "not_governed", "lookalike": "not_governed", "distinguished": "distinguished",
               "control": "no case", "nocase": "no case"}
 
@@ -221,7 +254,9 @@ def main():
         if (ROOT / p).exists():
             for c in json.load(open(ROOT / p)):
                 cells.setdefault(c["cell"], c)
-    ground = {r["id"] for r in jl("results/sft/gen2/ground-map.jsonl")}
+    # gen2's grounded completions by row id. A row counts as grounded when its target IS that completion: gen2 (all its
+    # ids match), and gen3+ rows that kept it (gen3_assemble); gen3+'s not_governed rows were rewritten on-policy.
+    ground = {r["id"]: r["completion"] for r in jl("results/sft/gen2/ground-map.jsonl")}
     part_by_id = {}
     for r in jl("results/sft/gen1-min/golden.jsonl"):
         part_by_id[r["id"]] = r["meta"].get("part")
@@ -247,34 +282,63 @@ def main():
             case_block = next((p for p in pieces if p.startswith("<benchbook_case>")), None)
             v = verdict_fields(r["completion"])
             row = dict(f)
-            row.update({"ds": ds, "id": r["id"], "arm": arm, "src": c.get("src_arm") or ("random" if arm == "nocase" and
+            if ds in ("gen1", "gen1min", "gen2val"):
+                grounded = "n/a (no grounding step)"
+            else:
+                grounded = "grounded" if (arm != "nocase" and ground.get(r["id"]) == r["completion"]) else "not grounded"
+            row.update({"ds": ds, "id": r["id"], "arm": arm, "src": c.get("src_arm") or c.get("twin_arm") or ("random" if arm == "nocase" and
                         c.get("arm") == "random" else (c.get("arm") if arm == "nocase" else "")) or "",
                         "rel": v["relation"] or ("no case" if arm == "nocase" else "?"), "via": "set" if v["via"] else "null",
-                        "author": m.get("source", "?"), "grounded": ("grounded" if (r["id"] in ground and arm != "nocase")
-                                                                    else "not grounded") if ds == "gen2" else "n/a (gen1 has no grounding)",
+                        "author": m.get("source", "?"), "grounded": grounded,
                         "part": m.get("part") or part_by_id.get(r["id"]) or "?", "fmt": f"{m.get('format')}/{m.get('scaffold') or 'v4'}",
                         "x1": x1, "x2": x2 or "", "fam2": (f2 or {}).get("family", "") if x2 else "",
                         "dom2": (f2 or {}).get("domain", "") if x2 else "",
                         "wc": served_wc(case_block), "cell": m["cell"], "choice": v["choice"] or "?"})
             row["xdom"] = "no case" if not x2 else ("same domain" if row["dom2"] == row.get("dom1") else "cross domain")
             gold_live = f"LIVE-{row.get('x1gold')}"
-            row["keyok"] = "target = X1 gold" if row["choice"] == gold_live else \
-                ("target ≠ X1 gold (revised key)" if arm == "revised" else "target ≠ X1 gold")
+            ckey = c.get("key")     # gen4 revised cells: C′'s verdict on X1's options
+            if row["choice"] == gold_live:
+                row["keyok"] = "target = X1 gold"
+            elif arm == "revised" or (ckey and ckey != row.get("x1gold")):
+                row["keyok"] = ("target ≠ X1 gold (revised key)" if not ckey or row["choice"] == f"LIVE-{ckey}"
+                                else "target ≠ X1 gold and ≠ revised key")
+            elif arm in NG_ARMS and m.get("source") == "onpolicy_nocase":
+                row["keyok"] = "target ≠ X1 gold (base no-case verdict)"
+            else:
+                row["keyok"] = "target ≠ X1 gold"
             rows.append(row)
-            texts.append({"p": [store.put(p) for p in pieces], "c": store.put(r["completion"]),
-                          "strip": c.get("strip_cond"), "stripped": c.get("stripped")})
+            tx = {"p": [store.put(p) for p in pieces], "c": store.put(r["completion"]),
+                  "strip": c.get("strip_cond"), "stripped": c.get("stripped")}
+            if c.get("twin_cell"):   # revised composition: its original twin (same X1, unrevised case), if trained too
+                tx["twin"] = {"cell": c["twin_cell"], "arm": c.get("twin_arm"), "x2": c.get("twin_x2"),
+                              "key": c.get("key"), "kind": c.get("cstar_kind")}
+            texts.append(tx)
             chains.append(c.get("chain") or [])
         print(ds, "rows", sum(1 for x in rows if x["ds"] == ds), file=sys.stderr)
+    by_cell = {(x["ds"], x["cell"]): x["id"] for x in rows}
+    n_twin = Counter()
+    for x, tx in zip(rows, texts):
+        if "twin" in tx:
+            tx["twin"]["row"] = by_cell.get((x["ds"], tx["twin"]["cell"]))
+            n_twin["linked" if tx["twin"]["row"] else "twin not in this generation"] += 1
+    print("revised twins", dict(n_twin), file=sys.stderr)
 
     # ---- val cells with model replies
     served2 = json.load(open(ROOT / EV / "served-cases-gen2.json"))
     val_gold = {}
     for r in jl("results/sft/gen2/val/golden.jsonl"):
         val_gold[r["meta"]["cell"]] = verdict_fields(r["completion"])
+    # R118 / R137: an unrelated-case (not_governed) reply is correct iff its choice equals the BASE policy's
+    # F/K-prefilled no-case reference on that X1 (base Granite for Granite runs, base Qwen for Qwen runs), on M48-far
+    # cells only. samples.jsonl's `correct` is key-scored for these arms, so it is replaced here (kept as `kok`).
+    refs = {}
+    for fam, p in NOCASE_REF.items():
+        refs[fam] = {r["x1"]: r for r in jl(p)}
     samples = defaultdict(lambda: defaultdict(list))   # model -> (arm,x1,x2) -> samples
-    runinfo = {}
-    for key, label, *runs in MODELS:
+    runinfo, fam_of = {}, {}
+    for key, label, fam, *runs in MODELS:
         tot = 0
+        fam_of[key] = fam
         for rr in runs:
             if not rr or not (ROOT / EV / rr / "samples.jsonl").exists():
                 continue
@@ -283,7 +347,7 @@ def main():
             for s in ss:
                 k = (s["phase"], s["x1"], s.get("x2") or "-")
                 samples[key][k].append((rr, s))
-        runinfo[key] = {"label": label, "runs": [x for x in runs if x], "n_samples": tot}
+        runinfo[key] = {"label": label, "runs": [x for x in runs if x], "n_samples": tot, "ref": fam}
     vcells = []
     for p in VAL_CELLS:
         for c in json.load(open(ROOT / p)):
@@ -292,6 +356,7 @@ def main():
         vcells.append(("control", {"arm": "control", "x1": x1, "x2": None, "cell": f"control|{x1}", "chain": [x1]}))
     replies = []
     sealed = []
+    n_ng = Counter()
     for src, c in vcells:
         arm = c["arm"]
         x1, x2 = c["x1"], c.get("x2")
@@ -318,26 +383,43 @@ def main():
         row["xdom"] = "no case" if not x2 else ("same domain" if row["dom2"] == row.get("dom1") else "cross domain")
         rows.append(row)
         res = {}
+        ng = arm in NG_ARMS
+        far = c.get("m48_far", True)
         for key, *_ in MODELS:
             ss = samples[key].get((arm, x1, (c.get("x2") or "-")), [])
             if not ss:
                 continue
             ss = sorted(ss, key=lambda t: t[1]["idx"])
+            ref = (refs[fam_of[key]].get(x1) or {}).get("ref")
             out = []
             for rr, s in ss:
                 raw = ROOT / EV / rr / s["raw_path"]
                 txt = raw.read_text() if raw.exists() else None
                 vf = verdict_fields(txt or "")
-                out.append({"i": s["idx"], "ok": s.get("correct"), "ch": s.get("translated_choice"),
-                            "rel": s.get("model_relation"), "via": vf["via"], "off": s.get("off_menu"),
-                            "t": store.put(txt) if s["idx"] == 0 and c["cell"] not in sealed else -1})
+                ch = s.get("translated_choice")
+                if ng:   # R137: vs the base no-case reference; not scored on a non-far cell or without a reference
+                    ok = (float(str(ch or "").replace("LIVE-", "", 1) == ref) if (far and ref) else None)
+                    n_ng[(key, "scored" if ok is not None else "unscored")] += 1
+                else:
+                    ok = s.get("correct")
+                d = {"i": s["idx"], "ok": ok, "ch": ch, "rel": s.get("model_relation"), "via": vf["via"],
+                     "off": s.get("off_menu"), "t": store.put(txt) if s["idx"] == 0 and c["cell"] not in sealed else -1}
+                if ng:
+                    d["kok"] = s.get("correct")
+                out.append(d)
             res[key] = out
         replies.append(res)
-        texts.append({"case": store.put(json.dumps(sc, ensure_ascii=False)) if (sc and arm in ("hardneg", "distinguished")) else -1,
-                      "viagold": vg.get("via"), "strip": c.get("strip_cond"), "stripped": c.get("stripped"),
-                      "sealed": c["cell"] in sealed})
+        tx = {"case": store.put(json.dumps(sc, ensure_ascii=False)) if (sc and arm in ("hardneg", "distinguished")) else -1,
+              "viagold": vg.get("via"), "strip": c.get("strip_cond"), "stripped": c.get("stripped"),
+              "sealed": c["cell"] in sealed}
+        if ng:
+            tx["far"] = far
+            tx["ref"] = {fam: [(R.get(x1) or {}).get("ref"), (R.get(x1) or {}).get("self_agreement"),
+                               (R.get(x1) or {}).get("n_valid")] for fam, R in refs.items()}
+        texts.append(tx)
         chains.append(c.get("chain") or [])
     print("val rows", sum(1 for x in rows if x["ds"] == "val"), "sealed (served case is test-split):", sealed, file=sys.stderr)
+    print("not_governed replies vs base reference:", dict(sorted(n_ng.items())), file=sys.stderr)
 
     # ---- dictionary-code the columns
     dicts, cols = {}, {}

@@ -65,11 +65,14 @@ window.XP = (() => {
   // ---------- colours: stable per value (rank over the full data, never the filtered rank)
   const REL = {follows: 'var(--r-follows)', flips: 'var(--r-flips)', not_governed: 'var(--r-ng)', distinguished: 'var(--r-dist)', 'no case': 'var(--r-none)'};
   const SLOTS = 8;
-  // Arms: composite encoding (hue = the arm's relation, shade = the arm), so all 15 arms stay distinct without
-  // cycling the categorical palette: follows = blues, flips = ambers, not_governed = greys, distinguished = red.
+  // Arms: composite encoding (hue = the arm's relation, shade = the arm), so all arms stay distinct without
+  // cycling the categorical palette: follows = blues, flips = ambers, not_governed = greys, distinguished = green
+  // (as on generations.html; red until 2026-12-15). gen4's revised compositions: blue / amber shades of their own.
   const ARMC = {self: '#0e3d7e', neighbor: '#1b64be', transfer: '#338ced', noflip: '#6aabf1', xd_neighbor: '#9dc8f7',
     xd_noflip: '#cce3fd', revised: '#519ced', hardneg: '#5b3fd0', same_domain_flip: '#b87400', transfer_flip: '#f2a600',
-    flip_neighbor: '#ffd36b', distinguished: '#e6261f', random: '#6c7380', lookalike: '#b4b9c2', nocase: '#2b2f38', control: '#2b2f38'};
+    flip_neighbor: '#ffd36b', distinguished: '#00a05a', random: '#6c7380', lookalike: '#b4b9c2', nocase: '#2b2f38', control: '#2b2f38',
+    revised_neighbor: '#2a4f8f', revised_transfer: '#7fa7e0', revised_noflip: '#b3c9ec', revised_xd_neighbor: '#4878c0',
+    revised_xd_noflip: '#dbe6f7', revised_same_domain_flip: '#8a5600', revised_transfer_flip: '#ffbf3f'};
   function colourMap(values, dim) {
     const m = {};
     values.forEach((v, i) => { m[v] = (dim === 'arm' || dim === 'src') && ARMC[v] ? ARMC[v] : dim === 'rel' && REL[v] ? REL[v] : (i < SLOTS ? `var(--c${i + 1})` : 'var(--cO)'); });
