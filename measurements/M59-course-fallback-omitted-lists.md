@@ -143,3 +143,12 @@ Granite, gen1, gen2, gen3 v1, gen3 1 epoch, gen3 2 epochs, base Qwen, Qwen SFT (
 raw paths. Tested headless (Chromium headless shell from the Playwright cache, local http.server): table renders (141
 cells), a synthetic mouseover shows the tooltip with the expected breakdown (base Qwen own case 233/244*, 107
 loosened, without them 129/244), click loads 11 examples, the strict toggle shows 129/244; screenshots checked by eye.
+
+### Addendum 2026-12-15 ~4 PM ET (Claude): base Granite vs base Qwen bar chart on Home
+Status: complete. Code: `PYTHONPATH=code python3 docs/site/build_barcharts.py` (chart id `brief-bases`; no LLM, no GPU,
+val only). Data: `results/pairs-v1/eval-val/{base-v4B,qwenraw-v4B}{,-gen2dist}/samples.jsonl`; unrelated arm on the
+M48-far cells against each model's own base F/K-prefilled no-case reference (base Granite adds its -randfix / -m48rand
+replies), never `correct` (R137). The counts reproduce the per-arm values above (e.g. base Qwen own case 233/244* /
+129/244; unrelated 140/240*). New in this read: base Qwen's unrelated arm without the loosened rule, 75/240 (31.2%)
+[24.6, 37.9], and 95% X1-cluster bootstrap intervals for every bar (no seed term: base models). LLMs in the loop: none
+(the Jev Choice alignments are the saved ones in the samples).
