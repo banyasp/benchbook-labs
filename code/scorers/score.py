@@ -78,8 +78,13 @@ def _sc(name: str, d: dict | None, keys=("key_only", "both", "agent_only")) -> d
 
 def score_reply_detailed(parsed: ParsedReply, key: AnswerKey, served, judge: Judge, *,
                          threshold: float | None = None, weights: dict | None = None,
-                         option_threshold: float | None = None) -> ReplyScores:
-    """weights: optional per-scorer weight overrides, e.g. {"facts_enum": {"w_extra": 0.5}, "facts_mapping":
+                         option_threshold: float | None = None, via_served=None,
+                         via_key: AnswerKey | None = None) -> ReplyScores:
+    """via_served / via_key (R138 fix, 2026-12-15; eval.allpairs): score ONLY the two via rows against these served
+    case(s) and this key (the eval scores every other row with served=None and X1's own key, so its mapping rows stay
+    off). The via context shares the main context's option alignment (no extra judge call) and notes. Default None:
+    the via rows use `served` and `key` like every other row (training, RL).
+    weights: optional per-scorer weight overrides, e.g. {"facts_enum": {"w_extra": 0.5}, "facts_mapping":
     {"w_agent_only": 1.0}} (keys: facts_enum, options_enum, considerations_enum, now, flip_conditions for ENUM;
     facts_mapping, considerations_mapping, decisive for SET_COMPARE)."""
     w = weights or {}
@@ -117,8 +122,14 @@ def score_reply_detailed(parsed: ParsedReply, key: AnswerKey, served, judge: Jud
     rows["verdict_choice_ungated"] = R.verdict_choice(ctx, gate=False)
     rows["course"] = R.verdict_course(ctx)
     rows["relation"] = R.verdict_relation(ctx)
-    rows["via_match"] = R.via_match(ctx)
-    rows["via_consistent"] = R.via_consistent(ctx)
+    vctx = ctx
+    if via_served is not None or via_key is not None:
+        vctx = R.ScoringContext(parsed, via_key if via_key is not None else key,
+                                _served_list(via_served) if via_served is not None else ctx.served, judge,
+                                threshold=ctx.threshold, option_threshold=option_threshold, notes=ctx.notes)
+        vctx.__dict__["option_al"] = ctx.option_al      # same reply, same key options: reuse, never re-ask the judge
+    rows["via_match"] = R.via_match(vctx)
+    rows["via_consistent"] = R.via_consistent(vctx)
     rows.update(_sc("decisive", R.verdict_decisive(ctx, **w.get("decisive", {}))))
     now = R.verdict_now(ctx, **w.get("now", {}))
     rows.update(now.flat("now") if now else {"now": None})

@@ -130,12 +130,15 @@ SECONDARY = ("facts_enum", "facts_enum.found", "facts_enum.n_gold", "options_enu
 # loosened = ["course_fallback_omitted_options"]; `correct_without_loosened` is its v5 score (off-menu, 0). Every table
 # that counts such replies marks the number with "*" and footnotes how many (M57/M59 asterisk convention). Applies to
 # every model (base Qwen omits the list in about half its replies, O65 / R124). v5.1 = v5 for every other reply.
-SCORING = {"version": "allpairs-scoring-v5.1", "threshold": 0.5, "option_threshold": 0.5, "judge_prompts": "v2 (option instruction tuned 2026-11-09)",
+SCORING = {"version": "allpairs-scoring-v5.2", "threshold": 0.5, "option_threshold": 0.5, "judge_prompts": "v2 (option instruction tuned 2026-11-09)",
            "option_exact_text": "all-or-nothing pre-pass (R98, Peter 2026-11-15)",
            "judge_cache": "label-order (R122 fix, 2026-12-14)",
            "parse": "eval lint (parse_reply lint=True; Peter 2026-12-14)",
            "course_fallback": "unparsed option list (Peter 2026-12-14) or, LOOSENED*, a parsed fact_enumeration with no "
                               "options (Peter 2026-12-15); one Jev Choice pass, p >= 0.9",
+           "via": "v5.2 (R138 fix, Peter 2026-12-15): via_match / via_consistent scored with the served case(s) and a key "
+                  "carrying the lineage option map X1->X2 and, on flip arms, X2's back-flip item(s) as via; every other "
+                  "row as v5.1 (served=None, X1's key)",
            "weights": "alignment.py defaults"}   # v4 = v5 with the caller-order cache, strict parse, no course fallback;
                                                 # v3 = v4 without the pre-pass; v2 had option_threshold 0.7, judge prompts v1
 COURSE_FALLBACK_P = 0.9
@@ -259,10 +262,13 @@ def course_fallback(parsed, key, judge, rows: dict, details: dict | None = None)
     return rec
 
 
-def score_full(parsed, key, judge) -> tuple[dict, dict]:
+def score_full(parsed, key, judge, served=None, via_key=None) -> tuple[dict, dict]:
+    """Every row against X1's key with served=None (no mapping gold is consulted), except the two via rows (v5.2,
+    R138): those get `served` (the ServedCase list the prompt was built from) and `via_key` (cell_via_key)."""
     from scorers import score_reply_detailed
     r = score_reply_detailed(parsed, key, None, judge, threshold=SCORING["threshold"],
-                             option_threshold=SCORING["option_threshold"])
+                             option_threshold=SCORING["option_threshold"],
+                             **({"via_served": list(served or []), "via_key": via_key} if served is not None else {}))
     rows = dict(r.rows)
     rows["translated_choice"] = ((r.details.get("notes") or {}).get("choice") or {}).get("gold_id")
     om = rows.get("options_correct_omitted")
@@ -408,6 +414,72 @@ def served_case(ref: str):
     return Case.model_validate(_SERVED[path][cid])
 
 
+# R138 (2026-12-15): arms whose answer key says `flips` (pipeline.sft.pairgold FLIP_ARMS, the ext arm flip_neighbor, and
+# their revised / style-swap compositions). Their via = X2's back-flip item(s): the would_change item(s) of the served
+# case whose `then` is the key's choice under the lineage option map (pairgold / revcomp_gold use the same rule).
+VIA_ARMS = {"same_domain_flip", "transfer_flip", "flip_neighbor", "revised_same_domain_flip", "revised_transfer_flip",
+            "styleswap_same_domain_flip", "styleswap_transfer_flip"}
+_VIA_KEYS: dict = {}
+
+
+def cell_via_key(store, x1: str, x2: str | None, arm: str, key, served_case_ref: str | None = None):
+    """-> (the key for the via rows, info). The key gets option_map = X1 -> X2 through X2's lineage
+    (pipeline.ops.revcomp.option_map_chain; left as X1's own key's map when X2 does not descend from X1, e.g. random)
+    and, on VIA_ARMS, via = X2's back-flip item(s) (global ids). Served-case overrides (gen2 distinguished / hardneg
+    cells) and no-case items get no via. Only the via rows read this key."""
+    ck = (x1, x2, arm, key.choice, served_case_ref)
+    if ck not in _VIA_KEYS:
+        try:
+            _VIA_KEYS[ck] = _cell_via_key(store, x1, x2, arm, key, served_case_ref, ck)
+        except Exception as e:                                    # noqa: BLE001  never lose a sample over the via key
+            _VIA_KEYS[ck] = (key, {"arm": arm, "via": f"error: {type(e).__name__}: {e}"[:300]})
+    return _VIA_KEYS[ck]
+
+
+def _cell_via_key(store, x1, x2, arm, key, served_case_ref, ck):
+    info: dict = {"arm": arm}
+    if x2 is None or served_case_ref:
+        info["via"] = "none (no case served)" if x2 is None else "none (served-case override cell)"
+        return key, info
+    from pipeline.ops.revcomp import option_map_chain
+    X1, X2 = store.scenario(x1), store.scenario(x2)
+    try:
+        om = option_map_chain(X1, X2)
+    except Exception as e:                                        # noqa: BLE001  not derived from X1 (random arm)
+        om, info["option_map"] = None, f"none: {type(e).__name__}: {e}"[:200]
+    upd: dict = {}
+    if om is not None:
+        loc = {}
+        for g, o in key.options.items():
+            hit = [l for l, xo in X1.case.options.items() if l == o.source_id] or \
+                  [l for l, xo in X1.case.options.items() if xo.do.strip() == o.do.strip()]
+            loc[g] = hit[0] if len(hit) == 1 else None
+        upd["option_map"] = {g: (X2.case.global_id(om[l]) if l in om else None) for g, l in loc.items()}
+        info["option_map"] = "lineage"
+        if arm in VIA_ARMS:
+            back = om.get(loc.get(key.choice))
+            items = [w.id for w in X2.case.flip_conditions.would_change if w.then == back]
+            if items:
+                upd["via"] = [X2.case.global_id(i) for i in items]
+                info["via"] = "back-flip"
+            else:
+                info["via"] = f"none: X2 has no would_change item with then = {back}"
+    elif arm in VIA_ARMS:
+        info["via"] = "none: no lineage option map"
+    return (key.model_copy(update=upd) if upd else key), info
+
+
+def rebuild_served(store, x2: str | None, served_case_ref: str | None = None) -> list:
+    """The ServedCase list a stored sample's prompt was built from, rebuilt as harness.pairs.build_pair_episode does
+    for these runs: one case (the cell's served-case override, else the stored X2), prefix REF1, card view "full"
+    (none_pair's card_view; case_pair keeps it). [] for no-case samples."""
+    if x2 is None:
+        return []
+    from harness.episode import serve_cases
+    case = served_case(served_case_ref) if served_case_ref else store.scenario(x2).case
+    return serve_cases([case], "full")
+
+
 def cell_key(store, x1: str, key, local_id: str):
     """pairs-v1 cells carry their own answer key as an X1 option id (R94: the revised arm is keyed to C''s verdict).
     -> the X1 key with `choice` moved to that option's LIVE id (matched by source_id, else by option text)."""
@@ -537,8 +609,10 @@ async def run_one(ctx: Ctx, it: dict, done: set) -> dict | None:
         raw = out.raw_text
         parsed = parse_eval(raw, noref=it["x2"] is None)
         rows, details, err = None, None, None
-        try:   # scored against X1's key only: served=None, so no mapping gold is consulted
-            rows, details = await asyncio.to_thread(score_full, parsed, key, ctx.judge)
+        vkey, vinfo = cell_via_key(ctx.store, it["x1"], it["x2"], it["phase"], key, it.get("served_case"))
+        try:   # scored against X1's key only: served=None, so no mapping gold is consulted -- except the via rows
+            rows, details = await asyncio.to_thread(score_full, parsed, key, ctx.judge, list(ep.served), vkey)
+            details.setdefault("notes", {})["via_key"] = vinfo
         except Exception as e:                                   # noqa: BLE001  judge down: keep, rescore later
             err = f"{type(e).__name__}: {e}"
         rel = f"raw/{safe_name(sid)}.txt"
@@ -639,7 +713,10 @@ def rescore_run(run_dir: Path, store, judge, workers: int = 16, llm_repair: bool
             key = cell_key(store, r["x1"], key, r["cell_key"])   # (missing before 2026-11-15: rescore used X1's key)
         rows, details, err = None, None, None
         try:
-            rows, details = score_full(parsed, key, judge)
+            served = rebuild_served(store, r["x2"], r.get("served_case"))   # v5.2 (R138): the via rows see the case
+            vkey, vinfo = cell_via_key(store, r["x1"], r["x2"], r["phase"], key, r.get("served_case"))
+            rows, details = score_full(parsed, key, judge, served, vkey)
+            details.setdefault("notes", {})["via_key"] = vinfo
         except Exception as e:                                   # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
         new = {**r, **score_fields(parsed, key, rows, err), "details_path": write_details(run_dir, r["sample_id"], details),
