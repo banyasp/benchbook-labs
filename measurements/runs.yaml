@@ -1194,3 +1194,15 @@ runs:
     command: as above with --run results/pairs-v1/eval-val/gemini4h-v4-16k-gen2dist --cells results/pairs-v1/eval-val/cells-val-gen2dist.json --no-control
     status: queued 2026-12-15 3:40 PM ET, after the main run in scripts/central_fill_api_20261215.sh (est. ~$30)
     measurement: M64
+  # M66 (2026-12-15, Claude subagent; Peter ~3:40 PM ET: leak check + sweep (read-only) and the trace-less X1 builder fix
+  # approved). No LLM call, no GPU; test RESULTS not read.
+  - run: results/audit/leak-sweep-20261215
+    policy: none (code-only re-read of stored gate records and the 2026-11-09 / M35 audit outputs; Claude-read judgments in M66)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.leak_sweep --out results/audit/leak-sweep-20261215
+    status: complete 2026-12-15 3:44 PM ET (rerun 3:46 PM ET with own-case cells counted); outputs box only (quote scenario text)
+    measurement: M66
+  - run: revcomp trace-less X1 out-of-set marking
+    policy: none (code only)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revcomp_trace_filter
+    status: complete 2026-12-15 3:48 PM ET; 85 cells marked in_set false (train 37, val 9, test 23, cells-val-revcomp 15, cells-val-styleswap 1); versions copies *.v-before-x1-trace-filter-20261215.json
+    measurement: M66

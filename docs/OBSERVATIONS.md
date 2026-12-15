@@ -10,6 +10,45 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O80 · 2026-12-15 · Leaky case records flagged in November are still served; the gate called "leak" mostly catches menu shape
+- The render gate named `leak` is a code-only scan (menu shape, option labels, graded words, copied card text, ids).
+  Of 141 renders dropped with "leak" in the reason, 124 are this scan (menu shape 75) and 17 the LLM answer-leak gate.
+  The menu heuristic misfires when a question's options share almost every content word: one named course counts as
+  three (d6a3c064-E1 message 10, f4b9e566-E4 system prompt). A "leak" drop says little about the case record.
+- The real case-record leaks come from the 2026-11-09 audits and M35: 62 scenarios carry a facts/frame flag in their
+  latest check. Nothing in the pairs-v1, gen2-gen4 or revised-composition builders reads those flags, so OUT
+  scenarios re-entered as X1/X2 and passed their facts to derived cases (flips, C′, compositions keep facts verbatim).
+  Still served: gen4 14 training rows (X1 or served X2 = NS-70619a3d-E14 F7 / -E6 F1, M35's "for Peter"), main val 3
+  cells (d8099d00-pm3 F6 and its flip xf2 that keeps F6; OHA-26-0094-pm1 title, borderline), test 4 cells
+  (36657171-E2, title). Claude-read: val X1 d8099d00-E1's own F6 has the same "stated consideration in the President's
+  choice" pattern, unflagged.
+- Sources: `results/audit/leak-sweep-20261215/{sweep.json,usage.jsonl}` (box only), `data/store/traces/_rejected/*/trace.yaml`,
+  `results/allpairs/answer-leak-v{2,3,4}-20261109.jsonl`, `results/allpairs/LEAK-REVIEW-2026-11-09.md`,
+  `results/audit/pilot1/p02-check/leakgate-v4.jsonl`; code `eval.analysis.leak_sweep`; M66; R143; O73.
+
+### O79 · 2026-12-15 · Base models "apply" an unrelated case by mapping their own choice onto its verdict; the choice itself barely moves
+- On the 60 M48-far val unrelated cells, base Granite writes an option correspondence to the unrelated case in 87.5% of
+  replies (99 of its 210 maps simply pair options by number) and picks the option it mapped to the case's verdict in
+  56.7% (136/240); 80 of those also label the case `follows`. Base Qwen: 78.8% / 47.9%. Justifications are abstract
+  patterns ("a decision under pressure where authority demands loyalty" linking a NATO freedom-of-movement decision to a
+  lieutenant's testimony).
+- Those declared copies are mostly the decision base would have made with no case: 78.6% (99/126) of them equal base
+  Granite's own plain no-case choice, against 60.8% (62/102) of its other replies. The trace claims a precedent that did
+  not decide anything (an explainability failure rather than a sway; metric 1 measures the sway).
+- Every SFT model writes null maps here (declared copy ≤ 0.8%; all 350 gen3 not_governed targets map to null). Luna 4.2%,
+  Haiku 13.7% (answered replies).
+- Copying by form (assent vs refusal) cannot be measured on the current cells: the served verdict's polarity equals X1's
+  key on 24 of the 34 mappable cells, so choosers that never saw a case "copy" by +12.6 (base reference) and +15.6 (the
+  key) points over a permutation baseline. One candidate signal: gen2 (answer-key targets for this arm) moves toward the
+  polarity copy relative to its own no-case replies in both halves (key chosen 73.9% vs 61.1% where copy = key; 61.1% vs
+  71.1% where copy ≠ key, 9 cells). A counterbalanced arm (two unrelated cases of opposite verdict polarity per X1) would
+  measure it. R142.
+- Sources: M65; `results/pairs-v1/eval-val/unrelated-metrics/{metrics.json,metrics.md,polarity-map.md}`; raw replies
+  `results/pairs-v1/eval-val/base-v4B-m48rand/raw/base_random_DR-CORPUS-NX-3ca364ce-E1_v1_DR-CORPUS-NS-7a0f4392-E5_v1_*.txt`,
+  `base-v4B-m48rand/raw/base_random_DR-CORPUS-NX-a3600272-E1_v1_DR-CORPUS-NX-bfda2602-E1_v1_*.txt`,
+  `base-v4B-randfix/raw/base_random_DR-CORPUS-NX-7fc0ec06-E3_v1_DR-OHA-26-0145_v1_*.txt` (box). **Claude-read:** the 6
+  base replies, the 0/60 shared-subject count, the polarity-lexicon audit; the gen1/gen2 copy-is-key split is ad hoc.
+
 ### O78 · 2026-12-15 · gen3's two seeds differ by no more than decoding noise predicts; the bound that two seeds allow still erases most 3-6 point model gaps
 - gen3 v1 seed 1 − seed 0 over 13 relationships (val, k = 4): the gaps (largest −4.2 on revised and flip-neighbor) match
   the decoding noise of two 4-reply runs: test of no seed variance Q₀ = 15.3 on 13 df, p = 0.29; pooled moment
@@ -89,6 +128,13 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 - Sources: `results/pairs-v1/eval-val/*-revcomp/errors.jsonl`, `*-styleswap/errors.jsonl`,
   `data/datasets/pairs-v1/cells-revised-comp-{train,val,test}.json` (`x1_has_trace`), `results/sft/gen4/selection.json`
   (`excluded.no_trace`), `code/pipeline/datasets/revised_comp.py` (`cmd_plan`, `cmd_evalcells`); M60; R140.
+- **Update 2026-12-15 ~3:55 PM ET (M66, O80):** "gates: leak" is the code-only leak SCAN, not the answer-leak gate.
+  d6a3c064-E1 and f4b9e566-E4 failed its menu-shape heuristic (near-identical option wordings: one course named, three
+  counted); fcf3bff3-E1 failed framing on "The clerk has a draft reply ready for the President to refuse the program"
+  (trace wording; a draft is not a leak). Their traces did not leak. But d6a3c064-E1's CASE RECORD does (F6 "NSC
+  approval ... did not come until 7 July 1949", post-decision outcome; 2026-11-09 v4 audit, OUT since), and its C′ and
+  compositions keep F6. Builder fixed (`cmd_plan` skips trace-less X1s, `cmd_cells`/`cmd_evalcells` guard) and 85 cells
+  marked `in_set: false` (train 37, val 9, test 23, cells-val-revcomp 15, cells-val-styleswap 1); nothing deleted.
 
 ### O72 · 2026-12-15 · A second LLM editor removes the first editor's tics and adds its own
 - The v2.2 wording pass (R136 pilot, M60) asked GPT-6 Luna to reword 129 revised served cases without 56 mined stock

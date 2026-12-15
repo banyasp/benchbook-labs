@@ -79,9 +79,12 @@ def main():
     ap.add_argument("--model", action="append", required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    cells = json.load(open(a.cells))
+    all_cells = json.load(open(a.cells))
+    # 2026-12-15 (O73, R140): cells marked out of set (e.g. X1 with no rendered trace) are not analysed
+    cells = [c for c in all_cells if c.get("in_set", True)]
     det = json.load(open(a.measure)).get("detector_scores_per_probe_cell", {})
-    out = {"cells": len(cells), "models": {}}
+    out = {"cells": len(cells), "out_of_set": [{"cell": c.get("cell"), "why": c.get("out_of_set_reason")}
+                                                for c in all_cells if not c.get("in_set", True)], "models": {}}
     for spec in a.model:
         name, rest = spec.split("=", 1)
         probe_run, ctrl = rest.split(":", 1)

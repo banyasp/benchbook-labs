@@ -351,6 +351,8 @@ def main():
     vcells = []
     for p in VAL_CELLS:
         for c in json.load(open(ROOT / p)):
+            if not c.get("in_set", True):           # 2026-12-15 (O73, R140): out-of-set cells (e.g. X1 has no trace)
+                continue
             vcells.append((p, c))
     for x1 in sorted({c["x1"] for _, c in vcells if c["arm"] != "hardneg" and c["arm"] != "distinguished"}):
         vcells.append(("control", {"arm": "control", "x1": x1, "x2": None, "cell": f"control|{x1}", "chain": [x1]}))

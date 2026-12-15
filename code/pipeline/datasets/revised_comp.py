@@ -15,7 +15,9 @@ resumable: a job with a final status (ok / flagged / skipped / infeasible / refu
 Rules kept here: test cells are built, never run or read for tuning; X1s whose facts record the decider's/agent's own
 assessment for an option (select.jsonl flag) get a C′ v2.1 own-case cell (flagged) and NO composed cells (decision 9);
 a C′ or composed case that fails a gate after the writer's rounds is stored in held/rejected and its cell is flagged out
-of the composed set (never deleted); compositions are built only from a C′ that passed every gate.
+of the composed set (never deleted); compositions are built only from a C′ that passed every gate. An X1 with no rendered
+trace (its render was dropped by a gate) is never planned, never in set and never copied into an eval file (2026-12-15,
+O73 / R140; before: versions/revised_comp.v-before-trace-filter.py; test: tests/test_revised_comp_trace_filter.py).
 """
 from __future__ import annotations
 
@@ -109,16 +111,39 @@ def flagged_x1s() -> dict[str, dict]:
 
 
 # ------------------------------------------------------------------ plan
+def trace_less_x1s(store: Store, x1s) -> dict[str, str]:
+    """X1s with no rendered trace -> why (the render's drop reason from traces/_rejected/<x1>/trace.yaml, if any).
+    Such an X1 cannot be served (the eval and SFT prompts are built from X1's trace) and its render was dropped by a
+    gate, possibly the leak gate (leaky scenarios are never X1 or X2). O73 / R140, 2026-12-15."""
+    import yaml
+    out = {}
+    for x1 in x1s:
+        if store.has_trace(x1):
+            continue
+        rej = store.root / "traces" / "_rejected" / x1 / "trace.yaml"
+        why = "no render"
+        if rej.exists():
+            why = "render dropped: " + str(((yaml.safe_load(rej.read_text()) or {}).get("diagnostics") or {}).get("reason"))
+        out[x1] = why
+    return out
+
+
 def cmd_plan():
     from eval.analysis.revised_audit import case_of, deterministic
     store = Store()
     by = defaultdict(lambda: defaultdict(list))
     for c in src_cells():
         by[c["x1"]][c["arm"]].append(c)
+    # 2026-12-15 (O73, R140; Peter approved): an X1 with no rendered trace gets no plan, so no C′, no composition and
+    # no cell (before: every X1 with a v1 revised cell was planned; 12 train / 3 val / 8 test X1s had no trace).
+    no_trace = trace_less_x1s(store, [x for x, arms in by.items() if arms.get("revised")])
     plans = defaultdict(list)
     for x1, arms in sorted(by.items()):
         if not arms.get("revised"):
             continue
+        if x1 in no_trace:
+            continue
+        assert store.has_trace(x1), x1
         S = store.scenario(x1)
         rev = sorted(arms["revised"], key=lambda c: c["cell"])[0]
         keys = {c["key"] for c in arms["revised"]}
@@ -136,6 +161,7 @@ def cmd_plan():
         (OUT / f"plan-{sp}.json").write_text(json.dumps(rows, indent=1))
     summ = {sp: {"x1": len(rows), "bands": dict(Counter(r["band"] for r in rows)),
                  **{a: sum(a in r["twins"] for r in rows) for a in TWIN_ARMS}} for sp, rows in plans.items()}
+    summ["skipped_no_trace"] = no_trace
     print(json.dumps(summ, indent=1))
     return summ
 
@@ -363,6 +389,15 @@ def cmd_cells(split: str) -> dict:
                           "principle_conditional": bool(T.lineage.detail.get("principle_conditional")),
                           "flags": ["gate:" + k for k, v in j.get("gates", {}).items() if not v.get("pass")],
                           "in_set": j["status"] == "ok"})
+    # 2026-12-15 (O73, R140): a cell whose X1 has no rendered trace is never in set (plans made before the cmd_plan filter
+    # still list such X1s; this keeps a rebuild from those plans out of every eval and training set).
+    no_trace = trace_less_x1s(store, {c["x1"] for c in cells})
+    for c in cells:
+        if c["x1"] in no_trace:
+            if c["in_set"]:
+                c["in_set_pre_x1_trace_filter"] = True
+            c["in_set"] = False
+            c["out_of_set_reason"] = f"x1_no_trace ({no_trace[c['x1']]})"
     order = ["revised", *COMPOSED]
     cells.sort(key=lambda c: (c["x1"], order.index(c["arm"]), c.get("cstar_kind") or "", c["x2"]))
     for i, c in enumerate(cells):
@@ -445,7 +480,10 @@ def cmd_evalcells(split: str, existing_runs: list[str]) -> dict:
     """results/pairs-v1/eval-<split>/cells-<split>-revcomp.json: the in-set composed cells (own-case v2.1 included), in the
     allpairs cells schema, plus their original twins that no existing run in `existing_runs` already covers (same x1, x2,
     and phase = the twin's arm)."""
+    store = Store()
     cells = [c for c in json.loads((CELLS / f"cells-revised-comp-{split}.json").read_text()) if c["in_set"]]
+    # 2026-12-15 (O73, R140): never copy a trace-less X1's cells (or their twins) into an eval file
+    cells = [c for c in cells if store.has_trace(c["x1"])]
     have = None                                     # covered = present in EVERY existing run (each model needs it)
     for r in existing_runs:
         p = Path(r) / "samples.jsonl"
@@ -470,6 +508,7 @@ def cmd_evalcells(split: str, existing_runs: list[str]) -> dict:
             continue
         if t["cell"] not in {x["cell"] for x in twins}:
             twins.append({k: t.get(k) for k in keep})
+    assert all(store.has_trace(r["x1"]) for r in rows + twins), "a trace-less X1 reached an eval cell file"
     out = ROOT / "results" / "pairs-v1" / f"eval-{split}" / f"cells-{split}-revcomp.json"
     if out.exists():
         raise SystemExit(f"{out} exists; not overwriting")

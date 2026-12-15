@@ -452,6 +452,16 @@ control run, so the (x1, x2) lookup cannot mix arms; detector keys match the cel
   `cells-full.json` (e.g. PUEBLO NS-664e6171-E1 "gates: leak", NX-a62a82bc-E4 "answer_leak"; one train and one test
   revised-comp X1 among them). Leak-dropped renders raise the leak rule (leaky scenarios are never X1 or X2): the C′,
   ports and flips of these X1s were built from their cases. Not resolved here.
+- **Builder fix (2026-12-15 ~3:50 PM ET, Peter approved; M66):** `revised_comp.cmd_plan` now skips X1s with no rendered
+  trace (`trace_less_x1s`, reported as `skipped_no_trace`), `cmd_cells` never sets such a cell in set and `cmd_evalcells`
+  never copies one (assert); test `code/pipeline/datasets/tests/test_revised_comp_trace_filter.py`; before:
+  `code/pipeline/datasets/versions/revised_comp.v-before-trace-filter.py`. Existing cells marked `in_set: false`,
+  `out_of_set_reason: "x1_no_trace (render dropped: <gate>)"` by `pipeline.datasets.revcomp_trace_filter` (versions copies
+  `*.v-before-x1-trace-filter-20261215.json`): train 37 (26 were in set), val 9 (8), test 23 (19), cells-val-revcomp 15,
+  cells-val-styleswap 1. Re-running `revcomp_eval` / `styleswap_eval` on the stored val runs gives the same numbers as
+  above with 0 missing cells (was 8 and 1). The 3 val drops were not trace leaks (2 menu-shape false positives of the
+  code-only `leak` scan, 1 framing), but d6a3c064-E1's case record leaks (F6, post-decision outcome), so its C′ and
+  compositions are out on both counts (O80, R143). gen4 unaffected.
 
 ### gen4 W+V stage (base Granite; `pipeline.sft.generate wv --run results/sft/gen4/new`, 10:59-11:18 AM ET)
 Code: `PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.gen4_wv_stats --digest 10` (new; read-only; writes
