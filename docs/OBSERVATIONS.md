@@ -20,6 +20,20 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
   qwenraw-v4B-gen2dist are `options_missing`, and qwenraw-v4B (still v4) has 1,118 of 2,184 replies off-menu. Its
   verdict `course` usually names a key option, but the course fallback is limited to option lists that failed to parse
   (Peter 2026-12-14), so base Qwen is understated (R124).
+- Detail (Claude, 2026-12-15 ~12:30 AM ET, saved code `eval.analysis.qwen_options_missing` and
+  `eval.analysis.qwen_course_validate`, Jev judge): in qwenraw-v4B (v4 scoring) 1,076 of the 1,118 off-menu replies
+  have a fact_enumeration with no `options:` block at all (the format.v4 template shows one), yet name `LIVE-O1`... in
+  considerations and verdict. Sampled 300 replies per run: the option list is missing in 169/300 base Qwen, 18/300 gen3
+  v1, 0/300 base Granite, Luna and Haiku. It is not "none of the options": the verdict's course names an option.
+  Matching the course to the key options (one Jev Choice call, p >= 0.9) places 987 of the 1,076, 754 of them on the
+  gold. Validation on 300 base-Qwen replies whose list parsed: course match agrees with the translated choice 273,
+  disagrees 7 (2.3%; the translated side is still v4-scored), abstains 20. Base Qwen, all case arms: 39.3% as scored,
+  72.7% with the course match; per arm as scored -> with match: self 52.9 -> 95.5, neighbor 55.0 -> 93.9, transfer
+  50.6 -> 92.9, xd_neighbor 52.3 -> 96.9, noflip 54.1 -> 98.6, xd_noflip 48.8 -> 100.0, revised 45.8 -> 84.2,
+  same_domain_flip 12.1 -> 24.6, flip_neighbor 27.1 -> 51.6, transfer_flip 28.5 -> 55.8, random 32.0 -> 59.8; control
+  (no case) 20.5 -> 63.9. The remaining flip-arm errors are mostly copying the served verdict (e.g. same_domain_flip
+  086b9c2d-E1 / xf1 #0: course "authorizes the entry", key prohibit). Per-reply output:
+  `results/pairs-v1/eval-val/qwenraw-v4B/diag-options-missing.jsonl`.
 - Sources: `results/pairs-v1/eval-val/rescore-r122/{READING.md,changed.jsonl,diagnostics.jsonl,before-after.md}`; e.g.
   sft-final-v4B-m48rand random a6c015ef-E5 / d2411650-E6 #1 (false loss), qwenraw-v4B-gen2dist hardneg f5ff7259-E6 / so1
   #3 (options missing); M57; R122, R124.
