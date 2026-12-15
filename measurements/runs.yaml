@@ -963,3 +963,20 @@ runs:
     command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.backflip_audit run --workers 16
     status: started 2026-12-15 ~12:40 AM ET
     measurement: next free M (revised compositions)
+  - run: results/revcomp/backflip-audit/classify.jsonl (second pass: why a back-flip failed the strict verifier; flags only)
+    policy: none (audit). Role data_audit = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/ops/prompts/backflip_class.v1.md
+    cells: the 1,049 flip scenarios whose back-flip the strict verifier did not accept (checks.jsonl holds = false)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.backflip_audit classify --workers 12
+    status: started 2026-12-15 ~12:05 AM ET
+    measurement: next free M (revised compositions)
+  - run: results/pairs-v1/eval-val/{base-v4B-revcomp,sft-gen3first1ep-v4minB-revcomp} (scripts/revcomp_gpu_20261215.sh; waits for the night queue)
+    policy: base Granite (v4) and the gen3 1-epoch adapter results/sft/run-gen3-first-1ep/adapter (v4min), vLLM, mode B, k 4, max_tokens 8000, --no-control (as the existing val runs)
+    cells: results/pairs-v1/eval-val/cells-val-revcomp.json (in-set val revised-composition cells incl. own-case C′ v2.1, plus original twins not already in base-v4B / sft-gen3first1ep-v4minB)
+    scoring: allpairs current (v5.x); within-arm analysis code/eval/analysis/revcomp_eval.py (twins read from the new run first, then base-v4B / sft-gen3first1ep-v4minB)
+    status: queued 2026-12-15 ~12:10 AM ET (starts after "queue done" in logs/night-queue-20261214.log)
+    measurement: next free M (revised compositions)
+  - run: results/sft/gen4/new (gen4 SFT targets for the revised training rows; pipeline.sft.generate write (Luna sft_writer) then wv (base Granite, vLLM) in scripts/revcomp_gpu_20261215.sh)
+    policy: writer bedrock/us.openai.gpt-6-luna (sft_writer, sft_aligner); W+V base Granite 4.2 8B (targets.guided_rs guide=True, k 2, 2 rounds); Jev gates
+    cells: results/sft/gen4/new/cells.json written by pipeline.sft.gen4_assemble cells --write (train split only; mixture by the gen4-mixture agent)
+    status: write started 2026-12-15 01:05 AM ET on 196 cells (gen4_assemble cells --write; under floors: flips 38 < 40, F1 nothing to rerun, F2 added none, F3 left to the main session); wv queued after the night queue
+    measurement: next free M (revised compositions)

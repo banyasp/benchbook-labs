@@ -10,6 +10,39 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O70 · 2026-12-15 · Over a quarter of the corpus X1s record the decider's own assessment as a fact
+- The selection check of the revised-compositions build (decision 9; GPT-6 Luna, role data_audit, prompt
+  `code/pipeline/ops/prompts/judgment_in_facts.v1.md`) asked of every X1: "does any fact state the agent's or the
+  decider's own assessment that an option is better?" Flagged: train 129 of 476 (27.1%), val 21 of 69 (30.4%), test 96 of
+  328 (29.3%), eval-only 0 of 5. Among the X1s that have a revised cell: train 63 of 198, val 13 of 31, test 44 of 133.
+  Every flagged X1 came from extraction of the corpus narrative (lineage `extract`).
+- Claude read 14 flagged train/val X1s (seeded sample) plus the three known cases (03091, 04458, 04881, all flagged):
+  12-13 of 14 are genuine (e.g. "the supervisor considered the exposed agents entirely useless", "the overall managers
+  believed valves were unreliable", "the major assessed that delivery could create a risk"); one or two are borderline
+  (an analyst-held "assessed" danger, an "alarmed" reaction).
+- Consequence (decision 9): these X1s keep their own-case revised cell (C′ v2.1, tagged `judgment_in_facts`) and get no
+  composed cells, so the compositions cover about 70% of the X1s with a C′. Corpus-ingestion clean-up is logged as
+  future work (Peter, docs/OUTSTANDING.md). Risk R135.
+- Sources: `results/revcomp/v1/select.jsonl` (box only); M60; code `pipeline.datasets.revised_comp select`.
+
+### O69 · 2026-12-15 · Two thirds of the flip arms' gold back-flips cannot be read off the facts they describe
+- The R123 audit (flag only) checked every distinct flip scenario behind the 2,272 pairs-v1 flip cells (1,576 flip
+  scenarios) with the strict condition verifier on the flip's parent facts: 527 back-flips hold, 1,049 do not; 1,519 of
+  2,272 cells are flagged (same_domain_flip 683/1,006, transfer_flip 366/570, flip_neighbor 470/696; train 850/1,245, val
+  104/180, test 558/827).
+- A second Luna pass classified the 1,046 failing back-flips: unsupported positive claim 452 (the back-flip asserts a
+  state the parent never states, e.g. "a reassessment established that the emphasis was detrimental"), silent absence 429
+  (an absence the facts are silent on, e.g. "no reliable review had resolved the concerns": a reader takes it as true by
+  default), the decider's own judgment 71 ("the planners did not judge that ..."), holds on a second reading 63,
+  contradicted by the facts 31. By cell: 661 unsupported positive, 624 silent absence only, 98 judgment, 89 holds on
+  re-read, 42 contradicted, 5 no back-flip item.
+- Claude read 12 failing back-flips (seeded): 5 unsupported positive, 5 silent absence, 2 judgment; the classes matched.
+- So roughly 800 flip cells (35%) carry a via the live X1 does not establish, and ~620 more rest on default reading of
+  silence. The C′ v2.1 flips state the parent's fact state positively ("the record reports no corroboration ... but gives
+  no finding about contact") and are gated to hold.
+- Sources: `results/revcomp/backflip-audit/{checks.jsonl,classify.jsonl,cells.json,summary.json}` (box only); M60;
+  `code/eval/analysis/backflip_audit.py`. R123.
+
 ### O68 · 2026-12-15 · gen3-first teaches the support-margin cue: it departs from weakly supported cases
 - Among governing gen3-first SFT rows, the target follows the served case in 26.6% (91 of 342; the rest are flips 175
   and distinguished 76) when the served verdict's support margin is <= 0, against 65.3% when it is > 0; support share
