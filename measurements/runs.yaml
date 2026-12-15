@@ -1249,3 +1249,10 @@ runs:
     command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revcomp_trace_filter
     status: complete 2026-12-15 3:48 PM ET; 85 cells marked in_set false (train 37, val 9, test 23, cells-val-revcomp 15, cells-val-styleswap 1); versions copies *.v-before-x1-trace-filter-20261215.json
     measurement: M66
+  # M68 (2026-12-15, Claude subagent; Peter ~4:30 PM ET: "is there a way we can make our Jev calls more efficient?").
+  # Cache replay of stored val replies; ZERO live judge calls (no API key in the process, network patched to raise), no GPU.
+  - run: results/analysis/m68-jev-profile
+    policy: none (re-scoring of stored replies of sft-gen3s1-v4minB, sft-gen3-v4minB, base-v4B, qwensft-v4minB; judge answers from results/judge_cache.sqlite read-only)
+    command: (code/) ../.venv/bin/python -m eval.analysis.jev_profile {calibrate | profile --run sft-gen3s1-v4minB --run sft-gen3-v4minB --run base-v4B --run qwensft-v4minB | report | deep | headline-check --run (same four)}
+    status: complete 2026-12-15 4:35 PM ET; calls.jsonl / samples.jsonl box only (reply and key texts)
+    measurement: M68
