@@ -271,6 +271,16 @@ reasons, prompt versions) and llm_repair_status (accepted | rejected | null = di
 translated_choice_with_llm_repair, raw_path, details_path. `diagnostics-summary.json`: per run × arm, counts by
 offmenu_cause, and n / correct / correct_with_llm_repair / LLM-repair status.
 
+## Follow-up: allpairs-scoring-v5.1 (M59, 2026-12-15)
+Peter extended the course fallback to replies whose fact_enumeration lists no options, as a LOOSENED rule marked `*`
+wherever it counts. Every val run was rescored again (23:38-23:44 ET 2026-12-14): `before-after.md`, `m57-tables.md`,
+`diagnostics.jsonl` and `recomputed/` above now carry v5.1 with the asterisk convention (the v5 copies are in
+`rescore-r122/versions/*.v-scoring-v5-before-v51-20261215T044417.*` and `versions/recomputed-<ts>/`). Only base Qwen
+changes materially (all case arms 762 → 1,404\* of 1,940); every number in this file's tables other than base Qwen's
+is unchanged, except +1-2 loosened replies\* in ck100rl1-v4B, sft-ckpt100/300-v4B, sft-gen2-v4B-followsarms and
+sft-gen3first1ep-v4minB (M53: gen3 1 epoch unrelated 145 → 146\*/240). The night queue's `qwensft-v4minB-gen2dist`
+402 score errors are now scored (484/536). Details, reading and spend: M59.
+
 ## Things to decide or watch
 - **Base Qwen omits the option list** (R124, O65): qwenraw-v4B 1,118 of 2,184 replies off-menu under v4; the course
   fallback, by Peter's rule, fires only for a list that was written and failed to parse, so base Qwen is a lower bound.

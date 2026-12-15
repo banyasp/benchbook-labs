@@ -64,6 +64,14 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 - Update after the complete rescore (all 62 val runs, 23:26 ET): 1,032 wrong → correct (60 of 60 sampled right), 15
   correct → wrong (7 false losses at the threshold, 2 borderline, 5 hybrids, 1 duplicate option). Base + case gains
   most: follows five 84.7 → 89.9%, own case 85.2 → 91.8%.
+- Update 2026-12-15 (~23:45 ET 12-14, M59): Peter allowed the course fallback for omitted lists, as a LOOSENED rule
+  marked * wherever it counts (allpairs-scoring-v5.1). It places 1,219 of 1,345 such replies (1,196 base Qwen raw);
+  base Qwen all case arms 762/1,940 (39.3%) → 1,404 (72.4%)*, without the loosened replies still 762; 43 of 45 read
+  were placed on the option the course names (1 borderline proposal-upward, 1 hybrid). Without a list base Qwen's
+  choice id is uninformative: it differs from the course's option in 575 of the 1,219 (47.2%). gen3's omitted lists
+  sit in its no-case control replies, which have no verdict choice. Sources: `rescore-r122/loosened-reading-sample.jsonl`,
+  `rescore-r122/changed-v51.jsonl`; e.g. qwenraw-v4B transfer 619870ec-E9 / st1 #2 (choice LIVE-O1, course = key O2),
+  qwenraw-v4B self b624e549-E1 #0 (course identical to the key's option text, p 0.87, stays off-menu).
 - Sources: `results/pairs-v1/eval-val/rescore-r122/{READING.md,changed.jsonl,diagnostics.jsonl,before-after.md}`; e.g.
   sft-final-v4B-m48rand random a6c015ef-E5 / d2411650-E6 #1 (false loss), qwenraw-v4B-gen2dist hardneg f5ff7259-E6 / so1
   #3 (options missing); M57; R122, R124.

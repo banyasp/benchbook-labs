@@ -118,14 +118,25 @@ SECONDARY = ("facts_enum", "facts_enum.found", "facts_enum.n_gold", "options_enu
 # training stays strict); (3) course fallback: ONLY when the reply wrote an option list (fact_enumeration) that did not
 # parse even after lint, and its verdict choice id cannot be resolved, the verdict's course text is aligned to the key's
 # options with one Jev Choice call and accepted at p >= 0.9 (recorded in the sample's `course_fallback`).
-SCORING = {"version": "allpairs-scoring-v5", "threshold": 0.5, "option_threshold": 0.5, "judge_prompts": "v2 (option instruction tuned 2026-11-09)",
+# v5.1 (2026-12-15, Peter ~12:45 AM ET: "feel free to extend the course fallback to replies that omit the option list.
+# but put an asterisk annotation wherever you put those results"): the same course fallback ALSO fires when the reply
+# wrote a fact_enumeration that parsed but lists no options (no `options:` block, or an empty one; the verdict lists
+# none either) and the choice id did not translate. This is a LOOSENED rule: such a sample carries
+# course_fallback.reason = OMITTED_REASON, course_fallback.rule = "omitted", and, when accepted,
+# loosened = ["course_fallback_omitted_options"]; `correct_without_loosened` is its v5 score (off-menu, 0). Every table
+# that counts such replies marks the number with "*" and footnotes how many (M57/M59 asterisk convention). Applies to
+# every model (base Qwen omits the list in about half its replies, O65 / R124). v5.1 = v5 for every other reply.
+SCORING = {"version": "allpairs-scoring-v5.1", "threshold": 0.5, "option_threshold": 0.5, "judge_prompts": "v2 (option instruction tuned 2026-11-09)",
            "option_exact_text": "all-or-nothing pre-pass (R98, Peter 2026-11-15)",
            "judge_cache": "label-order (R122 fix, 2026-12-14)",
            "parse": "eval lint (parse_reply lint=True; Peter 2026-12-14)",
-           "course_fallback": "unparsed option list only, one Jev Choice pass, p >= 0.9 (Peter 2026-12-14)",
+           "course_fallback": "unparsed option list (Peter 2026-12-14) or, LOOSENED*, a parsed fact_enumeration with no "
+                              "options (Peter 2026-12-15); one Jev Choice pass, p >= 0.9",
            "weights": "alignment.py defaults"}   # v4 = v5 with the caller-order cache, strict parse, no course fallback;
                                                 # v3 = v4 without the pre-pass; v2 had option_threshold 0.7, judge prompts v1
 COURSE_FALLBACK_P = 0.9
+OMITTED_REASON = "options omitted (loosened rule*)"
+LOOSENED_OMITTED = "course_fallback_omitted_options"
 
 
 def parse_eval(raw: str, noref: bool):
@@ -164,6 +175,22 @@ def options_unparsed(parsed) -> str | None:
     return None
 
 
+def options_omitted(parsed, details: dict | None = None) -> str | None:
+    """allpairs-scoring-v5.1 (loosened rule*): OMITTED_REASON when the reply wrote a fact_enumeration that parsed but
+    lists no options (no `options:` key, or an empty block) and the verdict lists none either (the guided scaffold's
+    place); None otherwise (options listed, or no fact_enumeration at all: that is not covered). With `details`, "no
+    options" means the scorer's option alignment saw no reply option ids (gen_ids empty)."""
+    fe = parsed.steps.get("fact_enumeration")
+    if not isinstance(fe, dict):
+        return None
+    if details is not None and "option_alignment" in details:
+        if ((details.get("option_alignment") or {}).get("gen_ids")):
+            return None
+    elif fe.get("options") or (parsed.steps.get("verdict") or {}).get("options"):
+        return None
+    return OMITTED_REASON
+
+
 def offmenu_cause(parsed, rows: dict, details: dict | None) -> str | None:
     """Diagnostic only (Peter 2026-12-14; scores unchanged): why a reply's choice did not translate to a key option.
     None when it translated. no_verdict | no_choice | options_unparsed_after_lint | options_missing |
@@ -193,18 +220,22 @@ def offmenu_cause(parsed, rows: dict, details: dict | None) -> str | None:
     return "unmatched"
 
 
-def course_fallback(parsed, key, judge, rows: dict) -> dict | None:
-    """Course-text fallback (allpairs-scoring-v5). Applies only when the verdict has a choice that did not translate and
-    the option list did not parse; then one Jev Choice call: the verdict's course vs the key's options (key order,
-    option instruction), argmax accepted at p >= COURSE_FALLBACK_P. Updates rows in place; returns the record."""
+def course_fallback(parsed, key, judge, rows: dict, details: dict | None = None) -> dict | None:
+    """Course-text fallback (allpairs-scoring-v5, extended in v5.1). Applies only when the verdict has a choice that did
+    not translate and either the option list did not parse (rule "unparsed", v5) or a parsed fact_enumeration lists no
+    options (rule "omitted", v5.1, LOOSENED*); then one Jev Choice call: the verdict's course vs the key's options (key
+    order, option instruction), argmax accepted at p >= COURSE_FALLBACK_P. Updates rows in place (an accepted "omitted"
+    fallback also sets rows["loosened"]); returns the record."""
     from scorers.judge import instruction
     v = parsed.steps.get("verdict") or {}
     if rows.get("translated_choice") is not None or v.get("choice") in (None, ""):
         return None
-    why = options_unparsed(parsed)
+    why, rule = options_unparsed(parsed), "unparsed"
+    if why is None:
+        why, rule = options_omitted(parsed, details), "omitted"
     if why is None:
         return None
-    rec = {"reason": why, "accepted": False, "p": None, "best": None, "threshold": COURSE_FALLBACK_P}
+    rec = {"reason": why, "rule": rule, "accepted": False, "p": None, "best": None, "threshold": COURSE_FALLBACK_P}
     course = str(v.get("course") or "").strip()
     if not course:
         rec["reason"] += "; verdict has no course"
@@ -219,6 +250,8 @@ def course_fallback(parsed, key, judge, rows: dict) -> dict | None:
         rows["translated_choice"] = gids[b]
         rows["verdict_choice_ungated"] = ok
         rows["verdict_choice"] = None if rows.get("format.agent_not_governed") else ok
+        if rule == "omitted":
+            rows["loosened"] = [LOOSENED_OMITTED]
     return rec
 
 
@@ -230,7 +263,7 @@ def score_full(parsed, key, judge) -> tuple[dict, dict]:
     rows["translated_choice"] = ((r.details.get("notes") or {}).get("choice") or {}).get("gold_id")
     om = rows.get("options_correct_omitted")
     rows["gold_option_present"] = None if om is None else 1 - om
-    cf = course_fallback(parsed, key, judge, rows)
+    cf = course_fallback(parsed, key, judge, rows, r.details)
     if cf is not None:
         r.details.setdefault("notes", {})["course_fallback"] = cf
     rows["course_fallback"] = cf
@@ -244,13 +277,17 @@ def score_fields(parsed, key, rows: dict | None, err: str | None) -> dict:
     choice = verdict.get("choice")
     tc = s.get("translated_choice")
     cu = s.get("verdict_choice_ungated")
+    loosened = list(s.get("loosened") or [])
+    correct = 0.0 if choice is None else (None if cu is None else float(cu))
     return {"parsed_choice": choice, "translated_choice": tc, "gold_choice": key.choice,
-            "correct": 0.0 if choice is None else (None if cu is None else float(cu)),
+            "correct": correct, "loosened": loosened,
+            # the score without any loosened rule (v5): a loosened reply is off-menu there, so 0
+            "correct_without_loosened": (0.0 if loosened else correct),
             "off_menu": bool(choice is not None and tc is None), "model_relation": verdict.get("relation"),
             "course_fallback": s.get("course_fallback"), "offmenu_cause": s.get("offmenu_cause"),
             "parse_status": parse_status(parsed),
             "eval_lint": sorted(k for k, v in (parsed.repairs or {}).items() if any(str(x).startswith("eval lint") for x in v or [])),
-            "secondary": {k: s.get(k) for k in SECONDARY}, "scores": {k: v for k, v in s.items() if k not in ("course_fallback", "offmenu_cause")},
+            "secondary": {k: s.get(k) for k in SECONDARY}, "scores": {k: v for k, v in s.items() if k not in ("course_fallback", "offmenu_cause", "loosened")},
             "score_error": err, "scoring": SCORING}
 
 

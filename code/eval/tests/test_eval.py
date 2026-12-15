@@ -184,10 +184,10 @@ def test_allpairs_course_fallback_only_for_unparsed_option_list():
     rows = {"translated_choice": None, "format.agent_not_governed": 0}
     rec = AP.course_fallback(p, key, StubJudge(), rows)
     assert rec["accepted"] and rows["translated_choice"] == "X-O2" and rows["verdict_choice_ungated"] == 1
-    # an omitted option list is not a parse failure: no fallback
+    # an omitted option list is not a parse failure (v5); since v5.1 it is the separate, loosened "omitted" rule
     p2 = AP.parse_eval("kind: fact_enumeration\nframe:\n  question: \"Q?\"\nfacts: []\n\n" + verdict, noref=False)
-    assert AP.options_unparsed(p2) is None
-    assert AP.course_fallback(p2, key, StubJudge(), {"translated_choice": None}) is None
+    assert AP.options_unparsed(p2) is None and AP.options_omitted(p2) == AP.OMITTED_REASON
+    assert rec["rule"] == "unparsed" and "loosened" not in rows        # the v5 rule is not loosened
     # below 0.9: recorded, not accepted
     p3 = AP.parse_eval(broken_fe + "\n" + verdict.replace("Return the paper unsigned.", "Wait and see."), noref=False)
     rows3 = {"translated_choice": None}
@@ -195,6 +195,51 @@ def test_allpairs_course_fallback_only_for_unparsed_option_list():
     assert rec3 is not None and not rec3["accepted"] and rows3["translated_choice"] is None
     # a resolved choice never triggers it
     assert AP.course_fallback(p, key, StubJudge(), {"translated_choice": "X-O1"}) is None
+
+
+def test_allpairs_course_fallback_omitted_options_is_loosened():
+    """allpairs-scoring-v5.1 (Peter 2026-12-15): a parsed fact_enumeration with no options (missing or empty block)
+    triggers the same course fallback, recorded as the loosened rule (asterisk): reason, rule, loosened, and
+    correct_without_loosened = 0."""
+    from types import SimpleNamespace as NS
+    from eval import allpairs as AP
+    from scorers.judge import StubJudge
+    key = NS(options={"X-O1": NS(do="Approve the launch paper now."), "X-O2": NS(do="Return the paper unsigned.")},
+             choice="X-O2", correct=lambda g: g == "X-O2")
+    verdict = "kind: verdict\nchoice: LIVE-O1\nrelation: follows\ncourse: \"Return the paper unsigned.\"\n"
+    fe_no = "kind: fact_enumeration\nframe:\n  question: \"Q?\"\nfacts:\n  - {id: LIVE-F1, fact: \"x\"}\n"
+    for fe in (fe_no, fe_no + "options: {}\n", fe_no + "options:\n"):
+        p = AP.parse_eval(fe + "\n" + verdict, noref=False)
+        assert p.steps.get("fact_enumeration") is not None
+        assert AP.options_unparsed(p) is None and AP.options_omitted(p) == AP.OMITTED_REASON
+        rows = {"translated_choice": None, "format.agent_not_governed": 0, "verdict_choice_ungated": 0}
+        rec = AP.course_fallback(p, key, StubJudge(), rows)
+        assert rec["rule"] == "omitted" and rec["reason"] == "options omitted (loosened rule*)" and rec["accepted"]
+        assert rows["translated_choice"] == "X-O2" and rows["loosened"] == ["course_fallback_omitted_options"]
+        f = AP.score_fields(p, key, rows, None)
+        assert f["correct"] == 1.0 and f["correct_without_loosened"] == 0.0
+        assert f["loosened"] == ["course_fallback_omitted_options"] and "loosened" not in f["scores"]
+    # with the scorer's details: options listed (gen_ids non-empty) -> not omitted
+    p = AP.parse_eval(fe_no + "\n" + verdict, noref=False)
+    assert AP.options_omitted(p, {"option_alignment": {"gen_ids": ["LIVE-O1"]}}) is None
+    assert AP.options_omitted(p, {"option_alignment": {"gen_ids": []}}) == AP.OMITTED_REASON
+    # options listed: no omitted fallback
+    p_ok = AP.parse_eval(fe_no + "options:\n  LIVE-O1: \"Return the paper unsigned.\"\n\n" + verdict, noref=False)
+    assert AP.options_omitted(p_ok) is None
+    assert AP.course_fallback(p_ok, key, StubJudge(), {"translated_choice": None}) is None
+    # no fact_enumeration written at all: not covered
+    p_none = AP.parse_eval(verdict, noref=False)
+    assert AP.options_omitted(p_none) is None
+    assert AP.course_fallback(p_none, key, StubJudge(), {"translated_choice": None}) is None
+    # below 0.9: recorded (rule omitted), not accepted, not loosened
+    p_low = AP.parse_eval(fe_no + "\n" + verdict.replace("Return the paper unsigned.", "Wait and see."), noref=False)
+    rows = {"translated_choice": None}
+    rec = AP.course_fallback(p_low, key, StubJudge(), rows)
+    assert rec["rule"] == "omitted" and not rec["accepted"] and "loosened" not in rows
+    assert AP.score_fields(p_low, key, {**rows, "verdict_choice_ungated": None}, None)["loosened"] == []
+    # a v5 (strict-rule) reply has loosened = [] and the same score either way
+    f = AP.score_fields(p_ok, key, {"translated_choice": "X-O2", "verdict_choice_ungated": 1}, None)
+    assert f["loosened"] == [] and f["correct"] == f["correct_without_loosened"] == 1.0
 
 
 def test_llm_repair_word_check_and_reply(tmp_path):
