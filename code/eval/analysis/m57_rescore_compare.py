@@ -20,6 +20,7 @@ from pathlib import Path
 ROOTS = [Path("results/pairs-v1/eval-val"), Path("results/pairs-v1/eval-val-rlready")]
 OUT = Path("results/pairs-v1/eval-val/rescore-r122")
 NOT_CASE = {"control"}
+SKIP = ("qwensft", "sft-gen3s1", "grok")
 
 
 def before_file(rd: Path) -> Path | None:
@@ -34,6 +35,8 @@ def before_file(rd: Path) -> Path | None:
 def runs():
     for root in ROOTS:
         for rd in sorted(root.iterdir()):
+            if rd.name.startswith(SKIP):      # still being written by the night queue / main session at rescore time
+                continue
             sp = rd / "samples.jsonl"
             if not sp.exists():
                 continue
@@ -105,8 +108,8 @@ def main():
                          "translated_choice_with_llm_repair": r.get("translated_choice_with_llm_repair"),
                          "raw_path": str(rd / r["raw_path"]),
                          "details_path": str(rd / r["details_path"]) if r.get("details_path") else None})
-            summ[f"{rd.name}|{r['phase']}"][r.get("offmenu_cause") or "translated"] += 1
-            lc = llm[f"{rd.name}|{r['phase']}"]
+            summ[f"{run}|{r['phase']}"][r.get("offmenu_cause") or "translated"] += 1
+            lc = llm[f"{run}|{r['phase']}"]
             lc["n"] += 1
             lc["correct"] += r.get("correct") == 1.0
             lc["correct_with_llm_repair"] += r.get("correct_with_llm_repair") == 1.0

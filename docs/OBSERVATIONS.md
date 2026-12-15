@@ -43,6 +43,9 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
   (no case) 20.5 -> 63.9. The remaining flip-arm errors are mostly copying the served verdict (e.g. same_domain_flip
   086b9c2d-E1 / xf1 #0: course "authorizes the entry", key prohibit). Per-reply output:
   `results/pairs-v1/eval-val/qwenraw-v4B/diag-options-missing.jsonl`.
+- Update after the complete rescore (all 62 val runs, 23:26 ET): 1,032 wrong → correct (60 of 60 sampled right), 15
+  correct → wrong (7 false losses at the threshold, 2 borderline, 5 hybrids, 1 duplicate option). Base + case gains
+  most: follows five 84.7 → 89.9%, own case 85.2 → 91.8%.
 - Sources: `results/pairs-v1/eval-val/rescore-r122/{READING.md,changed.jsonl,diagnostics.jsonl,before-after.md}`; e.g.
   sft-final-v4B-m48rand random a6c015ef-E5 / d2411650-E6 #1 (false loss), qwenraw-v4B-gen2dist hardneg f5ff7259-E6 / so1
   #3 (options missing); M57; R122, R124.

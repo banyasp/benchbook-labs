@@ -934,8 +934,8 @@ runs:
       CachedJudge (label-order cache); fresh calls only for entries the cache cannot answer safely
     scoring: allpairs-scoring-v5 (R122 label-order cache; eval lint parse; course fallback for unparsed option lists, p >= 0.9)
     command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.allpairs rescore --run <run dir>
-    status: partial (22:09-22:59 ET 2026-12-14; OpenRouter credits ran out 22:49 ET): 28 of 62 runs v5, the other 34
-      restored to v4 (rescore-r122/RESTORE-402.log); rerun with P=10 bash scripts/rescore_r122.sh (with --llm-repair)
+    status: complete (22:09 ET 2026-12-14 to 23:26 ET; credits ran out 22:49 ET, the 34 affected runs restored to v4 and
+      rescored after the top-up, 23:09-23:26 ET); all 62 runs allpairs-scoring-v5 with the secondary LLM repair
     measurement: M57
   # Grok 4.7 cost pilot (Peter 2026-12-14 ~11 PM ET: 20 replies as a cost pilot; full comparison runs later, once the sets settle)
   - run: results/pairs-v1/eval-val/grok47-v4-16k-pilot20
@@ -944,3 +944,22 @@ runs:
     k: 4
     status: started 2026-12-14 ~11:20 PM ET
     measurement: none yet (cost pilot; tokens and $ per reply to be reported)
+  # Revised compositions v1 (2026-12-15, Claude subagent; Peter's decisions 2026-12-14 ~11 PM ET): C′ v2.1 + compositions
+  - run: results/revcomp/v1/select.jsonl (judgment-in-facts selection check, decision 9)
+    policy: none (data audit). Role data_audit = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/ops/prompts/judgment_in_facts.v1.md
+    cells: every X1 of data/datasets/pairs-v1/cells-full.json + cells-full-ext.json (878 X1s, all splits; flags only)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp select --workers 16
+    status: started 2026-12-15 ~12:00 AM ET
+    measurement: next free M (revised compositions)
+  - run: results/revcomp/v1/{cprime,compose}-train.jsonl, pilot = 10 train X1s (--only), then all splits
+    policy: none (data generation). Writers: role perturber (C′ v2.1, prompt code/pipeline/perturb/prompts/revise_card.v2.1.md) and role transfer_writer (port.v1.md, flip_rev.v1.md, noflip.v1.md), both bedrock/us.openai.gpt-6-luna. Gates: data_audit (Luna: r113_critic.v21.md, flip_block_critic.v1.md), transfer_checker (Luna: verify_conditions.v1.md), perturber (Luna: verify_condition.md strict), reasonable_expert (bedrock/us.openai.gpt-6.1-terra: reasonable_expert.v1.md), answer_leak (existing)
+    cells: results/revcomp/v1/plan-<split>.json (X1s with a v1 revised cell; target = the v1 key; band = v1 margin class, <= -2 -> lower)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp cprime --split train --only <10 X1s>; ... compose --split train --only <same>
+    status: started 2026-12-15 ~12:00 AM ET
+    measurement: next free M (revised compositions)
+  - run: results/revcomp/backflip-audit/{checks.jsonl,cells.json,summary.json} (R123 back-flip audit, FLAG ONLY; decision 2)
+    policy: none (audit). Strict condition verifier pipeline.perturb.condition.condition_holds, role perturber = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/perturb/prompts/verify_condition.md
+    cells: every same_domain_flip / transfer_flip / flip_neighbor cell of cells-full.json + cells-full-ext.json (2,272 cells, all splits; 1,576 distinct flip scenarios, each back-flip checked once against the flip's parent facts)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.backflip_audit run --workers 16
+    status: started 2026-12-15 ~12:40 AM ET
+    measurement: next free M (revised compositions)
