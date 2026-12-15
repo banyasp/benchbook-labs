@@ -38,7 +38,8 @@ GROUPS = [  # group, [(file, nav label, one-line description)]
                            ("plan.html", "Plan", "The paper plan, open decisions for Peter, what is running."),
                            ("experiments.html", "Experiments", "The ablation ladder, SFT vs RL, the distinguished construction."),
                            ("rl-choices.html", "RL choices", "The RL design choices."),
-                           ("distinguished.html", "Distinguished", "The distinguished relation: generation system and prompts.")]),
+                           ("distinguished.html", "Distinguished", "The distinguished relation: generation system and prompts."),
+                           ("revised-compositions.html", "Revised compositions", "Proposal: C′ v2.1 and revised neighbor / transfer / noflip / flip cells; why revise comes before flip; decisions to sign off.")]),
     ("Archive", [("archive.html", "Archive", "Every earlier Benchbook page and artifact, with what replaced it.")]),
 ]
 PAGE_GROUP = {f: g for g, ps in GROUPS for f, _, _ in ps}

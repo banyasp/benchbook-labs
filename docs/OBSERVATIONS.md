@@ -10,6 +10,17 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O64 · 2026-12-14 · A back-flip is the parent's fact state, not a logical inversion; flip_conditions are copied, not rewritten
+- The flip operator keeps one would_change item, the back-flip, in 1,813 of 1,823 flipped cases. For a realized item
+  "A and B" the writer produces De Morgan ("not A or not B"), a negation of the whole, or a narrower "not A and not B";
+  each is a sufficient condition at best, and the narrow form can fail to hold in X1. Nothing checks that the back-flip
+  holds in X1, although it is the gold `via` of every flip cell (M56; R123).
+- Would_not_change and watch_for are copied from the parent: all would_not_change `if`s verbatim in 1,570 of 1,736
+  flips, 394 of 474 C′ v1, 25 of 28 C′ v2. So the flipped and revised cases serve items written under a weighing they
+  no longer hold (the O62 finding for C′ v2 is general).
+- Sources: `results/analysis/m56-flip-block-logic.json`; e.g. `data/store/scenarios/CORPUS-NS-086b9c2d/` (`E1`, `xf1`,
+  `revise1`, `rv2n1`), `CORPUS-NX-26f3cb96-xf1`, `CORPUS-NS-2ab6438c-xf2`; M56.
+
 ### O63 · 2026-12-14 · Most "off-menu" replies were right: a judge-cache order bug, plus YAML habits of base
 - All 342 off-menu replies of gen3 v1 and the two M53 adapters were read: 225 are cache collisions (R122), 256 chose the
   gold option outright; only 29 are truly off-menu (25 in the unrelated arm, where SFT models invent conditional or
