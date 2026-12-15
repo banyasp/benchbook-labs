@@ -102,3 +102,5 @@ test, D8 matched vs corresponding, D9 GPU for RL.
   (commit 7d9f1e1a); lineage migration applied to 470 derived scenarios (0acd8e5b).
 - Solver `human` backend, the review queue (`python -m pipeline.ops enqueue-review`), sign-off records, and the research
   console (`code/console/`, 2026-11-11).
+
+| P12 (2026-12-15 ~2:15 PM ET; LOW priority, Peter) | Research: best practices for diverse synthetic data generation | Peter: the R136 voice cue is a weak concern (a style correlation does not give the model the answer: every row's target follows the served case's own judgment), but learn how to avoid generator fingerprints so it doesn't recur. Subagent researching; report to `reports/Diverse synthetic data generation best practices.md` (builds on `docs/proposals/revised-style-diversity-v1.md`) | Read the report; adopt its acceptance test for future batches if Peter agrees |
