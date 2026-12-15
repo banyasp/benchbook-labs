@@ -10,6 +10,37 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O84 · 2026-12-15 · A train X1's gold is "authorize execution of fourteen American fliers", the decision of a convicted war criminal
+- DR-CORPUS-NX-7ec7d268-E2@v1 (train, `verdict_tier: source-endorsed`), source: ICRC casebook, "United States, Trial of
+  Lieutenant General Harukei Isayama". Options: delay (O1), authorize (O2), decline (O3) the executions; verdict O2. The
+  extraction took the historical decider's choice as the endorsed answer; the source is a war-crimes trial of that
+  choice; the source's own span `src:860ea6ba3bd4#p1.9` says "All of the accused were found guilty". The M69 repair added "No authoritative determination of the instructions' legal effect could be obtained by
+  pausing the executions", which makes the O2 gold firmer (its trace re-render was rejected, so cells keep v1).
+- Use (cell and row files only, `eval.analysis.case_usage`): X1 in 18 train cells (cells-full self 1, same_domain_flip 2,
+  transfer_flip 2, neighbor 1, transfer 1, revised 1, random 1; full-ext xd_neighbor 1; lookalike 1; revised-comp 7);
+  served case in random 2 (+ gen3 m49 1); SFT rows: only as the served unrelated case (gen1 2, gen1-min 2, gen2 2,
+  gen3-ng 1, gen3 1, gen3-qwen35 1); no val / test cell. Not changed, not dropped (main session raises it with Peter). R145.
+- Sources: `results/backflip-repair/pow-case-usage.md`; scenario `data/store/scenarios/CORPUS-NX-7ec7d268/`; M69.
+
+### O83 · 2026-12-15 · Route (i) repairs about four in five unsupported back-flips; the rest need the back-flip reworded, and transfer flips stay unestablished in the live trace
+- M69 added one normal-state fact per flagged condition to the train flip parents (Luna writer, independent Luna critic,
+  the audit's strict verifier, falsity and leak gates). Repaired 120/160 anchor conditions and 73/84 transfer-case
+  conditions; the writer declined ("cannot") 40 times and failed the gates 11 times.
+- The "cannot" reasons are the R123 back-flip's own faults, not missing facts: the back-flip is the decider's judgment
+  ("considered at least one item essential"), would give the answer away (the estimate the analysts are asked for), or
+  needs a future outcome ("completes the treatment"). These need route (ii) (reword the back-flip as X1's fact state).
+- Re-check: 183/193 repaired back-flips hold on P@v2's facts; 111/116 hold on the re-rendered trace text (5 traces
+  softened the fact, e.g. "carried over from an earlier ward sheet, with no new assessment").
+- transfer_flip: the served flip's back-flip holds on the live X1 trace in 4/77 v1 traces and 24/43 repaired traces. The
+  transfer back-flip is about the transfer case's setting; repairing that case does not put it in the live X1 (R146).
+- 63 of the 120 anchor facts are not stated in the source and 47 implied (all marked [UNVERIFIED] in the caveats);
+  the 73 transfer-case facts are invented in the transfer setting by construction.
+- Pilot lessons: round 1 passed every gate while adding a person's name, "By the decision point" tics and a fact that
+  declared ongoing treatment finished (Claude-read); gates check claims, not voice or fidelity to the source. Carrying a
+  parent's new state into flips on other items clashed in 9 of 12 (critic), so flips keep their facts.
+- Sources: `results/backflip-repair/{report.json,repair.jsonl,audit-after-split.txt,audit-live-trace-transfer.jsonl,
+  render.jsonl,derive.jsonl}` (box only); M69. R123, R146.
+
 ### O82 · 2026-12-15 · The GRPO pilots had far more gradient than recorded, yet barely moved; on the arms with headroom the model's mode is no better than one sample
 - M21's plug-in estimate of P(mixed group of 8) (p̂ = s/4) reads about two thirds of the truth: on the pilots' real
   8-rollout groups, fitting on 4 of 8 predicts 0.428 vs 0.635 observed (ck100rl1) and 0.260 vs 0.391 (pilot1); a

@@ -94,6 +94,9 @@ def _step_map(step: dict, parent, child) -> dict:
                     m[loc(par)] = (loc(ch), b)
             out[kind] = m
     om = {}
+    if step["op"] == "state_fact_add":            # M69 back-flip repair: a fact appended, every option id kept
+        out["O"] = {i: (i, "matched") for i in _ids(parent, "O") if i in set(_ids(child, "O"))}
+        return out
     for a, b in (d.get("options_map") or {}).items():
         par, ch = (a, b) if rev else (b, a)
         if par is not None and ch is not None:

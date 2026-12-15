@@ -1269,6 +1269,15 @@ runs:
     command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.via_report
     status: complete 2026-12-15 4:53 PM ET
     measurement: M70
+  # M69 (2026-12-15, Claude subagent; Peter ~4:50 PM ET: route (i), add the missing fact to the original X1 for the 216
+  # train flip parents with an unsupported-positive back-flip, O69 / R123). GPT-6 Luna on Bedrock only (writer role
+  # perturber, critic role data_audit, strict verifier perturber, falsity gate transfer_checker, answer-leak checker,
+  # renderer + framing gate); no OpenRouter, no GPU. Writes NEW scenario versions (@v2) for train only; val / test dry run.
+  - run: results/backflip-repair (pilot, 10 train X1s: results/backflip-repair/pilot-ids.txt)
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair {units | repair --ids results/backflip-repair/pilot-ids.txt | rebase ... | render ... | audit ...}
+    status: complete 2026-12-15 5:08-5:20 PM ET (pilot, two prompt rounds); results in M69
+    measurement: M69
   # M71 (2026-12-15, RL-design Claude subagent; Peter ~4:45 PM ET: research the RL piece). Analysis of stored files only:
   # gen3 RL-pool rows, gen3-ng base draws, the start's and gen3 v1's val replies, the GRPO pilots' rollouts and logs, the
   # Jev cost log. No LLM call, no GPU, no network.
@@ -1277,3 +1286,18 @@ runs:
     command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.rl_design_v1
     status: complete 2026-12-15 5:11 PM ET (last run, 22:11 UTC)
     measurement: M71
+  - run: results/backflip-repair (full: the 140 train X1 anchors, then the 76 train transfer-case parents)
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair {repair | rebase | render | audit} --split train [--kind transfer]
+    status: complete 2026-12-15 5:23-6:12 PM ET (repair, rebase, render incl. one retry); results in M69
+    measurement: M69
+  - run: results/backflip-repair/derive.jsonl (derived served cases: Peter's rule, add the normal-state fact iff the case's own would_change item turns on a repaired condition and its facts leave it unsettled)
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair_cells derive --workers 8
+    status: complete 2026-12-15 5:53-6:20 PM ET (449 served cases); results in M69
+    measurement: M69
+  - run: results/backflip-repair/{audit-after.jsonl, audit-live-trace-transfer.jsonl} (R123 strict check rerun on the repaired train parents; transfer back-flips on the live X1 traces)
+    policy: none (strict verifier, role perturber, verify_condition.md; classifier backflip_class.v1.md, role data_audit)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair audit --split train --kind all --workers 12
+    status: complete 2026-12-15 6:21-6:24 PM ET
+    measurement: M69
