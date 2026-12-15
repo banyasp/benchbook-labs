@@ -48,9 +48,10 @@ RELS = [("self", "own case", "follows"), ("neighbor", "in-domain neighbor", "fol
         ("transfer_flip", "flip-transfer", "flips"), ("distinguished", "distinguished", "distinguished"),
         ("random_ref", "unrelated vs no-case ref", "not_governed"),
         ("random_key", "unrelated vs answer key", "not_governed"),
-        ("random_copy", "unrelated: copies case", "not_governed"),
+        ("random_copy", "unrelated: declared copy (lower = better)", "not_governed"),
         ("control", "no case (control)", "no_case")]
-PENDING_RELS = {"random_copy": "metric being designed by another subagent (Peter, 2026-12-15 ~3:35 PM ET); slot left empty"}
+PENDING_RELS = {}   # random_copy is filled from M65 (eval.analysis.unrelated_metrics, metrics.json figure.m3_declared_copy)
+M65 = ROOT / "results/pairs-v1/eval-val/unrelated-metrics/metrics.json"
 # the reference condition every bar is compared against; a bar that differs in any way carries "*" and says how
 REFERENCE = ("scaffold v4 (full method + format prompt), mode B, max_tokens 8000, k = 4, strict scoring, the full cell "
              "set, every scheduled reply answered, scored against X1's answer key")
@@ -78,9 +79,11 @@ MODELS = [
     ("luna", "luna", "GPT-6 Luna", None, "api", ["luna-v4", "luna-v4" + GEN2DIST, "luna-v4" + RANDFIX, "luna-v4" + M48RAND], {}),
     ("haiku", "haiku", "Claude Haiku 5.5", None, "api", ["haiku55-v4-16k", "haiku55-v4-16k" + GEN2DIST, "haiku55-v4-16k" + RANDFIX], {"refusals": True}),
     ("gemini4h", "gemini4h", "Gemini 4 Hydrogen", None, "api", ["gemini4h-v4-16k", "gemini4h-v4-16k" + GEN2DIST], {"refusals": True}),
+    ("gemini35fl", "gemini35fl", "Gemini 3.5 Flash-Lite", None, "api", ["gemini35fl-v4-16k", "gemini35fl-v4-16k" + GEN2DIST], {"refusals": True}),
 ]
 # runs listed in the inventory but not charted (reason)
 NOT_CHARTED = [
+    ("gemini35fl-v4-16k-pilot20", "Gemini 3.5 Flash-Lite price pilot: the Grok pilot's 5 cells x 4 = 20 replies, 20/20 correct, $0.098 measured ($0.00489 per call); the full val run is gemini35fl-v4-16k(-gen2dist)"),
     ("gemini4h-v4-16k-pilot20", "Gemini 4 Hydrogen cost pilot: the Grok pilot's 5 cells x 4 = 20 replies, 20/20 correct, $1.13 measured ($0.0567 per call); the full val run is gemini4h-v4-16k(-gen2dist)"),
     ("grok47-v4-16k-pilot20", "Grok 4.7 pilot: 5 cells x 4 = 20 replies (too small; Peter: no more Grok runs until the sets are solid)"),
     ("qwen35-guidedA(-randfix)", "base Qwen 3.5 9B with the guided scaffold, mode A (M34): another scaffold; base Qwen in the chart is qwenraw-v4B (scaffold v4, mode B)"),
@@ -136,6 +139,7 @@ def collect(key, runs, family, kind, extra, far, R):
     """{arm: {(x1, x2): {"oks": [...], "run": run, "ng": [...], "choices": [...]}}} plus bookkeeping."""
     cells = defaultdict(dict)
     present, missing, sched, ans, noref = [], [], Counter(), Counter(), Counter()
+    refused = Counter()
     ref = R.get(family) if family else None
     for run in runs:
         S = load(run)
@@ -144,6 +148,22 @@ def collect(key, runs, family, kind, extra, far, R):
             continue
         present.append(run)
         sc = scheduled(run, far)
+        got_ids = {r["sample_id"] for r in S}
+        ep = EV / run / "errors.jsonl"
+        if ep.exists():                      # provider refusals (content filter), not other failures (e.g. HTTP 402)
+            ref_ids = {}
+            for l in open(ep):
+                x = json.loads(l)
+                if "RefusalError" in x.get("error", "") and x["sample_id"] not in got_ids:
+                    ref_ids[x["sample_id"]] = x
+            for sid in ref_ids:
+                parts = sid.split("|")
+                arm = parts[1]
+                if arm == "random" and (parts[2], parts[3]) not in far:
+                    continue
+                if arm == "control" and run != runs[0]:
+                    continue
+                refused[arm] += 1
         got = defaultdict(lambda: defaultdict(list))
         for r in S:
             arm = r["phase"]
@@ -183,7 +203,7 @@ def collect(key, runs, family, kind, extra, far, R):
             if arm == "control" and run != runs[0]:
                 continue
             sched[arm] += n
-    return cells, present, missing, sched, ans, noref
+    return cells, present, missing, sched, ans, noref, refused
 
 
 def model_quals(present, kind, extra):
@@ -196,7 +216,7 @@ def model_quals(present, kind, extra):
         q.append(f"prompt scaffold {c.get('scaffold')}: the one-line prompt this adapter was trained on (no method or "
                  "format block), not the full v4 prompt (each adapter is tied to its training prompt, M40)")
     if kind == "api":
-        q.append(f"API model: its own hidden reasoning before the reply (mode {c.get('mode')}), no assistant prefill (a "
+        q.append(f"API model: provider-side reasoning, if any, before the reply (mode {c.get('mode')}), no assistant prefill (a "
                  "start instruction instead), provider-default sampling" + (f", max_tokens {c.get('max_tokens')}"
                                                                             if c.get("max_tokens") != 8000 else ""))
     elif c.get("mode") != "B":
@@ -216,7 +236,7 @@ def main():
            "seed_sd_pts": 100 * sd, "far_cells": len(far), "relationships": [list(x) for x in RELS], "models": [],
            "not_charted": [list(x) for x in NOT_CHARTED]}
     for key, pal, label, family, kind, runs, extra in MODELS:
-        cells, present, missing, sched, ans, noref = collect(key, runs, family, kind, extra, far, R)
+        cells, present, missing, sched, ans, noref, refused = collect(key, runs, family, kind, extra, far, R)
         m = {"key": key, "model": pal, "label": label, "family": family, "kind": kind, "runs": runs,
              "present": present, "missing": missing, "mark": extra.get("mark"), "score": extra.get("score", "default"),
              "arms": {}}
@@ -288,14 +308,16 @@ def main():
                 e["metric"] = "X1's answer key"
             e["scheduled"] = sched.get(src, 0)
             e["answered"] = ans.get(src, 0)
-            if not extra.get("refusals") and e["scheduled"] and e["answered"] < e["scheduled"]:
-                e["flags"].append(f"PARTIAL: {e['answered']} of {e['scheduled']} scheduled replies in (run still going or stopped)")
+            e["refused"] = refused.get(src, 0)
+            if e["scheduled"] and e["answered"] + e["refused"] < e["scheduled"]:
+                e["flags"].append(f"PARTIAL: {e['answered']} of {e['scheduled']} scheduled replies in (run still going, "
+                                  "stopped, or calls failed without a reply, e.g. OpenRouter credits)")
                 e["quals"].append(f"partial run: {e['answered']} of {e['scheduled']} scheduled replies")
             if extra.get("refusals"):
                 s = e["scheduled"]
-                e["refused_pct"] = 100 * (1 - e["answered"] / s) if s else None
+                e["refused_pct"] = 100 * e["refused"] / s if s else None
                 if e["refused_pct"]:
-                    e["flags"].append(f"{e['refused_pct']:.1f}% of scheduled replies refused by Bedrock's content filter (answered-only share)")
+                    e["flags"].append(f"{e['refused_pct']:.1f}% of scheduled replies refused by the provider's content filter (answered-only share)")
                     e["quals"].append(f"answered replies only: {e['refused_pct']:.1f}% of the {s} scheduled replies were "
                                       "refused by the provider's content filter")
             if extra.get("score") == "loose":
@@ -303,10 +325,70 @@ def main():
             e["asterisk"] = bool(e["quals"])
             m["arms"][arm] = e
         res["models"].append(m)
+    merge_m65(res)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "central.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     write_md(res)
     return res
+
+
+def _m65_entry(f, kind):
+    return {"x": int(round(f["x"])), "n": f["n"], "p": f["p"], "cells": None, "x1s": f["x1s"], "ci": f["ci"],
+            "ci_x1": f["ci_x1"], "runs": [], "flags": [], "quals": [], "no_choice_pct": None}
+
+
+def merge_m65(res):
+    """Unrelated arm from M65 (eval.analysis.unrelated_metrics, figure block), Peter / coordinator 2026-12-15 ~4 PM ET:
+    metric 3 = declared copy (share of ALL replies choosing the option the reply itself mapped onto the unrelated
+    verdict in fact_mapping.options); API models' metric 1 = agreement with their own plain no-case majority, a labelled
+    DIAGNOSTIC as in M65 (no base model, so the R118 reference does not exist). Same cells (60 M48-far), same runs."""
+    if not M65.exists():
+        return
+    J = json.loads(M65.read_text())
+    res["m65"] = {"generated_at_et": J.get("generated_at_et"), "path": str(M65.relative_to(ROOT))}
+    for m in res["models"]:
+        F = (J["models"].get(m["key"]) or {}).get("figure")
+        if not F:
+            continue
+        base_q = list(m.get("quals", []))
+        part = [f"fewer cells: {F['cells']} of the {res['far_cells']} M48-far unrelated cells"] if F.get("partial") else []
+        part += [q for q in (m["arms"].get("random_key") or {}).get("quals", [])
+                 if q.startswith("partial run") or q.startswith("answered replies only")]
+        c = F.get("m3_declared_copy") or {}
+        if c.get("p") is not None:
+            e = _m65_entry(c, m["kind"])
+            ma, st = F.get("m3_maps_any_option") or {}, F.get("m3_declared_copy_strict") or {}
+            e["cells"] = F["cells"]
+            e["far_cells_covered"] = F["cells"]
+            e["runs"] = (m["arms"].get("random_ref") or {}).get("runs", [])
+            e["metric"] = ("declared copy (M65 metric 3): share of all replies whose chosen option is the one the reply "
+                           "itself mapped onto the unrelated case's verdict in fact_mapping.options; LOWER is better")
+            e["quals"] = base_q + part + [
+                "different metric: declared copy, where lower is better (not % correct)",
+                (f"only {ma['p']:.1f}% of replies write any option correspondence ({int(round(ma['x']))}/{ma['n']}), so "
+                 "the share can be non-zero only there" if ma.get("p") is not None else "share that maps any option: n/a"),
+                (f"strict variant (declared copy AND relation follows / flips): {st['p']:.1f}%" if st.get("p") is not None else ""),
+                "self-reported and possibly post hoc (M65 §3)"]
+            e["quals"] = [q for q in e["quals"] if q]
+            e["asterisk"] = True
+            m["arms"]["random_copy"] = e
+        m1 = F.get("m1_unflappable") or {}
+        if m["kind"] == "api":
+            if m1.get("p") is not None and m1.get("basis") == "own_plain_nocase_DIAGNOSTIC":
+                e = _m65_entry(m1, m["kind"])
+                old = m["arms"].get("random_ref") or {}
+                e["cells"] = F["cells"]; e["far_cells_covered"] = F["cells"]; e["runs"] = old.get("runs", [])
+                e["not_governed_pct"] = (F.get("not_governed") or {}).get("p")
+                e["metric"] = ("DIAGNOSTIC (M65): agreement with the model's own plain no-case majority choice; no base "
+                               "model, so the R118 F/K-prefilled base reference does not exist")
+                e["quals"] = base_q + part + [
+                    "different reference: the model's OWN plain no-case majority (diagnostic; R118 reserves the plain mode "
+                    "for diagnostics), not a base model's F/K-prefilled verdict",
+                    f"only X1s with a parsed own no-case answer: {e['n']} replies on {e['x1s']} X1s"]
+                e["asterisk"] = True
+                m["arms"]["random_ref"] = e
+            else:
+                m["arms"].pop("random_ref", None)      # no own no-case answers yet: no bar (consistent with M65)
 
 
 def write_md(res):

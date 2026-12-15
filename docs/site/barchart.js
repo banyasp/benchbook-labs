@@ -52,7 +52,8 @@
     // M64 (all models on one chart): a model that shares a slot with one above keeps that slot and adds a texture
     "luna": [7, "h45"], "haiku": [3, "h45"], "gen1-ck300": [3, "h135"],
     "rl-base": 5, "gen1-ck100": [6, "h45"], "gen1-ck100-rl": [7, "h135"], "gen1-rl": [3, "x"],
-    "gen1min": [6, "h135"], "gen3first2ep": [4, "h45"], "solo": [5, "h45"], "gemini4h": [1, "h45"]
+    "gen1min": [6, "h135"], "gen3first2ep": [4, "h45"], "solo": [5, "h45"], "gemini4h": [1, "h45"],
+    "gemini35fl": [1, "h135"]
   };
   function slotOf(model) { const v = MODELS[model]; return Array.isArray(v) ? v : [v || 8, null]; }
   function swatch(model, tex) {        // CSS background for a legend swatch or tooltip key (solid or hatched)

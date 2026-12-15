@@ -29,6 +29,22 @@ ROOT = SITE.parents[1]
 sys.path.insert(0, str(ROOT / "code"))
 from eval.analysis import central_compare as CC  # noqa: E402
 
+
+def refresh_m65():
+    """Rerun eval.analysis.unrelated_metrics (M65; deterministic) when any sample file of a charted model is newer than
+    its metrics.json; the previous metrics.json is kept in unrelated-metrics/versions/ first."""
+    import shutil
+    mj = CC.M65
+    newest = max((p.stat().st_mtime for m in CC.MODELS for r in m[5] for p in [CC.EV / r / "samples.jsonl"] if p.exists()), default=0)
+    if mj.exists() and mj.stat().st_mtime >= newest:
+        return
+    if mj.exists():
+        v = mj.parent / "versions"
+        v.mkdir(exist_ok=True)
+        shutil.copy(mj, v / f"metrics.v-{datetime.now(ZoneInfo('America/New_York')).strftime('%Y%m%dT%H%M')}.json")
+    from eval.analysis import unrelated_metrics
+    unrelated_metrics.main()
+
 PAGE = SITE / "results.html"
 START, END = "<!-- CENTRAL START -->", "<!-- CENTRAL END -->"
 TYPES = [("follows", "should follow the case"), ("flips", "should flip (a listed condition holds)"),
@@ -36,8 +52,8 @@ TYPES = [("follows", "should follow the case"), ("flips", "should flip (a listed
          ("not_governed", "should set the case aside (not governed)"), ("no_case", "no case served (control)")]
 # presets: name -> model keys (shown in the fixed model order)
 PRESETS = [
-    ("headline", "Base + frontier + current SFT", ["base", "qwenraw_l", "gen3s0", "gen4", "qwensft", "luna", "haiku", "gemini4h"]),
-    ("base", "Base models + frontier", ["base", "qwenraw", "qwenraw_l", "luna", "haiku", "gemini4h"]),
+    ("headline", "Base + frontier + current SFT", ["base", "qwenraw_l", "gen3s0", "gen4", "qwensft", "luna", "haiku", "gemini4h", "gemini35fl"]),
+    ("base", "Base models + frontier", ["base", "qwenraw", "qwenraw_l", "luna", "haiku", "gemini4h", "gemini35fl"]),
     ("sft", "SFT generations (Granite)", ["base", "gen1", "gen1min", "gen2", "gen3s0", "gen3s1", "gen3first",
                                           "gen3first2ep", "gen4"]),
     ("gvq", "Granite vs Qwen", ["base", "qwenraw", "qwenraw_l", "gen3s0", "gen3s1", "qwensft"]),
@@ -45,7 +61,8 @@ PRESETS = [
     ("all", "All", None),
 ]
 PENDING_NOTE = {"gen4": "gen4 evals run in tonight's queue (finish ~9-10 PM ET); rebuild to fill",
-                "gemini4h": "full val run started 3:40 PM ET on OpenRouter (~$154 est.); rebuild to fill"}
+                "gemini4h": "full val run started 3:40 PM ET on OpenRouter (~$154 est.); rebuild to fill",
+                "gemini35fl": "full val run started 3:47 PM ET on OpenRouter (~$13 est.); rebuild to fill"}
 
 
 def ci_text(e):
@@ -73,7 +90,7 @@ def bar_notes(res, m, arm, e):
     notes.append(f"interval without the seed term [{e['ci_x1'][0]:.1f}, {e['ci_x1'][1]:.1f}]"
                  if m["kind"] in ("sft", "rl") else "no training-seed term (untrained model)")
     notes += [f for f in e["flags"] if not f.startswith("*") and not any(f in q or q in f for q in e["quals"])
-              and "covers" not in f and "refused by Bedrock" not in f]
+              and "covers" not in f and "refused by the provider" not in f and not f.startswith("PARTIAL")]
     return notes
 
 
@@ -160,8 +177,9 @@ def inventory_html(res):
         'unrelated bar uses only the 60 M48-far cells, pooled over its main run and <code>-randfix</code> / <code>-m48rand</code> '
         're-runs; distinguished and hard negative come from <code>cells-val-gen2dist.json</code> (134 cells). Gaps marked '
         'in the last column are queued in <code>scripts/central_fill_gpu_20261215.sh</code> (local GPU, starts when the gen4 '
-        'queue finishes), except gen4 (its own queue, finishing ~9-10 PM ET), Gemini 4 Hydrogen (OpenRouter run started '
-        '3:40 PM ET, ~$154 est. from a 20-reply pilot at $0.0567 per call; bars marked partial until it finishes) and Claude Haiku 5.5\'s 28 '
+        'queue finishes), except gen4 (its own queue, finishing ~9-10 PM ET), Gemini 4 Hydrogen (stopped at 306 of 2,184 replies and '
+        'Gemini 3.5 Flash-Lite (2,044 of 2,184; 46 of 536 distinguished / hard negative): the OpenRouter account ran out of '
+        'credits at ~4:04 PM ET; both resume after a top-up), and Claude Haiku 5.5\'s 28 '
         'missing unrelated cells (no Anthropic model through any provider now). SFT trained alone is a no-case model '
         '(no case arms by design).</p>'
         '<div class="cf-tablewrap"><table class="cf-inv-t"><thead><tr><th>model</th><th>kind</th><th>runs present</th>'
@@ -199,14 +217,15 @@ below the chart.</p>
 <p class="meta cf-key"><b>How each bar is scored.</b> Case relationships and no case: the share of replies whose
 choice matches X1's answer key (no choice, unparsed or off-menu = wrong). <b>* = not exactly comparable</b>: the bar
 differs from the reference condition ({html.escape(res['reference'])}); hover it to see exactly how (prompt scaffold,
-loosened scoring, answered-only share after refusals, fewer cells, another reference or metric). <b>Unrelated case</b>
-has two groups, both asterisked: <i>vs no-case reference</i> = agreement with the base model's own no-case verdict,
-written with X1's facts and considerations prefilled (R118; base Granite's for the Granite family, base Qwen's for the
-Qwen family), the metric the project uses; <i>vs answer key</i> = the same replies against X1's gold, a secondary view
-(R137). Both use the 60 M48-far cells. GPT-6 Luna and Claude Haiku 5.5 have no base model, so no no-case reference
-exists: in the reference group their bar is the share labelled <code>not_governed</code>, a different metric (their
-agreement with their own plain no-case answer is in the tooltip as a diagnostic only). A third unrelated group (how
-often the model copies the unrelated case's verdict) is a pending slot. Claude Haiku 5.5: shares over answered replies;
+loosened scoring, answered-only share after refusals, fewer cells, another reference or metric). <b>Unrelated case</b> has three groups, all asterisked (M65): <i>vs no-case ref</i> = agreement with the base
+model's own no-case verdict, written with X1's facts and considerations prefilled (R118; base Granite's for the Granite
+family, base Qwen's for the Qwen family), the metric the project uses; <i>vs answer key</i> = the same replies against
+X1's gold (R137: a secondary view); <i>declared copy</i> = the share of replies that choose the option they themselves
+mapped onto the unrelated case's verdict (<code>fact_mapping.options</code>), where <b>lower is better</b> and the
+tooltip gives the share of replies that map any option at all. All three on the 60 M48-far cells. GPT-6 Luna, Claude
+Haiku 5.5 and the Geminis have no base model, so the R118 reference does not exist: their first unrelated bar is, as in
+M65, a labelled <b>diagnostic</b>, agreement with their own plain no-case majority (only X1s where that answer parsed;
+the share labelled <code>not_governed</code> is in the tooltip). Claude Haiku 5.5: shares over answered replies;
 the content filter refused {refused} of scheduled replies, depending on the relationship (exact share in each
 tooltip); nothing was re-run around a refusal. Near-zero no-case bars of gen1-min, gen3, gen3-first and Qwen SFT: these
 adapters were trained without no-case rows and write no record when no case is served (scored wrong; as O47).
@@ -230,6 +249,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
+    refresh_m65()
     res = CC.main()
     data = build_data(res)
     if a.check:

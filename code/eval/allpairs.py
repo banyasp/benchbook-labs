@@ -51,6 +51,7 @@ MODELS = {"base": "granite-4.2-8b", "sft": "sft", "luna": "bedrock/us.openai.gpt
           # M64 frontier baseline through OpenRouter (2026-12-15; Gemini is not on Bedrock): the cheapest current
           # frontier Gemini (Gemini 4 family, its high-efficiency model)
           "gemini4h": "openrouter/google/gemini-4-hydrogen",
+          "gemini35fl": "openrouter/google/gemini-3.5-flash-lite",   # M64: cheaper earlier-generation Gemini baseline
           # local comparison policies (2026-11-12), served one at a time by code/inference/serve_compare.sh
           "qwen35": "vllm/qwen3.5-9b", "gemma4": "vllm/gemma-4-12b-it", "olmo3": "vllm/olmo-3-7b-think",
           "ministral3": "vllm/ministral-3-14b-reasoning",
@@ -63,7 +64,7 @@ TOKENIZERS = {"qwenraw": "Qwen/Qwen3.5-9B", "qwensft": "Qwen/Qwen3.5-9B"}   # ha
 # injection), same scorer. Differences, recorded in config.json: no assistant prefill (an instruction to begin with
 # the first document stands in for it), the model's own hidden reasoning runs before the reply, and GPT-6 on Bedrock
 # takes no temperature (provider default sampling).
-API_ROLES = {"luna": "policy_luna", "haiku55": "policy_haiku55", "sonnet55": "policy_sonnet55", "opus55": "policy_opus55", "terra61": "policy_terra61", "astra62": "policy_astra62", "grok47": "policy_grok47", "nova2lite": "policy_nova2lite", "gemini4h": "policy_gemini4h", "qwen35": "policy_qwen35", "gemma4": "policy_gemma4", "olmo3": "policy_olmo3",
+API_ROLES = {"luna": "policy_luna", "haiku55": "policy_haiku55", "sonnet55": "policy_sonnet55", "opus55": "policy_opus55", "terra61": "policy_terra61", "astra62": "policy_astra62", "grok47": "policy_grok47", "nova2lite": "policy_nova2lite", "gemini4h": "policy_gemini4h", "gemini35fl": "policy_gemini35fl", "qwen35": "policy_qwen35", "gemma4": "policy_gemma4", "olmo3": "policy_olmo3",
              "ministral3": "policy_ministral3"}
 LOCAL_CHAT = {"qwen35", "gemma4", "olmo3", "ministral3"}   # vllm/ roles: thinking comes back separately and is saved
 API_START = ("\n\nYour reply is the written decision record in the YAML documents specified above (they are a record for "

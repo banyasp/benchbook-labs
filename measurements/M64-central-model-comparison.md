@@ -3,7 +3,8 @@
 **Status: PARTIAL** (written 2026-12-15, 3:24-3:45 PM ET, by a Claude subagent). Complete for 16 of 20 model slots on
 the relationships their runs cover; waiting for (1) the gen4 evals (gen4 queue, ~9-10 PM ET), (2) the local gap-fill
 runs below (`scripts/central_fill_gpu_20261215.sh`, starts when the gen4 queue logs "gen4 queue done"), (3) the
-Gemini 4 Hydrogen full val run (OpenRouter, started 3:40 PM ET, `scripts/central_fill_api_20261215.sh`, ~$154 est.). Rebuild the figure when they land:
+two Gemini runs, both PARTIAL because the OpenRouter account ran out of credits at ~4:04 PM ET (Gemini 4 Hydrogen
+306 / 2,184 replies, stopped; Gemini 3.5 Flash-Lite 2,044 / 2,184 and 46 / 536): resume after a top-up. Rebuild the figure when they land:
 `PYTHONPATH=code .venv-evals/bin/python docs/site/build_central.py`, then update this entry. Val only; the test split
 was not read.
 
@@ -39,7 +40,17 @@ on the local gap-fill; Luna spend within reason; add the cheapest current fronti
   omitted-list fallback, M59). Bar-level: answered-only after refusals (Haiku: 8.3-24.6% refused per relationship, each
   exact share in its tooltip and `central.md`), fewer cells, partial runs, and both unrelated groups (another
   reference or metric).
-- Unrelated arm, two groups, both on the 60 M48-far cells (main run + `-randfix` + `-m48rand`, first run per cell):
+- **Update ~4 PM ET (M65 merged; coordinator):** the unrelated arm now has THREE groups, all asterisked, read from
+  M65 (`eval.analysis.unrelated_metrics`, `results/pairs-v1/eval-val/unrelated-metrics/metrics.json`, `figure` block):
+  (1) vs the base no-case reference (as below; identical numbers); (2) vs the answer key; (3) **declared copy** = share
+  of all replies whose chosen option is the one the reply itself mapped onto the unrelated verdict in
+  `fact_mapping.options` (lower is better; tooltip gives the share that maps any option and the strict variant). For
+  the API models (Luna, Haiku, both Geminis) group (1) now follows M65: agreement with their OWN plain no-case majority,
+  labelled DIAGNOSTIC (no base model, so no R118 reference), on the X1s whose own no-case answer parsed; the
+  not_governed share moved to the tooltip. `build_central.py` reruns `unrelated_metrics` when any charted run's
+  samples are newer than metrics.json (the previous file is copied to `unrelated-metrics/versions/` first; the 3:51 PM
+  file was regenerated once by hand at ~3:55 PM ET without a copy, from the same code, adding Gemini replies only).
+- Unrelated arm (original two groups), both on the 60 M48-far cells (main run + `-randfix` + `-m48rand`, first run per cell):
   (a) agreement with the base model's F/K-prefilled no-case reference (R118; Granite family → base Granite's
   `results/nocase-ref/granite-4.2-8b/refs.jsonl`, Qwen family → base Qwen's); for GPT-6 Luna and Claude Haiku 5.5, which
   have no base model, the bar is the share labelled `not_governed` (a different metric, asterisked; their agreement
@@ -67,6 +78,7 @@ on the local gap-fill; Luna spend within reason; add the cheapest current fronti
 | Qwen 3.5 9B SFT | qwensft-v4minB, -gen2dist | all 15 | none |
 | GPT-6 Luna | luna-v4, -gen2dist, -randfix, -m48rand | all 15 | none (so $0 Luna spend) |
 | Claude Haiku 5.5 | haiku55-v4-16k, -gen2dist, -randfix | all 15; unrelated 32/60 far cells; answered-only | the 26 M48-replaced cells (+2 never answered): not runnable (no Anthropic model through any provider) |
+| Gemini 3.5 Flash-Lite | gemini35fl-v4-16k-pilot20 (20 replies) | running | gemini35fl-v4-16k (2,184) + -gen2dist (536), started 3:47 PM ET, ~$13 est. |
 | Gemini 4 Hydrogen | gemini4h-v4-16k-pilot20 (20 replies) | running | gemini4h-v4-16k (2,184) + -gen2dist (536), started 3:40 PM ET, ~$154 est. |
 | Grok 4.7 | grok47-v4-16k-pilot20 | listed, not charted (20 replies) | Peter: no Grok until the sets are solid |
 
@@ -110,6 +122,11 @@ the full cell sets (gen4 from its own queue).
   tokens, of which reasoning ~2,000 in the first call). Full val with control (2,184) + gen2dist (536) = 2,720 calls ≈
   **$154**. Peter (~3:40 PM ET) lifted the $75 line ("we can spend hundreds of dollars on this as needed ... each
   individual run is tackling a real problem"; report anything over ~$200 total first) and confirmed Gemini 4 Hydrogen.
+- **STOPPED at 4:05 PM ET** by Claude after OpenRouter credits ran out (402 on every call from ~4:04 PM ET; stopping it
+  avoids thousands of failed calls and frees the in-flight budget): 306 / 2,184 replies, measured $21.98 (+ $1.13
+  pilot). Resume both Gemini runs after a top-up with the same commands (`eval.allpairs` skips finished samples; the
+  402 failures are in `errors.jsonl` and are not refusals: the figure counts as refused only `RefusalError` entries).
+  **The Jev option judge also runs on OpenRouter**: tonight's gen4 and gap-fill evals need credits to be scored.
 - Paid runs (each fills a real gap: no Gemini run existed; construction as Luna / Haiku; no duplicate):
   | run | purpose | cells | est. cost |
   |---|---|---|---|
@@ -120,6 +137,27 @@ the full cell sets (gen4 from its own queue).
   asterisked difference. Started 3:40 PM ET (`scripts/central_fill_api_20261215.sh`, log
   `logs/central-fill-api-20261215.log`; measured cost per run = sum of `usage.jsonl` cost, also in `central.json`
   `api_cost_usd`). Update this entry with the measured total and refusal count when it finishes.
+
+## Gemini 3.5 Flash-Lite (second Gemini baseline, OpenRouter; Peter ~3:50 PM ET)
+- Id and price from the OpenRouter catalogue (2026-12-15): `google/gemini-3.5-flash-lite`, list $0.30 / $2.50 per M
+  tokens in / out (a `:batch` variant at half price exists; not used: it is not the synchronous chat endpoint the
+  harness calls). Role `policy_gemini35fl` (temperature 1.0, provider-default reasoning, max_tokens 16000, as
+  Hydrogen); MODELS key `gemini35fl`; colour slot 1 hatched at 135 degrees in `barchart.js`.
+- Pilot `gemini35fl-v4-16k-pilot20` (3:46-3:47 PM ET, the same 5 cells × 4): 20/20 answered, 0 refused, 20/20 correct;
+  measured **$0.098 = $0.00489 per call**; mean 6,018 prompt / 1,422 completion tokens; OpenRouter reported 0 reasoning
+  tokens (provider default: no thinking), so max_tokens 16000 never binds, but it differs from the reference 8000 and
+  is asterisked like every API setting.
+- Paid runs (fill the Gemini 3.5 Flash-Lite row; construction as Hydrogen; no duplicate):
+  | run | purpose | cells | est. cost |
+  |---|---|---|---|
+  | gemini35fl-v4-16k-pilot20 | price and format check | 20 replies | $0.098 measured |
+  | gemini35fl-v4-16k | 11 case relationships + unrelated (60 far cells) + no case | cells-val-m48.json + control, 2,184 | ~$10.70 |
+  | gemini35fl-v4-16k-gen2dist | distinguished + hard negative | cells-val-gen2dist.json, 536 | ~$2.60 |
+  Started 3:47 PM ET (~115 calls/min). **Ended PARTIAL at 4:04-4:05 PM ET: the OpenRouter account ran out of credits**
+  (HTTP 402 "This request would exceed your available credits ...": account total $670, used $662.12 at 4:05 PM ET; the
+  key's own $250 limit was not the binding one). gemini35fl-v4-16k 2,044 / 2,184 replies (140 failed with 402),
+  -gen2dist 46 / 536 (490 failed). 0 content refusals. Measured cost $9.74 + $0.25 (+ $0.098 pilot) = $10.09. Every bar
+  short of its schedule carries "partial run" in its asterisk.
 
 ## Results now (exact numbers; * = not exactly comparable, see the tooltip / `central.md`)
 % correct (correct / replies). Intervals for every bar are in `central.md` and the page table.
@@ -157,10 +195,11 @@ follow-group bar among trained models (M45).
 
 ## LLMs in the loop
 - Policy: stored replies of Granite 4.2 8B (base and every adapter), Qwen 3.5 9B (base, SFT), GPT-6 Luna, Claude Haiku
-  5.5 (existing runs only; no new Anthropic call); new: Gemini 4 Hydrogen pilot (20 calls, OpenRouter, $1.13).
+  5.5 (existing runs only; no new Anthropic call); new: Gemini 4 Hydrogen and Gemini 3.5 Flash-Lite (OpenRouter; pilots of 20 calls each, full runs in progress).
 - Judge: Jev Choice (OpenRouter) scored the 20 Gemini pilot replies at run time; everything else as stored.
 - Claude-read: the reading notes above; the choice of Gemini model from the catalogue.
 
 ## Costs
-Gemini pilot $1.13 (OpenRouter, measured) + Jev judge for 20 replies (negligible); Gemini full run ~$154 est.
-(running). Luna $0 (no gaps). GPU: ~5.0 h queued. Bedrock: $0.
+Gemini 4 Hydrogen pilot $1.13 and Gemini 3.5 Flash-Lite pilot $0.098 (OpenRouter, measured) + Jev judge for 40
+replies (negligible); Hydrogen run $21.98 (stopped, partial) and Flash-Lite runs $9.99 (partial), both measured from OpenRouter usage; M64
+OpenRouter total so far **$33.20**. Finishing both Gemini runs needs ~$135 more (Hydrogen ~$130, Flash-Lite ~$3). Luna $0 (no gaps). GPU: ~5.0 h queued. Bedrock: $0.
