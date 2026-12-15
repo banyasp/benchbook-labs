@@ -1,6 +1,6 @@
 # M68 · 2026-12-15 · Jev judge efficiency: where the calls go, and what can be cut
 
-**Status: COMPLETE** (2026-12-15, 4:15-4:45 PM ET, Claude subagent; Peter ~4:30 PM ET asked "is there a way we can make
+**Status: COMPLETE** (2026-12-15, 4:15-4:36 PM ET, Claude subagent; Peter ~4:30 PM ET asked "is there a way we can make
 our Jev calls more efficient?"). **No live judge call, no paid LLM call, no GPU.** Every judge answer was read from the
 existing cache (opened read-only); the profiler removes `OPENROUTER_API_KEY` from its environment and patches httpx and
 socket connects to raise. It never misses the cache on these runs (0 stub answers in 8,736 replies). No scorer file
