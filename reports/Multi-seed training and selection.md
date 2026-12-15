@@ -265,3 +265,36 @@ Seeds parallelize, so 3 seeds take about 7.3 h on a 4-GPU box. Each extra model 
 - Disagreement: within-seed 8.41%, cross-seed 9.34%.
 
 The script lived in the session scratchpad. Save it under `code/eval/analysis/` if this becomes an M-entry.
+
+## Addendum, 2026-12-15 ~4:30 PM ET: M63 corrects §1; the recommendation changes
+
+*Previous text kept unchanged above; a copy of the report before this addendum is in
+`reports/versions/Multi-seed training and selection.v1-before-M63-addendum.md`. Written after Peter asked whether the
+26 GPU-hour soup protocol is worth it; the full write-up with costs and evidence is the notebook page
+`docs/site/seeds.html`.*
+
+**Correction.** [M63](../measurements/M63-seed-aware-intervals.md) re-estimated the seed term with the unbiased per-cell
+decoding variance p(1 − p)/(k − 1), checked by a 2 + 2 split of each cell's replies (observed / predicted 1.01). With it,
+gen3 seeds 0 and 1 differ by no more than decoding noise: Q₀ = 15.3 on 13 df, **p = 0.29**, pooled seed SD **0.00
+points**, one-sided 95% bound **1.81 points**. This report's §1 and appendix (Σz² = 23.8, p ≈ 0.02, σ_seed ≈ 1.1) are
+wrong. The ad hoc script divided seed 0's decoding variance by k a second time, so the per-arm sampling se in the
+appendix table are too small. The per-reply disagreement figures (8.4% within a seed, 9.3% across seeds) did not use
+that variance and stand.
+
+**What changes.**
+- *Best-of-N:* with seed SD ≈ 0 for seeds sharing a data order, selection picks on decoding noise; the expected real gain
+  is ≈ 0 (≤ about 0.5 point on the macro average even at the 1.81 bound). The advice against it is stronger.
+- *Soups:* a soup gains from ingredient diversity (DiWA), and seeds that share the order show none in aggregate, so a
+  soup of such seeds should be about equal to its ingredients. The only close LoRA study (Xia et al. 2026,
+  https://arxiv.org/abs/2612.08794; 8B, LoRA r64, 4.5k rows, ΔW averaging) found soups +3.3 [+0.6, +6.0] over the
+  average seed but +0.4 [−2.2, +2.9] over the best seed, with seeds that visibly differed. Soups for LoRA seeds of one
+  recipe on small data are a low-risk option, not established best practice.
+- *Spread:* the value of extra seeds is mainly statistical (a tighter bound than 1.81, which today erases several 3-6
+  point model gaps) and lies in measuring data-order variance, which M63 could not see.
+- *Recommendation (replaces §4's "3 seeds + soup", 26 GPU-h):* do not run the full protocol now. When the GPU is free,
+  run **one shuffled-order seed of gen3-first-1ep** (`order_for_branch --seed 1`, ~3 h train + ~4 h val eval) and
+  **evaluate the two-seed ΔW soup** (~4 h): about **11 GPU-hours**, 11 h wall-clock on the one L40S. Adopt soups (and a
+  third seed) only if the soup beats the seed mean by ≥ 1 point on the 13-relationship macro average with no
+  relationship more than 3 points below its worse seed. Otherwise keep the single gen3-first-1ep seed 0 as the RL start
+  and use the new seed only to measure spread. The LoRA mechanics (average merged ΔW with PEFT `"cat"`, never A and B),
+  the pitfalls and the reporting advice in §5 stand; §5's "σ̂_seed = 1.1" should read "M63's bound, 1.81".
