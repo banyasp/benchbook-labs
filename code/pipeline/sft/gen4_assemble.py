@@ -20,6 +20,9 @@ Commands (all read-only except where noted; no LLM, no GPU):
     PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble assemble [--write-config]
         WRITES results/sft/gen4/{sft,golden}.jsonl, report.md, audit.json (and the v9 training config with
         --write-config). Re-applies the twin rule to the rows that were actually generated; refuses on a hard control.
+    PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble assemble --dry-run
+        the same build from the generated targets (prompts, twin rule, split asserts, audit, controls); prints counts
+        per relationship and relation against the floors; writes nothing (2026-12-15).
     PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble audit --data results/sft/gen3/sft.jsonl --part first
         the shortcut-cue audit of any sft.jsonl.
 """
@@ -618,7 +621,10 @@ def _gen_rows(S: dict) -> tuple[list[dict], list[dict]]:
     return rows, rejects
 
 
-def cmd_assemble(write_config: bool, fallbacks: tuple[str, ...]):
+def cmd_assemble(write_config: bool, fallbacks: tuple[str, ...], dry_run: bool = False):
+    """dry_run (added 2026-12-15 ~3 PM ET, Claude subagent): build the rows from the generated targets exactly as the
+    real assembly does (twin rule, split asserts, audit, controls), print counts per relationship and relation against
+    the spec's floors, and WRITE NOTHING."""
     S = spec()
     base = base_rows(S)
     new, rejects = _gen_rows(S)
@@ -663,6 +669,21 @@ def cmd_assemble(write_config: bool, fallbacks: tuple[str, ...]):
     a1 = audit(base_items(base + extra) if extra else base_items(base), cache)
     bad = check_controls(S, a0, a1)
     hard = [b for b in bad if b[1] == "hard"]
+    if dry_run:
+        fl = S["revised"].get("floors") or {}
+        rel = Counter(r["relation"] for r in keep)
+        print(f"# gen4 assemble DRY RUN ({S['version']}; nothing written)")
+        print(f"generated rows {len(new)} (rejects {len(rejects)}: {rejects[:3]}); revised kept {len(keep)}, twins kept "
+              f"{len(twins_keep)}, dropped at assembly {len(dropped)} {dict(Counter(d['why'] for d in dropped))}")
+        print(f"rows = gen3-first {len(base)} + {len(extra)} = {len(base) + len(extra)}; {sizing(S, len(base) + len(extra))}")
+        print(f"revised rows by relationship: {dict(sorted(Counter(r['arm'] for r in keep).items()))}")
+        print(f"revised rows by source: {dict(Counter(r['source'] for r in keep))}; cstar kinds: "
+              f"{dict(Counter(r.get('cstar_kind') for r in keep if r['arm'] == 'revised_same_domain_flip'))}")
+        print(f"floors {fl}: total {len(keep)} {'OK' if len(keep) >= fl.get('total', 0) else 'UNDER'}; follows "
+              f"{rel['follows']} {'OK' if rel['follows'] >= fl.get('follows', 0) else 'UNDER'}; flips {rel['flips']} "
+              f"{'OK' if rel['flips'] >= fl.get('flips', 0) else 'UNDER'}")
+        print(f"controls outside bounds: {bad}; hard failures: {hard}")
+        return
     if hard:
         raise SystemExit(f"hard controls failed: {hard}")
     rng = random.Random(S["seed"])
@@ -721,6 +742,7 @@ def main(argv=None):
     ap.add_argument("--no-audit", action="store_true")
     ap.add_argument("--write", action="store_true", help="cells: write the generation cells")
     ap.add_argument("--write-config", action="store_true", help="assemble: write the v9 training config")
+    ap.add_argument("--dry-run", action="store_true", help="assemble: build and check the rows, print counts, write nothing")
     ap.add_argument("--fallback", nargs="*", default=[], choices=["F2", "F3"])
     ap.add_argument("--data", default="results/sft/gen3/sft.jsonl")
     ap.add_argument("--part", default="first")
@@ -731,7 +753,7 @@ def main(argv=None):
     elif a.cmd == "cells":
         cmd_cells(a.write, fb)
     elif a.cmd == "assemble":
-        cmd_assemble(a.write_config, fb)
+        cmd_assemble(a.write_config and not a.dry_run, fb, dry_run=a.dry_run)
     else:
         cmd_audit(a.data, a.part or None)
 

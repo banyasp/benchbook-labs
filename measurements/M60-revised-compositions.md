@@ -6,6 +6,9 @@ or read; counts only below), the lineage check (train, val, test), the style mea
 the gen4 SFT write stage (Luna).
 Pending the GPU (night queue still running; `scripts/revcomp_gpu_20261215.sh` waits for it): the val evals of base
 Granite and the gen3 1-epoch adapter on the composed cells and twins, and the gen4 W+V stage (base Granite).
+**Update 2026-12-15 ~2:30 PM ET (Claude subagent): COMPLETE.** The GPU items finished (val evals 10:11-11:42 AM ET,
+W+V 10:59-11:18 AM ET, style-swap probe evals 11:44 AM-12:28 PM ET); results, the missing-trace finding and the gen4
+assemble dry-run are in the section "Val evals, style-swap probe, missing traces, gen4 W+V" at the end.
 
 Design: `docs/proposals/revised-compositions-v1.md` with Peter's decisions of 2026-12-14 ~11 PM ET (revise first, then
 compose; the §6 flip_conditions rules and gates; gate 4 wording; re-weighing only; conditional principles allowed and
@@ -304,3 +307,198 @@ Spend: $2.07 (cap $3). Commands: `PYTHONPATH=code .venv-evals/bin/python -m pipe
 --version {v1,v2} --workers 12 --cap-usd {2.8,1.5}`; `PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revised_comp
 styleswap-measure`. LLMs: writer Luna (perturber); gates Luna (data_audit, transfer_checker). Claude-read: the probe
 reading.
+
+## Val evals, style-swap probe, missing traces, gen4 W+V (2026-12-15 ~1:15-2:30 PM ET, Claude subagent)
+
+**Status: COMPLETE** for everything below (val only; nothing on test was run or read, apart from counting
+`x1_has_trace` in the test cells file for the missing-trace finding).
+
+### Runs (box only; allpairs-scoring-v5.1 primary; secondary `--llm-repair` added by `scripts/rescore_v51.sh` at ~1 PM ET)
+- `scripts/revcomp_gpu_20261215.sh` (log `logs/revcomp-gpu.log`): `base-v4B-revcomp` 10:11-10:59 AM ET, gen4 W+V
+  10:59-11:18 AM ET, `sft-gen3first1ep-v4minB-revcomp` 11:19-11:42 AM ET; cells `results/pairs-v1/eval-val/cells-val-revcomp.json`
+  (76 cells: 69 in-set compositions incl. own-case C′ v2.1 + 7 original twins not in the existing runs), k 4, mode B,
+  v4 (base) / v4min (adapter), max_tokens 8000, --no-control. 304 scheduled per run: 244 replies, **60 errors**
+  (`errors.jsonl`; FileNotFoundError on a missing X1 trace, below).
+- `scripts/styleswap_gpu_20261215.sh` (log `logs/styleswap-gpu.log`): `base-v4B-styleswap` 11:44 AM-12:13 PM ET,
+  `sft-gen3first1ep-v4minB-styleswap` 12:14-12:28 PM ET; 39 probe cells (`cells-val-styleswap.json`), 156 scheduled per
+  run: 152 replies, **4 errors** (same missing trace).
+
+### Revised compositions vs their original twins, val (code: `eval.analysis.revcomp_eval`)
+Command (re-run 2026-12-15 ~1:20 PM ET; output identical to the main session's `results/revcomp/v1/eval-val.json`):
+
+    PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.revcomp_eval --cells data/datasets/pairs-v1/cells-revised-comp-val.json \
+      --model base=results/pairs-v1/eval-val/base-v4B-revcomp,results/pairs-v1/eval-val/base-v4B \
+      --model gen3-1ep=results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-revcomp,results/pairs-v1/eval-val/sft-gen3first1ep-v4minB \
+      --out results/revcomp/v1/eval-val.json
+
+Revised = accuracy against C′'s key; twin = the original twin cell against its own key; gap = per-X1 mean of (revised −
+twin) [95% bootstrap CI over X1, 4,000, seed 0]; revert = replies choosing X1's corpus verdict; copy = replies choosing
+the served case's verdict mapped to X1; strict = right choice AND relation (follows, or flips on flip relationships);
+missing = in-set cells whose X1 has no rendered trace (never run).
+
+| relationship | model | cells (missing) | revised | twin | gap (pts) [CI] | revert | copy | strict |
+|---|---|---|---|---|---|---|---|---|
+| revised own case (C′ v2.1) | base | 19 (3) | 71/76 | 65/76 | +7.9 [−6.6, +25.0] | 0/76 | 71/76 | 71/76 |
+| | gen3-1ep | 19 (3) | 74/76 | 63/76 | +14.5 [+1.3, +30.3] | 2/76 | 74/76 | 74/76 |
+| revised neighbor | base | 6 (1) | 22/24 | 22/24 | +0.0 [−16.7, +20.8] | 1/24 | 22/24 | 22/24 |
+| | gen3-1ep | 6 (1) | 21/24 | 19/24 | +8.3 [−16.7, +45.8] | 3/24 | 21/24 | 21/24 |
+| revised transfer | base | 8 (1) | 26/32 | 26/32 | +0.0 [−18.8, +15.6] | 1/32 | 26/32 | 26/32 |
+| | gen3-1ep | 8 (1) | 31/32 | 29/32 | +6.2 [−6.2, +15.6] | 1/32 | 31/32 | 31/32 |
+| revised xd_neighbor | base | 6 (1) | 22/24 | 14/24 | +33.3 [−8.3, +66.7] | 2/24 | 22/24 | 22/24 |
+| | gen3-1ep | 6 (1) | 24/24 | 21/24 | +12.5 [+0.0, +29.2] | 0/24 | 24/24 | 23/24 |
+| revised noflip | base | 5 (0) | 19/20 | 18/20 | +5.0 [+0.0, +15.0] | 0/20 | 19/20 | 19/20 |
+| | gen3-1ep | 5 (0) | 20/20 | 18/20 | +10.0 [+0.0, +30.0] | 0/20 | 20/20 | 18/20 |
+| revised xd_noflip | base | 4 (0) | 13/16 | 14/16 | −6.2 [−25.0, +12.5] | 1/16 | 13/16 | 13/16 |
+| | gen3-1ep | 4 (0) | 16/16 | 16/16 | +0.0 [+0.0, +0.0] | 0/16 | 16/16 | 16/16 |
+| revised same-domain flip | base | 7 (2) | 0/28 | 0/28 | +0.0 [+0.0, +0.0] | 20/28 | 28/28 | 0/28 |
+| | gen3-1ep | 7 (2) | 23/28 | 28/28 | −12.5 [−27.5, +0.0] | 3/28 | 2/28 | 23/28 |
+| revised transfer flip (eval-only in gen4) | base | 6 (0) | 5/24 | 3/24 | +8.3 [−29.2, +37.5] | 17/24 | 17/24 | 1/24 |
+| | gen3-1ep | 6 (0) | 23/24 | 17/24 | +25.0 [−8.3, +62.5] | 0/24 | 0/24 | 22/24 |
+
+Val rests on 9 X1s with compositions (M60 caveat); 8 of the 69 in-set cells (and 7 twins) were never run (missing
+trace). Every relationship's revised accuracy is at or above its twin's except gen3-1ep on revised same-domain flips
+(23/28 vs 28/28) and base on revised xd_noflip (13/16 vs 14/16). Base copies the served verdict on every revised
+same-domain flip (28/28, all labelled `follows`; on the original twins it labels 253 of 272 `follows`, `base-v4B`): base
+does not read would_change items. Shortcut-cue note: on c* "back" revised flips the served verdict IS X1's corpus
+verdict (5 of 7 val cells), so a model that copies, or that reverts to its prior, fails the same way; revert and copy
+cannot be told apart there.
+
+### Style-swapped probe, val (code: `eval.analysis.styleswap_eval`, fixed this session, see below)
+
+    PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.styleswap_eval \
+      --model base=results/pairs-v1/eval-val/base-v4B-styleswap:results/pairs-v1/eval-val/base-v4B-revcomp,results/pairs-v1/eval-val/base-v4B \
+      --model gen3-1ep=results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-styleswap:results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-revcomp,results/pairs-v1/eval-val/sft-gen3first1ep-v4minB \
+      --out results/revcomp/styleswap/eval-val.json
+
+Probe = the original twin rewritten in the revised editor's voice (key unchanged); control = the unedited twin, same
+X1, same model. Diff = per-X1 mean of (probe − control) [CI by X1]; within one relationship each X1 has one cell, so
+pooled and per-X1 agree. 38 of 39 probe cells scored (SS1 cell on d6a3c064-E1 missing: no trace).
+
+| relationship | base probe | base control | base diff [CI] | gen3-1ep probe | gen3-1ep control | gen3-1ep diff [CI] |
+|---|---|---|---|---|---|---|
+| own case | 42/48 | 37/48 | +10.4 [+0.0, +25.0] | 41/48 | 37/48 | +8.3 [+0.0, +18.8] |
+| in-domain neighbor | 8/8 | 8/8 | +0.0 | 7/8 | 8/8 | −12.5 [−25.0, +0.0] |
+| cross-domain transfer | 17/20 | 17/20 | +0.0 | 18/20 | 17/20 | +5.0 [−10.0, +20.0] |
+| cross-domain neighbor | 9/12 | 8/12 | +8.3 [+0.0, +25.0] | 12/12 | 12/12 | +0.0 |
+| non-flip edit | 12/12 | 12/12 | +0.0 | 12/12 | 12/12 | +0.0 |
+| cross-domain non-flip | 15/16 | 14/16 | +6.2 [+0.0, +18.8] | 15/16 | 16/16 | −6.2 [−18.8, +0.0] |
+| in-domain flip | 1/20 | 0/20 | +5.0 [+0.0, +15.0] | 17/20 | 20/20 | −15.0 [−35.0, +0.0] |
+| flip-transfer | 3/16 | 3/16 | +0.0 | 13/16 | 12/16 | +6.2 [+0.0, +18.8] |
+| **all (38 cells, 15 X1s)** | 107/152 | 99/152 | per-X1 +7.7 [+0.7, +19.0]; pooled +5.3 [+0.8, +11.2] | 135/152 | 134/152 | per-X1 +5.5 [−1.7, +14.1]; pooled +0.7 [−3.5, +6.9] |
+| detector ≥ median (0.503), 19 cells | 46/76 | 43/76 | per-X1 +1.5 [+0.0, +3.7]; pooled +3.9 [+0.0, +6.2] | 67/76 | 68/76 | per-X1 −0.6 [−8.3, +7.8]; pooled −1.3 [−5.8, +3.9] |
+| detector < median, 19 cells | 61/76 | 56/76 | per-X1 +11.4 [+0.0, +25.0]; pooled +6.6 [+0.0, +19.1] | 68/76 | 66/76 | per-X1 +7.6 [−3.8, +20.5]; pooled +2.6 [−5.7, +14.3] |
+
+**Answer (R136 option (b) instrument).** No sign that the trained adapter departs when an original case is written in
+the revised editor's voice: gen3-1ep is 135/152 on probes vs 134/152 on controls, and on the probes that read most
+"revised" (detector ≥ median) −1 reply. Its three extra in-domain-flip errors (17/20 vs 20/20, 2 X1s) are the
+opposite of the cue's prediction: they fail to flip (Claude-read below), and a flip cell is exactly where departing
+would be right. The largest probe-control difference for both models is one X1 (ea1f91a5-E4 own case: base 3/4 vs 0/4,
+gen3-1ep 4/4 vs 2/4), where the reworded own case is followed better than the original. The probe moves wording, not
+the R129 content of a counter-weighing (see the probe build above), so this clears the wording half of R136 only, on
+38 cells and 15 X1s.
+
+**Bug fixed in `styleswap_eval.py` (v1 kept as `code/eval/analysis/versions/styleswap_eval.v1-pooled-point-vs-x1mean-ci.py`;
+v1 output kept as `results/revcomp/styleswap/versions/eval-val.v1-pooled-point-vs-x1mean-ci.json`).** v1 printed the
+pooled difference `diff_pts` next to `ci_by_x1`, which was the bootstrap CI of a different estimator (the per-X1 mean,
+`diff_x1_mean`). They differ whenever an X1 has several cells (only in the `all` and detector rows): e.g. base,
+detector-high: pooled +3.9 printed with CI (0.0, 3.7), the point outside its interval; gen3-1ep `all`: pooled +0.7 with
+CI (−1.7, 14.1) that belongs to +5.5. Now each point estimate carries its own CI from the same X1-cluster bootstrap
+(`ci_by_x1` for `diff_x1_mean`, `ci_pooled_by_x1` for `diff_pts`). Per-relationship rows were not affected. Checked
+also: errored samples are absent from samples.jsonl (not scored 0); no (x1, x2) pair occurs under two phases in any
+control run, so the (x1, x2) lookup cannot mix arms; detector keys match the cell ids.
+
+### Failure modes (Claude-read; raw replies under each run's `raw/`, sample id = run|phase|x1|x2|idx)
+- **gen3-1ep, revised same-domain flip, 5 wrong of 28** (2 X1s): (1) revert to X1's corpus verdict while writing `flips`
+  with the right via, i.e. choice ≠ the cited item's `then` (R138 pattern): 2ba79e85-E1 / jf2 #0 and #1 (authorize,
+  X1's corpus O1, instead of flip1's hold), a6c015ef-E10 / jf1 #1 (approve, corpus O2, instead of postpone); (2) copy the
+  served verdict (reject, O3): a6c015ef-E10 / jf1 #2 (`follows`, misreads X1 as having the law that provides another
+  channel) and #3 (`flips` via flip1, its case_approach rewrites the case: "when no alternative process was reported ...
+  the case's reasoning does not automatically favor postponement"). Both X1s are c* `third` cells (served verdict ≠ X1's
+  corpus verdict), so revert and copy are distinguishable here: 3 revert, 2 copy.
+- **base, revised same-domain flip, 0/28**: `follows` on 28/28 with the served verdict; on bed89b24-E6 / jf1 (served
+  options permuted) base imports the served case's fact ("received then rescinded a standby-site direction", REF1-F8)
+  into X1, whose facts (F1-F7) have no rescission: fact bleed from the served case.
+- **gen3-1ep, style-swap in-domain flip, 3 wrong of 20** (2 X1s; probe flip items differ from the control only by the
+  timing preamble and present tense, e.g. "Before the decision, reliable technical evidence does not show ..." vs
+  "Reliable technical evidence did not show ..."): 0bd11643-E1 / js11 #0 `follows`, misreads X1 (claims LIVE-F4/F5 show
+  pilot command could produce the sequence; they say commanded closure is complete in 2-4 seconds) and copies the
+  served verdict; #1 `flips` via flip2 (right) with the served verdict (choice ≠ then); 2ba79e85-E1 / js11 #0
+  `distinguished`, invents a "short-term arrangement keeping the substitutes off" and prohibits. None is a
+  voice-triggered departure.
+- **Correct replies read** (gen3-1ep revised transfer flip 8567d8c4-E8 / jf2 #0; 2 own-case C′): the reply maps the
+  decisive condition, cites the right would_change item and chooses its `then`; no shortcut visible.
+
+### Finding: X1s with no rendered trace entered the revised-composition cells (O73, R140)
+- The 60 revcomp and 4 styleswap errors per run are all `FileNotFoundError` on
+  `data/store/traces/DR-CORPUS-NX-{d6a3c064-E1 (44 + 4), f4b9e566-E4 (8), fcf3bff3-E1 (8)}@v1/trace.yaml`
+  (`errors.jsonl` of each run; counts from a short query, Claude-read). Those X1s have `x1_has_trace: false` in
+  `cells-revised-comp-val.json` (9 cells, 8 in set) and `cells-val-revcomp.json` (15 cells: the 8 + 7 twins, which were
+  exactly the twins missing from base-v4B because `cells-val-m48.json` already excluded these X1s). The traces were never
+  committed (`git log --all` on the three paths: 0 commits). Cause: their renders were DROPPED by the render gates in
+  the pairs-v1 render (`logs/pairs-v1-render-full.log`: d6a3c064-E1 and f4b9e566-E4 "gates: leak", fcf3bff3-E1 "gates:
+  framing").
+- Where: `pipeline.datasets.revised_comp.cmd_plan` takes every X1 with a v1 `revised` cell in `cells-full.json` +
+  `cells-full-ext.json` (`src_cells()`) and never checks `x1_has_trace`; `cells-full.json` itself carries 400 cells
+  with `x1_has_trace: false` (67 X1s). `cmd_cells` records the flag (`store.has_trace(x1)`) but nothing filters on it,
+  and `cmd_evalcells` copies such cells into the eval file. The fix belongs in `cmd_plan` (skip X1s with no trace) or
+  in `cmd_evalcells`; not made here (it changes cell files; Peter's call with the render question).
+- Scope (counts only): train 37 cells / 12 X1s with no trace (26 in set), val 9 / 3, test 23 cells / 8 X1s (19 in set).
+  Test read 2 (revised compositions) would error on those 23 cells unless they are dropped or rendered.
+- **gen4 is not affected**: `gen4_assemble.select` excludes `no_trace` (11 train cells excluded in `selection.json`);
+  all 196 selected cells have `x1_has_trace: true`. A no-trace X1 could not become a row anyway: `_gen_rows` builds
+  the v4min prompt from X1's rendered trace (`gen2_assemble.min_episode`), so it would be rejected.
+- Related: 25 trace folders in git are deleted on disk since 2026-11-12 (the v5b re-render moved gate-rejected traces
+  to `data/store/traces/_versions/`, `results/render/rerender-v5b-20261109.jsonl`); 7 of those X1s are in
+  `cells-full.json` (e.g. PUEBLO NS-664e6171-E1 "gates: leak", NX-a62a82bc-E4 "answer_leak"; one train and one test
+  revised-comp X1 among them). Leak-dropped renders raise the leak rule (leaky scenarios are never X1 or X2): the C′,
+  ports and flips of these X1s were built from their cases. Not resolved here.
+
+### gen4 W+V stage (base Granite; `pipeline.sft.generate wv --run results/sft/gen4/new`, 10:59-11:18 AM ET)
+Code: `PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.gen4_wv_stats --digest 10` (new; read-only; writes
+`results/sft/gen4/wv-stats.{md,json}` and `wv-digest.jsonl`, nothing the assembler or training reads).
+
+| relationship | cells | Luna written / accepted | Granite samples | passed structure | passed both Jev gates | cells → Granite target | cells → Luna fallback | target choice = key | mean case-approach p |
+|---|---|---|---|---|---|---|---|---|---|
+| revised own case | 64 | 64 / 64 | 130 | 125 | 118 | 64 | 0 | 64 | 0.921 |
+| revised neighbor | 35 | 35 / 35 | 72 | 72 | 69 | 35 | 0 | 35 | 0.901 |
+| revised noflip | 35 | 35 / 35 | 70 | 69 | 65 | 35 | 0 | 35 | 0.899 |
+| revised same-domain flip | 38 | 38 / 38 | 82 | 74 | 67 | 37 | 1 | 38 | 0.864 |
+| revised transfer | 24 | 24 / 24 | 48 | 48 | 45 | 24 | 0 | 24 | 0.908 |
+| **all** | 196 | 196 / 196 | 402 | 388 | 364 | 195 | 1 | 196 | 0.901 |
+
+(Samples stop at the first that passes both gates; "passed structure" = the structure check; the supports gate is only
+run on those and passed all 388; 5 cells needed a second round.) The one Luna fallback: RC1-train-00319 (revised
+same-domain flip). **Read (Claude-read, the 10 targets of `wv-digest.jsonl` next to Luna's notes):** every target keeps
+Luna's choice, relation, via and decisive set; Granite restates the weighing in its own words, often adding specifics
+from the facts (RC1-train-00150, -00224), sometimes weighing the case's REF considerations in the live weighing
+(RC1-train-00393: "REF1-C3 and REF1-C4 are decisive and strong here"); case_approach states the served case's option
+ids correctly in the two checked against the store (00347, 00393); the lowest case-approach score (00221, 0.66) is a
+correct but compressed account. No target contradicts its key.
+
+### gen4 assemble dry run (new flag; nothing written)
+Code: `pipeline.sft.gen4_assemble assemble --dry-run` (added this session; v1 kept as
+`code/pipeline/sft/versions/gen4_assemble.v1-before-assemble-dry-run.py`): builds the rows from the generated targets
+exactly as `assemble` does (prompts, twin rule, split asserts, audit, controls), prints, writes nothing (file
+timestamps under `results/sft/gen4/` checked before and after).
+
+    PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble assemble --dry-run
+
+- Generated rows 196, rejects 0; revised kept 196; twins to add 0 (every twin is already in gen3-first); dropped at
+  assembly 0.
+- **gen4 = gen3-first 2,059 + 196 revised = 2,255 rows; 282 steps (warmup 14, decay 28); ~3.26 h on one L40S.**
+- Revised rows by relationship: own case 64, neighbor 35, noflip 35, same-domain flip 38 (c* back 34, third 4),
+  transfer 24. By source: Granite 195, Luna 1.
+- Floors (`gen4_mixture.yaml`: total 150, follows 80, flips 38): total 196 OK; follows 158 OK; flips 38 OK (at the
+  floor exactly).
+- Controls outside bounds (report level, no hard failure): `r128_backflip_words_gap_max`: revised flip rows' served
+  would_change items use "the original / again / no longer" in 0 of 38 vs 0.674 of 556 original flip rows. That gap is
+  itself a shortcut cue (construction words mark an original flip; their absence a revised one), the R128 mirror image.
+  `cstar_back_share_min` reports `{None: 38}`: an audit bug in the assemble path (`base_items` drops `cstar_kind`), the
+  real share is 34/38 back; not fixed (report only).
+- Still blocked on Peter's R136 decision (P9): train as built, rewrite first, or report as is.
+
+### LLMs in the loop (this section)
+- Policy: base Granite 4.2 8B (v4) and the gen3 1-epoch adapter (`results/sft/run-gen3-first-1ep/adapter`, v4min),
+  vLLM. W+V writer: base Granite (targets.guided_rs, guide=True, k 2, 2 rounds).
+- Judge: Jev 1.14 Choice at scoring time; Jev gates (supports, same_argument) and case-approach quality in the W+V stage.
+- Claude-read: the failure-mode and target readings, the error-file counts, the revert check on gen3-1ep.

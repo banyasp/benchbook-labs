@@ -10,6 +10,50 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O76 · 2026-12-15 · Base Granite copies revised same-domain flips 28/28 and imports the served case's facts into X1
+- On the val revised same-domain flips (7 cells, 28 replies) base Granite writes `follows` and the served verdict every
+  time (0/28 against C′'s key; on the original flips it writes `follows` 253 of 272, `base-v4B`). On bed89b24-E6 / jf1
+  its applicability maps "received then rescinded a standby-site direction" (the served case's REF1-F8) onto X1, whose
+  facts F1-F7 contain no rescission: fact bleed from the served case into the live situation.
+- The gen3 1-epoch adapter gets 23/28 there; its 5 errors split 3 revert to X1's corpus verdict while citing the right
+  flip (2ba79e85-E1 / jf2 #0, #1; a6c015ef-E10 / jf1 #1) and 2 copy the served verdict (a6c015ef-E10 / jf1 #2, #3).
+- Shortcut-cue note: on c* "back" revised flips (5 of 7 val cells) the served verdict equals X1's corpus verdict, so
+  revert and copy are the same error and cannot be told apart.
+- Sources: `results/pairs-v1/eval-val/{base-v4B-revcomp,sft-gen3first1ep-v4minB-revcomp}/{samples.jsonl,raw/}`
+  (phase `revised_same_domain_flip`), `results/revcomp/v1/eval-val.json`; M60 §"Val evals ...".
+
+### O75 · 2026-12-15 · Rewriting an original case in the revised editor's voice does not make the trained adapter depart
+- Style-swapped probe (R136 option (b)): gen3 1-epoch 135/152 on the 38 probe cells vs 134/152 on their unedited twins;
+  on the half the train-fit voice detector scores most "revised", 67/76 vs 68/76. Its 3 extra in-domain-flip errors
+  (0bd11643-E1 / js11 #0, #1; 2ba79e85-E1 / js11 #0) fail to flip or misread X1, the opposite of a voice-triggered
+  departure. The biggest probe-control gap for both models is one X1 whose reworded own case is followed better than the
+  original (ea1f91a5-E4: base 3/4 vs 0/4, gen3-1ep 4/4 vs 2/4).
+- Tests wording only (the probe cannot carry the counter-weighing content, R129); 15 X1s.
+- Sources: `results/pairs-v1/eval-val/{base-v4B-styleswap,sft-gen3first1ep-v4minB-styleswap}/`,
+  `results/revcomp/styleswap/eval-val.json`, `cells-val-styleswap.json`; M60; R136.
+
+### O74 · 2026-12-15 · Two seeds of the same SFT recipe differ by up to 4 points per relationship; the revert is stable, its label is not
+- gen3 v1 seed 1 vs seed 0 on the same 2,184 val cells: per-relationship differences −4.2 to +2.7 points; flip-neighbor
+  −4.2 [−9.5, −0.3] has an X1-bootstrap CI excluding 0 from seed alone (R141). Seeds disagree on 4-15% of case-arm
+  replies and on 61 of 244 unrelated-case replies.
+- Revised-arm errors are the same behavior in both seeds (every wrong reply chooses X1's corpus verdict: seed 0 11/11,
+  seed 1 16/16), but seed 0 labels them mostly `distinguished` (7) and seed 1 mostly `flips` (13), e.g. ea1f91a5-E4 /
+  revise1 #1-#2 cite a would_change item their own applicability calls unproven.
+- Sources: `results/pairs-v1/eval-val/{sft-gen3-v4minB,sft-gen3s1-v4minB}(-gen2dist)/`, `seed-noise.md` in the seed-1
+  run dir; M62.
+
+### O73 · 2026-12-15 · The revised-composition build took X1s whose render the gates had dropped; their eval cells error
+- 3 val X1s with revised compositions (DR-CORPUS-NX-d6a3c064-E1, f4b9e566-E4, fcf3bff3-E1) have no rendered trace: the
+  pairs-v1 render dropped them ("gates: leak", "gates: leak", "gates: framing", `logs/pairs-v1-render-full.log`); the
+  traces were never committed. 60 of 304 scheduled replies in each `*-revcomp` run and 4 of 156 in each `*-styleswap` run
+  failed with FileNotFoundError (`errors.jsonl`). `revised_comp.cmd_plan` takes every X1 with a v1 revised cell from
+  `cells-full(-ext).json` without checking `x1_has_trace`; train has 37 such cells (12 X1s), test 23 (8 X1s).
+- gen4 is untouched (its selection excludes `no_trace`; 11 cells excluded). Because two of the three were dropped for a
+  leak, the C′ and compositions built from their cases may carry a leaky scenario as X2 (leak rule).
+- Sources: `results/pairs-v1/eval-val/*-revcomp/errors.jsonl`, `*-styleswap/errors.jsonl`,
+  `data/datasets/pairs-v1/cells-revised-comp-{train,val,test}.json` (`x1_has_trace`), `results/sft/gen4/selection.json`
+  (`excluded.no_trace`), `code/pipeline/datasets/revised_comp.py` (`cmd_plan`, `cmd_evalcells`); M60; R140.
+
 ### O72 · 2026-12-15 · A second LLM editor removes the first editor's tics and adds its own
 - The v2.2 wording pass (R136 pilot, M60) asked GPT-6 Luna to reword 129 revised served cases without 56 mined stock
   phrases and without timing preambles. Every targeted phrase disappeared, yet a TF-IDF classifier separated the cases

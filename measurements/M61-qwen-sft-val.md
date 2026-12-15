@@ -8,6 +8,8 @@ GPU). Covers the val run `qwensft-v4minB` (all 2,184 replies) and its gen2-dista
 `*` = the result includes replies scored correct only through the LOOSENED omitted-option-list course fallback (M59).
 Qwen SFT never triggers it (0 of 2,184), so its numbers carry no asterisk; base Qwen and gen3first1ep's random arm do.
 
+**Update 2026-12-15 ~2:30 PM ET:** gen3 seed 1 is in (M62). Set against the seed noise floor, the Qwen gains on flip-transfer (+8.1 [+2.6, +16.4] over the mean of the two gen3 seeds; seed gap +1.2), cross-domain transfer (+4.8), cross-domain non-flip (+4.8) and revised (+6.2) exceed the gap between the seeds; none beats both seeds with a CI excluding 0 except the random arm scored against the base-Qwen reference. See M62 §2.
+
 ## Data
 - Policy run: `results/pairs-v1/eval-val/qwensft-v4minB/` (`samples.jsonl`, `raw/`, `details/`; box only) on
   `results/pairs-v1/eval-val/cells-val-m48.json` (485 cells, 61 val X1s, k = 4, scaffold v4min, format v4); and

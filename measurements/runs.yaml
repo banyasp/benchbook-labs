@@ -915,8 +915,8 @@ runs:
   - run: results/sft/run-gen3-seed1, results/pairs-v1/eval-val/sft-gen3s1-v4minB(-gen2dist)
     policy: gen3 v1 recipe with seed 1 (sft_lora.v5-wsd-branch-seed1, results/sft/gen3/golden.jsonl), v4min, mode B, k 4
     cells: as sft-gen3-v4minB
-    status: queued
-    measurement: P8 second seed
+    status: complete (training 1:59-6:17 AM ET 2026-12-15, 369 steps, wandb k4yk2c7k, final eval loss 0.4288; adapter and checkpoints read-only; evals sft-gen3s1-v4minB-gen2dist 6:18-7:04 AM ET and sft-gen3s1-v4minB 7:04-10:09 AM ET, 0 errors; scored allpairs-scoring-v5.1 at run time, secondary --llm-repair at 1:00 PM ET, correct changed 0)
+    measurement: M62 (seed noise floor); P8 second seed
   # M54 (2026-12-14, Claude overnight subagent): C' v2 candidates for the 30 val revised cells + the revised audit
   - run: results/revised-v2/build.jsonl (scenarios DR-<family>-rv2n<k>@v1 in data/store/scenarios; cells results/pairs-v1/eval-val/cells-val-revised-v2.json)
     policy: none (data generation). Writer role perturber = bedrock/us.openai.gpt-6-luna (prompt code/pipeline/perturb/prompts/revise_card.v2.md); in-loop critic role data_audit = bedrock/us.openai.gpt-6-luna, temperature 0 (eval.analysis.revised_audit CRITIC_SYSTEM v1)
@@ -973,12 +973,12 @@ runs:
     policy: base Granite (v4) and the gen3 1-epoch adapter results/sft/run-gen3-first-1ep/adapter (v4min), vLLM, mode B, k 4, max_tokens 8000, --no-control (as the existing val runs)
     cells: results/pairs-v1/eval-val/cells-val-revcomp.json (in-set val revised-composition cells incl. own-case C′ v2.1, plus original twins not already in base-v4B / sft-gen3first1ep-v4minB)
     scoring: allpairs current (v5.x); within-arm analysis code/eval/analysis/revcomp_eval.py (twins read from the new run first, then base-v4B / sft-gen3first1ep-v4minB)
-    status: queued 2026-12-15 ~12:10 AM ET (starts after "queue done" in logs/night-queue-20261214.log)
+    status: queued 2026-12-15 ~12:10 AM ET (starts after "queue done" in logs/night-queue-20261214.log); complete (base-v4B-revcomp 10:11-10:59 AM ET, sft-gen3first1ep-v4minB-revcomp 11:19-11:42 AM ET; 304 scheduled per run, 244 replies, 60 errors = FileNotFoundError on the traces of 3 val X1s without a rendered trace, O73 / R140; scored v5.1)
     measurement: next free M (revised compositions)
   - run: results/sft/gen4/new (gen4 SFT targets for the revised training rows; pipeline.sft.generate write (Luna sft_writer) then wv (base Granite, vLLM) in scripts/revcomp_gpu_20261215.sh)
     policy: writer bedrock/us.openai.gpt-6-luna (sft_writer, sft_aligner); W+V base Granite 4.2 8B (targets.guided_rs guide=True, k 2, 2 rounds); Jev gates
     cells: results/sft/gen4/new/cells.json written by pipeline.sft.gen4_assemble cells --write (train split only; mixture by the gen4-mixture agent)
-    status: write started 2026-12-15 01:05 AM ET on 196 cells (gen4_assemble cells --write; under floors: flips 38 < 40, F1 nothing to rerun, F2 added none, F3 left to the main session); wv queued after the night queue
+    status: write started 2026-12-15 01:05 AM ET on 196 cells (gen4_assemble cells --write; under floors: flips 38 < 40, F1 nothing to rerun, F2 added none, F3 left to the main session); wv queued after the night queue; wv complete 10:59-11:18 AM ET (196 cells, Granite target 195, Luna fallback 1; 402 samples, 388 passed structure, 364 passed both Jev gates; eval.analysis.gen4_wv_stats)
     measurement: next free M (revised compositions)
   # R136 v2.2 wording-pass PILOT (coordinator 2026-12-15 01:50 ET, for Peter's morning decision; hard cap $6 Bedrock)
   - run: results/revcomp/v22-pilot/{mined-tics.json,selection.json,pilot.jsonl,cells-pilot.json,build-summary.json,measure.json} (box only); new scenarios DR-<family>-jw<n>@v1 (lineage.operator restyle_v22, parent = the v2.1 served case)
@@ -997,7 +997,7 @@ runs:
   - run: results/pairs-v1/eval-val/{base-v4B-styleswap,sft-gen3first1ep-v4minB-styleswap} (scripts/styleswap_gpu_20261215.sh; waits for scripts/revcomp_gpu_20261215.sh, PID 473354, to exit)
     policy: base Granite (v4) and the gen3 1-epoch adapter (v4min), vLLM, mode B, k 4, max_tokens 8000, --no-control
     cells: results/pairs-v1/eval-val/cells-val-styleswap.json (39 v2 probe cells; controls = the original twin cells, already in base-v4B / sft-gen3first1ep-v4minB / the *-revcomp runs; not duplicated)
-    status: queued 2026-12-15 ~3:10 AM ET (waiter running; starts when scripts/revcomp_gpu_20261215.sh exits)
+    status: queued 2026-12-15 ~3:10 AM ET (waiter running; starts when scripts/revcomp_gpu_20261215.sh exits); complete (base-v4B-styleswap 11:44 AM-12:13 PM ET, sft-gen3first1ep-v4minB-styleswap 12:14-12:28 PM ET; 156 scheduled per run, 152 replies, 4 errors = missing trace of DR-CORPUS-NX-d6a3c064-E1; scored v5.1)
     measurement: M60
   - run: results/revcomp/styleswap/{probe-v2.jsonl,build-summary-v2.json,measure-v2.json} (style-swap probe v2; v1 probes still scored as originals by a train-fitted revised-voice detector)
     policy: as v1, prompt code/pipeline/ops/prompts/styleswap.v2.md + a USE list of the revised editor's mined phrases (revised_comp.USE_V2); same gates
@@ -1005,3 +1005,29 @@ runs:
     command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp styleswap --version v2 --workers 12 --cap-usd 1.5; PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revised_comp styleswap-measure
     status: complete 2026-12-15 ~4:00 AM ET (39 of 66 in set, $0.64; probe total $2.07 of the $3 cap); cells-val-styleswap.json = v2
     measurement: M60 (section "Style-swapped probe")
+  # 2026-12-15 afternoon (Claude subagent): analyses of the morning GPU runs (no LLM call, no GPU)
+  - run: results/pairs-v1/eval-val/sft-gen3s1-v4minB/seed-noise.{md,json} (gen3 seed noise floor; Qwen SFT against it)
+    policy: none (analysis of stored replies of sft-gen3-v4minB(-gen2dist), sft-gen3s1-v4minB(-gen2dist), qwensft-v4minB(-gen2dist))
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.gen3_seed_noise
+    status: complete 2026-12-15 ~1:45 PM ET
+    measurement: M62
+  - run: results/revcomp/v1/eval-val.json (re-run to confirm the main session's output; identical)
+    policy: none (analysis)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.revcomp_eval --cells data/datasets/pairs-v1/cells-revised-comp-val.json --model base=results/pairs-v1/eval-val/base-v4B-revcomp,results/pairs-v1/eval-val/base-v4B --model gen3-1ep=results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-revcomp,results/pairs-v1/eval-val/sft-gen3first1ep-v4minB --out results/revcomp/v1/eval-val.json
+    status: complete 2026-12-15 ~1:20 PM ET
+    measurement: M60
+  - run: results/revcomp/styleswap/eval-val.json (style-swap probe vs controls; v1 output kept in results/revcomp/styleswap/versions/)
+    policy: none (analysis; code eval.analysis.styleswap_eval; estimator fix = each point estimate with its own X1-cluster bootstrap CI)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.styleswap_eval --model base=results/pairs-v1/eval-val/base-v4B-styleswap:results/pairs-v1/eval-val/base-v4B-revcomp,results/pairs-v1/eval-val/base-v4B --model gen3-1ep=results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-styleswap:results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-revcomp,results/pairs-v1/eval-val/sft-gen3first1ep-v4minB --out results/revcomp/styleswap/eval-val.json
+    status: complete 2026-12-15 ~1:35 PM ET
+    measurement: M60
+  - run: results/sft/gen4/wv-stats.{md,json}, results/sft/gen4/wv-digest.jsonl (gen4 W+V outcome per relationship; 10 targets for reading)
+    policy: none (analysis of results/sft/gen4/new)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.gen4_wv_stats --digest 10
+    status: complete 2026-12-15 ~1:50 PM ET
+    measurement: M60
+  - run: gen4 assemble dry run (prints only; nothing written)
+    policy: none
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble assemble --dry-run
+    status: complete 2026-12-15 ~2:00 PM ET (2,255 rows = 2,059 + 196 revised; floors met, flips 38 = floor; 0 rejects)
+    measurement: M60
