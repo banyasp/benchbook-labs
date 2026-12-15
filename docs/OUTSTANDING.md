@@ -49,6 +49,7 @@ anchors (74%), so a model-solved gold may depart from what a practitioner would 
 | Duplicate checks | X′ nearly duplicating an existing store scenario (mainly in `neighbor` mode). | Later; hard to do well. |
 | Epistemic edits | confirmed → assessed, or removing a decisive fact: an F-change subtype. Undecided how they interact with the hand-up rules. | Later. |
 | Two-scenario operators | Merge or split cases. | Out of scope. |
+| **Corpus ingestion: judgments recorded as facts (future clean-up)** | Peter 2026-12-15: extraction turns the decider's own stated assessments into facts (e.g. CORPUS-NX-e063cf13-E4 F7-F9 "The comptroller assessed that a legal division would ... concentrate too much power"). Future improvement: ingest so that facts recount the situation and the decider's reasons stay out of F (or become considerations / the case's weighing). For now: flagged X1s get no revised compositions (C′ v2.1 build measures the rate). | Later, not now. |
 | Deployer equity variation | Swapping the deployer's equities. Would happen upstream, at scenario writing, into a partitioned store. | Out of scope. |
 
 ## 4. Waiting on Peter
@@ -66,7 +67,7 @@ anchors (74%), so a model-solved gold may depart from what a practitioner would 
 | P3 | Switch to the 4-GPU box | Runbook ready (`scripts/sunday_4gpu_runbook.sh`) | Switch when convenient; M53 training and evals would run in parallel there (checkpoints every 50 steps survive a stop) |
 | P4 | Distance figure for the paper | Current figure's fitted curves misfit base Granite on ΔF; Peter wants the figure in the paper, not the follow/depart split | A binned version without parametric fits (candidate in the notebook) |
 | P5 | Unrelated-case reporting | R118 decided (prefilled reference); per-reply reference done (M52, O60: the case acts on base Granite through F and K) | Report both, with what each measures |
-| P6 | When test opens (D7) | Proposed: once, Tuesday, after the recipe freeze (`scripts/test_once_runbook.sh`) | Tuesday |
+| P6 | When test opens (D7) | Proposed: once, Tuesday, after the recipe freeze (`scripts/test_once_runbook.sh`). **Revised arm decided (Peter 2026-12-15 ~12:45 AM ET): test read 1 uses the C′ v1 cells already in the frozen set; a second, pre-declared test read on C′ v2.1 + revised compositions follows when built, reported separately** (`docs/TEST-DECLARATION-2026-12-15.md`). Scored with allpairs-scoring-v5 (+ the omitted-list course fallback, asterisked). | Tuesday |
 | P7 | Library-size scaling figure (Tier #3, deferred by Peter) | Needs retrieval; none built | Future work unless time allows |
 | P8 | Qwen 3.5 9B comparison and the second seed | Approved; running in the night queue (`scripts/night_queue_20261214.sh`) after the C′ v2 evals: Qwen to ~8 PM ET Monday, gen3 seed 1 to ~4 AM ET Tuesday. Holds the GPU, so RL cannot start on this box before then | Stop the queue, or move RL to the 4-GPU box (P3) |
 
