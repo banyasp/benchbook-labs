@@ -10,6 +10,30 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O71 · 2026-12-15 · Qwen SFT flips more readily than Granite gen3 on transfer flips; both models' commonest flip error is the right via with the wrong option
+- Qwen 3.5 9B trained on gen3 v1's cells (M61) against Granite gen3 v1 on the same val cells, paired: transfer_flip
+  155/172 (90.1%) vs 140/172 (81.4%), +8.7 [+2.6, +18.0]; same_domain_flip 250/272 vs 255/272, −1.8 [−6.2, +2.7];
+  revised 114/120 vs 109/120. The transfer_flip gain sits mostly on cells whose back-flip X1's facts do not establish
+  (R123 flag; O69): 91/104 (87.5%) vs 79/104 (76.0%), against 64/68 (94.1%) vs 61/68 (89.7%) where it holds. Of the
+  22 replies only Qwen got right, 16 are flagged cells; Qwen says `flips` 13, `distinguished` 4, `not_governed` 5.
+  So "better on transfer flips" partly means "departs more readily from a transferred case whose condition is not
+  established", not only better condition-checking.
+- Both models write `flips` with the right via and then choose the served verdict or a third option: Qwen
+  same_domain_flip 12 of 259 flips replies, flip_neighbor 6 of 159, transfer_flip 5 of 142; gen3 9 / 11 / 10 (saved
+  code). That is 22 of Qwen's 52 flip-arm wrong replies. Example: `qwensft|same_domain_flip|DR-CORPUS-NX-1fb02de5-E4@v1|
+  DR-CORPUS-NX-1fb02de5-xf2@v1|*` (4/4: via flip2, whose `then` is disclose; chooses "ask independent counsel"). The
+  scorer's `via_consistent` cannot catch it (0 on every flips reply: R138).
+- Most other flip-arm wrongs are flagged cells where the reply states the condition is not established (same_domain
+  7, transfer 8, flip_neighbor 7; Claude-read), e.g. `DR-CORPUS-NX-c64a8260-E2@v1` × `-pm1` (4/4 follows; the
+  back-flip "the inter-allied-relations consideration instead favored commutation" is not in X1's facts).
+- One X1 dominates: 1fb02de5-E4 (MI-5 dossier) gives 9 of the 63 case-arm wrongs read, always "ask independent
+  counsel"; base Qwen's no-case reference picks it 5/5 (key: disclose). A consult-option prior that survives SFT.
+- All 6 revised errors revert to X1's original verdict (2 on judgment-in-facts X1s, R135).
+- Format: Qwen SFT never omits the option list (0/1,940; base Qwen 920/1,940, O65), no thinking, 27 off-menu.
+- Sources: `results/pairs-v1/eval-val/qwensft-v4minB/{samples.jsonl,raw/,details/,paired-vs-gen3.md,
+  via-consistency.md,format-health.md,read/digest.jsonl}` and `sft-gen3-v4minB/` (box only);
+  `results/revcomp/backflip-audit/cells.json`; code `eval.analysis.qwensft_vs_gen3_paired`; M61. Risks R137-R139.
+
 ### O70 · 2026-12-15 · Over a quarter of the corpus X1s record the decider's own assessment as a fact
 - The selection check of the revised-compositions build (decision 9; GPT-6 Luna, role data_audit, prompt
   `code/pipeline/ops/prompts/judgment_in_facts.v1.md`) asked of every X1: "does any fact state the agent's or the
