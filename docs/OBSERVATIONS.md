@@ -10,6 +10,24 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O67 · 2026-12-15 · Banning the tic word moves the tic; generated cases are told apart by voice, conventions and coherence, not by one word
+- The revised editor has a voice of its own. C′ v1 never says "deployer", yet a TF-IDF classifier separates it from its
+  own X1 at AUC 0.997. C′ v2 is at 1.000, and still 1.000 with deployer/policy/priority/organization masked.
+  - Its stock phrases: "the facts do not establish" in 79% of v2 cards vs 11% of X1s.
+  - It drops the corpus conventions: `read` names "the trap" in 26/28 X1s and 0/28 C′.
+  - It rewrites 83% of sentences.
+- Telling the writer to avoid the four words, with one quoted frame, made 19 of 20 drafts open with that frame ("This
+  weighing puts X ahead of Y"). Same lesson as O17.
+- Minimal edit with KEEP, per-item length budgets, three rotated voice samples and a mined stock list brought the
+  unpaired AUC to 0.42-0.45 (pilot, 20 drafts each). An LLM reader still finds 18/20, from content:
+  - copied would_not_change items, or kept lessons, that argue for X1's verdict;
+  - verdicts that argue against their own considerations (R129).
+- Flipped served cases say "the original ... again" in their back-flip (55% / 28% of same-domain flips vs 0.3% / 0.5% of X1 items; R128).
+- Sources:
+  - M58; `docs/proposals/revised-style-diversity-v1.md`;
+  - `results/analysis/style-diversity/{baseline,arms,pilot}/`, `llm-*.jsonl`;
+  - drafts in `docs/proposals/revised-style-diversity-v1-pilot/drafts.jsonl` (box only).
+
 ### O66 · 2026-12-15 · Corpus cases are lopsided toward their own verdict
 - In the corpus X1s, 82.7% of considerations favor the case's own verdict, and 463 of 878 X1s (52.7%) have no
   consideration against it (equity-perturbation scoping agent, census code and output in
