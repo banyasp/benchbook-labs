@@ -1,6 +1,6 @@
 # After-action review: wrong information given to Peter, 2026-12-15
 
-*Written 2026-12-15, 3:55-4:20 PM ET, by a Claude subagent at Peter's request ("one of the worst things you can do is
+*Written 2026-12-15, 3:55-4:06 PM ET (committed 4:06 PM, d7f977cfa), by a Claude subagent at Peter's request ("one of the worst things you can do is
 misinform me ... develop a methodology ... so that the information you bring me can be trusted"). All times are ET.
 Commit times come from `git log`, chat times from the main session's transcript
 (`~/.claude/projects/-home-ubuntu-benchbook-labs/2d7d1900-….jsonl`, box only), and file times from `ls --full-time`.
@@ -82,6 +82,7 @@ before reporting its output. That is what caught the bug.
 | `seed_ci.py` v1 docstring; M63 "3:20 PM ET draft", "written 3:05-3:25 PM" | ~3:20 PM; ends 3:25 PM | v1 copy saved 3:11 PM; M63 committed 3:19 PM [verified]. Note appended to M63. |
 | OUTSTANDING P12 | ~2:15 PM | ~3:00 PM (fixed in 7b8452fc4) [verified] |
 | R140 / O73 updates | ~3:55 PM | committed 3:51:59 PM (e08102935) [verified] |
+| This review's own correction notes (d7f977cfa) | "4:06 PM", "4:08 PM", "4:10 PM" | written 4:01:45-4:05 PM (shell `date` before and after), committed 4:06:36 PM: two stamps ran past the commit. Fixed in the follow-up commit; the skill's step 7 exists for this |
 | "~1:40 PM" for Peter's ~1:25 PM stay-on-one-GPU decision (brief from the main session) | — | not in any commit; corrected before commit or only said in chat [not located] |
 
 Pattern: every one of these is an **estimate of "now"** (rounded, usually late). None was read from a clock.
@@ -156,7 +157,7 @@ calling it a leak. A name is not evidence of content.
 
 ## 3. Places that still carry a wrong claim (main session owns these; not edited here)
 
-`docs/site/src/briefing-2026-12-15.html` (line numbers as of 4:10 PM), mirrored in `docs/site/index.html` and the
+`docs/site/src/briefing-2026-12-15.html` (line numbers as of 4:05 PM), mirrored in `docs/site/index.html` and the
 published notebook artifact:
 1. **R138 item, l.243-245** (index l.261-263): the prefix mechanism, and "the planned R101 RL gate would reject every
    flips rollout".

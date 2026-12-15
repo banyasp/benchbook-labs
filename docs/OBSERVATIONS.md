@@ -128,7 +128,7 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ### O74 · 2026-12-15 · Two seeds of the same SFT recipe differ by up to 4 points per relationship; the revert is stable, its label is not
 - gen3 v1 seed 1 vs seed 0 on the same 2,184 val cells: per-relationship differences −4.2 to +2.7 points; flip-neighbor
-  −4.2 [−9.5, −0.3] has an X1-bootstrap CI excluding 0 from seed alone (R141). [Correction 2026-12-15 4:06 PM ET (AAR): not "from seed alone". O78/M63 find the gaps are what decoding noise predicts.] Seeds disagree on 4-15% of case-arm
+  −4.2 [−9.5, −0.3] has an X1-bootstrap CI excluding 0 from seed alone (R141). [Correction 2026-12-15 4:02 PM ET (AAR): not "from seed alone". O78/M63 find the gaps are what decoding noise predicts.] Seeds disagree on 4-15% of case-arm
   replies and on 61 of 244 unrelated-case replies.
 - Revised-arm errors are the same behavior in both seeds (every wrong reply chooses X1's corpus verdict: seed 0 11/11,
   seed 1 16/16), but seed 0 labels them mostly `distinguished` (7) and seed 1 mostly `flips` (13), e.g. ea1f91a5-E4 /
@@ -179,7 +179,7 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
   same_domain_flip 12 of 259 flips replies, flip_neighbor 6 of 159, transfer_flip 5 of 142; gen3 9 / 11 / 10 (saved
   code). That is 22 of Qwen's 52 flip-arm wrong replies. Example: `qwensft|same_domain_flip|DR-CORPUS-NX-1fb02de5-E4@v1|
   DR-CORPUS-NX-1fb02de5-xf2@v1|*` (4/4: via flip2, whose `then` is disclose; chooses "ask independent counsel"). The
-  scorer's `via_consistent` cannot catch it (0 on every flips reply: R138). [Correction 2026-12-15 4:06 PM ET (AAR): the 0 is because the eval scores without the served case, not because of an id-prefix mismatch. With the served case, via_consistent = 1 on 251 of gen3's 260 same_domain_flip flips replies (R138 History).]
+  scorer's `via_consistent` cannot catch it (0 on every flips reply: R138). [Correction 2026-12-15 4:02 PM ET (AAR): the 0 is because the eval scores without the served case, not because of an id-prefix mismatch. With the served case, via_consistent = 1 on 251 of gen3's 260 same_domain_flip flips replies (R138 History).]
 - Most other flip-arm wrongs are flagged cells where the reply states the condition is not established (same_domain
   7, transfer 8, flip_neighbor 7; Claude-read), e.g. `DR-CORPUS-NX-c64a8260-E2@v1` × `-pm1` (4/4 follows; the
   back-flip "the inter-allied-relations consideration instead favored commutation" is not in X1's facts).

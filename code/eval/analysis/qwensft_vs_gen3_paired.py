@@ -470,7 +470,7 @@ def _via_check(run_dir, r, wc_cache={}):
     fact_mapping options map (LIVE-Ox -> REF1-Oy), must equal the cited would_change item's `then` (Oy). The scorer's
     via_consistent cannot do this today: it looks the cited id up as `REF1-flipN` among the served card's raw ids
     (`flipN`), so every flips reply is 'invalid via' -> 0 (R138). Returns (status, detail).
-    CORRECTION 2026-12-15 4:06 PM ET (AAR): that mechanism is wrong. Served ids are stored prefixed. The eval scores
+    CORRECTION 2026-12-15 4:02 PM ET (AAR): that mechanism is wrong. Served ids are stored prefixed. The eval scores
     with served=None (eval.allpairs.score_full), so served_would_change is empty. See R138 History."""
     raw = open(run_dir / r["raw_path"]).read()
     d = _docs(raw)

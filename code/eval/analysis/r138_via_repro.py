@@ -1,4 +1,4 @@
-"""R138 reproduction (AAR subagent, 2026-12-15 4:05 PM ET; M67): why `via_consistent` is 0 on every eval `flips` reply.
+"""R138 reproduction (AAR subagent, 2026-12-15 4:02 PM ET; M67): why `via_consistent` is 0 on every eval `flips` reply.
 
 Scores the `flips` replies of one run and arm with `scorers.rows.via_consistent` three ways, through the real code:
   1. served=[]: what `eval.allpairs.score_full` does (it passes served=None)

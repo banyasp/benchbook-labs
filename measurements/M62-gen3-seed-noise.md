@@ -73,7 +73,7 @@ difference. Random arm: Granite runs against the base-Granite reference, never t
 **Noise floor.** Two seeds of the same recipe differ by up to 4.2 points on a relationship (revised, flip-neighbor), and
 on flip-neighbor the X1-bootstrap CI excludes 0 (−4.2 [−9.5, −0.3]): a seed-only difference that a single-seed
 comparison would call significant. Per-reply disagreement between the seeds is 4-15% on the case arms and 25% on the
-unrelated arm. The X1 bootstrap resamples scenarios, not training runs, so it does not contain seed variance (R141). **[Correction 2026-12-15 4:06 PM ET (AAR): superseded by M63/O78.** "A seed-only difference" is too strong. The two runs also differ in their k = 4 decoding samples, and M63 finds the gaps match decoding noise (pooled seed SD 0.00 points, p = 0.29 over 13 relationships). One of 13 CIs excluding 0 is about what chance gives.]
+unrelated arm. The X1 bootstrap resamples scenarios, not training runs, so it does not contain seed variance (R141). **[Correction 2026-12-15 4:02 PM ET (AAR): superseded by M63/O78.** "A seed-only difference" is too strong. The two runs also differ in their k = 4 decoding samples, and M63 finds the gaps match decoding noise (pooled seed SD 0.00 points, p = 0.29 over 13 relationships). One of 13 CIs excluding 0 is about what chance gives.]
 
 ## 2. M61's Qwen SFT differences against the seed floor (saved code)
 
