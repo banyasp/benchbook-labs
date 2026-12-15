@@ -6,9 +6,17 @@ cells count only where the served case is the M48-far one in cells-val-m48.json 
 
     cd code && ../.venv/bin/python -m eval.analysis.m49_distance_plot   (matplotlib is in .venv)
 Writes docs/figures/m49-accuracy-vs-distance.png, docs/figures/m49-fk-plane.png and results/distance/val/m49.json.
+
+M63 (2026-12-15): binned dots carry seed-aware 95% intervals (eval.analysis.seed_var: X1-cluster bootstrap of the
+bin's share, plus the training-seed term for SFT models; `--seed-sd upper|pooled|none`, default upper) instead of the
+reply-level binomial interval, which ignored the 4 replies per cell and the clustering by X1. Base / gen1 / gen2 now read
+their -randfix and -m48rand runs too, and the unrelated arm keeps only the M48-far cells (as M50 and the paper); before,
+those models' unrelated points came from 22 far cells of the old cell file, and every model kept 1 non-far cell.
+Previous version: versions/m49_distance_plot.v2-binomial-bins-no-randfix.py.
 """
 from __future__ import annotations
 
+import argparse
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -20,12 +28,20 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
 EV = ROOT / "results/pairs-v1/eval-val"
-MODELS = [  # label, runs (main grid, distinguished/hardneg grid), colour
-    ("base Granite + case (harness)", ["base-v4B", "base-v4B-gen2dist"], "#257de0"),
-    ("SFT gen1", ["sft-final-v4B", "sft-final-v4B-gen2dist"], "#f47230"),
-    ("SFT gen2", ["sft-gen2-v4minB", "sft-gen2-v4minB-gen2dist"], "#00b894"),
+MODELS = [  # label, runs (main grid, distinguished/hardneg grid, unrelated-arm reruns), colour
+    ("base Granite + case (harness)", ["base-v4B", "base-v4B-gen2dist", "base-v4B-randfix", "base-v4B-m48rand"], "#257de0"),
+    ("SFT gen1", ["sft-final-v4B", "sft-final-v4B-gen2dist", "sft-final-v4B-randfix", "sft-final-v4B-m48rand"], "#f47230"),
+    ("SFT gen2", ["sft-gen2-v4minB", "sft-gen2-v4minB-gen2dist", "sft-gen2-v4minB-randfix", "sft-gen2-v4minB-m48rand"], "#00b894"),
     ("SFT gen3", ["sft-gen3-v4minB", "sft-gen3-v4minB-gen2dist"], "#6a4ce2"),
 ]
+BASE_MODELS = {"base Granite + case (harness)"}          # no training seed: scenario-only intervals
+TWINS = [("SFT gen3 seed 1", ["sft-gen3s1-v4minB", "sft-gen3s1-v4minB-gen2dist"], "#6a4ce2")]   # drawn as hollow markers
+
+
+def seed_var_for(label, variant):
+    """Seed variance to add to a model's bin intervals (one run per model; base has none)."""
+    from eval.analysis.seed_var import seed_sd
+    return 0.0 if label in BASE_MODELS or label.endswith("seed 1") else seed_sd(variant) ** 2
 GROUPS = [  # plane colours, by what the case asks of the model
     ("follow, same domain", {"self", "neighbor", "noflip", "revised", "hardneg"}, "#257de0"),
     ("follow, other domain", {"transfer", "xd_neighbor", "xd_noflip"}, "#00b894"),
@@ -41,11 +57,23 @@ def _local(o):
     return s.split("-", 1)[1] if s.startswith("LIVE-") else s
 
 
-def load():
+def seed_note(variant):
+    from eval.analysis.seed_var import seed_sd
+    if variant == "none":
+        return ""
+    return f" + training-seed SD {100 * seed_sd(variant):.2f} pts for SFT ({'upper 95% bound' if variant == 'upper' else 'pooled'}, 2 gen3 seeds)"
+
+
+def far_cells():
+    return {(c["x1"], c["x2"]) for c in json.load(open(EV / "cells-val-m48.json")) if c["arm"] == "random" and c.get("m48_far")}
+
+
+def load(models=None):
     D = {(r["arm"], r["x1"], r["x2"]): r for r in map(json.loads, open(ROOT / "results/distance/val/distance.jsonl"))}
     ref = {r["x1"]: r.get("ref") for r in map(json.loads, open(ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl"))}
+    far = far_cells()
     rows = []
-    for label, runs, _ in MODELS:
+    for label, runs, _ in (models or MODELS):
         for run in runs:
             p = EV / run / "samples.jsonl"
             if not p.exists():
@@ -56,7 +84,7 @@ def load():
                     continue
                 if s["phase"] == "random":
                     r = ref.get(s["x1"])
-                    if not r:
+                    if not r or (s["x1"], s["x2"]) not in far:
                         continue
                     ok = float(_local(s.get("translated_choice") or s.get("parsed_choice")) == r)
                 else:
@@ -96,34 +124,44 @@ def logit_fit(x, y, iters=50):
     return b
 
 
-def binned(x, y, edges):
+def binned(x, y, g, edges, seed_var=0.0):
+    """[(bin centre, share, lower error, upper error, n)]: seed-aware X1-cluster interval (eval.analysis.seed_var)."""
+    from eval.analysis.seed_var import bin_ci
+    return [((lo + hi) / 2, k, k - a, b - k, n) for (lo, hi), (_, k, a, b, n) in
+            zip(_bins_present(x, edges), bin_ci(x, y, g, edges, seed_var))]
+
+
+def _bins_present(x, edges, min_n=8):
     out = []
     for lo, hi in zip(edges[:-1], edges[1:]):
         m = (x >= lo) & (x < hi if hi < edges[-1] else x <= hi)
-        if m.sum() >= 8:
-            k = y[m].mean()
-            out.append(((lo + hi) / 2, k, 1.96 * np.sqrt(k * (1 - k) / m.sum()), int(m.sum())))
+        if m.sum() >= min_n:
+            out.append((lo, hi))
     return out
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed-sd", choices=["upper", "pooled", "none"], default="upper",
+                    help="training-seed term for SFT models' bin intervals (M63; default the upper 95%% bound)")
+    a = ap.parse_args()
     D, rows = load()
     ctl = controls()
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.6), sharey=True)
     summary = {}
     for ax, key, name in ((axes[0], "dK", "ΔK (consideration distance)"), (axes[1], "dF", "ΔF (fact distance)")):
         for label, _, col in MODELS:
             R = [r for r in rows if r["model"] == label]
             if not R:
                 continue
-            x, y = np.array([r[key] for r in R]), np.array([r["ok"] for r in R])
+            x, y, grp = np.array([r[key] for r in R]), np.array([r["ok"] for r in R]), np.array([r["x1"] for r in R])
             b = logit_fit(x, y)
             g = np.linspace(0, 1, 101)
             ax.plot(g, 1 / (1 + np.exp(-(_X(g) @ b))), color=col, lw=2, label=label)
             if ctl.get(label):
                 ax.axhline(ctl[label][0], color=col, lw=1.2, ls=(0, (4, 3)), alpha=.8)
-            for xm, k, ci, n in binned(x, y, np.linspace(0, 1, 6)):
-                ax.errorbar(xm, k, yerr=ci, fmt="o", color=col, ms=5, capsize=0, lw=1, alpha=.9)
+            for xm, k, lo, hi, n in binned(x, y, grp, np.linspace(0, 1, 6), seed_var_for(label, a.seed_sd)):
+                ax.errorbar(xm, k, yerr=[[lo], [hi]], fmt="o", color=col, ms=5, capsize=0, lw=1, alpha=.9)
             summary.setdefault(label, {})[key] = {"coef": [round(float(v), 3) for v in b], "n": len(R),
                                                   "acc": round(float(y.mean()), 4),
                                                   "nocase_acc": round(ctl[label][0], 4) if ctl.get(label) else None}
@@ -136,7 +174,8 @@ def main():
     axes[0].set_ylabel("choice accuracy")
     axes[0].legend(frameon=False, fontsize=9, loc="lower left")
     fig.suptitle("Val: choice accuracy against distance to the served case\nsolid: logistic fit with a quadratic term · "
-                 "dots: binned mean ± 95% · dashed: the same model with no case", fontsize=10.5)
+                 "dashed: the same model with no case\n"
+                 f"dots: binned mean, 95% CI over X1s{seed_note(a.seed_sd)}", fontsize=10)
     fig.tight_layout()
     out = ROOT / "docs/figures"
     fig.savefig(out / "m49-accuracy-vs-distance.png", dpi=160)

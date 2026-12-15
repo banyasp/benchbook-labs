@@ -6,13 +6,16 @@
    case should be followed (self, neighbor, transfer, noflip, xd_neighbor, xd_noflip, revised, hardneg; the copy
    baseline scores 100% on all of them) and cells where it should be departed from (same_domain_flip, transfer_flip,
    flip_neighbor, distinguished; copy baseline 0%). Unrelated cells are left out. Binned means drawn at each bin's mean
-   distance, bins with ≥ 8 replies, 95% normal intervals. No fitted curves. Exploratory, not the paper figure.
+   distance, bins with ≥ 8 replies. No fitted curves. Exploratory, not the paper figure.
+   M63 (2026-12-15): seed-aware 95% intervals (eval.analysis.seed_var: X1-cluster bootstrap + training-seed SD for SFT
+   models, default its upper 95% bound) instead of reply-level binomial ones; v1 in versions/.
 
-    cd code && ../.venv/bin/python -m eval.analysis.m49_distance_extra
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.m49_distance_extra [follow_depart|distributions] [--seed-sd upper]
 """
 from __future__ import annotations
 
 import json
+import argparse
 from pathlib import Path
 
 import matplotlib
@@ -20,7 +23,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from eval.analysis.m49_distance_plot import MODELS, load
+from eval.analysis.m49_distance_plot import MODELS, load, seed_note, seed_var_for
+from eval.analysis.seed_var import bin_ci
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "docs/figures"
@@ -79,17 +83,12 @@ def distributions():
     fig.savefig(OUT / "m49-arm-distributions.png", dpi=150)
 
 
-def _bins(x, y, edges):
-    out = []
-    for lo, hi in zip(edges[:-1], edges[1:]):
-        m = (x >= lo) & ((x < hi) if hi < edges[-1] else (x <= hi))
-        if m.sum() >= 8:
-            k = y[m].mean()
-            out.append((x[m].mean(), k, 1.96 * np.sqrt(k * (1 - k) / m.sum()), int(m.sum())))
-    return out
+def _bins(x, y, g, edges, seed_var):
+    """[(mean x, share, lower error, upper error, n)], seed-aware X1-cluster intervals."""
+    return [(xm, k, k - lo, hi - k, n) for xm, k, lo, hi, n in bin_ci(x, y, g, edges, seed_var)]
 
 
-def follow_depart():
+def follow_depart(variant="upper"):
     _, rows = load()
     edges = np.array([0, .001, .2, .4, .6, .8, .999, 1.0001])   # exact 0 and exact 1 get their own bins
     fig, axes = plt.subplots(2, 2, figsize=(11, 7.6), sharey=True, sharex=True)
@@ -101,8 +100,8 @@ def follow_depart():
                 if not R:
                     continue
                 x, y = np.array([w[key] for w in R], float), np.array([w["ok"] for w in R], float)
-                B = _bins(x, y, edges)
-                ax.errorbar([b[0] for b in B], [b[1] for b in B], yerr=[b[2] for b in B], fmt="-o", color=col,
+                B = _bins(x, y, np.array([w["x1"] for w in R]), edges, seed_var_for(label, variant))
+                ax.errorbar([b[0] for b in B], [b[1] for b in B], yerr=[[b[2] for b in B], [b[3] for b in B]], fmt="-o", color=col,
                             ms=4.5, lw=1.4, capsize=0, label=f"{label} (n={len(R)})")
             ax.set_ylim(0, 1.03)
             ax.set_title(f"{name}", fontsize=10.5)
@@ -115,13 +114,19 @@ def follow_depart():
                 ax.set_ylabel("choice accuracy (vs X1's key)")
     axes[0, 0].legend(frameon=False, fontsize=8, loc="lower left")
     fig.suptitle("Val, exploratory: accuracy by distance, split by what the case asks of the model\n"
-                 "points = binned means at each bin's mean distance (exact 0 and exact 1 are their own bins), ±95%; "
-                 "unrelated cells excluded", fontsize=10.5)
+                 "points = binned means at each bin's mean distance (exact 0 and exact 1 are their own bins); "
+                 f"unrelated cells excluded\nbars = 95% CI over X1s{seed_note(variant)}", fontsize=10)
     fig.tight_layout()
     fig.savefig(OUT / "m49-accuracy-follow-depart.png", dpi=150)
 
 
 if __name__ == "__main__":
-    distributions()
-    follow_depart()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("which", nargs="*", default=["distributions", "follow_depart"])
+    ap.add_argument("--seed-sd", choices=["upper", "pooled", "none"], default="upper")
+    a = ap.parse_args()
+    if "distributions" in a.which:
+        distributions()
+    if "follow_depart" in a.which:
+        follow_depart(a.seed_sd)
     print("ok")

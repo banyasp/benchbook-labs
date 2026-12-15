@@ -10,6 +10,22 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O78 · 2026-12-15 · gen3's two seeds differ by no more than decoding noise predicts; the bound that two seeds allow still erases most 3-6 point model gaps
+- gen3 v1 seed 1 − seed 0 over 13 relationships (val, k = 4): the gaps (largest −4.2 on revised and flip-neighbor) match
+  the decoding noise of two 4-reply runs: test of no seed variance Q₀ = 15.3 on 13 df, p = 0.29; pooled moment
+  estimate of the seed SD 0.00 points. The decoding-variance estimator was checked by splitting each cell's replies
+  2 + 2: observed / predicted = 1.01 over 70 run × relationship pairs.
+- The first draft (1.45 points) and the multi-seed report (σ ≈ 1.1, p ≈ 0.02) both understated decoding noise (the
+  draft divided by k twice; the report's per-arm se are 10-30% below the unbiased value). O74's "up to 4 points" is
+  real as a spread between two runs, but most of it is sampling, not training.
+- Two seeds cannot exclude a seed SD of 1.81 points (one-sided 95% bound), and the seeds shared the data order. At that
+  bound, single-seed differences of 3-6 points stop being significant: gen2 → gen3 follows +5.0 [−0.5, +10.5] (gen3
+  seed 1 alone: +3.5 [+0.6, +6.4]); Qwen SFT − gen3 keeps only flip-transfer +8.1 [+0.8, +16.1] (revised +6.2
+  [−0.1, +12.9]); gen3-first − gen3 own case −4.9 [−10.4, +0.5].
+- Sources: `results/pairs-v1/eval-val/seed-ci/seed-ci.{md,json}`, `paper-seed-ci.md` (box); runs `sft-gen3-v4minB*`,
+  `sft-gen3s1-v4minB*`, `sft-gen2-v4minB*`, `qwensft-v4minB*`, `sft-gen3first1ep-v4minB*`; M62, M63;
+  `reports/Multi-seed training and selection.md` (appendix table). **Claude-read:** the diagnosis of the report's se.
+
 ### O77 · 2026-12-15 · gen3, never trained on revised cases, follows C′ about as well as it follows the original case; the gap that motivated gen4 was modest
 - Val only; every X1 below is val and gen3 trained on no revised row.
   - **gen3-first 1-epoch, all val:** own case 227/244 (93.0%); C′ v1 revised 108/120 (90.0%, 28 X1s).
