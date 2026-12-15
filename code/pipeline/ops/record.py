@@ -20,7 +20,10 @@ from pipeline.store import Store, write_yaml
 SPEC = "OPERATORS-SPEC-v1"
 CODES = {("permute", None): "pm", ("surface_edit", "reword"): "sr", ("surface_edit", "neighbor"): "sn",
          ("surface_edit", "transfer"): "st", ("surface_edit", "match_options"): "so", ("structural_edit", "flip"): "xf", ("structural_edit", "target_f"): "xn",
-         ("frame_edit", "drop_option"): "fd", ("judgment_edit", None): "je"}
+         ("frame_edit", "drop_option"): "fd", ("judgment_edit", None): "je",
+         # revised compositions v1 (2026-12-15): C′ v2.1, its port onto a surface case, and flip / noflip on C′'s own items
+         ("judgment_edit", "v21"): "jv", ("judgment_edit", "port"): "jp",
+         ("structural_edit", "flip_rev"): "jf", ("structural_edit", "target_f_rev"): "jn"}
 BUCKETS = ("accepted", "hard", "rejected")
 INHERIT = ("family", "split", "held_out", "content_domain", "refusal_sensitivity")
 
@@ -66,10 +69,11 @@ _ID_LOCK = threading.Lock()
 _RESERVED: set[str] = set()
 
 
-def new_id(store: Store, family: str, op: str, mode: str | None) -> str:
+def new_id(store: Store, family: str, op: str, mode: str | None, code: str | None = None) -> str:
     """DR-<family>-<code><n>@v1, unique over the scenario store, the held buckets and ids reserved in this process
-    (operators run in threads; two jobs on the same family must not get the same id)."""
-    code = CODES[(op, mode)]
+    (operators run in threads; two jobs on the same family must not get the same id). `code` overrides the (op, mode)
+    code (revised flips / noflips are structural_edit flip / target_f with rules v21: codes jf / jn)."""
+    code = code or CODES[(op, mode)]
     stem = f"DR-{_stem(family)}-{code}"
     pat = re.compile(re.escape(stem) + r"(\d+)@v1")
     with _ID_LOCK:

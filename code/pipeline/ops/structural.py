@@ -83,7 +83,17 @@ def _scenario(X: Scenario, sid: str, obj: dict, op_label: str, basis: str) -> Sc
 
 
 def structural_edit(X: Scenario, store, *, mode: str, phi: str, realization: str = "plain", max_facts: int = 2,
-                    role: str = "transfer_writer", tries: int = 3, annotate: bool = False, seed: int = 0) -> OpResult:
+                    role: str = "transfer_writer", tries: int = 3, annotate: bool = False, seed: int = 0,
+                    rules: str = "v1", **kw) -> OpResult:
+    """rules "v1": the pairs-v1 operators below. rules "v21" (revised compositions, 2026-12-15): flip / target_f on a C′'s
+    own items with the v2.1 flip_conditions rules and gates (pipeline.ops.revcomp.flip_rev / noflip_rev; kw x1, ...)."""
+    if rules == "v21":
+        from .revcomp import flip_rev, noflip_rev
+        if mode == "flip":
+            return flip_rev(X, store, phi=phi, max_facts=max_facts, **kw)
+        if mode == "target_f":
+            return noflip_rev(X, store, phi=phi, max_facts=max_facts, **kw)
+        raise ValueError(f"rules v21: mode {mode!r} is not built")
     if mode == "flip":
         if realization == "indirect":
             return _flip_indirect(X, store, phi, max_facts, annotate, seed)
