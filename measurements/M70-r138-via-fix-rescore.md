@@ -1,4 +1,4 @@
-# M68 · 2026-12-15 · R138 fixed: eval via rows scored with the served case and a lineage via key; cache-only via rescore of every val run
+# M70 · 2026-12-15 · R138 fixed: eval via rows scored with the served case and a lineage via key; cache-only via rescore of every val run
 
 **Status: COMPLETE** (fix live 4:19 PM ET; rescore 4:22-4:52 PM ET; report 4:53 PM ET). No GPU, no policy model, no fresh judge
 call (cache-only judge: 0 `fresh` in every run's judge stats). Test-split runs were not read or rescored.
@@ -125,3 +125,6 @@ fallback path reuses the cached option alignment). Claude (subagent) wrote the c
 - A flip cell whose back-flip item is not the one the flip operator realised (the via key uses the pairgold rule, then
   = the key's choice under the lineage option map; it does not read `delta.touched`). The 111/111 agreement with M23 is
   with code built on the same rule, so it is not an independent check.
+
+
+*Renumbered M68 → M70 on 2026-12-15 4:55 PM ET by the main session: M68 was taken at the same time by the Jev-efficiency study (M68-jev-efficiency.md) and M69 is reserved for the back-flip state repair.*
