@@ -10,6 +10,22 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O82 · 2026-12-15 · The GRPO pilots had far more gradient than recorded, yet barely moved; on the arms with headroom the model's mode is no better than one sample
+- M21's plug-in estimate of P(mixed group of 8) (p̂ = s/4) reads about two thirds of the truth: on the pilots' real
+  8-rollout groups, fitting on 4 of 8 predicts 0.428 vs 0.635 observed (ck100rl1) and 0.260 vs 0.391 (pilot1); a
+  per-arm beta-binomial fit predicts 0.618 and 0.394; simulation 0.65× vs 0.96×. ck100rl1 trained on 122 mixed groups of
+  192, not "about 70" (M31, EXPERIMENT-PLAN §5: dated notes added).
+- Yet the policy hardly moved: ck100rl1 max KL 0.0022, median grad norm 0.025, clip region 0 (LR 1e-5, 24 steps).
+- At the RL start (gen3-first 1 epoch, val) the strict headroom is on four arms (P(mixed 8): unrelated 0.665,
+  distinguished 0.417, flip-transfer 0.362, revised 0.323), and there the majority of 4 samples is no better than one
+  (unrelated 0.500 vs 0.575, distinguished 0.738 vs 0.785, flip-transfer 0.837 vs 0.797). gen3 v1, SFT on the same 887
+  RL rows, is not better there either (0.579/0.575, 0.746/0.738, 0.791/0.767 for seeds 0/1). RL would have to find
+  answers the mode does not give, not sharpen it.
+- Sources: M71; `results/rl/design-v1/stats.{json,md}` (`review_checks`); `results/grpo/{ck100rl1-20261204,pilot1-20261203}/{rollouts.jsonl,log_history.json}`;
+  `results/pairs-v1/eval-val/{sft-gen3first1ep-v4minB,sft-gen3-v4minB,sft-gen3s1-v4minB}(-gen2dist)/samples.jsonl`;
+  `docs/proposals/rl-design-v1.md` §3, §7. The majority-of-4 / gen3 v1 comparison was first raised by the adversarial
+  reviewer subagent and re-derived in saved code.
+
 ### O81 · 2026-12-15 · Claude briefed Peter with causes and numbers it had not reproduced (after-action review)
 - R138: Claude briefed a wrong cause ("looks up `REF1-flipN` among raw ids") as fact for 13 hours: OUTSTANDING P10 at
   2:15 AM, the morning brief, chat at 10:11 AM, the notebook at 10:15 AM, and a decision request at 3:40 PM. The

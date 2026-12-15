@@ -33,6 +33,7 @@ Other rows:
 - M28's +10.6 on in-domain flips (30-X1 subset, outcome %) does not replicate on the full set.
 - Scale: ck100rl1 saw 192 prompts, about 70 of them with a mixed group (M21: 35.6%); pilot1 saw about 112 prompts,
   about 20 mixed. These pilots can't say whether RL helps at a real scale (`docs/EXPERIMENT-PLAN-2026-12-11.md` §5).
+  *[Correction 2026-12-15 5:14 PM ET (M71): the counts above came from M21's plug-in estimate. The pilots' own rollouts give 122 of 192 groups mixed for ck100rl1 and 75 of 192 for pilot1 (`frac_reward_zero_std` and the rollout logs agree). So the nulls are not explained by a lack of gradient alone; the policy barely moved (ck100rl1 max KL 0.0022, median grad norm 0.025, clip region 0).]*
 
 ## Question
 

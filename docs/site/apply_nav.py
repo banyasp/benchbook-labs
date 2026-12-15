@@ -40,6 +40,7 @@ GROUPS = [  # group, [(file, nav label, one-line description)]
                            ("plan.html", "Plan", "The paper plan, open decisions for Peter, what is running."),
                            ("experiments.html", "Experiments", "The ablation ladder, SFT vs RL, the distinguished construction."),
                            ("rl-choices.html", "RL choices", "The RL design choices."),
+                           ("rl-design.html", "RL design v1", "Proposal: what RL should teach after SFT, reward and gaming checks, pool headroom, a 6 GPU-h gate before a 35-40 GPU-h run, adversarial review, decisions."),
                            ("distinguished.html", "Distinguished", "The distinguished relation: generation system and prompts."),
                            ("revised-compositions.html", "Revised compositions", "Proposal: C′ v2.1 and revised neighbor / transfer / noflip / flip cells; why revise comes before flip; decisions to sign off."),
                            ("gen4-mixture.html", "gen4 mixture", "The gen4 SFT mixture (Claude, under Peter's delegation): rows per relationship, revised rows paired with twins, held-out compositions, shortcut-cue controls, predictions."),

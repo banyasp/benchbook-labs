@@ -1,6 +1,7 @@
 # M21 · 2026-12-03 · How much GRPO signal is left after SFT? (RL-readiness per relationship and checkpoint)
 
 **Status: COMPLETE.**
+*[Correction 2026-12-15 5:14 PM ET (RL design subagent, M71): the plug-in estimator used here (p̂ = s/4 per cell) understates P(mixed group of 8) by about a third: on the GRPO pilots' real 8-rollout groups, fitting on 4 of 8 predicts 0.428 vs 0.635 observed (ck100rl1) and 0.260 vs 0.391 (pilot1); a per-arm beta-binomial fit predicts 0.618 and 0.394 (ratios 0.97, 1.01); simulation ratio 0.65 vs 0.96 (M71, `code/eval/analysis/rl_design_v1.py`, `results/rl/design-v1/stats.md`). Read the percentages below as lower bounds; only the estimator's bias is isolated, not the other differences between val and training.]*
 - Part A is from M17's replies.
 - Part B (gen1 checkpoints 100 and 200 on the 30-X1 val subset) ran from 2026-12-03 19:22Z to 2026-12-04 00:03Z.
 

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seeds: spread, selection and soups · Benchbook notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.t-meas{background:var(--green);color:#06130c}
+.t-prac{background:var(--blue)}
+.t-opin{background:var(--grey)}
+.t-ours{background:var(--amber);color:#111}
+.t-counter{background:var(--red)}
+.str{font-size:12.5px;font-weight:800;white-space:nowrap}
+.str.s{color:var(--green)}.str.m{color:var(--amber)}.str.t{color:var(--red)}
+.toggle{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;margin:6px 0 10px}
+.toggle button{font:600 14px Figtree,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:0;padding:6px 14px;cursor:pointer}
+.toggle button+button{border-left:1px solid var(--rule)}
+.toggle button[aria-pressed=true]{background:var(--blue);color:#fff}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.rec td{background:color-mix(in srgb,var(--green) 9%,var(--bg))}
+.boxed{border:2px solid var(--blue);border-radius:12px;padding:14px 18px;margin:16px 0;background:var(--bg)}
+.claimlist details summary{font-weight:600}
+.claimlist details summary .tag{margin-left:6px}
+</style>
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="system.html">System &amp; arms</a><a href="explorer.html">Data</a><a href="results.html">Results</a><a href="paper.html" aria-current="true">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in Plans &amp; decisions"><div class="in"><span class="lbl">Plans &amp; decisions:</span><a href="paper.html">Path to paper</a><a href="plan.html">Plan</a><a href="experiments.html">Experiments</a><a href="rl-choices.html">RL choices</a><a href="distinguished.html">Distinguished</a><a href="revised-compositions.html">Revised compositions</a><a href="gen4-mixture.html">gen4 mixture</a><a href="equities-perturbation.html">Equity perturbation</a><a href="seeds.html" aria-current="page">Seeds</a></div></nav><main>
+<section class="band"><div class="wrap">
+<h1>Seeds: spread, selection and soups</h1>
+<p class="lede">Is it worth 26 GPU-hours to train several seeds and average them (a "seed soup")? This page sets out
+what our own two seeds say, the evidence for soups in a setting like ours (LoRA r16 on an 8B model, one epoch,
+about 2-3k rows, RL later), what each option costs on our single L40S, and the cheapest experiment that would settle
+the question.</p>
+<div class="callout amber"><b>Status:</b> written by Claude on Tue 2026-12-15, about 3:40-4:30 PM ET, for Peter to
+decide. It extends <code>reports/Multi-seed training and selection.md</code> and corrects part of it in the light of
+M63. Nothing here has been run; every cost is an estimate built from measured run times (gen3-first-1ep took 3.05 h
+to train, and a val eval takes about 4 h).</div>
+<div class="legend"><span><span class="tag t-meas">measured</span> a paper reports experiments on the point</span>
+<span><span class="tag t-prac">practice</span> a lab does it in production, without a controlled comparison</span>
+<span><span class="tag t-opin">opinion</span> argument or my inference</span>
+<span><span class="tag t-ours">our data</span> this project's runs</span>
+<span><span class="tag t-counter">counter</span> evidence against</span></div>
+</div></section>
+
+<nav class="jump" aria-label="Sections"><div class="in"><a href="#answer">Short answer</a><a href="#ours">Our two seeds (M63)</a><a href="#evidence">Is a soup best practice?</a><a href="#options">Options and costs</a><a href="#rec">Recommendation</a><a href="#build">How a soup is built</a><a href="#pitfalls">Pitfalls</a><a href="#refs">Sources</a></div></nav>
+
+<section class="band sec" id="answer"><div class="wrap">
+<h2>Short answer</h2>
+<p class="claim">Not yet: do not spend 26 GPU-hours on soups. For seeds that share the data order, M63 finds no
+measurable training-seed variance. With nothing for a soup to average out, picking the best seed and averaging
+seeds both have little to gain. The real unknown is the data order. One shuffled-order seed of the RL-start recipe
+(about 7 GPU-hours), plus an eval of the two-seed soup (about 4 more), answers both "how big is full seed variance?"
+and "does a soup help here?" for about 11 GPU-hours. That also does the first step of Peter's P14.</p>
+<div class="kpis">
+<div class="kpi a"><b>0.00 pts</b><span>pooled training-seed SD per relationship, gen3 seeds 0 vs 1, same data order (M63; p = 0.29 against "no seed variance")</span></div>
+<div class="kpi r"><b>≤ 1.81 pts</b><span>what two seeds can rule out (one-sided 95% bound); every M63 interval uses it</span></div>
+<div class="kpi b"><b>1 study</b><span>the closest published test of LoRA seed soups (8B, ~4.5k rows): soup beats the average seed, not the best seed</span></div>
+<div class="kpi g"><b>≈ 11 GPU-h</b><span>the recommended experiment: one shuffled seed + two-seed soup eval, about 11 h wall-clock on our one GPU</span></div>
+</div>
+</div></section>
+
+<section class="band sec alt" id="ours"><div class="wrap">
+<h2>What our two seeds say, and a correction</h2>
+<p>gen3 v1 seeds 0 and 1 trained on the same 2,946 rows <b>in the same order</b>: the sampler is sequential and the
+file was shuffled once with seed 0. The seed therefore changed only three things: the LoRA A initialization, the
+dropout masks and GPU nondeterminism. M63 split each run's per-relationship accuracy into decoding noise (k = 4
+replies per cell) and a training-seed part. It checked the decoding-noise estimator by splitting each cell's
+replies 2 + 2; the observed/predicted ratio was 1.01 over 70 run × relationship pairs. Across 13 relationships, the
+gaps between the seeds are what decoding noise alone predicts:
+<span class="tag t-ours">our data</span></p>
+<ul class="tight">
+<li>Q₀ = 15.3 on 13 df, p = 0.29.</li>
+<li>Pooled seed SD 0.00 points.</li>
+<li>One-sided 95% upper bound 1.81 points.</li>
+<li>The largest single gap (non-flip edit, z² = 2.67) is unremarkable among 13: P = 0.75.</li>
+</ul>
+<div class="callout red"><b>Correction to the multi-seed report.</b> The report said p ≈ 0.02 and σ_seed ≈ 1.1 points.
+That is wrong. My ad hoc script divided one seed's decoding variance by k a second time, so its per-arm sampling
+errors were 10-30% too small. M63's estimator is the right one. The report's other numbers stand: the per-reply
+disagreement (8.4% within a seed, 9.3% across seeds) did not use that variance. The report now carries a dated
+addendum.</div>
+
+<h3>What near-zero seed variance implies</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Use of extra seeds</th><th>Value if seed SD ≈ 0 (shared order)</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td><b>Best-of-N selection</b></td><td><span class="st bad">≈ none</span></td><td>The expected real gain from picking the best of N is about E[max of N]·σ²/√(σ² + noise²). At σ ≈ 0 that is 0, so the "winner" is chosen on decoding noise. Even at the 1.81 bound, the macro average would gain under half a point. <span class="tag t-opin">opinion</span></td></tr>
+<tr><td><b>Seed soup</b> (same order)</td><td><span class="st bad">small</span></td><td>A soup helps by averaging out differences between its ingredients. Weight averaging gains grow with how diverse the ingredients are (<a href="https://arxiv.org/abs/2205.09739">DiWA</a> <span class="tag t-meas">measured</span>). Seeds that behave the same in aggregate give little to average. Per-reply differences do exist (9.3% vs 8.4%), so a soup could still smooth a few cells.</td></tr>
+<tr><td><b>Measuring spread</b></td><td><span class="st part">real but statistical</span></td><td>Seeds do not improve the model; they tighten the error bars. M63 must use the 1.81 bound, and at that bound several 3-6 point model gaps lose significance (Qwen − gen3 on revised, cross-domain transfer and cross-domain non-flip). More seeds lower the bound: roughly 1.5 with a third seed and 1.3 with five, <i>if</i> the new seeds also look like decoding noise. That is Claude's rough scaling, not computed by <code>seed_ci</code>.</td></tr>
+</tbody></table></div>
+
+<h3>What shuffled-order seeds would change</h3>
+<ul>
+<li><b>They measure the variance that matters.</b> In BERT fine-tuning, data order contributed as much variance as
+initialization (<a href="https://arxiv.org/abs/2002.06305">Dodge et al. 2020</a> <span class="tag t-meas">measured</span>).
+Our init-and-dropout result is therefore a lower bound (M63, P14).</li>
+<li><b>A plausible mechanism specific to us.</b> The WSD schedule decays the learning rate only over the last ~10% of
+steps, about 26 steps or ~200 rows for gen3-first-1ep. Under a fixed order, the same rows always land in the decay
+window. Under a shuffle, which relationships the model sees last changes from seed to seed, so seeds could differ
+by arm. <span class="tag t-opin">opinion</span></li>
+<li><b>If shuffled seeds differ by more than decoding noise,</b> best-of-N is still a bad idea (winner's curse; see
+Pitfalls), but a soup now has real diversity to average. That is the regime where soups help.</li>
+<li><b>If they still do not differ,</b> seed variance is negligible for this recipe. Report the tighter bound and stop
+there: one run per recipe is then defensible.</li>
+</ul>
+<p class="src"><b>Sources:</b> <a href="../../measurements/M63-seed-aware-intervals.md">M63</a> (§1 and the "Disagreement with the multi-seed report" paragraph), O78, M62, R141, OUTSTANDING P14; <code>results/pairs-v1/eval-val/seed-ci/seed-ci.md</code> (box only).</p>
+</div></section>
+
+<section class="band sec" id="evidence"><div class="wrap">
+<h2>Is a seed soup best practice in a setting like ours?</h2>
+<p>A soup's strength depends on how close the evidence is to our setting. Full fine-tunes from one pretrained
+model have strong evidence. LoRA seed soups on small data have one close study. Open a claim to see its evidence.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Claim</th><th>Strength</th><th>Closest evidence</th></tr></thead>
+<tbody>
+<tr><td>Averaging full fine-tunes from one pretrained model beats the average ingredient, often the best one</td><td><span class="str s">strong</span></td><td>Model soups; WiSE-FT; Llama 3, OLMo 2</td></tr>
+<tr><td>Interpolating a fine-tune toward its start improves robustness and helps RL</td><td><span class="str s">strong</span></td><td>WiSE-FT; Lin et al. 2024; WARP; Dang et al. 2025</td></tr>
+<tr><td>LoRA seeds can be averaged on the merged deltas ΔW = B·A</td><td><span class="str m">moderate</span></td><td>Follows from the soup condition (every seed starts at ΔW = 0 on one base); one direct LoRA study (Xia et al. 2026)</td></tr>
+<tr><td>A LoRA seed soup beats the best single seed</td><td><span class="str t">thin</span></td><td>Xia et al. 2026: beats the average seed (+3.3), ties the best (+0.4, CI includes 0)</td></tr>
+<tr><td>Soups help with ~2-3k rows, one epoch and a shared data order</td><td><span class="str t">thin / against</span></td><td>No direct study; DiWA says gains need diverse ingredients; our seeds show no seed variance</td></tr>
+<tr><td>A seed soup is a better RL start</td><td><span class="str t">untested</span></td><td>Only indirect: averaged SFT checkpoints were better GRPO starts (Dang et al.)</td></tr>
+<tr><td>Averaging A and B separately works</td><td><span class="str t">no</span></td><td>CoTo: vanilla-LoRA seeds interpolated on adapter parameters fall to 39%</td></tr>
+</tbody></table></div>
+
+<div class="claimlist">
+<details><summary>Full fine-tune soups and WiSE-FT <span class="tag t-meas">measured</span> <span class="tag t-prac">practice</span></summary>
+<ul>
+<li><a href="https://arxiv.org/abs/2203.05482">Wortsman et al. 2022, Model soups</a>: averaging fine-tunes of one pretrained model (CLIP, ViT, ALIGN; BERT and T5 for text) usually beats the average ingredient, and a greedy soup set a new ImageNet state of the art. <b>Caveat:</b> on text classification the gains were smaller and inconsistent.</li>
+<li><a href="https://arxiv.org/abs/2109.01903">WiSE-FT</a>: interpolating between the pretrained and fine-tuned weights improves robustness under distribution shift at no cost in-distribution.</li>
+<li><a href="https://arxiv.org/abs/2205.09739">DiWA, Ramé et al. 2022</a>: the out-of-distribution gain of weight averaging grows with how diverse the ingredients' predictions are.</li>
+<li>Production practice: <a href="https://arxiv.org/abs/2407.21783">Llama 3</a> §4.1.5 averages models from "various versions of data or hyperparameters at each RM, SFT, or DPO stage", and <a href="https://arxiv.org/abs/2501.00656">OLMo 2</a> averages three mid-training runs on different data orders. Both are full-weight, large-data and uncontrolled (<span class="tag t-prac">practice</span>). Both also vary data or order, which our two seeds did not.</li>
+</ul></details>
+<details><summary>Averaging around RL <span class="tag t-meas">measured</span></summary>
+<ul>
+<li><a href="https://arxiv.org/abs/2406.16768">WARP, Ramé et al. 2024</a> (Gemma): an EMA anchor during RL, a merge of independently RL'd policies, then interpolation back toward the start. The result is a better KL-reward front.</li>
+<li><a href="https://arxiv.org/abs/2309.06256">Lin et al. 2024</a>: averaging pre- and post-RLHF weights gave the best alignment-tax trade-off.</li>
+<li><a href="https://arxiv.org/abs/2504.10478">Dang et al. 2025</a>: a WiSE-FT average of an early and a late SFT checkpoint was a better GRPO start than either. These were checkpoints of one run, not seeds.</li>
+<li>No paper found tests a <i>seed</i> soup as an RL start. <span class="tag t-opin">opinion</span>: likely harmless, and possibly slightly higher entropy, but unknown.</li>
+</ul></details>
+<details><summary>LoRA seed soups: the one close study <span class="tag t-meas">measured</span></summary>
+<p><a href="https://arxiv.org/abs/2612.08794">Xia et al. 2026, "The Canvas Reads the Tail"</a> (appendix C, Table 8).
+The setup is close to ours: LLaDA-V 8B, LoRA r64 on the attention and MLP projections, 4,500 training pairs, 500
+steps, one GPU. Three seeds per recipe, souped by averaging the merged ΔW. The paper notes that "averaging separate
+LoRA A and B factors is not equivalent because independent LoRA initializations are nearly orthogonal".</p>
+<ul>
+<li>Soups minus the nine individual seeds: <b>+3.3 [+0.6, +6.0]</b>.</li>
+<li>Soups minus each recipe's best seed: <b>+0.4 [−2.2, +2.9]</b>.</li>
+<li>The authors' summary: "offering practical variance control at the cost of three trainings".</li>
+</ul>
+<p>How it differs from ours: a masked-diffusion vision-language model on table-to-LaTeX (one task, a structural
+metric). Their seeds visibly differed, which is the regime where a soup has something to average. So the paper says
+a soup buys <i>reliability</i> (you never get the bad seed), not a better model than the best seed. With our seeds
+indistinguishable, the reliability benefit is also small.</p></details>
+<details><summary>Counter-evidence and cautions <span class="tag t-counter">counter</span></summary>
+<ul>
+<li><a href="https://arxiv.org/abs/2506.05713">CoTo, Zhuang et al. 2025</a> <span class="tag t-meas">measured</span>: two vanilla-LoRA seeds on commonsense reasoning, interpolated half-way on their "adapter parameters", fall to 39% accuracy (79% for adapters trained to be connected). This is what factor averaging does; it is not evidence against ΔW averaging.</li>
+<li><a href="https://arxiv.org/abs/2410.19735">KnOTS, Stoica et al. 2025</a> <span class="tag t-meas">measured</span>: LoRA updates are less aligned with each other than full fine-tunes. Their fix works on concatenated ΔW (an SVD), not on factors.</li>
+<li><a href="https://arxiv.org/abs/2205.12411">Juneja et al. 2023</a> <span class="tag t-meas">measured</span>: same-task BERT fine-tunes are often <i>not</i> linearly connected; they learn different generalization strategies, and averaging them fails. This is the risk the connectivity check guards against.</li>
+<li><a href="https://arxiv.org/abs/2304.01910">Jordan 2024</a> <span class="tag t-meas">measured</span>: run-to-run test-set variance is mostly finite-sample noise, with little variance on the underlying distribution. Our M63 result is the LoRA version of the same finding. If seeds do not differ, neither selection nor averaging has much to work with.</li>
+<li>Our M53 <span class="tag t-ours">our data</span>: gen3-first-1ep and gen3 v1 seed 0 share their first 258 steps (same seed, same order), and their eval losses track to the fourth decimal. Souping them would be close to a no-op.</li>
+</ul></details>
+<details><summary>Cheaper relatives: checkpoint averaging and EMA <span class="tag t-meas">measured</span></summary>
+<ul>
+<li><a href="https://arxiv.org/abs/2405.18392">Hägele et al. 2024</a>: with a constant learning rate followed by a cooldown (our WSD), weight averaging along the stable phase gives "strong but not optimal" results, and the cooldown does at least as well. Averaging our last checkpoints (200, 250, the decayed 258) should therefore add little to the decayed final adapter. <span class="tag t-opin">opinion</span></li>
+<li><a href="https://arxiv.org/abs/2411.18704">Morales-Brotons et al. 2024</a> (TMLR): an EMA of weights generalizes better and is better calibrated and more consistent, and it needs less learning-rate decay. Mostly image classification; not LoRA or LLM SFT.</li>
+</ul></details>
+</div>
+<p class="src"><b>Bottom line on "best practice":</b> soups are standard for <i>full</i> fine-tunes with diverse ingredients.
+For LoRA seeds of one recipe on small data, they are a reasonable, low-risk default, but not established practice.
+The one close study shows a soup is about as good as the best seed and better than a typical one. Whether a soup
+pays for its GPU-hours depends on how much the seeds differ, and ours (shared order) do not.</p>
+</div></section>
+
+<section class="band sec alt" id="options"><div class="wrap">
+<h2>Options and what they cost</h2>
+<p>Unit costs on one L40S: training gen3-first-1ep took 3.05 h, a gen3-size run 3.3 h, gen4 about 3.3 h. A val
+eval (m48 + gen2-distance cells, k = 4) takes about 4 h, and gen4's four eval sets about 4.5 h. Building a soup
+takes minutes. Peter chose to stay on one GPU, where wall-clock equals GPU-hours. A 4-GPU box gives the same
+GPU-hours, but independent jobs (seeds) run side by side.</p>
+<div class="toggle" role="group" aria-label="Wall-clock assumption"><button type="button" data-w="1" aria-pressed="true">Wall-clock: our one GPU</button><button type="button" data-w="4" aria-pressed="false">Wall-clock: a 4-GPU box</button></div>
+<div class="scroll"><table class="stack" id="costs">
+<thead><tr><th>Option</th><th class="n">GPU-h</th><th class="n">Wall-clock</th><th>What it tells us / gives us</th></tr></thead>
+<tbody>
+<tr><td><b>A · Do nothing.</b> Report M63's 1.81-point bound in every interval (already done)</td><td class="n">0</td><td class="n" data-w1="0" data-w4="0">0</td><td>Honest but wide intervals. The paper says seed variance with a shared order is indistinguishable from zero, and that data-order variance is unmeasured.</td></tr>
+<tr><td><b>B · Two-seed soup from adapters we have</b> (gen3 v1 seeds 0 + 1): build, connectivity check, one val eval</td><td class="n">≈ 4</td><td class="n" data-w1="≈ 4 h" data-w4="≈ 4 h">≈ 4 h</td><td>Whether ΔW averaging of LoRA seeds works at all here, with no training. Expected result: about equal to the seeds. It cannot be the RL start (these seeds saw the RL pool) and says nothing about shuffled seeds.</td></tr>
+<tr><td><b>C · Checkpoint average within one run</b> (gen3-first-1ep ckpts 200 + 250 + 258, merged deltas), one val eval</td><td class="n">≈ 4</td><td class="n" data-w1="≈ 4 h" data-w4="≈ 4 h">≈ 4 h</td><td>Almost free to build, since every checkpoint is kept. Expected gain is small because the WSD cooldown already does most of this (Hägele et al.).</td></tr>
+<tr class="rec"><td><b>D · Recommended: one shuffled-order seed of gen3-first-1ep</b> (<code>order_for_branch --seed 1</code>) + its val eval + an eval of the 2-seed soup (seed 0 + new seed)</td><td class="n">≈ 11</td><td class="n" data-w1="≈ 11 h" data-w4="≈ 11 h">≈ 11 h</td><td>Full seed variance (order + init + dropout) on the RL-start recipe, and a real test of whether a soup helps, both from one training run. If the soup wins, it is already an RL-start candidate. Step 1 of P14.</td></tr>
+<tr><td><b>E · Two shuffled seeds, spread only</b> (no soup)</td><td class="n">≈ 14</td><td class="n" data-w1="≈ 14 h" data-w4="≈ 7 h">≈ 14 h</td><td>A three-seed spread for the RL-start recipe: a tighter bound and a non-degenerate seed bootstrap. P14 as Peter phrased it, minus the soup.</td></tr>
+<tr><td><b>F · Seed soup for the RL start:</b> two shuffled seeds + three-way soup eval</td><td class="n">≈ 18</td><td class="n" data-w1="≈ 18 h" data-w4="≈ 11 h">≈ 18 h</td><td>E plus a three-ingredient soup as the RL start. Worth it only if D shows the soup helps.</td></tr>
+<tr><td><b>G · The report's full protocol:</b> three new seeds of a recipe + soup eval</td><td class="n">≈ 26</td><td class="n" data-w1="≈ 26 h" data-w4="≈ 11 h">≈ 26 h</td><td>The 26 h Peter asked about. Now superseded: D answers the same question for 11.</td></tr>
+<tr><td><b>H · Soups for gen4:</b> two more gen4 seeds + soup eval</td><td class="n">≈ 20</td><td class="n" data-w1="≈ 20 h" data-w4="≈ 12 h">≈ 20 h</td><td>Not recommended. gen4 is an ablation (O77), and its comparison with gen3-first needs spread, not a better gen4.</td></tr>
+<tr><td><b>I · EMA in future runs</b> (a small callback in <code>training.sft_lora</code> that saves an EMA adapter beside the final one)</td><td class="n">≈ 0 (+4 to evaluate)</td><td class="n" data-w1="≈ 4 h to evaluate" data-w4="≈ 4 h to evaluate">≈ 4 h to evaluate</td><td>A free extra candidate in every future run (the LoRA weights are small). Benefit for LoRA SFT is unproven. Low priority.</td></tr>
+</tbody></table></div>
+<p class="note">On the 4-GPU box, independent trainings run in parallel. Each seed's train → eval chain is still
+sequential (about 7 h), and the soup eval waits for its ingredients. Single evals are counted at their one-GPU time;
+sharding one eval across GPUs would shorten them further.</p>
+<p class="src"><b>Sources:</b> run times from M53 (gen3-first-1ep 13:56-16:59 ET), M62 (gen3 seed 1 trained 1:59-6:17 AM ET; evals to 10:09 AM ET), OUTSTANDING P9 (gen4 ~3.3 h + ~4.5 h); checkpoints listed in <code>results/sft/run-gen3-first-1ep/</code>.</p>
+</div></section>
+
+<section class="band sec" id="rec"><div class="wrap">
+<h2>Recommendation and the decisive experiment</h2>
+<div class="boxed">
+<p><b>Run D when the GPU is free</b> (after the gen4 queue, which OUTSTANDING P9 puts at roughly 9-10 PM ET tonight).
+D is <b>about 11 GPU-hours</b>, so it would finish around 8-9 AM ET Wednesday. If RL or the paper's test read needs
+the GPU first, take option A now and run D later; nothing in the paper depends on D.</p>
+<ol>
+<li>Train gen3-first-1ep with <code>seed: 1</code> on a file reordered by <code>order_for_branch --seed 1</code>
+(first-block rows only, as M53). Evaluate it on val like seed 0.</li>
+<li>Run the connectivity check: val loss at λ = 0, 0.5 and 1 on the ΔW path between the two seeds. A bump at 0.5 means
+different basins; skip the soup.</li>
+<li>Build the two-seed soup (box below) and evaluate it on val.</li>
+<li>Compute:
+  <ul>
+  <li>the seed-1 − seed-0 gap per relationship with <code>eval.analysis.seed_ci</code>, as in M63 (Q₀ and the new bound);</li>
+  <li>soup − seed mean and soup − better seed on the 13-relationship macro average, bootstrapped over X1s.</li>
+  </ul></li>
+</ol>
+<p><b>Decision rule</b> (declare it before step 3 is read):</p>
+<ul>
+<li><b>Soup ≥ seed mean + 1 point on the macro average,</b> with no relationship more than 3 points below its worse seed
+and an unchanged parse rate: soups help here. The soup becomes the RL-start candidate. A third shuffled seed (F)
+becomes worth its 7 h.</li>
+<li><b>Otherwise:</b> no soups. RL starts from gen3-first-1ep seed 0 as decided. The new seed only feeds the spread.</li>
+<li><b>Either way:</b> if the shuffled-order gap exceeds decoding noise (Q₀ significant), update M63's bound and use
+2-3 seeds for any recipe comparison the paper rests on. If it does not, a single run per recipe is defensible, and
+the bound tightens.</li>
+<li><b>Never</b> pick a seed off a per-arm Pareto front, and never report a selected seed's val score as its
+performance.</li>
+</ul>
+</div>
+<p><b>Why not B, the zero-training soup, first?</b> It is cheaper (4 h), but its likely result, "about equal to the
+seeds", is uninformative. It would only confirm that seeds sharing an order do not differ, which M63 already shows.
+D costs 7 more hours and tests the case that matters: seeds that differ in data order.</p>
+</div></section>
+
+<section class="band sec alt" id="build"><div class="wrap">
+<h2>How a soup is built</h2>
+<p>Average the merged updates ΔWᵢ = Bᵢ·Aᵢ, never A and B separately. Each seed's A is a different random projection,
+and A barely moves in training (<a href="https://arxiv.org/abs/2402.16842">Zhu et al. 2024</a>
+<span class="tag t-meas">measured</span>). Averaging the factors therefore gives
+¼(B₀A₀ + B₁A₁ + B₀A₁ + B₁A₀): the real updates at half strength, plus cross terms that are structured noise. Every
+seed starts at ΔW = 0 on the same base, so the mean of the ΔWᵢ is exactly the full-weight soup of the model-soups
+papers.</p>
+<div class="codebox"><div class="bar"><b>PEFT 0.20 (checked in <code>.venv</code>): exact ΔW mean</b><button class="copy" data-copy="soupcode">Copy</button></div>
+<pre id="soupcode">from transformers import AutoModelForCausalLM
+from peft import PeftModel
+import torch
+
+base = AutoModelForCausalLM.from_pretrained("ibm-granite/granite-4.2-8b", torch_dtype=torch.bfloat16)
+m = PeftModel.from_pretrained(base, "results/sft/run-gen3-first-1ep/adapter", adapter_name="s0")
+m.load_adapter("results/sft/run-gen3-first-1ep-seed1/adapter", adapter_name="s1")   # hypothetical new run
+m.add_weighted_adapter(["s0", "s1"], weights=[0.5, 0.5], adapter_name="soup",
+                       combination_type="cat")        # NOT "linear": that averages A and B separately
+m.set_adapter("soup")
+m.save_pretrained("results/sft/soup-gen3first-s0s1", selected_adapters=["soup"])
+# "cat" stacks the factors and folds each adapter's scaling (alpha/r = 32/16 = 2) and weight into A;
+# the new adapter has alpha = r, so its delta is exactly 0.5*2*B0A0 + 0.5*2*B1A1, at rank 16 x N.
+# Serve:  LORA=results/sft/soup-gen3first-s0s1/soup LORA_RANK=32  bash code/inference/serve.sh   (2 seeds, rank 32)
+#         3 seeds -&gt; rank 48 -&gt; LORA_RANK=64</pre></div>
+<ul>
+<li><b>Rank:</b> a soup of N r16 adapters has rank 16·N (32 for two, 48 for three). <code>serve.sh</code>'s
+<code>LORA_RANK</code> must be at least that; 64 covers three.</li>
+<li><b>For RL,</b> choose one of:
+  <ul>
+  <li>continue training the stacked adapter;</li>
+  <li>compress it with <code>combination_type="svd", svd_rank=32</code>, gated on less than 1% relative Frobenius
+  error per module and an unchanged val loss;</li>
+  <li>merge it into the base and train a fresh LoRA. KL-to-base then equals KL to the soup, a path
+  <code>training.grpo</code> already supports.</li>
+  </ul></li>
+<li><b>Never</b> average two adapters' state dicts directly, and do not use TIES or DARE: they resolve sign conflicts
+between <i>tasks</i>, and seeds of one task have none.</li>
+</ul>
+</div></section>
+
+<section class="band sec" id="pitfalls"><div class="wrap">
+<h2>Pitfalls</h2>
+<ul>
+<li><b>Winner's curse.</b> The val-best seed's val score is inflated by the selection itself
+(<a href="https://jmlr.org/papers/v11/cawley10a.html">Cawley &amp; Talbot 2010</a> <span class="tag t-meas">measured</span>).
+With our seeds indistinguishable, the "best" seed is picked on noise.</li>
+<li><b>A Pareto front over 13 noisy relationships contains every seed.</b> If the differences are noise, one seed
+beats another on all 13 with probability about 2⁻¹³. Use one pre-declared scalar: the macro average with guards.</li>
+<li><b>Selecting on the val used for reporting.</b> Report every seed and the soup, and declare which models the one
+test read scores before it opens (the current declaration fixes cells, not adapters).</li>
+<li><b>Averaging A and B.</b> PEFT's <code>"linear"</code> mode or a state-dict mean averages the factors; use
+<code>"cat"</code>.</li>
+<li><b>RL-pool leakage.</b> gen3 v1's seeds trained on the 887 RL-pool rows, so they must never be ingredients of the
+RL start.</li>
+<li><b>Near-duplicate ingredients.</b> gen3-first-1ep and gen3 v1 seed 0 share their first 258 steps. Souping them is
+not a two-seed soup.</li>
+<li><b>Multiplicity.</b> One CI excluding 0 in 15 rows (flip-neighbor, M62) is what chance gives. Pooled tests (M63)
+are the evidence.</li>
+<li><b>Compute fairness.</b> A soup of N seeds used N× the SFT compute. Say so wherever it is compared with a single
+run.</li>
+</ul>
+</div></section>
+
+<section class="band sec alt" id="refs"><div class="wrap">
+<h2>Sources</h2>
+<ul class="tight">
+<li><span class="tag t-ours">our data</span> <a href="../../measurements/M63-seed-aware-intervals.md">M63</a>, M62, M53; O74, O78; R141; OUTSTANDING P9, P14; <a href="../../reports/Multi-seed%20training%20and%20selection.md">reports/Multi-seed training and selection.md</a> (with the 2026-12-15 addendum).</li>
+<li><span class="tag t-meas">measured</span> Wortsman et al. 2022, Model soups, <a href="https://arxiv.org/abs/2203.05482">arXiv 2203.05482</a>; WiSE-FT, <a href="https://arxiv.org/abs/2109.01903">2109.01903</a></li>
+<li><span class="tag t-meas">measured</span> Ramé et al. 2022, DiWA, <a href="https://arxiv.org/abs/2205.09739">2205.09739</a>; Ramé et al. 2024, WARP, <a href="https://arxiv.org/abs/2406.16768">2406.16768</a></li>
+<li><span class="tag t-meas">measured</span> Xia et al. 2026, The Canvas Reads the Tail (LoRA seed soups, appendix C), <a href="https://arxiv.org/abs/2612.08794">2612.08794</a></li>
+<li><span class="tag t-meas">measured</span> Zhuang et al. 2025, CoTo, <a href="https://arxiv.org/abs/2506.05713">2506.05713</a>; Stoica et al. 2025, KnOTS, <a href="https://arxiv.org/abs/2410.19735">2410.19735</a>; Zhu et al. 2024, LoRA asymmetry, <a href="https://arxiv.org/abs/2402.16842">2402.16842</a></li>
+<li><span class="tag t-meas">measured</span> Juneja et al. 2023, <a href="https://arxiv.org/abs/2205.12411">2205.12411</a>; Jordan 2024, <a href="https://arxiv.org/abs/2304.01910">2304.01910</a>; Dodge et al. 2020, <a href="https://arxiv.org/abs/2002.06305">2002.06305</a>; Summers &amp; Dinneen 2021, <a href="https://proceedings.mlr.press/v139/summers21a.html">ICML</a></li>
+<li><span class="tag t-meas">measured</span> Lin et al. 2024, alignment tax, <a href="https://arxiv.org/abs/2309.06256">2309.06256</a>; Dang et al. 2025, <a href="https://arxiv.org/abs/2504.10478">2504.10478</a>; Hägele et al. 2024, <a href="https://arxiv.org/abs/2405.18392">2405.18392</a>; Morales-Brotons et al. 2024, EMA, <a href="https://arxiv.org/abs/2411.18704">2411.18704</a>; Cawley &amp; Talbot 2010, <a href="https://jmlr.org/papers/v11/cawley10a.html">JMLR</a></li>
+<li><span class="tag t-prac">practice</span> Llama 3, <a href="https://arxiv.org/abs/2407.21783">2407.21783</a> §4.1.5; OLMo 2, <a href="https://arxiv.org/abs/2501.00656">2501.00656</a></li>
+</ul>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). This page was written by Claude on Tuesday 2026-12-15, about 3:40-4:30 PM ET, from M53, M62, M63, the multi-seed report and the papers linked. No model was run for it. All task results are on the <b>val</b> split; the test split has never been opened.</p>
+</div></footer>
+<script>
+// Small-screen tables: label each cell with its column header.
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+// Copy buttons: copy the text of the <pre> named in data-copy.
+for(const b of document.querySelectorAll('button.copy')){b.addEventListener('click',async()=>{const t=document.getElementById(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}const o=b.textContent;b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent=o;b.classList.remove('done')},1400)})}
+// Wall-clock toggle: one GPU vs a 4-GPU box.
+const tg=document.querySelectorAll('.toggle button');
+for(const b of tg){b.addEventListener('click',()=>{for(const x of tg)x.setAttribute('aria-pressed',x===b);const w=b.dataset.w;for(const c of document.querySelectorAll('#costs td[data-w1]'))c.textContent=c.dataset['w'+w]})}
+</script>
+</body>
+</html>

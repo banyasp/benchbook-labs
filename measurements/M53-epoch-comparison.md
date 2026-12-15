@@ -111,6 +111,7 @@ way without reaching significance. Its eval loss rises 2.5% from the epoch-1 min
 weak here because the eval targets come from gen2's pipeline). Choice diversity, the RL-relevant headroom proxy
 available without the reward, is the same. gen3 v1 (which also saw the 887 RL-pool rows) is not better than either on
 any arm, so leaving the RL pool out of SFT costs nothing measurable.
+*[Correction 2026-12-15 5:14 PM ET (RL design review, M71): not "on any arm": gen3 v1 beats the 1-epoch run on own case, +5.3 [+1.2, +9.8] (the paired effects above, gen3 v1 → 1 epoch −5.3). On the arms RL would target (unrelated, distinguished, flip-transfer) it is not better.]*
 
 ## LLMs in the loop
 Policy: Granite 4.2 8B + the two LoRA adapters. Judge: Jev option matching in eval.allpairs scoring v4 (as M50).

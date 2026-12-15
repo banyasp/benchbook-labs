@@ -207,7 +207,7 @@ produces. RL after SFT might help on ambiguous calls, and perhaps on distinguish
 **Claude: I agree with the core of the argument, and I'd qualify how much our data can say.**
 
 1. **The pilots were too small to test RL.**
-   - ck100rl1: 24 steps × 8 prompts = 192 prompts. About 36% of groups mixed, so roughly 70 prompts carried any gradient.
+   - ck100rl1: 24 steps × 8 prompts = 192 prompts. About 36% of groups mixed, so roughly 70 prompts carried any gradient. *[Correction 2026-12-15 5:14 PM ET (M71): 122 of 192 groups were mixed in the run's own rollouts; the 36% was M21's plug-in estimate, which reads about two thirds of the truth.]*
    - pilot1: 14 effective steps, 112 prompts, 18.7% mixed, so about 20 informative prompts.
    - These results say "a few dozen informative prompts don't move a 2,210-row SFT model". They don't say "RL doesn't
      help".

@@ -6,6 +6,8 @@ from this file). Numbers from `results/sft/run-gen3/log_history.json` were read 
 one-line query. Under the measurements rule they belong in an `M<nn>` entry (most naturally an addendum to M50)
 before anyone cites them outside this report.*
 
+*[Note 2026-12-15 5:14 PM ET (M71): the mixed-group percentages in this report (35.6%, 24.5%, 18.7%) are M21's plug-in estimates, which read about two thirds of the true share (beta-binomial check on the GRPO pilots' real groups). The ordering across checkpoints is unaffected by that test; the levels are low.]*
+
 **Raise the two-epoch run from "low" to "next once the RL design is fixed", but do not run it as the standalone SFT
 comparison now in the queue.** Scored on SFT alone, a second epoch has little left to offer the current recipe. A
 one-epoch run that decays to zero already matches gen1's two-epoch adapter within about a point on same_domain_flip
