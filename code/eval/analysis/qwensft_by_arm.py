@@ -26,6 +26,9 @@ def main():
     data = {r: load(r) for r in RUNS}
     phases = sorted(set().union(*[set(d) for d in data.values()]))
     lines = ["# Val accuracy by arm (allpairs-scoring-v5.1; * = includes loosened omitted-list fallback)", "",
+             "**`random` row: scored against X1's answer key (cells carry key_source x1_gold), NOT the base no-case "
+             "reference the rule requires (R137). Use eval.analysis.qwensft_vs_gen3_paired / m50_gen3_compare for the "
+             "unrelated arm.**", "",
              "| arm | " + " | ".join(RUNS) + " |", "|---|" + "---|" * len(RUNS)]
     for ph in phases:
         row = [ph]
