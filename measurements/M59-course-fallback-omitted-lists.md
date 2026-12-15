@@ -3,7 +3,7 @@
 **Status: COMPLETE** for 64 val runs (51,398 replies; 23:38-23:44 ET 2026-12-14). **PARTIAL** for the night queue's
 runs: `qwensft-v4minB-gen2dist` rescored (its 38 HTTP-402 score errors are now scored); `qwensft-v4minB` is scored
 v5.1 at run time (it started at 23:38 ET, after the code change) but was still being written; `sft-gen3s1-*` not
-started (gen3 seed-1 training comes first). When the queue logs `eval done <run>`, run `P=8 bash scripts/rescore_v51.sh`
+started (gen3 seed-1 training comes first). **Update 2026-12-15 ~02:00 ET (main session):** `qwensft-v4minB` finished (01:58 ET) and is rescored v5.1 with `--llm-repair` (logs/rescore-v51.log); exports and pages rerun (logs/m57-*-20261215T07.log, logs/m59-read-20261215T07.log). Per-arm table: `eval.analysis.qwensft_by_arm` -> `results/pairs-v1/eval-val/qwensft-v4minB/by-arm.md`. Still to do: `sft-gen3s1-*`. When the queue logs `eval done <run>`, run `P=8 bash scripts/rescore_v51.sh`
 (skips runs already at v5.1), then the export and page commands below, and update this entry.
 
 Peter, 2026-12-15 (~12:45 AM ET by his note): "feel free to extend the course fallback to replies that omit the option
