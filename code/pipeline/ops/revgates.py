@@ -232,7 +232,14 @@ def style_pool() -> list[str]:
 
 def section10(sid: str, judgment_word: str = "principle") -> str:
     """The style recipe's §9 text (STYLE_SECTION_V21, filled per item from case `sid`), renumbered §10 for our prompts."""
+    from eval.analysis import style_diversity as sd
     from eval.analysis.style_diversity_pilot import style_section_v21
+    idx = sd.index()
+    if sid not in idx:                     # a scenario written after the index was built (e.g. a port made in this run)
+        from pipeline.store import Store
+        hits = list((Store().root / "scenarios").glob(f"*/{sid}.yaml"))
+        if hits:
+            idx[sid] = hits[0]
     t = style_section_v21(sid, style_pool())
     t = t.replace("## 9. Style:", "## 10. Style:").replace("(overrides §1 and §8 where they differ)",
                                                                "(overrides §1, §5 and §9 where they differ)")

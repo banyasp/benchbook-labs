@@ -3,8 +3,9 @@
 For every cell of data/datasets/pairs-v1/cells-revised-comp-<split>.json it walks the served case back to its corpus X1
 and X1's source document, and fails loudly (exit code 1, every error printed) on any break:
 
-  anchor     X1 is an anchor (no lineage.parent), its split is the cell's split, its source document file exists and its
-             sha256 matches the source record (data/docs/<sha12>.jsonl, the raw file data/raw/<sha256> when present)
+  anchor     X1 is an anchor (no lineage.parent), its split is the cell's split, its source document exists: data/docs/<sha12>.jsonl
+             (and data/raw/<sha256> matches when present), or the natsec corpus record whose meta sha256 equals the source
+             record's sha256, with its text file (data/corpus/natsec/{meta,text}/<id>)
   walk       x2's lineage.parent chain reaches X1 (held buckets included); every scenario on the walk, every scenario in
              `chain`, the C′, and every judgment_from / surface parent share X1's split (so no test ancestry in train)
   cprime     C′ (lineage.operator revise_card_v21) has parent X1; its target (detail.target) is the cell's key; its verdict,
@@ -43,6 +44,24 @@ def _sha(p: Path) -> str:
     return h.hexdigest()
 
 
+_CORPUS = None
+
+
+def corpus_by_sha() -> dict[str, str]:
+    """sha256 of a fetched corpus document -> its corpus id (data/corpus/natsec/meta/<id>.json)."""
+    global _CORPUS
+    if _CORPUS is None:
+        _CORPUS = {}
+        for p in (ROOT / "data/corpus/natsec/meta").glob("*.json"):
+            try:
+                m = json.loads(p.read_text())
+            except ValueError:
+                continue
+            if isinstance(m, dict) and m.get("sha256"):
+                _CORPUS[m["sha256"]] = m.get("id") or p.stem
+    return _CORPUS
+
+
 def check_split(split: str, store: Store, verbose: bool = False) -> tuple[list[str], dict]:
     from pipeline.ops.record import load_any
     from pipeline.ops.revcomp import option_map_chain
@@ -77,11 +96,19 @@ def check_split(split: str, store: Store, verbose: bool = False) -> tuple[list[s
             if src_ref.doc not in doc_ok:
                 dp = ROOT / src_ref.doc
                 raw = ROOT / "data" / "raw" / src_ref.sha256
-                doc_ok[src_ref.doc] = dp.exists() and (not raw.exists() or _sha(raw) == src_ref.sha256)
+                cid = corpus_by_sha().get(src_ref.sha256)
+                if dp.exists() and (not raw.exists() or _sha(raw) == src_ref.sha256):
+                    doc_ok[src_ref.doc] = "data/docs"
+                elif cid and (ROOT / "data/corpus/natsec/text" / f"{cid}.txt").exists():
+                    doc_ok[src_ref.doc] = f"corpus:{cid}"          # natsec corpus: meta sha256 matches; text file present
+                else:
+                    doc_ok[src_ref.doc] = None
             if not doc_ok[src_ref.doc]:
-                err(c, f"X1 source document {src_ref.doc} missing or raw sha mismatch")
+                err(c, f"X1 source document {src_ref.doc} (sha {src_ref.sha256[:12]}) found neither in data/docs nor in "
+                       f"data/corpus/natsec (meta sha256 + text)")
             else:
                 stats["source_ok"] += 1
+                stats["source_via_" + doc_ok[src_ref.doc].split(":")[0]] += 1
         # walk x2 -> X1
         T = S(c["x2"])
         walk, cur, seen = [T.id], T, set()

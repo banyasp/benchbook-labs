@@ -446,14 +446,17 @@ def cmd_evalcells(split: str, existing_runs: list[str]) -> dict:
     allpairs cells schema, plus their original twins that no existing run in `existing_runs` already covers (same x1, x2,
     and phase = the twin's arm)."""
     cells = [c for c in json.loads((CELLS / f"cells-revised-comp-{split}.json").read_text()) if c["in_set"]]
-    have = set()
+    have = None                                     # covered = present in EVERY existing run (each model needs it)
     for r in existing_runs:
         p = Path(r) / "samples.jsonl"
+        got = set()
         if p.exists():
             for l in p.read_text().splitlines():
                 s = json.loads(l)
                 if s.get("x2"):
-                    have.add((s["x1"], s["x2"], s.get("phase")))
+                    got.add((s["x1"], s["x2"], s.get("phase")))
+        have = got if have is None else have & got
+    have = have or set()
     src = {c["cell"]: c for c in src_cells()}
     keep = ("arm", "x1", "x2", "chain", "phi", "x1_gold", "x2_gold", "x1_has_trace", "key", "key_source", "cell")
     rows = [{k: c.get(k) for k in keep} for c in cells]
@@ -475,6 +478,45 @@ def cmd_evalcells(split: str, existing_runs: list[str]) -> dict:
             "by_arm": dict(Counter(r["arm"] for r in rows + twins))}
     print(json.dumps(summ, indent=1))
     return summ
+
+
+# ------------------------------------------------------------------ report (numbers for the measurement file)
+def cmd_report(splits=("train", "val", "test"), reveal_test: bool = False) -> dict:
+    """Counts only (no case text): per split, C′ statuses and failed gates, added-consideration and conditional-principle
+    rates, band changes; per split x relationship, built / in_set / failed gates. Test: counts only (never read)."""
+    from pipeline.store import Store as _S
+    out = {}
+    sel = _latest(OUT / "select.jsonl", "x1")
+    for sp in splits:
+        cps = cprimes(sp)
+        comp = _latest(OUT / f"compose-{sp}.jsonl", "job")
+        plan = plan_of(sp)
+        e = {"x1_planned": len(plan), "judgment_in_facts_flagged": sum(bool(sel.get(p["x1"], {}).get("flag")) for p in plan),
+             "cprime_status": dict(Counter(r["status"] for r in cps.values())),
+             "cprime_failed_gates": dict(Counter(k for r in cps.values() if r["status"] == "flagged"
+                                                  for k, v in (r.get("gates") or {}).items() if not v.get("pass"))),
+             "cprime_ok_added_consideration": sum(bool(r.get("added_consideration")) for r in cps.values() if r["status"] == "ok"),
+             "cprime_ok_principle_conditional": sum(bool(r.get("principle_conditional")) for r in cps.values() if r["status"] == "ok"),
+             "cprime_ok": sum(r["status"] == "ok" for r in cps.values()),
+             "cprime_band_unreachable": sum("band_unreachable" in str(r.get("why")) for r in cps.values()),
+             "cprime_infeasible_fact": sum(r["status"] == "infeasible" and "band_unreachable" not in str(r.get("why")) for r in cps.values()),
+             "composed": {}}
+        for rel in COMPOSED:
+            rs = [r for r in comp.values() if r["rel"] == rel]
+            e["composed"][rel] = {"jobs": len(rs), "status": dict(Counter(r["status"] for r in rs)),
+                                  "failed_gates": dict(Counter(k for r in rs if r["status"] == "flagged"
+                                                               for k, v in (r.get("gates") or {}).items() if not v.get("pass"))),
+                                  "cstar_kinds": dict(Counter(r.get("cstar_kind") for r in rs if r["status"] == "ok" and r.get("cstar_kind"))),
+                                  "principle_conditional_ok": sum(bool(r.get("principle_conditional")) for r in rs if r["status"] == "ok")}
+        cf = CELLS / f"cells-revised-comp-{sp}.json"
+        if cf.exists():
+            cells = json.loads(cf.read_text())
+            e["cells"] = {a: {"built": sum(c["arm"] == a for c in cells), "in_set": sum(c["arm"] == a and c["in_set"] for c in cells)}
+                          for a in ["revised", *COMPOSED]}
+        out[sp] = e
+    (OUT / "report.json").write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
+    return out
 
 
 # ------------------------------------------------------------------ cost
@@ -514,6 +556,7 @@ def main(argv=None):
     e = sub.add_parser("cells"); e.add_argument("--split", required=True)
     y = sub.add_parser("style"); y.add_argument("--split", required=True)
     v = sub.add_parser("evalcells"); v.add_argument("--split", required=True); v.add_argument("--existing", nargs="*", default=[])
+    sub.add_parser("report")
     k = sub.add_parser("cost"); k.add_argument("--path"); k.add_argument("--since", default="2026-12-15T04:00:00Z")
     a = ap.parse_args(argv)
     if a.cmd == "select":
@@ -528,6 +571,8 @@ def main(argv=None):
         cmd_cells(a.split)
     elif a.cmd == "style":
         cmd_style(a.split)
+    elif a.cmd == "report":
+        cmd_report()
     elif a.cmd == "evalcells":
         cmd_evalcells(a.split, a.existing)
     else:

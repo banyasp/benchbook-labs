@@ -144,13 +144,52 @@ def cmd_report() -> dict:
     return summ
 
 
+def cmd_classify(workers: int = 16):
+    """Second pass over the back-flips the strict verifier did not accept: why not (prompt backflip_class.v1.md, role
+    data_audit). Flags only; -> classify.jsonl."""
+    from pipeline.ops.revgates import _ask_json, facts_text, prompt_tag
+    from pipeline.store import Store
+    store = Store()
+    rows = [json.loads(l) for l in (OUT / "checks.jsonl").read_text().splitlines()]
+    done = {(r["xf"], r["item"]) for r in (json.loads(l) for l in (OUT / "classify.jsonl").read_text().splitlines())} \
+        if (OUT / "classify.jsonl").exists() else set()
+    todo = [r for r in rows if r.get("holds") is False and r.get("item") and (r["xf"], r["item"]) not in done]
+    print(f"{len(todo)} back-flips to classify", flush=True)
+
+    def job(r):
+        P = store.scenario(r["parent"])
+        user = "FACTS:\n" + facts_text(P.case.dump()) + f"\n\nCONDITION: {r['if']}"
+        try:
+            o = _ask_json("data_audit", "backflip_class.v1.md", user,
+                          lambda o: None if o.get("class") in ("holds", "silent_absence", "unsupported_positive", "contradicted", "judgment")
+                          else (_ for _ in ()).throw(ValueError("class must be one of the five labels")), stage="revgates.backflip_class")
+            out = {"xf": r["xf"], "item": r["item"], "class": o["class"], "why": str(o.get("why", ""))[:300]}
+        except Exception as e:                                            # noqa: BLE001
+            out = {"xf": r["xf"], "item": r["item"], "class": None, "error": str(e)[:200]}
+        out.update(role="data_audit", prompt=prompt_tag("backflip_class.v1.md"), ts=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+        with _LOCK, open(OUT / "classify.jsonl", "a") as f:
+            f.write(json.dumps(out, ensure_ascii=False) + "\n")
+        return out
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        res = list(ex.map(job, todo))
+    allr = [json.loads(l) for l in (OUT / "classify.jsonl").read_text().splitlines()]
+    print(json.dumps(dict(Counter(r.get("class") for r in allr)), indent=1))
+    return res
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run"); r.add_argument("--workers", type=int, default=16); r.add_argument("--limit", type=int)
     sub.add_parser("report")
+    c = sub.add_parser("classify"); c.add_argument("--workers", type=int, default=16)
     a = ap.parse_args(argv)
-    cmd_run(a.workers, a.limit) if a.cmd == "run" else cmd_report()
+    if a.cmd == "run":
+        cmd_run(a.workers, a.limit)
+    elif a.cmd == "classify":
+        cmd_classify(a.workers)
+    else:
+        cmd_report()
 
 
 if __name__ == "__main__":

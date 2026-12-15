@@ -206,6 +206,9 @@ def pair_gold(store, cell: dict, equities: str = "pilot2", call=None, aligned: d
                      touched = the stripped condition (no served id: the case no longer lists it)
       hardneg        served case = cell["served_case"] (its one non-firing would_change item stripped); follows
       lookalike, nocase_src   the random arm (not_governed)"""
+    if cell.get("cprime"):                    # revised compositions (C′ v2.1 and its compositions; gen4, 2026-12-15)
+        from .revcomp_gold import pair_gold_revcomp
+        return pair_gold_revcomp(store, cell, equities=equities, call=call, aligned=aligned)
     arm_in = cell["arm"]
     arm = cell["src_arm"] if arm_in in GEN2_ARMS else arm_in
     aligned = aligned if aligned is not None else cell.get("aligned")
