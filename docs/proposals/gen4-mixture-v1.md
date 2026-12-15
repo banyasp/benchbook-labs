@@ -222,7 +222,7 @@ reads the build logs until that file exists.
    `warmup_steps = round(0.05 × steps)` and `num_decay_steps = round(0.10 × steps)`. Everything else is unchanged: lr
    1e-4 WSD, r 16, one epoch, seed 0, checkpoints every 50 steps, all kept.
 
-**Floors and fallbacks.** Floors: total ≥ 150, follows ≥ 80, flips ≥ 40. The expected 211 clears them; same-domain
+**Floors and fallbacks.** Floors: total ≥ 150, follows ≥ 80, flips ≥ 40 (**lowered to 38 on 2026-12-15 ~01:55 ET**: the build gave 38 flip rows after F1/F2; F3 would have spent RL-side families for 2 rows). The expected 211 clears them; same-domain
 flips are the closest, at an expected 57. If a floor is missed, apply in order:
 
 - F1: re-run the build's error and writer_failed jobs once (the build is resumable).

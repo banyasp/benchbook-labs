@@ -1,0 +1,113 @@
+# gen4 SFT mixture, v1 (Claude, 2026-12-15 ~2-4 AM ET, under Peter's delegation of ~1 AM ET: "use your best judgment on
+# mixture"). Reasoning and evidence: docs/proposals/gen4-mixture-v1.md. Notebook page: docs/site/gen4-mixture.html.
+# Applied by code/pipeline/sft/gen4_assemble.py (dry-run / cells / assemble / audit). Every rule below is mechanical:
+# the same store, build logs and seed give the same rows.
+version: gen4-mixture-v1
+seed: 20261215
+
+# ---------------------------------------------------------------------------------------------------------------- base
+# gen4 = gen3-first UNCHANGED (same rows, same targets, same v4min prompts, same relative order) + revised rows + any
+# twin rows the revised rows need. One-factor change against the RL-start adapter (run-gen3-first-1ep, Peter 2026-12-14).
+base:
+  rows: results/sft/gen3/sft.jsonl
+  part: first                 # the SFT side; the 887 'second' rows stay the unseen RL pool
+  expect_rows: 2059
+  reference_run: results/sft/run-gen3-first-1ep
+
+split_file: results/rl/split-proposal-v2/split.json   # family -> sft | rl (rl_share 0.3, seed 1202)
+sft_side: sft
+
+# ------------------------------------------------------------------------------------------------------------- revised
+revised:
+  cells: data/datasets/pairs-v1/cells-revised-comp-train.json   # written by pipeline.datasets.revised_comp cells --split train
+  build_logs: results/revcomp/v1                                # dry-run fallback while the cells file does not exist yet
+  plan: results/revcomp/v1/plan-train.json                      # projection (every planned job, before gates)
+  select_log: results/revcomp/v1/select.jsonl                   # judgment-in-facts flags (decision 9)
+  twin_cells: [data/datasets/pairs-v1/cells-full.json, data/datasets/pairs-v1/cells-full-ext.json]
+
+  # Trained relationships: every revised relationship whose ORIGINAL twin arm is trained in gen3, except the one held out
+  # on purpose as the compositional probe. Key = C′'s verdict on X1's options (cell `key`) for every one of them.
+  train_relationships:
+    revised:                  {twin: self,             relation: follows}
+    revised_neighbor:         {twin: neighbor,         relation: follows}
+    revised_transfer:         {twin: transfer,         relation: follows}
+    revised_noflip:           {twin: noflip,           relation: follows}
+    revised_same_domain_flip: {twin: same_domain_flip, relation: flips, cstar_kinds: [back, third]}   # back preferred
+
+  # Eval-only (never in any training row; val/test cells built by the C′ v2.1 build are the eval set).
+  eval_only:
+    revised_transfer_flip: "compositional holdout: revise x transfer x flip. Each pair of its parts is trained (revised_transfer, revised_same_domain_flip, transfer_flip); the triple is not"
+    revised_xd_neighbor:   "twin arm xd_neighbor is untrained in gen3 (held-out generalization arm); a revised row there would have no trained twin"
+    revised_xd_noflip:     "twin arm xd_noflip is untrained in gen3; same reason"
+    revised_flip_neighbor: "not built (needs a fresh neighbor-writer call per cell)"
+
+  exclude:
+    split_not_train: true          # val / test / eval-only X1s never enter training (asserted, not just filtered)
+    rl_side_family: true           # RL-pool families stay unseen (fallback F3 lifts this)
+    judgment_in_facts: true        # X1 facts record the decider's/agent's own assessment for an option (select.jsonl flag): no revised row of that X1
+    not_in_set: true               # the build's in_set false (C′ or composed case failed a gate after the writer's rounds)
+    any_flag: true                 # any gate flag on the cell
+    no_trace: true                 # X1 has no rendered trace
+  keep_and_report:                 # allowed in training, counted separately in the report and the eval
+    - principle_conditional        # decision 5: allowed, scope met by cited facts (verifier-gated)
+    - added_consideration          # decision 4: at most one, built from existing facts
+
+  # Twin rule (revised-compositions-v1 §10: "include revised cells only with their original twins, at no more than the
+  # twins' share"): for every (X1, twin arm), revised rows <= original rows of that arm and X1 in gen4. Over the limit:
+  # keep cstar_kind back before third, then by cell id. A (X1, twin arm) with no original row in gen3-first gets its
+  # plan twin cell generated in the same batch; if that twin fails generation, the revised rows of that pair are dropped
+  # from gen4 (logged as "twin missing", never deleted from the store).
+  twin_rule: {max_ratio: 1.0, prefer_cstar: [back, third]}
+
+  # Dry-run projection only (no rule depends on it): share of planned C′ that pass every gate, and of compositions on a
+  # passing C′. Pilot on 10 train X1s (results/revcomp/v1, 2026-12-15 ~00:00 ET): C′ 5 ok / 2 infeasible / 2 flagged /
+  # 1 rerun; compositions 5 ok of 12 (3 writer_failed in the first pilot). M54 (C′ v2, val): 28 of 30 built.
+  projection_yield: {cprime: 0.6, composed: 0.7}
+
+  # Floors and fallbacks (applied in order by `gen4_assemble cells`; each step is logged in the report).
+  floors: {total: 150, follows: 80, flips: 40}
+  fallbacks:
+    F1: "re-run the build's error and writer_failed jobs once (pipeline.datasets.revised_comp cprime/compose; resumable)"
+    F2: "admit cells whose only flag is the reasonable-expert gate failing ON A COMPOSED CASE while its C′ passed (flag kept, reported)"
+    F3: "admit RL-side train families' revised rows WITH their original twins (the twins move from gen3 'second' into gen4); the RL pool shrinks by those families"
+    F4: "stop and ask Peter (do not train) if still under floors.total after F3"
+
+# ---------------------------------------------------------------------------------------------------------- generation
+generation:
+  cells_out: results/sft/gen4/cells.json      # revised cells + missing twin cells, pairs-v1 cell schema (+ meta)
+  run: results/sft/gen4/new                   # pipeline.sft.generate select/write/wv/assemble --run here (ARMS must admit the revised arms)
+  scaffold: v4min                             # training prompt = gen2/gen3's bare scaffold (gen2_assemble.min_episode)
+  target_pipeline: "as gen3: Luna writes the full target to the cell key; base Granite writes W+V after the gold prefill with Luna's notes; Jev gates; Luna's text if no sample passes"
+
+# -------------------------------------------------------------------------------------------------------------- assemble
+assemble:
+  out: results/sft/gen4
+  order: insert                # revised + twin rows are inserted at seeded random positions; base rows keep gen3-first's relative order
+  part: first                  # every gen4 row is SFT side
+
+# ------------------------------------------------------------------------------------------- shortcut-cue controls (audit)
+# Computed by `gen4_assemble audit` on gen3-first and on gen4; reported side by side. "hard" = assemble refuses to write
+# (fix the selection, never hand-edit rows); "report" = recorded in the report and the M-entry.
+controls:
+  prior_departure_overall_max: {value: 0.20, level: hard}       # rows whose key != X1's own (corpus) verdict; gen3-first 0.027 (56 not_governed rows), gen4 at full yield 0.167: the cap only catches a selection bug
+  prior_departure_per_relationship_max: {value: 0.5, level: hard}   # within each twin pair family (revised_R + R rows on those X1s)
+  follows_given_low_margin: {range: [0.35, 0.65], level: report}   # P(follows | case governs, served margin <= 0); gen3-first 0.266
+  same_domain_governing_departure_shift_max: {value: 0.03, level: report}   # |gen4 - gen3-first| (gen2's +11.2 pts hurt revised)
+  relation_share_shift_max: {value: 0.04, level: report}          # each of follows / flips / distinguished / not_governed
+  key_position_two_option_range: {range: [0.35, 0.65], level: report}   # share of LIVE-O1 keys among 2-option rows
+  style_marker_gap_max: {value: 0.10, level: report}              # revised vs original follows rows, per STYLE_PHRASES item
+  length_ratio_median_range: {range: [0.85, 1.15], level: report} # served revised case judgment words / its twin's
+  cstar_back_share_min: {value: 0.5, level: report}
+  r128_backflip_words_gap_max: {value: 0.25, level: report}       # 'the original' / 'again' / 'no longer' in served would_change items, revised vs original flip rows
+
+# ------------------------------------------------------------------------------------------------------------ training
+training:
+  base_config: code/training/configs/sft_lora.v8-first-1ep.yaml   # 1 epoch, lr 1e-4 WSD, sequential order, seed 0
+  new_config: code/training/configs/sft_lora.v9-gen4-1ep.yaml     # written by `assemble --write-config`
+  effective_batch: 8
+  warmup_frac: 0.05            # v8: 13 of 258 steps
+  decay_frac: 0.10             # v8: 26 of 258 steps
+  # gen3-first 1 epoch: 2,059 rows, 258 steps, train_runtime 10,903 s with 6 evals of ~351 s (results/sft/run-gen3-first-1ep)
+  sec_per_row: 4.27
+  eval_seconds: 351
+  eval_every_steps: 50
