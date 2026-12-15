@@ -651,6 +651,158 @@ def cmd_v22measure(include_flagged: bool = False) -> dict:
     return out
 
 
+# ------------------------------------------------------------------ style-swapped probe (R136 option (b); coordinator 2026-12-15)
+SS = ROOT / "results" / "revcomp" / "styleswap"
+
+
+def styleswap_twins() -> list[dict]:
+    """The original twin cells of every in-set val revised cell (own case -> the self cell), deduplicated by twin cell."""
+    src = {c["cell"]: c for c in src_cells()}
+    out, seen = [], set()
+    for c in json.loads((CELLS / "cells-revised-comp-val.json").read_text()):
+        if not c["in_set"] or c["twin_cell"] in seen or c["twin_cell"] not in src:
+            continue
+        seen.add(c["twin_cell"])
+        out.append({**src[c["twin_cell"]], "revised_cells": [x["cell"] for x in json.loads((CELLS / "cells-revised-comp-val.json").read_text())
+                                                             if x["twin_cell"] == c["twin_cell"] and x["in_set"]]})
+    return out
+
+
+USE_V2 = ["before the decision", "leaves", "concrete", "a concrete", "as enough to", "enough to", "not answer", "does not answer",
+          "the concern", "independent", "would make", "not outweigh", "would leave", "account of", "a serious"]
+
+
+def cmd_styleswap(workers: int = 12, cap_usd: float = 2.8, version: str = "v1"):
+    """version v1: voice samples only. v2 (after v1's probes still scored as originals by the train-fitted revised-voice
+    detector): also a USE list of the revised editor's top mined phrases (USE_V2) and its flip-item opening."""
+    from pipeline.ops import judgment_edit
+    from pipeline.ops.record import finish, load_any
+    store = Store()
+    SS.mkdir(parents=True, exist_ok=True)
+    log = SS / ("probe.jsonl" if version == "v1" else f"probe-{version}.jsonl")
+    twins = styleswap_twins()
+    done = _latest(log, "twin_cell")
+    todo = [t for t in twins if done.get(t["cell"], {}).get("status") not in FINAL]
+    t0 = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    print(f"{len(twins)} twin served cases (val), {len(todo)} to build; cost since {t0}", flush=True)
+    state = {"n": 0, "usd": 0.0, "stopped": False}
+
+    def job(t):
+        with _LOCK:
+            state["n"] += 1
+            if state["n"] % 8 == 0:
+                state["usd"] = cmd_cost(since=t0, quiet=True)["total_usd"]
+            if state["usd"] > cap_usd:
+                state["stopped"] = True
+        if state["stopped"]:
+            return None
+        t1 = time.time()
+        try:
+            S = load_any(store, t["x2"])
+            r = judgment_edit(S, store, mode="styleswap", x1=store.scenario(t["x1"]), use_phrases=USE_V2 if version == "v2" else None)
+            row = finish(store, S, r)
+            status = "writer_failed" if r.scenario is None else "ok" if row["bucket"] == "accepted" else "flagged"
+            out = {"twin_cell": t["cell"], "arm": t["arm"], "x1": t["x1"], "twin_x2": t["x2"], "status": status, "id": row.get("id"),
+                   "gates": _gate_summary(r.gates), "changed": (r.scenario.lineage.detail.get("changed_fields") if r.scenario else None),
+                   "writer_log": r.log[-4:] if r.log else None}
+        except Exception as e:                                              # noqa: BLE001
+            out = {"twin_cell": t["cell"], "arm": t["arm"], "x1": t["x1"], "twin_x2": t["x2"], "status": "error",
+                   "why": f"{type(e).__name__}: {str(e)[:400]}", "trace": traceback.format_exc()[-1500:]}
+        out["seconds"] = round(time.time() - t1, 1)
+        _append(log, out)
+        print(f"{out['twin_cell']} {out['arm']} {out['status']} {out.get('id')} failed={[k for k, v in (out.get('gates') or {}).items() if not v.get('pass')]} {out['seconds']}s", flush=True)
+        return out
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        list(ex.map(job, todo))
+    fin = _latest(log, "twin_cell")
+    cells = []
+    for t in twins:
+        r = fin.get(t["cell"]) or {}
+        if r.get("status") == "ok":
+            keep = ("x1", "chain", "phi", "x1_gold", "x2_gold", "x1_has_trace", "key", "key_source")
+            cells.append({**{k: t.get(k) for k in keep}, "arm": f"styleswap_{t['arm']}", "x2": r["id"], "chain": list(t["chain"]) + [r["id"]],
+                          "probe": "style_swap", "control_cell": t["cell"], "control_x2": t["x2"], "control_arm": t["arm"],
+                          "revised_cells": t["revised_cells"], "styleswap_version": version,
+                          "key_source": (t.get("key_source") or "x1_gold") + " (the original twin's key; the served text is restyled only)"})
+    for i, c in enumerate(cells):
+        c["cell"] = f"SS1-val-{i:05d}"
+    out = ROOT / "results/pairs-v1/eval-val/cells-val-styleswap.json"
+    if out.exists():
+        vd = out.parent / "versions"
+        vd.mkdir(exist_ok=True)
+        os.replace(out, vd / f"cells-val-styleswap.v{len(list(vd.glob('cells-val-styleswap.v*.json'))) + 1}-before-rebuild.json")
+    out.write_text(json.dumps(cells, indent=1))
+    summ = {"twins": len(twins), "status": dict(Counter(r.get("status") for r in fin.values())), "probe_cells": len(cells),
+            "by_arm": dict(Counter(c["arm"] for c in cells)), "spent_usd": cmd_cost(since=t0, quiet=True)["total_usd"],
+            "stopped_at_cap": state["stopped"],
+            "failed_gates": dict(Counter(k for r in fin.values() if r.get("status") == "flagged" for k, v in (r.get("gates") or {}).items() if not v.get("pass")))}
+    (SS / ("build-summary.json" if version == "v1" else f"build-summary-{version}.json")).write_text(json.dumps(summ, indent=1))
+    print(json.dumps(summ, indent=1))
+
+
+def cmd_styleswap_measure() -> dict:
+    """Does the voice still separate revised from original once the original speaks in the revised voice? TF-IDF AUC
+    (5 folds by family, 3 seeds): revised served (val in-set) vs probe; revised vs the original twins (baseline); probe vs
+    train corpus X1s of other families; phrase rates (the mined tics)."""
+    import re
+    from eval.analysis import style_diversity as sd
+    from pipeline.ops.checks import case_dict
+    from pipeline.ops.record import load_any
+    from pipeline.ops.revcomp import mined_tics
+    store = Store()
+    probe = json.loads((ROOT / "results/pairs-v1/eval-val/cells-val-styleswap.json").read_text())
+    rev = [c for c in json.loads((CELLS / "cells-revised-comp-val.json").read_text()) if c["in_set"]]
+    fam = lambda x1: store.scenario(x1).family
+    P = [sd.card_text(case_dict(load_any(store, c["x2"]))) for c in probe]
+    O = [sd.card_text(case_dict(load_any(store, c["control_x2"]))) for c in probe]
+    R = [sd.card_text(case_dict(load_any(store, c["x2"]))) for c in rev]
+    pf, rf = [fam(c["x1"]) for c in probe], [fam(c["x1"]) for c in rev]
+    fams = set(pf) | set(rf)
+    pool = [x for x in sd.corpus_x1_ids(("train",)) if sd.load(x).get("family") not in fams]
+    X = [sd.card_text(sd.load(x)["case"]) for x in pool]
+    xf = [sd.load(x).get("family") or x for x in pool]
+    auc = lambda a, b, ga, gb: round(sd.cv_auc(a + b, [1] * len(a) + [0] * len(b), ga + gb)["auc"], 3)
+    tics = mined_tics()
+    rate = lambda texts, t: round(sum(bool(re.search(r"\b" + re.escape(t) + r"\b", x, re.I)) for x in texts) / max(1, len(texts)), 3)
+    out = {"probe_cells": len(P), "revised_cells": len(R), "x1_pool": len(X),
+           "auc_revised_vs_probe": auc(R, P, rf, pf), "auc_revised_vs_original_twins": auc(R, O, rf, pf),
+           "auc_probe_vs_x1_pool": auc(P, X, pf, xf), "auc_original_twins_vs_x1_pool": auc(O, X, pf, xf),
+           "auc_revised_vs_x1_pool": auc(R, X, rf, xf),
+           "tic_rates": {t: {"revised": rate(R, t), "probe": rate(P, t), "original": rate(O, t), "x1": rate(X, t)}
+                         for t in tics if rate(R, t) >= 0.15 or rate(P, t) >= 0.15}}
+    a = sd.cv_auc(R + P, [1] * len(R) + [0] * len(P), rf + pf)
+    out["top_revised_vs_probe"] = [g for g, _ in a["top_pos"][:12]]
+    out["top_probe_vs_revised"] = [g for g, _ in a["top_neg"][:12]]
+    # The val-only classifiers rest on ~10 families (5 grouped folds), so the main instrument is a revised-voice DETECTOR
+    # trained on TRAIN: in-set train revised served cases vs their own original twins (the pair a trained model saw), then
+    # applied to val revised cases, the val original twins of the probe and the val probes.
+    import numpy as np
+    tr = [c for c in json.loads((CELLS / "cells-revised-comp-train.json").read_text()) if c["in_set"]]
+    TP = [sd.card_text(case_dict(load_any(store, c["x2"]))) for c in tr]
+    TN = [sd.card_text(case_dict(load_any(store, c["twin_x2"]))) for c in tr]
+    test = R + O + P
+    Xtr, Xte, _ = sd.tfidf(TP + TN, test)
+    w = sd.fit_lr(Xtr, np.array([1] * len(TP) + [0] * len(TN)))
+    sc = sd.predict(w, Xte)
+    sr, so, sp = sc[:len(R)], sc[len(R):len(R) + len(O)], sc[len(R) + len(O):]
+    yy = lambda a, b: sd.auc(np.array([1] * len(a) + [0] * len(b)), np.concatenate([a, b]))
+    out["detector_trained_on_train_revised_vs_twins"] = {
+        "train_pairs": len(TP), "mean_score": {"val_revised": round(float(sr.mean()), 3), "val_original_twins": round(float(so.mean()), 3),
+                                               "val_probe": round(float(sp.mean()), 3)},
+        "share_scored_revised_gt_0.5": {"val_revised": round(float((sr > 0.5).mean()), 3), "val_original_twins": round(float((so > 0.5).mean()), 3),
+                                         "val_probe": round(float((sp > 0.5).mean()), 3)},
+        "auc_val_revised_vs_original_twins": round(yy(sr, so), 3), "auc_val_revised_vs_probe": round(yy(sr, sp), 3),
+        "auc_val_probe_vs_original_twins": round(yy(sp, so), 3),
+        "paired_probe_minus_original_mean": round(float((sp - so).mean()), 3)}
+    out["detector_scores_per_probe_cell"] = {c["cell"]: {"probe": round(float(a), 3), "original": round(float(b), 3)}
+                                             for c, a, b in zip(probe, sp, so)}
+    vname = (probe[0].get("styleswap_version") if probe else None) or "v1"
+    out["styleswap_version"] = vname
+    (SS / ("measure.json" if vname == "v1" else f"measure-{vname}.json")).write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
+    return out
+
+
 # ------------------------------------------------------------------ cost
 STAGES = ("perturb.revise_card_v21", "revgates.", "revcomp.", "perturb.condition_holds", "perturb.revise_card_v2.infeasible_check",
           "revise_card_v21")
@@ -692,6 +844,9 @@ def main(argv=None):
     sub.add_parser("report")
     vp = sub.add_parser("v22pilot"); vp.add_argument("--workers", type=int, default=12); vp.add_argument("--n-train", type=int, default=60)
     vp.add_argument("--seed", type=int, default=20261215); vp.add_argument("--cap-usd", type=float, default=5.5)
+    ss = sub.add_parser("styleswap"); ss.add_argument("--workers", type=int, default=12); ss.add_argument("--cap-usd", type=float, default=2.8)
+    ss.add_argument("--version", default="v1", choices=["v1", "v2"])
+    sub.add_parser("styleswap-measure")
     vm = sub.add_parser("v22measure"); vm.add_argument("--all", action="store_true")
     k = sub.add_parser("cost"); k.add_argument("--path"); k.add_argument("--since", default="2026-12-15T04:00:00Z")
     a = ap.parse_args(argv)
@@ -711,6 +866,10 @@ def main(argv=None):
         cmd_report()
     elif a.cmd == "v22pilot":
         cmd_v22pilot(a.workers, a.n_train, a.seed, a.cap_usd)
+    elif a.cmd == "styleswap":
+        cmd_styleswap(a.workers, a.cap_usd, a.version)
+    elif a.cmd == "styleswap-measure":
+        cmd_styleswap_measure()
     elif a.cmd == "v22measure":
         cmd_v22measure(a.all)
     elif a.cmd == "evalcells":

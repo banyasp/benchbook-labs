@@ -244,3 +244,63 @@ Commands: `PYTHONPATH=code .venv/bin/python -m eval.analysis.revcomp_mine_tics`;
 pipeline.datasets.revised_comp v22measure [--all]`; `PYTHONPATH=code .venv-evals/bin/python -m
 eval.analysis.revcomp_target_quotes`. LLMs: writer Luna (perturber); gates Luna (data_audit, transfer_checker,
 perturber) and Terra (reasonable_expert). Claude-read: the 18-case reading and its categories.
+
+## Style-swapped probe (R136 option (b) instrument; coordinator 2026-12-15 ~3 AM ET; built 4:00 AM ET, val only)
+
+**What.** For every in-set val revised cell, its ORIGINAL twin's served case (66 distinct twins: self 22, transfer 9,
+neighbor 7, xd_neighbor 7, same_domain_flip 6, transfer_flip 6, noflip 5, xd_noflip 4) rewritten into the revised
+editor's voice, judgment unchanged. Eval cells keep the original twin's key; if a trained model learned "editor voice →
+depart", it departs on them. Controls are the unedited twin cells, referenced (`control_cell`, `control_x2`), not
+duplicated.
+
+**How.** Operator `restyle_v22(variant="styleswap")` (judgment_edit mode `styleswap`, ids `DR-<family>-js<n>@v1`,
+lineage.operator `styleswap_probe`, tag `probe:style_swap`, detail: parent twin id, version, changed fields, phrase
+list). Voice samples: three in-set TRAIN C′ v2.1 served cases of other families. Code keeps F, Q, options, K (incl.
+weights), decisive, verdict and flip ids / thens / favors. Gates: code, condition verifier (falsity), flip-block critic
+(held to the parent: a probe passes if it adds no failed item, since the original twins never passed this critic, R123),
+same-meaning (with the note that a timing phrase does not change a condition's claim). Two versions:
+- v1 (`styleswap.v1.md`, voice samples only): 27 of 66 in set (same-meaning 34, flip-block 4, falsity 2 flags); $1.42.
+- v2 (`styleswap.v2.md`, + a USE list of the revised editor's mined phrases, `revised_comp.USE_V2`): 39 of 66 in set
+  (same-meaning 25, flip-block 7); $0.64. **The eval cells are v2**: `results/pairs-v1/eval-val/cells-val-styleswap.json`
+  (39 cells: self 12, transfer 5, same_domain_flip 6, transfer_flip 4, xd_noflip 4, xd_neighbor 3, noflip 3, neighbor 2;
+  v1's file in `results/pairs-v1/eval-val/versions/`).
+
+**Did the voice transfer? (code: `revised_comp styleswap-measure`)** The val-only classifiers rest on about 10 families
+and 5 grouped folds (val revised vs its own original twins only 0.569 there, against 0.99 at train scale), so the main
+instrument is a **revised-voice detector trained on train** (TF-IDF + logistic regression on the 408 in-set train
+revised served cases vs their own original twins), applied to val:
+
+| | v1 probe (27) | v2 probe (39) |
+|---|---|---|
+| detector: share scored "revised" (> 0.5): val revised / val original twins / probes | 1.000 / 0.000 / 0.148 | 1.000 / 0.026 / 0.487 |
+| mean score: revised / originals / probes | 0.619 / 0.425 / 0.453 | 0.619 / 0.426 / 0.487 |
+| AUC revised vs probe (detector) | 1.000 | 0.982 |
+| AUC probe vs its original twin (detector) | 0.679 | 0.800 (all 39 probes score above their originals) |
+| val-only TF-IDF AUC: revised vs probe / probe vs corpus X1s | 0.579 / 0.564 | 0.911 / 0.698 |
+| "before the decision" revised / probe / original | 0.391 / 0.111 / 0 | 0.391 / 1.000 / 0 |
+| "not answer" revised / probe / original | 0.362 / 0.037 / 0.111 | 0.362 / 0.641 / 0.026 |
+
+Per-cell detector scores: `results/revcomp/styleswap/measure-v2.json` (`detector_scores_per_probe_cell`); use them to
+split the probe's eval by how revised-like each probe reads.
+
+**Reading** (Claude-read: 12 v1 and 11 v2 probes next to their parents). v1 mostly made light edits and dropped the
+corpus "The trap is" convention in several reads; it imported the revised editor's content habits into flip items ("an
+independent review formally confirms ..."), which the same-meaning gate caught. v2 opens every flip item with "Before
+the decision," and works in "leaves", "concrete", "does not answer"; passed probes read as faithful rewordings with
+those tics. Flagged v2 probes include a reversed condition ("members were no longer reluctant"), added assessments and an
+added verification condition in the weighing.
+
+**Answer.** The probe carries the revised editor's surface markers (at or above the revised cases' rates) and moves every
+case toward "revised" on the detector, but only half the probes cross 0.5 and the detector still separates revised from
+probe at 0.98. What still separates them is the content of a counter-weighing (top features: "further corroboration",
+"direct", "immediate", "contested", "leaving the"), not wording. So the probe tests sensitivity to the revised
+*wording* (useful for option (b)); it cannot make an original read like a revised case in content, which is the R129
+part of R136.
+
+**GPU.** `scripts/styleswap_gpu_20261215.sh` (a separate script, so the waiting `revcomp_gpu` file is never edited) waits
+for PID 473354 to exit, then runs base Granite (v4) and the gen3 1-epoch adapter (v4min) on the 39 cells, k 4,
+--no-control: runs `base-v4B-styleswap`, `sft-gen3first1ep-v4minB-styleswap`.
+Spend: $2.07 (cap $3). Commands: `PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp styleswap
+--version {v1,v2} --workers 12 --cap-usd {2.8,1.5}`; `PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revised_comp
+styleswap-measure`. LLMs: writer Luna (perturber); gates Luna (data_audit, transfer_checker). Claude-read: the probe
+reading.

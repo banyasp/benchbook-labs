@@ -495,12 +495,15 @@ def judgment_in_facts(case: dict, stage: str = "revgates.judgment_in_facts") -> 
             "holder": o.get("holder"), "why": str(o.get("why", ""))[:400], **meta}
 
 
-def same_meaning(pairs: list[tuple[str, str, str]], stage: str = "revgates.same_meaning") -> dict:
+def same_meaning(pairs: list[tuple[str, str, str]], stage: str = "revgates.same_meaning", note: str | None = None) -> dict:
     """v2.2 wording pass: each (field, original, reworded) must make the same claim (prompt same_meaning.v1.md, data_audit)."""
     meta = {"role": "data_audit", "model": _model("data_audit"), "prompt": prompt_tag("same_meaning.v1.md")}
     if not pairs:
         return {"pass": True, "items": [], **meta}
     user = "\n\n".join(f"{i + 1}. FIELD {f}\nORIGINAL: {a}\nREWORDED: {b}" for i, (f, a, b) in enumerate(pairs))
+    if note:
+        user = note + "\n\n" + user
+        meta["note"] = note
 
     def check(o):
         rs = o.get("results")

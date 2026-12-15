@@ -26,6 +26,9 @@ def judgment_edit(X: Scenario, store, *, target: str = "auto", seed: int = 0, ta
     if mode == "restyle":                     # v2.2 wording pass (R136): same judgment, reworded (revcomp.restyle_v22)
         from .revcomp import restyle_v22
         return restyle_v22(X, store, **kw)
+    if mode == "styleswap":                   # style-swapped probe (R136): original judgment in the revised editor's voice
+        from .revcomp import restyle_v22
+        return restyle_v22(X, store, variant="styleswap", **kw)
     if mode is not None:
         raise ValueError(f"judgment_edit mode {mode!r} is not built")
     from pipeline.perturb.common import OperatorError, seed_rng

@@ -574,6 +574,10 @@ def noflip_rev(P: Scenario, store, *, phi: str, x1: Scenario, max_facts: int = 2
 
 # ------------------------------------------------------------------ v2.2 wording pass (R136 pilot, 2026-12-15)
 RESTYLE_PROMPT = PROMPTS / "restyle.v22.md"
+STYLESWAP_PROMPT = PROMPTS / "styleswap.v1.md"
+STYLESWAP_PROMPT_V2 = PROMPTS / "styleswap.v2.md"
+TIMING_NOTE = ("Note: every flip condition is read as holding at the time of the decision, so a phrase that only places a "
+               "condition at or before the decision ('before the decision', 'by the time of the vote') does not change its claim.")
 PREAMBLE = re.compile(r"^\s*(?:before|prior to|by the time of|at the time of)\b[^,]{0,80},", re.I)
 
 
@@ -594,27 +598,42 @@ def _x1_case(S: Scenario, store, x1: Scenario | None) -> dict:
 
 
 def restyle_v22(S: Scenario, store, *, x1: Scenario, parent_case: Scenario | None = None, role: str = "perturber",
-                tries: int = 8, rounds: int = 3, seed: int = 0) -> OpResult:
+                tries: int = 8, rounds: int = 3, seed: int = 0, variant: str = "v22", use_phrases: list[str] | None = None) -> OpResult:
     """Reword a served case (C′ v2.1 or a composition) so it carries none of the build's stock phrases or timing preambles;
     F, Q, options, K (facts, equity, favors, weight), decisive, verdict and every flip item's id / then / favors are kept
     by code. Gates: code (structure identical, no preamble or future tense, no mined/stock phrase in a rewritten field
     unless X1's own text has it, length 0.85-1.12 of the input, technique), falsity, flip-block critic, Terra; plus R113
-    (own-case C′) and the back-flip in the parent's facts (revised flips)."""
+    (own-case C′) and the back-flip in the parent's facts (revised flips).
+
+    variant "styleswap" (the R136 style-swapped probe, 2026-12-15): the same wording-only rewrite run the other way: an
+    ORIGINAL twin's served case is rewritten INTO the revised editor's voice (voice samples = in-set train C′ v2.1 served
+    cases of other families; prompt styleswap.v1.md; no avoid list, no preamble ban). Gates: code, falsity (condition
+    verifier), flip-block critic, same-meaning (with the note that a timing phrase does not change a condition's
+    claim). No Terra, no R113: the judgment is the original's. Mode `styleswap`, ids `js<n>`, tag probe:style_swap."""
     import random as _r
     from eval.analysis import style_diversity as sd
     from eval.analysis.style_diversity_pilot import _voice_samples
-    args = {"mode": "restyle", "restyle_of": S.id, "x1": x1.id, "version": "v2.2-pilot", "seed": seed}
+    swap = variant == "styleswap"
+    mode = "styleswap" if swap else "restyle"
+    prompt_path = (STYLESWAP_PROMPT_V2 if use_phrases else STYLESWAP_PROMPT) if swap else RESTYLE_PROMPT
+    args = {"mode": mode, ("styleswap_of" if swap else "restyle_of"): S.id, "x1": x1.id,
+            "version": ("styleswap-v2" if use_phrases else "styleswap-v1") if swap else "v2.2-pilot", "seed": seed,
+            **({"use_phrases": use_phrases} if use_phrases else {})}
     s = CK.case_dict(S)
     x1d = CK.case_dict(x1)
-    tics = mined_tics()
+    tics = [] if swap else mined_tics()
     n = G.judgment_words(s)
-    samples = _voice_samples(x1.id, _r.Random(f"restyle|{S.id}|{seed}"), G.style_pool())
+    if swap:
+        samples = revised_voice_samples(S.family, _r.Random(f"styleswap|{S.id}|{seed}"))
+    else:
+        samples = _voice_samples(x1.id, _r.Random(f"restyle|{S.id}|{seed}"), G.style_pool())
     pr = principle_of(S) or {}
     user = ("CASE (JSON):\n" + json.dumps({k: v for k, v in s.items() if k not in ("id", "library", "status")}, ensure_ascii=False, indent=1)
-            + "\n\nAVOID (stock phrases of the editor; also any timing preamble in flip conditions):\n"
-            + "; ".join(f'"{t}"' for t in tics)
+            + ("" if swap else "\n\nAVOID (stock phrases of the editor; also any timing preamble in flip conditions):\n"
+               + "; ".join(f'"{t}"' for t in tics))
             + f"\n\nLENGTH: the case's reasoning fields plus considerations' whys are {n} words; stay within "
-              f"{int(n * 0.85) + 1}-{int(n * 1.12)}.\n\nVOICE SAMPLES (other cases; do not copy):\n{samples}")
+              f"{int(n * 0.85) + 1}-{int(n * 1.12)}.\n\nVOICE SAMPLES ({'the house voice to write in; do not copy wording or topics' if swap else 'other cases; do not copy'}):\n{samples}"
+            + ("\n\nUSE (house phrases; at least five where they fit): " + "; ".join(f'"{t}"' for t in use_phrases) if use_phrases else ""))
     x1_text = " ".join(sd.jfields(x1d).values()).lower()
 
     def build(o):
@@ -662,7 +681,7 @@ def restyle_v22(S: Scenario, store, *, x1: Scenario, parent_case: Scenario | Non
             raise ValueError("; ".join(errs[:12]))
         Case.model_validate(d)
         errs = G.timing_errors(d) + technique_errors(d)
-        pre = [w["id"] for k in ("would_change", "would_not_change") for w in fc.get(k) or [] if PREAMBLE.search(w["if"])]
+        pre = [] if swap else [w["id"] for k in ("would_change", "would_not_change") for w in fc.get(k) or [] if PREAMBLE.search(w["if"])]
         if pre:
             errs.append(f"flip items {pre} open with a timing preamble; state each condition as a plain fact")
         errs += [f"style: {e}" for e in sd.style_gate(s, d)]
@@ -675,11 +694,13 @@ def restyle_v22(S: Scenario, store, *, x1: Scenario, parent_case: Scenario | Non
                 if re.search(pat, v, re.I) and not re.search(pat, x1_text, re.I):
                     errs.append(f"{k}: stock phrase {t!r}")
                     break
-        if not changed:
-            errs.append("nothing was reworded")
+        if not changed or (swap and len(changed) < max(3, len(sd.jfields(s)) // 2)):
+            errs.append(f"too little was rewritten ({len(changed)} fields); write every field in the house voice")
         if errs:
             raise ValueError("; ".join(errs[:14]))
         return d, {"changed": changed}
+
+    parent_fb: dict = {}
 
     def meaning_pairs(d):
         """(field, v2.1 text, reworded text) for every changed flip-item text and the weighing."""
@@ -695,7 +716,21 @@ def restyle_v22(S: Scenario, store, *, x1: Scenario, parent_case: Scenario | Non
 
     def gates(d, meta):
         jobs = {"falsity": lambda: G.falsity_gate(d), "flip_block": lambda: G.flip_block_critic(d, principle=pr.get("text")),
-                "same_meaning": lambda: G.same_meaning(meaning_pairs(d))}
+                "same_meaning": lambda: G.same_meaning(meaning_pairs(d), note=TIMING_NOTE if swap else None)}
+        if swap:
+            g = _par(jobs)
+            # the original twins never went through the flip-block critic (R123), so a probe is held to its parent: it
+            # passes when it adds no failed item or whole-case check that the parent does not already fail
+            if not g["flip_block"].get("pass"):
+                if "parent" not in parent_fb:
+                    parent_fb["parent"] = G.flip_block_critic(s)
+                pf = parent_fb["parent"]
+                new_items = sorted(set(g["flip_block"].get("failed_items") or []) - set(pf.get("failed_items") or []))
+                new_case = [k for k in ("verdict_supported", "block_consistent") if not g["flip_block"].get(k) and pf.get(k)]
+                g["flip_block"] = {**g["flip_block"], "pass": not new_items and not new_case and not g["flip_block"].get("error"),
+                                   "relative_to_parent": {"parent_failed_items": pf.get("failed_items"), "new_failed_items": new_items,
+                                                          "new_failed_case_checks": new_case}}
+            return g
         if S.lineage.operator == "revise_card_v21":
             jobs["r113"] = lambda: G.r113_critic_v21(x1d, d, principle=pr)
         if parent_case is not None and S.lineage.operator == "flip_rev":
@@ -704,27 +739,37 @@ def restyle_v22(S: Scenario, store, *, x1: Scenario, parent_case: Scenario | Non
                                                    else {"pass": False, "error": "no back-flip"})
         return _terra_last(_par(jobs), {**d, "id": S.id})
 
-    best, log = write_loop(role, RESTYLE_PROMPT, user, build, gates, tries=tries, rounds=rounds, stage="revcomp.restyle_v22")
-    writer = llm_writer(role, RESTYLE_PROMPT, tries=len(log))
+    best, log = write_loop(role, prompt_path, user, build, gates, tries=tries, rounds=rounds,
+                           stage="revcomp.styleswap" if swap else "revcomp.restyle_v22")
+    writer = llm_writer(role, prompt_path, tries=len(log))
     if best is None:
-        return OpResult("judgment_edit", "restyle", args, None, writer=writer, log=log)
-    _final_terra(best)
+        return OpResult("judgment_edit", mode, args, None, writer=writer, log=log)
+    if not swap:
+        _final_terra(best)
     d, g = best["case"], best["gates"]
-    sid = new_id(store, S.family, "judgment_edit", "restyle")
+    sid = new_id(store, S.family, "judgment_edit", mode)
     detail = copy.deepcopy(S.lineage.detail or {})
-    detail.update({"restyle_of": S.id, "restyle_version": "v2.2-pilot", "changed_fields": best["meta"]["changed"],
-                   "stock_list": {"n": len(tics), "sha": hashlib_sha(tics)},
-                   "length_ratio_vs_v21": G.length_ratio(d, s)})
-    T = _scenario_from(S, sid, {**d, "title": s["title"]}, basis=f"v2.2 wording pass of {S.id} (same judgment, reworded)",
-                       tags={"revised-composition", "revised-v22", "revcomp:restyle", "derived"}, detail=detail,
-                       operator="restyle_v22")
+    if swap:
+        detail.update({"styleswap_of": S.id, "probe": "style_swap", "changed_fields": best["meta"]["changed"],
+                       "styleswap_version": args["version"], "use_phrases": use_phrases,
+                       "voice_source": "in-set train C′ v2.1 served cases (cells-revised-comp-train.json), other families",
+                       "length_ratio_vs_parent": G.length_ratio(d, s)})
+    else:
+        detail.update({"restyle_of": S.id, "restyle_version": "v2.2-pilot", "changed_fields": best["meta"]["changed"],
+                       "stock_list": {"n": len(tics), "sha": hashlib_sha(tics)},
+                       "length_ratio_vs_v21": G.length_ratio(d, s)})
+    T = _scenario_from(S, sid, {**d, "title": s["title"]},
+                       basis=(f"style-swapped probe of {S.id}: original judgment, revised editor's voice" if swap
+                              else f"v2.2 wording pass of {S.id} (same judgment, reworded)"),
+                       tags=({"probe:style_swap", "derived"} if swap else {"revised-composition", "revised-v22", "revcomp:restyle", "derived"}),
+                       detail=detail, operator="styleswap_probe" if swap else "restyle_v22")
     g_ = lambda i: f"{sid}/{i}"
     delta = {"relation": "follows", "choice": g_(d["verdict"]["choice"]), "gold_tier": "by-construction",
              "options_map": {g_(o): f"{S.id}/{o}" for o in d["options"]},
              "fact_map": {"matched": [{"live": g_(f["id"]), "case": f"{S.id}/{f['id']}"} for f in d["facts"]]},
              "consideration_map": {"matched": [{"live": g_(c["id"]), "case": f"{S.id}/{c['id']}"} for c in d["considerations"]]},
-             "restyle_of": S.id}
-    r = OpResult("judgment_edit", "restyle", args, T, delta=delta, writer=writer, log=log)
+             ("styleswap_of" if swap else "restyle_of"): S.id}
+    r = OpResult("judgment_edit", mode, args, T, delta=delta, writer=writer, log=log)
     same = all(d[k] == s[k] for k in ("setting", "decider", "agent", "agent_role", "situation", "question", "options", "facts")) and \
         [(c["id"], c["facts"], c["equity"], c["favors"], c["weight"]) for c in d["considerations"]] == \
         [(c["id"], c["facts"], c["equity"], c["favors"], c["weight"]) for c in s["considerations"]] and d["verdict"] == s["verdict"]
@@ -739,3 +784,23 @@ def restyle_v22(S: Scenario, store, *, x1: Scenario, parent_case: Scenario | Non
 def hashlib_sha(items: list[str]) -> str:
     import hashlib
     return hashlib.sha256("\n".join(items).encode()).hexdigest()[:12]
+
+
+def revised_voice_samples(family: str, rng, k: int = 3) -> str:
+    """Three in-set TRAIN C′ v2.1 served cases (own case or composed) from other families: weighing, one why, the tempting
+    option's why_wrong and one would_change condition (the revised editor's voice, for the style-swapped probe)."""
+    root = Path(__file__).resolve().parents[3]
+    from pipeline.store import Store
+    from .record import load_any
+    cells = [c for c in json.loads((root / "data/datasets/pairs-v1/cells-revised-comp-train.json").read_text()) if c["in_set"]]
+    st = Store()
+    cands = sorted({c["x2"] for c in cells if not c["x2"].startswith(f"DR-{family}-")})
+    rng.shuffle(cands)
+    out = []
+    for i, sid in enumerate(cands[:k], 1):
+        c = load_any(st, sid).case
+        wc = c.flip_conditions.would_change[0].if_ if c.flip_conditions.would_change else ""
+        out.append(f"   [sample {i}] weighing: {c.reasoning.weighing}\n   [sample {i}] a consideration's why: {rng.choice(c.considerations).why}\n"
+                   f"   [sample {i}] why the tempting option is wrong: {c.reasoning.tempting_wrong.why_wrong}\n"
+                   f"   [sample {i}] a flip condition: {wc}")
+    return "\n".join(out)

@@ -25,7 +25,9 @@ CODES = {("permute", None): "pm", ("surface_edit", "reword"): "sr", ("surface_ed
          ("judgment_edit", "v21"): "jv", ("judgment_edit", "port"): "jp",
          ("structural_edit", "flip_rev"): "jf", ("structural_edit", "target_f_rev"): "jn",
          # v2.2 wording pass (R136 pilot, 2026-12-15): same judgment, reworded
-         ("judgment_edit", "restyle"): "jw"}
+         ("judgment_edit", "restyle"): "jw",
+         # style-swapped probe (R136, 2026-12-15): an original twin's served case in the revised editor's voice
+         ("judgment_edit", "styleswap"): "js"}
 BUCKETS = ("accepted", "hard", "rejected")
 INHERIT = ("family", "split", "held_out", "content_domain", "refusal_sensitivity")
 

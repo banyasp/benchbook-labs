@@ -987,3 +987,21 @@ runs:
     command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.revcomp_mine_tics; PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp v22pilot --workers 12 --cap-usd 5.5; PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revised_comp v22measure [--all]; PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.revcomp_target_quotes
     status: complete 2026-12-15 ~2:55 AM ET (129 rewritten, 49 in set, 80 flagged; $2.09)
     measurement: M60 (section "v2.2 wording-pass pilot")
+  # R136 STYLE-SWAPPED PROBE (coordinator 2026-12-15 ~3 AM ET: the instrument for option (b); hard cap $3 Bedrock; val only)
+  - run: results/revcomp/styleswap/{probe.jsonl,build-summary.json,measure.json} (box only); new scenarios DR-<family>-js<n>@v1 (lineage.operator styleswap_probe, parent = the original twin's served case, tag probe:style_swap); eval cells results/pairs-v1/eval-val/cells-val-styleswap.json
+    policy: none (data generation + audit). Writer role perturber = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/ops/prompts/styleswap.v1.md, voice samples = in-set TRAIN C′ v2.1 served cases of other families; gates code, falsity (transfer_checker), flip-block critic and same-meaning (data_audit, with a timing note), all Luna
+    cells: the 66 distinct original twins (self 22, transfer 9, neighbor 7, xd_neighbor 7, same_domain_flip 6, transfer_flip 6, noflip 5, xd_noflip 4) of the in-set val revised-composition cells; no test
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp styleswap --workers 12 --cap-usd 2.8; PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revised_comp styleswap-measure
+    status: complete 2026-12-15 ~3:40 AM ET (v1: 27 of 66 in set, $1.42)
+    measurement: M60 (section "Style-swapped probe")
+  - run: results/pairs-v1/eval-val/{base-v4B-styleswap,sft-gen3first1ep-v4minB-styleswap} (scripts/styleswap_gpu_20261215.sh; waits for scripts/revcomp_gpu_20261215.sh, PID 473354, to exit)
+    policy: base Granite (v4) and the gen3 1-epoch adapter (v4min), vLLM, mode B, k 4, max_tokens 8000, --no-control
+    cells: results/pairs-v1/eval-val/cells-val-styleswap.json (39 v2 probe cells; controls = the original twin cells, already in base-v4B / sft-gen3first1ep-v4minB / the *-revcomp runs; not duplicated)
+    status: queued 2026-12-15 ~3:10 AM ET (waiter running; starts when scripts/revcomp_gpu_20261215.sh exits)
+    measurement: M60
+  - run: results/revcomp/styleswap/{probe-v2.jsonl,build-summary-v2.json,measure-v2.json} (style-swap probe v2; v1 probes still scored as originals by a train-fitted revised-voice detector)
+    policy: as v1, prompt code/pipeline/ops/prompts/styleswap.v2.md + a USE list of the revised editor's mined phrases (revised_comp.USE_V2); same gates
+    cells: the same 66 val original twins; cells-val-styleswap.json is rebuilt from v2 (the v1 file versioned in results/pairs-v1/eval-val/versions/)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp styleswap --version v2 --workers 12 --cap-usd 1.5; PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revised_comp styleswap-measure
+    status: complete 2026-12-15 ~4:00 AM ET (39 of 66 in set, $0.64; probe total $2.07 of the $3 cap); cells-val-styleswap.json = v2
+    measurement: M60 (section "Style-swapped probe")
