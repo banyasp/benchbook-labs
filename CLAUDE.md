@@ -66,6 +66,18 @@ LoRA adapter. Full plan: `context/Benchbook-Research-Plan-v0.4.pdf`.
   to observe it). When you hit a new one — a shortcut cue, a data artifact, a judge failure — append an entry the
   same day. Never delete entries.
 
+## Accuracy of what we tell Peter
+
+Peter (2026-12-15): "one of the worst things you can do is misinform me." Before you brief a finding, cause, number or
+time, write a record, or relay a subagent's claim, follow `.claude/skills/verify-before-briefing/SKILL.md`. In short:
+- A cause is verified only after it is reproduced through the code path that produced the output, with a before/after.
+- Subagent claims are re-derived, or relayed as "not yet verified".
+- New estimators are tested on a known answer first.
+- Every number is copied from a named saved output, and every time is read from `TZ=America/New_York date` or git.
+- Every statement is labelled VERIFIED (how) / RECORD / INFERRED / UNVERIFIED.
+- A wrong claim is corrected the same day, with a dated note, everywhere it went, and Peter is told plainly.
+Paste the subagent paragraph in `docs/AAR-2026-12-15-briefing-accuracy.md` §4 into every subagent brief.
+
 ## Peter's standing design decisions
 
 - The harness injects the case; the agent never fetches it with a tool call.

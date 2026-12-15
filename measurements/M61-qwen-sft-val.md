@@ -125,7 +125,7 @@ replies only Qwen got right and the 7 only gen3 got right (digest tags `onlyQ` /
 260, 11 of 179 (10 wrong), 10 of 147 (10 wrong). gen3first1ep: 4 of 262, 8 of 179 (7 wrong), 13 of 151 (12 wrong).
 The scorer's `via_consistent` cannot see this: it is 0 ("invalid via") on every flips reply in all three runs (571,
 602, 623 replies) because it looks the cited `REF1-flipN` up among the served card's raw ids `flipN`; `via_match` is
-None everywhere (the cells carry no gold via). R138.
+None everywhere (the cells carry no gold via). R138. **[Correction 2026-12-15 4:06 PM ET (AAR, R138 History): the mechanism in this paragraph is wrong.** Served ids are stored prefixed. The eval scores with `served=None`, so every via looks invalid. Reproduced: with the served case, `via_consistent` = 1 on 251 of gen3 v1's 260 same_domain_flip flips replies, and the 9 others match this paragraph's own count.]
 
 - **same_domain_flip, 22 wrong of 272** (18 on R123-flagged cells, saved code):
   - `flips` with the right via, choice ≠ the item's `then`: 12 (code: 12). The choice is the served verdict in 6

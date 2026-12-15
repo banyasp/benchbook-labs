@@ -469,7 +469,9 @@ def _via_check(run_dir, r, wc_cache={}):
     """Self-consistency of a `flips` reply in served-id space: the agent's choice, mapped through its own
     fact_mapping options map (LIVE-Ox -> REF1-Oy), must equal the cited would_change item's `then` (Oy). The scorer's
     via_consistent cannot do this today: it looks the cited id up as `REF1-flipN` among the served card's raw ids
-    (`flipN`), so every flips reply is 'invalid via' -> 0 (R138). Returns (status, detail)."""
+    (`flipN`), so every flips reply is 'invalid via' -> 0 (R138). Returns (status, detail).
+    CORRECTION 2026-12-15 4:06 PM ET (AAR): that mechanism is wrong. Served ids are stored prefixed. The eval scores
+    with served=None (eval.allpairs.score_full), so served_would_change is empty. See R138 History."""
     raw = open(run_dir / r["raw_path"]).read()
     d = _docs(raw)
     try:
@@ -499,7 +501,7 @@ def via(a):
     L = ["# `flips` replies: does the choice equal the cited would_change item's `then`? (served-id space)", "",
          "Agent choice -> its own fact_mapping options map -> served option, vs the cited item's `then`. Code: "
          "`eval.analysis.qwensft_vs_gen3_paired via`. The scorer's own via_consistent is 0 ('invalid via') on every "
-         "flips reply in these runs (R138).", "",
+         "flips reply in these runs (R138)." " Cause (corrected 2026-12-15): the eval scores without the served case.", "",
          "| run | arm | flips replies | consistent | choice != then | other (no via / bad id / unmapped) | "
          "wrong replies among choice != then |", "|---|---|---|---|---|---|---|"]
     for run in (QWEN, GEN3, GEN3F):

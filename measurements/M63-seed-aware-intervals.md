@@ -1,7 +1,7 @@
 # M63 · 2026-12-15 · Seed-aware intervals: how much of the per-relationship variance comes from the training seed
 
 **Status: COMPLETE** for the four models below (written 2026-12-15, 3:05-3:25 PM ET, by a Claude subagent after the
-main session's first draft; no model was run, no LLM API call, no GPU). gen4 (`sft-gen4-v4minB(-gen2dist)`, queued
+main session's first draft; no model was run, no LLM API call, no GPU). *[Time note 2026-12-15 4:10 PM ET (AAR): git and file times disagree with these stamps. The v1 copy `code/eval/analysis/versions/seed_ci.v1-*.py` was saved at 3:11 PM ET, though its docstring says "~3:20 PM". This entry was committed at 3:19 PM ET (9206b7781), so "3:05-3:25 PM" and the "3:20 PM ET draft" below are estimates that run past the commit.]* gen4 (`sft-gen4-v4minB(-gen2dist)`, queued
 tonight) is not in it yet: rerun `eval.analysis.seed_ci --gen4` when its eval finishes. Val only; nothing on the test
 split was read (the M49 plane and distribution figures that show test *labels* were not regenerated).
 

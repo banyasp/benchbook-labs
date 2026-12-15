@@ -10,6 +10,25 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O81 · 2026-12-15 · Claude briefed Peter with causes and numbers it had not reproduced (after-action review)
+- R138: Claude briefed a wrong cause ("looks up `REF1-flipN` among raw ids") as fact for 13 hours: OUTSTANDING P10 at
+  2:15 AM, the morning brief, chat at 10:11 AM, the notebook at 10:15 AM, and a decision request at 3:40 PM. The
+  "confirmation" was a re-read of the subagent's note plus a code skim, and the code it skimmed showed the ids stored
+  prefixed. The real cause is that the eval scores with `served=None`. Reproduced: 0/260 consistent as run, 251/260
+  with the served case, 251/260 through the RL column (M67). So the brief's "R101 gate would reject every flips
+  rollout" was wrong too.
+- Seeds: "a seed alone moves an arm by up to 8 replies" (1:03 PM) put a seed + decoding-noise difference on the seed.
+  `seed_ci` v1 divided by k twice (seed SD 1.45). The research subagent made the same error (1.1), and Claude presented
+  the two as agreeing. A split-half check gave 0.00 (M63).
+- "Dropped for answer leaks" read the gate name `leak`; it was a code-only menu-shape scan (M66). Timestamps were
+  estimated, not read; one correction was stamped 4 minutes after its own commit.
+- Root causes: a story that fit the symptom was taken as the cause; relaying was taken for verifying; "confirmed"
+  survived context summaries; estimators had no known-answer test; names were read as content; correction stopped
+  at the first record.
+- Sources: `docs/AAR-2026-12-15-briefing-accuracy.md` (timeline, places still wrong, subagent-brief paragraph);
+  `.claude/skills/verify-before-briefing/SKILL.md`; M67 and `code/eval/analysis/r138_via_repro.py`; commits
+  3eca57725, 81538c019, 67932120d, 11b339617, 46b17a28b, 9206b7781, 6452212f5, fba0bd5b2; R138 and R141 History.
+
 ### O80 · 2026-12-15 · Leaky case records flagged in November are still served; the gate called "leak" mostly catches menu shape
 - The render gate named `leak` is a code-only scan (menu shape, option labels, graded words, copied card text, ids).
   Of 141 renders dropped with "leak" in the reason, 124 are this scan (menu shape 75) and 17 the LLM answer-leak gate.
@@ -109,7 +128,7 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ### O74 · 2026-12-15 · Two seeds of the same SFT recipe differ by up to 4 points per relationship; the revert is stable, its label is not
 - gen3 v1 seed 1 vs seed 0 on the same 2,184 val cells: per-relationship differences −4.2 to +2.7 points; flip-neighbor
-  −4.2 [−9.5, −0.3] has an X1-bootstrap CI excluding 0 from seed alone (R141). Seeds disagree on 4-15% of case-arm
+  −4.2 [−9.5, −0.3] has an X1-bootstrap CI excluding 0 from seed alone (R141). [Correction 2026-12-15 4:06 PM ET (AAR): not "from seed alone". O78/M63 find the gaps are what decoding noise predicts.] Seeds disagree on 4-15% of case-arm
   replies and on 61 of 244 unrelated-case replies.
 - Revised-arm errors are the same behavior in both seeds (every wrong reply chooses X1's corpus verdict: seed 0 11/11,
   seed 1 16/16), but seed 0 labels them mostly `distinguished` (7) and seed 1 mostly `flips` (13), e.g. ea1f91a5-E4 /
@@ -160,7 +179,7 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
   same_domain_flip 12 of 259 flips replies, flip_neighbor 6 of 159, transfer_flip 5 of 142; gen3 9 / 11 / 10 (saved
   code). That is 22 of Qwen's 52 flip-arm wrong replies. Example: `qwensft|same_domain_flip|DR-CORPUS-NX-1fb02de5-E4@v1|
   DR-CORPUS-NX-1fb02de5-xf2@v1|*` (4/4: via flip2, whose `then` is disclose; chooses "ask independent counsel"). The
-  scorer's `via_consistent` cannot catch it (0 on every flips reply: R138).
+  scorer's `via_consistent` cannot catch it (0 on every flips reply: R138). [Correction 2026-12-15 4:06 PM ET (AAR): the 0 is because the eval scores without the served case, not because of an id-prefix mismatch. With the served case, via_consistent = 1 on 251 of gen3's 260 same_domain_flip flips replies (R138 History).]
 - Most other flip-arm wrongs are flagged cells where the reply states the condition is not established (same_domain
   7, transfer 8, flip_neighbor 7; Claude-read), e.g. `DR-CORPUS-NX-c64a8260-E2@v1` × `-pm1` (4/4 follows; the
   back-flip "the inter-allied-relations consideration instead favored commutation" is not in X1's facts).
