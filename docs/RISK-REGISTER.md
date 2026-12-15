@@ -213,3 +213,4 @@ critical path works.
 - 2026-10-25: added R25–R27 and I3 from the discussion of where SFT analogical reasoning comes from.
 - 2026-10-25: added R23–R24 after Peter ruled that a stronger teacher (not the base model) writes SFT gold and lifted the open-weight authorship allowlist.
 - 2026-10-25: register created from the day's design discussion (Peter + Claude).
+- 2026-12-15 1:40 PM ET: R136 decision (Peter, ~1:30 PM ET): option (b), train gen4 as built and test the cue directly with the style-swap probe (`eval.analysis.styleswap_eval` on `sft-gen4-v4minB-styleswap` vs its controls, split by detector score). Baseline before gen4: no departure on probes (base 107/152 vs 99/152 controls; gen3-1ep 135/152 vs 134/152; M60, O75). The probe tests wording only, not the shape of the counter-weighing.

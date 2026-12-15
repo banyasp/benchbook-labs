@@ -8,7 +8,7 @@ GPU). Covers the val run `qwensft-v4minB` (all 2,184 replies) and its gen2-dista
 `*` = the result includes replies scored correct only through the LOOSENED omitted-option-list course fallback (M59).
 Qwen SFT never triggers it (0 of 2,184), so its numbers carry no asterisk; base Qwen and gen3first1ep's random arm do.
 
-**Update 2026-12-15 ~2:30 PM ET:** gen3 seed 1 is in (M62). Set against the seed noise floor, the Qwen gains on flip-transfer (+8.1 [+2.6, +16.4] over the mean of the two gen3 seeds; seed gap +1.2), cross-domain transfer (+4.8), cross-domain non-flip (+4.8) and revised (+6.2) exceed the gap between the seeds; none beats both seeds with a CI excluding 0 except the random arm scored against the base-Qwen reference. See M62 §2.
+**Update 2026-12-15 ~1:15 PM ET:** gen3 seed 1 is in (M62). Set against the seed noise floor, the Qwen gains on flip-transfer (+8.1 [+2.6, +16.4] over the mean of the two gen3 seeds; seed gap +1.2), cross-domain transfer (+4.8), cross-domain non-flip (+4.8) and revised (+6.2) exceed the gap between the seeds; none beats both seeds with a CI excluding 0 except the random arm scored against the base-Qwen reference. See M62 §2.
 
 ## Data
 - Policy run: `results/pairs-v1/eval-val/qwensft-v4minB/` (`samples.jsonl`, `raw/`, `details/`; box only) on
@@ -200,3 +200,6 @@ None everywhere (the cells carry no gold via). R138.
    65.2% vs 57.0% (R137).
 5. Qwen SFT learned the format: no omitted option lists, near-zero parse trouble, no thinking.
 6. Qwen's SFT targets for 88% of rows are Granite-written (R139).
+
+
+*Times corrected 2026-12-15 1:40 PM ET by the main Claude session: the subagent that wrote the 2026-12-15 midday entries (it ran ~12:59-1:16 PM ET) stamped them 1:45 PM to 3 PM ET; those stamps were replaced by its real window.*

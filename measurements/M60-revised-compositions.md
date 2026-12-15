@@ -6,7 +6,7 @@ or read; counts only below), the lineage check (train, val, test), the style mea
 the gen4 SFT write stage (Luna).
 Pending the GPU (night queue still running; `scripts/revcomp_gpu_20261215.sh` waits for it): the val evals of base
 Granite and the gen3 1-epoch adapter on the composed cells and twins, and the gen4 W+V stage (base Granite).
-**Update 2026-12-15 ~2:30 PM ET (Claude subagent): COMPLETE.** The GPU items finished (val evals 10:11-11:42 AM ET,
+**Update 2026-12-15 ~1:15 PM ET (Claude subagent): COMPLETE.** The GPU items finished (val evals 10:11-11:42 AM ET,
 W+V 10:59-11:18 AM ET, style-swap probe evals 11:44 AM-12:28 PM ET); results, the missing-trace finding and the gen4
 assemble dry-run are in the section "Val evals, style-swap probe, missing traces, gen4 W+V" at the end.
 
@@ -308,7 +308,7 @@ Spend: $2.07 (cap $3). Commands: `PYTHONPATH=code .venv-evals/bin/python -m pipe
 styleswap-measure`. LLMs: writer Luna (perturber); gates Luna (data_audit, transfer_checker). Claude-read: the probe
 reading.
 
-## Val evals, style-swap probe, missing traces, gen4 W+V (2026-12-15 ~1:15-2:30 PM ET, Claude subagent)
+## Val evals, style-swap probe, missing traces, gen4 W+V (2026-12-15 ~1:00-1:16 PM ET, Claude subagent)
 
 **Status: COMPLETE** for everything below (val only; nothing on test was run or read, apart from counting
 `x1_has_trace` in the test cells file for the missing-trace finding).
@@ -324,7 +324,7 @@ reading.
   run: 152 replies, **4 errors** (same missing trace).
 
 ### Revised compositions vs their original twins, val (code: `eval.analysis.revcomp_eval`)
-Command (re-run 2026-12-15 ~1:20 PM ET; output identical to the main session's `results/revcomp/v1/eval-val.json`):
+Command (re-run 2026-12-15 ~1:05 PM ET; output identical to the main session's `results/revcomp/v1/eval-val.json`):
 
     PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.revcomp_eval --cells data/datasets/pairs-v1/cells-revised-comp-val.json \
       --model base=results/pairs-v1/eval-val/base-v4B-revcomp,results/pairs-v1/eval-val/base-v4B \
@@ -502,3 +502,9 @@ timestamps under `results/sft/gen4/` checked before and after).
   vLLM. W+V writer: base Granite (targets.guided_rs, guide=True, k 2, 2 rounds).
 - Judge: Jev 1.14 Choice at scoring time; Jev gates (supports, same_argument) and case-approach quality in the W+V stage.
 - Claude-read: the failure-mode and target readings, the error-file counts, the revert check on gen3-1ep.
+
+
+*Times corrected 2026-12-15 1:40 PM ET by the main Claude session: the subagent that wrote the 2026-12-15 midday entries (it ran ~12:59-1:16 PM ET) stamped them 1:45 PM to 3 PM ET; those stamps were replaced by its real window.*
+
+## gen4 training (started 2026-12-15 1:34 PM ET; PARTIAL)
+Peter ~1:30 PM ET chose R136 option (b). `PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble assemble --write-config` wrote `results/sft/gen4/{sft,golden}.jsonl`, `report.md`, `audit.json` and `code/training/configs/sft_lora.v9-gen4-1ep.yaml` at 1:34 PM ET: 2,255 rows = gen3-first 2,059 + revised 196 (own case 64, neighbor 35, noflip 35, same-domain flip 38, transfer 24), twins added 0, rejects 0, dropped 0; 282 steps, warmup 14, cosine decay over the last 28; seed 0. Revised rows are inserted at seeded random positions (196 rows by quartile of the order: 51 / 42 / 53 / 50; 20 in the last 10%, the decay phase). Report-level controls as in the dry run (R133 back-flip words 0/38 vs 67.4%; the cstar share audit bug). Queue `scripts/gen4_queue_20261215.sh` (log `logs/gen4-queue-20261215.log`): train `results/sft/run-gen4` (eval data `results/sft/gen2/val/golden.jsonl`, as run-gen3-first-1ep), then val evals `sft-gen4-v4minB-revcomp`, `-styleswap`, `sft-gen4-v4minB` (cells-val-m48 with control), `-gen2dist`; mode B, v4min, k 4. LLMs: policy = the gen4 adapter; judge Jev at scoring. Results to follow.

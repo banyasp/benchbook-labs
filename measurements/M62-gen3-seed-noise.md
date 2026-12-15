@@ -1,6 +1,6 @@
 # M62 · 2026-12-15 · gen3 seed 1 on val: the seed noise floor per relationship, and which Qwen SFT gains (M61) exceed it
 
-**Status: COMPLETE** (written 2026-12-15 ~1:15-2:30 PM ET by a Claude subagent; no model was run, no LLM API call, no
+**Status: COMPLETE** (written 2026-12-15 ~1:00-1:16 PM ET by a Claude subagent; no model was run, no LLM API call, no
 GPU). Covers the val runs `sft-gen3s1-v4minB` (all 2,184 replies) and `sft-gen3s1-v4minB-gen2dist` (536 replies),
 paired with seed 0 (`sft-gen3-v4minB`, gen3 v1) and with Qwen SFT (`qwensft-v4minB`, M61). Nothing on the test split
 was read.
@@ -133,3 +133,6 @@ revised distinguished 7, flips 3 → flips 13, not_governed 1; transfer not_gove
   transfer 3 (2fc899e4-E1 / st2, 2ba79e85-E1 / so2, 7fc0ec06-E3 / pm3), off-menu 3 (a6c015ef-E10 / pm6, 41af3c89-E1 /
   pm1, d6a3c064-E2 / pm5).
 - Shortcut-cue watch: the consult option at 1fb02de5-E4 (hand-up prior) recurs in a third model run.
+
+
+*Times corrected 2026-12-15 1:40 PM ET by the main Claude session: the subagent that wrote the 2026-12-15 midday entries (it ran ~12:59-1:16 PM ET) stamped them 1:45 PM to 3 PM ET; those stamps were replaced by its real window.*

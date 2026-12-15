@@ -1009,25 +1009,36 @@ runs:
   - run: results/pairs-v1/eval-val/sft-gen3s1-v4minB/seed-noise.{md,json} (gen3 seed noise floor; Qwen SFT against it)
     policy: none (analysis of stored replies of sft-gen3-v4minB(-gen2dist), sft-gen3s1-v4minB(-gen2dist), qwensft-v4minB(-gen2dist))
     command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.gen3_seed_noise
-    status: complete 2026-12-15 ~1:45 PM ET
+    status: complete 2026-12-15 ~1:10 PM ET
     measurement: M62
   - run: results/revcomp/v1/eval-val.json (re-run to confirm the main session's output; identical)
     policy: none (analysis)
     command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.revcomp_eval --cells data/datasets/pairs-v1/cells-revised-comp-val.json --model base=results/pairs-v1/eval-val/base-v4B-revcomp,results/pairs-v1/eval-val/base-v4B --model gen3-1ep=results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-revcomp,results/pairs-v1/eval-val/sft-gen3first1ep-v4minB --out results/revcomp/v1/eval-val.json
-    status: complete 2026-12-15 ~1:20 PM ET
+    status: complete 2026-12-15 ~1:05 PM ET
     measurement: M60
   - run: results/revcomp/styleswap/eval-val.json (style-swap probe vs controls; v1 output kept in results/revcomp/styleswap/versions/)
     policy: none (analysis; code eval.analysis.styleswap_eval; estimator fix = each point estimate with its own X1-cluster bootstrap CI)
     command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.styleswap_eval --model base=results/pairs-v1/eval-val/base-v4B-styleswap:results/pairs-v1/eval-val/base-v4B-revcomp,results/pairs-v1/eval-val/base-v4B --model gen3-1ep=results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-styleswap:results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-revcomp,results/pairs-v1/eval-val/sft-gen3first1ep-v4minB --out results/revcomp/styleswap/eval-val.json
-    status: complete 2026-12-15 ~1:35 PM ET
+    status: complete 2026-12-15 ~1:08 PM ET
     measurement: M60
   - run: results/sft/gen4/wv-stats.{md,json}, results/sft/gen4/wv-digest.jsonl (gen4 W+V outcome per relationship; 10 targets for reading)
     policy: none (analysis of results/sft/gen4/new)
     command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.gen4_wv_stats --digest 10
-    status: complete 2026-12-15 ~1:50 PM ET
+    status: complete 2026-12-15 ~1:12 PM ET
     measurement: M60
   - run: gen4 assemble dry run (prints only; nothing written)
     policy: none
     command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble assemble --dry-run
-    status: complete 2026-12-15 ~2:00 PM ET (2,255 rows = 2,059 + 196 revised; floors met, flips 38 = floor; 0 rejects)
+    status: complete 2026-12-15 ~1:14 PM ET (2,255 rows = 2,059 + 196 revised; floors met, flips 38 = floor; 0 rejects)
     measurement: M60
+  # gen4 (2026-12-15, Claude; Peter ~1:30 PM ET "Yes, train gen4 (b)", R136 option (b); one GPU, Peter ~1:25 PM ET)
+  - run: results/sft/gen4/{sft,golden}.jsonl, report.md, audit.json and code/training/configs/sft_lora.v9-gen4-1ep.yaml
+    policy: none (assembly; no LLM, no GPU)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble assemble --write-config
+    status: complete 2026-12-15 1:34 PM ET (2,255 rows = gen3-first 2,059 + revised 196, twins added 0, rejects 0; 282 steps, warmup 14, decay 28; revised rows seeded-random through the order, 20 of 196 in the last 10%; report-level controls r128_backflip_words_gap_max and cstar_back_share_min as in the dry run)
+    measurement: M60
+  - run: results/sft/run-gen4, then results/pairs-v1/eval-val/sft-gen4-v4minB-revcomp, sft-gen4-v4minB-styleswap, sft-gen4-v4minB, sft-gen4-v4minB-gen2dist
+    policy: base ibm-granite/granite-4.2-8b + LoRA r16 trained on results/sft/gen4/golden.jsonl (sft_lora.v9-gen4-1ep, seed 0, eval data results/sft/gen2/val/golden.jsonl, as run-gen3-first-1ep); evals mode B, scaffold v4min, k 4, max_tokens 8000, judge Jev at scoring time
+    command: (repo root) nohup bash scripts/gen4_queue_20261215.sh  (log logs/gen4-queue-20261215.log)
+    status: started 2026-12-15 1:34 PM ET
+    measurement: M60 (gen4 section to come)

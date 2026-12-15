@@ -74,14 +74,14 @@ GENS = [
                   "Trained for 1 and 2 epochs (epoch comparison before RL). Peter chose the 1-epoch adapter as the RL start (P1d)."],
          result="No clear winner between one and two epochs (M53). 1 epoch: own case 93.0%, revised C′ v1 90.0% (108/120).",
          src="M53"),
-    dict(key="gen4", label="gen4", path=None, date="15 Dec", trained="<b>not yet</b>: dry run only; blocked on R136",
+    dict(key="gen4", label="gen4", path="results/sft/gen4/golden.jsonl", date="15 Dec", trained="<b>training</b> since 1:34 PM ET 15 Dec (Peter chose R136 option (b) ~1:30 PM)",
          prompt="v4min (one line)", recipe="1 epoch (282 steps, about 3.3 h on one L40S), <code>sft_lora.v8-first-1ep</code> rescaled",
-         adapter="–", evals="M60 (data), the style-swap probe once trained",
+         adapter="<code>results/sft/run-gen4</code> (training)", evals="M60; queued: revcomp, styleswap probe, full val, gen2dist",
          changed=["<b>gen3-first unchanged</b> (same 2,059 rows, targets, prompts and order), <b>plus 196 revised rows</b>: the first revised rows ever trained (Peter, 14 Dec, overturning the 13 Nov rule).",
                   "Revised rows: own case 64, neighbor 35, non-flip 35, same-domain flip 38, transfer 24. Built from C′ v2.1 (judgment edit: K's weights, W, V and a new flip block; never F, Q, options or equities), revise first, then compose.",
                   "<b>Each revised row has its original twin</b> in the set (all already in gen3-first, so no twins added). Twin rule: revised rows ≤ original rows per X1 and arm.",
                   "<b>Held out</b> (eval only): revised transfer flip (the compositional test), revised cross-domain neighbor and non-flip (their twins were never trained)."],
-         result="Not trained. Dry run: 2,255 rows; floors met (total 196 ≥ 150, follows 158 ≥ 80, flips 38 = 38).",
+         result="Training (about 3.3 h), then val evals. Data: 2,255 rows; floors met (total 196 ≥ 150, follows 158 ≥ 80, flips 38 = 38).",
          src="M60, docs/proposals/gen4-mixture-v1.md"),
 ]
 
@@ -96,9 +96,11 @@ def counts():
                 c[m.get("arm")] += 1
                 s[m.get("source")] += 1
             out[g["key"]] = (c, s)
-    c = Counter(out["gen3-first"][0])
-    c.update(GEN4_REVISED)
-    out["gen4"] = (c, Counter({"(gen3-first rows)": 2059, "granite_guided (revised)": 195, "luna (revised)": 1}))
+    if "gen4" not in out:  # before results/sft/gen4/golden.jsonl was written: gen3-first + the dry run's revised rows
+        c = Counter(out["gen3-first"][0])
+        c.update(GEN4_REVISED)
+        out["gen4"] = (c, Counter({"(gen3-first rows)": 2059, "granite_guided (revised)": 195, "luna (revised)": 1}))
+    assert all(out["gen4"][0].get(a) == n for a, n in GEN4_REVISED.items()), "gen4 revised counts differ from the dry run"
     return out
 
 
@@ -177,7 +179,7 @@ table.gt .hl{background:color-mix(in srgb,var(--blue) 9%,transparent)}table.gt t
 <h2>Rows per relationship, every generation</h2>
 <div class="ctl" role="group" aria-label="Show"><button data-m="n" aria-pressed="true">Row counts</button><button data-m="p" aria-pressed="false">Share of the generation</button><button data-m="d" aria-pressed="false">Change from previous</button></div>
 <table class="gt"><thead><tr><th>relationship</th>{head_cells}</tr></thead><tbody>{body}</tbody></table>
-<p class="src"><b>Sources:</b> <code>results/sft/&lt;gen&gt;/golden.jsonl</code> (<code>meta.arm</code>), counted by this page's build script. gen4 = gen3-first + the 196 revised rows of the assembly dry run (M60; <code>results/sft/gen4/wv-stats.md</code>). gen4's file is not written yet. Click a generation's header to highlight its column.</p>
+<p class="src"><b>Sources:</b> <code>results/sft/&lt;gen&gt;/golden.jsonl</code> (<code>meta.arm</code>), counted by this page's build script. gen4's file was written at 1:34 PM ET on 15 Dec (<code>pipeline.sft.gen4_assemble assemble</code>); its counts match the dry run. Click a generation's header to highlight its column.</p>
 </div></section>
 
 <section class="band sec" id="relations"><div class="wrap">

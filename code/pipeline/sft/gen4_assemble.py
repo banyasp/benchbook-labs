@@ -622,7 +622,7 @@ def _gen_rows(S: dict) -> tuple[list[dict], list[dict]]:
 
 
 def cmd_assemble(write_config: bool, fallbacks: tuple[str, ...], dry_run: bool = False):
-    """dry_run (added 2026-12-15 ~3 PM ET, Claude subagent): build the rows from the generated targets exactly as the
+    """dry_run (added 2026-12-15 ~1:13 PM ET, Claude subagent): build the rows from the generated targets exactly as the
     real assembly does (twin rule, split asserts, audit, controls), print counts per relationship and relation against
     the spec's floors, and WRITE NOTHING."""
     S = spec()
