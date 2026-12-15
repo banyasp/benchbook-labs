@@ -949,25 +949,25 @@ runs:
     policy: none (data audit). Role data_audit = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/ops/prompts/judgment_in_facts.v1.md
     cells: every X1 of data/datasets/pairs-v1/cells-full.json + cells-full-ext.json (878 X1s, all splits; flags only)
     command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp select --workers 16
-    status: started 2026-12-15 ~12:00 AM ET
+    status: complete 2026-12-14 ~11:20 PM ET (878 X1s; flagged train 129, val 21, test 96, eval-only 0)
     measurement: next free M (revised compositions)
   - run: results/revcomp/v1/{cprime,compose}-train.jsonl, pilot = 10 train X1s (--only), then all splits
     policy: none (data generation). Writers: role perturber (C′ v2.1, prompt code/pipeline/perturb/prompts/revise_card.v2.1.md) and role transfer_writer (port.v1.md, flip_rev.v1.md, noflip.v1.md), both bedrock/us.openai.gpt-6-luna. Gates: data_audit (Luna: r113_critic.v21.md, flip_block_critic.v1.md), transfer_checker (Luna: verify_conditions.v1.md), perturber (Luna: verify_condition.md strict), reasonable_expert (bedrock/us.openai.gpt-6.1-terra: reasonable_expert.v1.md), answer_leak (existing)
     cells: results/revcomp/v1/plan-<split>.json (X1s with a v1 revised cell; target = the v1 key; band = v1 margin class, <= -2 -> lower)
-    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp cprime --split train --only <10 X1s>; ... compose --split train --only <same>
-    status: started 2026-12-15 ~12:00 AM ET
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp cprime --split train --only <10 X1s>; ... compose --split train --only <same>; full build: bash scripts/revcomp_build_20261215.sh
+    status: complete 2026-12-15 01:39 AM ET (pilot two rounds; full build val, train, test; cells-revised-comp-{train,val,test}.json 530 / 85 / 374 cells, 408 / 69 / 288 in set)
     measurement: next free M (revised compositions)
   - run: results/revcomp/backflip-audit/{checks.jsonl,cells.json,summary.json} (R123 back-flip audit, FLAG ONLY; decision 2)
     policy: none (audit). Strict condition verifier pipeline.perturb.condition.condition_holds, role perturber = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/perturb/prompts/verify_condition.md
     cells: every same_domain_flip / transfer_flip / flip_neighbor cell of cells-full.json + cells-full-ext.json (2,272 cells, all splits; 1,576 distinct flip scenarios, each back-flip checked once against the flip's parent facts)
     command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.backflip_audit run --workers 16
-    status: started 2026-12-15 ~12:40 AM ET
+    status: complete 2026-12-14 ~11:45 PM ET (1,576 checks; 1,519 of 2,272 cells flagged)
     measurement: next free M (revised compositions)
   - run: results/revcomp/backflip-audit/classify.jsonl (second pass: why a back-flip failed the strict verifier; flags only)
     policy: none (audit). Role data_audit = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/ops/prompts/backflip_class.v1.md
     cells: the 1,049 flip scenarios whose back-flip the strict verifier did not accept (checks.jsonl holds = false)
     command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.backflip_audit classify --workers 12
-    status: started 2026-12-15 ~12:05 AM ET
+    status: complete 2026-12-15 ~12:10 AM ET (1,046 classified)
     measurement: next free M (revised compositions)
   - run: results/pairs-v1/eval-val/{base-v4B-revcomp,sft-gen3first1ep-v4minB-revcomp} (scripts/revcomp_gpu_20261215.sh; waits for the night queue)
     policy: base Granite (v4) and the gen3 1-epoch adapter results/sft/run-gen3-first-1ep/adapter (v4min), vLLM, mode B, k 4, max_tokens 8000, --no-control (as the existing val runs)

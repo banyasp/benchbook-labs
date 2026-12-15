@@ -1,8 +1,9 @@
 # M60 · 2026-12-15 · Revised compositions v1: C′ v2.1 and C′ composed onto the other arms; R123 back-flip audit; judgment-in-facts check
 
 **Status: PARTIAL** (written 2026-12-15 ~1:30 AM ET by a Claude subagent). Complete: the build of train and val, the
-judgment-in-facts check (all splits), the R123 back-flip audit, the lineage check (train, val), the style measures, the
-gate-4 reading, the gen4 SFT write stage (Luna). Running: the test build (frozen prompts; built, never run or read).
+judgment-in-facts check (all splits), the R123 back-flip audit, the test build (frozen prompts; 06:39 UTC; built, never run
+or read; counts only below), the lineage check (train, val, test), the style measures (train, val), the gate-4 reading,
+the gen4 SFT write stage (Luna).
 Pending the GPU (night queue still running; `scripts/revcomp_gpu_20261215.sh` waits for it): the val evals of base
 Granite and the gen3 1-epoch adapter on the composed cells and twins, and the gen4 W+V stage (base Granite).
 
@@ -96,10 +97,15 @@ Compositions (jobs only on an ok C′ of an X1 not flagged for judgment in facts
 | revised same-domain flip (c* back / third, ok) | 102 / 55 (46 / 9) | 14 / 9 (6 / 3) | back-flip not in parent 22, flip-block 18, Terra 9, leak 2 |
 | revised transfer flip | 37 / 20 | 9 / 6 | flip-block 7, back-flip 6, Terra 5, leak 1 |
 
+- Test (counts only, code; never read): X1s 133, judgment in facts 44; C′ ok / flagged / infeasible 92 / 35 / 6
+  (infeasible: fact 5, band 1); flagged C′ gates Terra 22, flip-block 15, R113 12; added consideration 29 of 92;
+  conditional principle 63 of 92. Built / in set: own 127 / 92, neighbor 33 / 30, transfer 40 / 34, xd_neighbor 33 / 29,
+  noflip 28 / 28, xd_noflip 15 / 15, same-domain flip 71 / 47 (c* back 37, third 10), transfer flip 27 / 13. 374 cells,
+  288 in set.
 - In-set cells: train 408 of 530, val 69 of 85. Revised same-domain flips have the highest flag rate (47 of 102 train):
   the strict verifier does not accept the back-flip in the parent's facts in 22 of them.
-- **Lineage check**: train 530 cells, val 85 cells, 0 errors (every served case walks back to its corpus X1; X1's source
-  resolves to the natsec corpus record by sha256 (614) or data/docs (1); every ancestor, the C′ and every surface parent
+- **Lineage check**: train 530 cells, val 85 cells, test 374 cells, 0 errors (every served case walks back to its corpus X1; X1's source
+  resolves to the natsec corpus record by sha256 (979) or data/docs (10); every ancestor, the C′ and every surface parent
   share the cell's split; key = C′'s verdict on X1; flips' via = the served back-flip whose `then` maps to the key;
   twins exist; every new step records writer model + prompt@sha and each LLM gate's model).
 - **Style (R119/R136; acceptance per recipe §1.3: unpaired TF-IDF AUC ≤ 0.65)**. Train, served case vs train corpus X1s
@@ -146,8 +152,9 @@ Compositions (jobs only on an ok C′ of an X1 not flagged for judgment in facts
 - Claude-read: the pilot readings, the val composition reading, the gate-4 reading and its class counts (approximate),
   the 14-item judgment-in-facts reading, the 12-item back-flip reading, the R136 phrase counts in this file's prose
   (from ad-hoc queries in the session; the AUCs are from the saved modules above).
-- Spend (price-table estimate, `revised_comp cost`, stages of this build since 04:00 UTC): $9.80 at 01:15 AM ET (Luna
-  $7.75, Terra $2.05), before the test build finished; the gen4 write stage (sft_* stages) is not in that figure.
+- Spend (price-table estimate, `revised_comp cost`, stages of this build since 04:00 UTC, all splits, the selection
+  check, the audit and its classification): $14.71 (Luna $11.48 over 16,170 calls, Terra $3.23 over 1,145 calls); gen4
+  write stage (sft-write, sft-align) $0.66. Total about $15.40.
 
 ## Caveats
 - The critics are LLM judgments; Luna critics share the writer's vendor. Selection on them biases a later Luna audit up.
