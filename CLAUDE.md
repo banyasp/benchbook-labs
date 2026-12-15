@@ -185,6 +185,7 @@ Paste the subagent paragraph in `docs/AAR-2026-12-15-briefing-accuracy.md` §4 i
   (the PDF's: case facts altered so its conclusion flips = a reversed flip pair) / revised C′ (judgment edited) /
   decoy / none / self, with augmented and revised in both training and eval; natural pairs and the near-neighbor
   arm are v2; refusal-prone in-scope content is tagged (`content_domain`, `refusal_sensitivity`), not dropped.
+- **Facts a flip condition turns on are stated (Peter, 2026-12-15).** Not every true detail of a situation is written down; the normal state of things often goes unsaid, and silence reads as "not established". But a fact salient enough to be referenced by a case's `would_change` condition (most cases have only one) must be stated explicitly in the case's facts, so the facts make the condition clearly true or false. Cases that left it implicit (O69 class `unsupported_positive`) are repaired by adding the missing normal-state fact to the original X1 (new version), then re-rendering, re-gating and re-deriving everything downstream (route (i), M69). Every builder and extractor should enforce this going forward.
 - **Case-trace relationships (Peter, 2026-11-13).** Each relationship asks the model to read the served case
   differently, so each is generated, trained and evaluated separately, and **every result is reported per
   relationship** (exact numbers per model x scaffold, never ranges; the console's `/results` page). The set: own case
