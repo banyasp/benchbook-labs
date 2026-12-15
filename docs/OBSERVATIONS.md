@@ -10,6 +10,15 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O66 · 2026-12-15 · Corpus cases are lopsided toward their own verdict
+- In the corpus X1s, 82.7% of considerations favor the case's own verdict, and 463 of 878 X1s (52.7%) have no
+  consideration against it (equity-perturbation scoping agent, census code and output in
+  `docs/proposals/equities-perturbation-v1-example/census/`; Claude-run code, no LLM).
+- Consequence: dropping or re-ranking an equity rarely changes the answer by itself (32 X1s, 3 on val, give a
+  departure computable from a pairwise precedence); most equity departures need newly written considerations (R125).
+  It also bears on R114 (support-count cue): one-sided cases make "count the favors" a strong shortcut.
+- Sources: `docs/proposals/equities-perturbation-v1.md` §4.
+
 ### O65 · 2026-12-15 · After the cache fix, off-menu replies are mostly hybrids, threshold misses, and base Qwen's missing option lists
 - In the 28 val runs rescored with allpairs-scoring-v5 (M57), gen3 v1's off-menu replies fall from 91 to 33 of 1,940
   case-arm replies; 249 replies across the runs go wrong → correct, and 40 of 40 sampled were right (most copy or
