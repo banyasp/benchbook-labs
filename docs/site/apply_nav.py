@@ -28,6 +28,7 @@ GROUPS = [  # group, [(file, nav label, one-line description)]
                        ("prompts.html", "Prompts", "The exact harness prompt sections, copyable, and one full training row."),
                        ("distance.html", "ΔF and ΔK", "Fact and consideration distance: formulas, the plane and its neighborhoods, accuracy against each.")]),
     ("Data", [("explorer.html", "Data explorer", "Pies and cross-tabs of every generation's mixture; drill down to one row, its target and the model replies."),
+              ("generations.html", "SFT generations", "gen1 to gen4: what each training set changed, rows per relationship, gen4 in detail."),
               ("scenarios.html", "Scenarios", "Every X scenario as a trace and as a case, its variants and who uses it."),
               ("data.html", "Data notes", "The relationships table, the partition grid, the SFT mix, what is missing.")]),
     ("Results", [("results.html", "Results", "Per-relationship results, RL pilots, the cross-model table, side effects, audits."),
