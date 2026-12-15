@@ -1256,3 +1256,16 @@ runs:
     command: (code/) ../.venv/bin/python -m eval.analysis.jev_profile {calibrate | profile --run sft-gen3s1-v4minB --run sft-gen3-v4minB --run base-v4B --run qwensft-v4minB | report | deep | headline-check --run (same four)}
     status: complete 2026-12-15 4:35 PM ET; calls.jsonl / samples.jsonl box only (reply and key texts)
     measurement: M68
+  # M68 (2026-12-15, Claude subagent; Peter approved the R138 fix ~4:15 PM ET). Via-rows-only rescore of every val run
+  # (eval-val/*, eval-val-rlready/*; never test; sft-gen4-* excluded: those runs are scored by v5.2 natively, the fix
+  # was live 4:19:24 PM ET and gen4's first val eval started 4:52:46 PM ET). No GPU, no LLM call (cache-only judge).
+  - run: results/pairs-v1/eval-val/*/samples.jsonl and results/pairs-v1/eval-val-rlready/*/samples.jsonl (76 runs)
+    policy: none (re-scoring of stored replies; judge answers from results/judge_cache.sqlite only)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.via_rescore --run <run dir> ... (log logs/via-rescore-20261215.log)
+    status: complete 2026-12-15 4:22-4:52 PM ET; 59,516 records rescored, 14 control records kept (judge cache miss), 0 fresh judge calls; each run's samples.jsonl copied to versions/samples.<ts>-before-via-rescore.jsonl; each record carries via_rescore {version, via_key, note, before}
+    measurement: M68
+  - run: results/pairs-v1/eval-val/via-report.{md,json}
+    policy: none
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.via_report
+    status: complete 2026-12-15 4:53 PM ET
+    measurement: M68
