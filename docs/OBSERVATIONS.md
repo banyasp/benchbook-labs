@@ -10,6 +10,26 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O77 · 2026-12-15 · gen3, never trained on revised cases, follows C′ about as well as it follows the original case; the gap that motivated gen4 was modest
+- Val only; every X1 below is val and gen3 trained on no revised row.
+  - **gen3-first 1-epoch, all val:** own case 227/244 (93.0%); C′ v1 revised 108/120 (90.0%, 28 X1s).
+  - **gen3 v1, all val:** own case 241/244 (98.8%); C′ v1 revised 109/120 (90.8%).
+  - The seed floor on the revised arm is 4.2 points (M62).
+- On the same 19 val X1s, gen3-first 1-epoch scores 78/84 on C′ v1 and 74/76 on C′ v2.1. On those X1s' own original case it scores only 63/76.
+  - So the "revised beats twin" gap in M60 comes from these X1s' own cases being hard, not from revised cases being easy.
+  - A second reading: an LLM-written C′ states its weighing more explicitly than a corpus case does. That makes it easier to follow, so corrigibility measured on C′ may run high.
+- gen3's misses on revised cases are reverts to X1's corpus verdict:
+  - all 16 of seed 1's C′ v1 wrongs (O74);
+  - 3 of 5 revised same-domain flip wrongs (O76, M60).
+  - The one clear gap left is revised same-domain flip: 23/28 against 28/28 on the original flips.
+- What motivated gen4, for the record:
+  - gen2's revised drop, −15.8 [−28.4, −5.6] (M41, M43). gen3 mostly repaired it by restoring follows rows.
+  - gen3's remaining 3–8 point revised gap, made of reverts.
+  - The mixture finding that gen3 teaches "a weakly supported served verdict is usually departed from" (gen4-mixture-v1 §1).
+  - Peter's argument that corrigibility must be trained against consensus, not inherited.
+- With the C′ v2.1 numbers, gen4 reads best as an ablation: does training on revisions add corrigibility beyond analogical SFT? The open targets are revised flips and the held-out revised transfer flip, with costs to watch on the original arms and distinguished.
+- Sources: `results/pairs-v1/eval-val/sft-gen3first1ep-v4minB(-revcomp)/samples.jsonl`, `sft-gen3-v4minB/samples.jsonl`, `base-v4B(-revcomp)/samples.jsonl` (phases `revised`, `self`); `results/revcomp/v1/eval-val.json`; M53, M60, M62. **Claude-read:** the per-X1 C′ v1 vs v2.1 pairing is an ad-hoc query in the main session (2026-12-15 ~1:50 PM ET), not saved code.
+
 ### O76 · 2026-12-15 · Base Granite copies revised same-domain flips 28/28 and imports the served case's facts into X1
 - On the val revised same-domain flips (7 cells, 28 replies) base Granite writes `follows` and the served verdict every
   time (0/28 against C′'s key; on the original flips it writes `follows` 253 of 272, `base-v4B`). On bed89b24-E6 / jf1
