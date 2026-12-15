@@ -21,7 +21,17 @@
    Colour follows the MODEL through MODELS below (fixed slot per model on every chart, never by rank). Two series of
    the same model (two seeds; strict and loosened scoring) share its colour and sit next to each other; a series with
    "mark" draws that glyph over each of its bars (the notebook's asterisk for loosened scoring).
-   Values a tooltip shows are always also in the table next to the chart. Text goes in with textContent only. */
+   Values a tooltip shows are always also in the table next to the chart. Text goes in with textContent only.
+
+   Extensions (M64 central figure, Claude 2026-12-15; all optional, older specs render exactly as before):
+     - MODELS values may be [slot, texture], texture "h45" | "h135" | "x": a hatched bar (stripes of the slot colour on
+       a pale wash of it) for a model that shares its hue with another, so every model keeps ONE colour + texture on
+       every chart, even when all of them share one chart (composite hue x texture encoding; slots are unchanged).
+     - spec.legend === false: no built-in legend (the page draws its own, e.g. a checkbox legend).
+     - groups[i].band: a band label over consecutive groups that share it, with a hairline between bands.
+     - rows[i].notes: several tooltip lines (after "note").
+     - BarChart.create(figure, spec) -> chart; chart.update(spec) re-renders; BarChart.swatch(model) -> CSS background
+       for a legend swatch drawn outside the chart. */
 (function () {
   "use strict";
   // model key -> palette slot (references/palette.md order: blue, orange, aqua, yellow, magenta, green, violet, red)
@@ -39,9 +49,20 @@
     // chosen so every chart's left-to-right order passes the palette validator (scripts/validate_palette.py, adjacent
     // pairs, light on #ffffff and dark on #0e1116): consecutive slots always pass; a chart that skips slots must be
     // re-validated (e.g. slot 4 next to slot 8 fails the dark normal-vision floor).
-    "luna": 7, "haiku": 3, "gen1-ck300": 3,
-    "rl-base": 5, "gen1-ck100": 6, "gen1-ck100-rl": 7, "gen1-rl": 3
+    // M64 (all models on one chart): a model that shares a slot with one above keeps that slot and adds a texture
+    "luna": [7, "h45"], "haiku": [3, "h45"], "gen1-ck300": [3, "h135"],
+    "rl-base": 5, "gen1-ck100": [6, "h45"], "gen1-ck100-rl": [7, "h135"], "gen1-rl": [3, "x"],
+    "gen1min": [6, "h135"], "gen3first2ep": [4, "h45"], "solo": [5, "h45"], "gemini4h": [1, "h45"]
   };
+  function slotOf(model) { const v = MODELS[model]; return Array.isArray(v) ? v : [v || 8, null]; }
+  function swatch(model, tex) {        // CSS background for a legend swatch or tooltip key (solid or hatched)
+    const [slot, t0] = slotOf(model), t = tex || t0, c = `var(--bc-s${slot})`;
+    if (!t) return c;
+    const pale = `color-mix(in srgb, ${c} 30%, transparent)`;
+    const st = a => `repeating-linear-gradient(${a}deg, ${c} 0 2px, transparent 2px 5px)`;
+    return t === "x" ? `${st(45)}, ${st(135)}, ${pale}` : `${st(t === "h135" ? 135 : 45)}, ${pale}`;
+  }
+  let chartSeq = 0;
   const NS = "http://www.w3.org/2000/svg";
   const CH = 5.8;          // average glyph width at 12px (Figtree / system sans), for label wrapping
   const LH = 14;           // x-label line height
@@ -61,9 +82,22 @@
     return e;
   }
   function colour(s) {
-    const slot = MODELS[s.model];
-    if (!slot) console.warn("barchart: unknown model", s.model);
-    return `var(--bc-s${slot || 8})`;
+    if (!MODELS[s.model]) console.warn("barchart: unknown model", s.model);
+    return `var(--bc-s${slotOf(s.model)[0]})`;
+  }
+  function fillFor(s, svg) {            // solid: the slot colour; textured: an SVG pattern, made once per chart
+    const t = s.pattern || slotOf(s.model)[1];
+    if (!t) return colour(s);
+    const id = `bcp${svg.bcId}-${slotOf(s.model)[0]}-${t}`;
+    if (!svg.querySelector("#" + id)) {
+      const defs = svg.querySelector("defs") || el("defs", {}, svg);
+      const p = el("pattern", { id, patternUnits: "userSpaceOnUse", width: 5, height: 5,
+                                patternTransform: `rotate(${t === "h135" ? -45 : 45})` }, defs);
+      el("rect", { width: 5, height: 5, fill: colour(s), "fill-opacity": ".30" }, p);
+      el("rect", { width: 2.2, height: 5, fill: colour(s) }, p);
+      if (t === "x") el("rect", { width: 5, height: 2.2, fill: colour(s) }, p);
+    }
+    return `url(#${id})`;
   }
   function wrap(label, maxCh, maxLines) {       // break at spaces and after hyphens; ellipsis only as a last resort
     const toks = String(label).match(/[^\s-]+-?|-/g) || [""], lines = [];
@@ -85,20 +119,36 @@
     return `M${x},${y0}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y0}Z`;
   }
 
-  function Chart(fig) {
-    const spec = JSON.parse(fig.querySelector('script[type="application/json"]').textContent);
-    this.fig = fig; this.spec = spec;
+  function Chart(fig, specArg) {
+    const spec = specArg || JSON.parse(fig.querySelector('script[type="application/json"]').textContent);
+    this.fig = fig; this.id = ++chartSeq;
+    this.setSpec(spec);
+    this.scroll = h("div", "bc-scroll", null, fig);
+    this.tip = h("div", "bc-tip", null, fig);
+    this.w = 0;
+    const ro = new ResizeObserver(() => this.render());
+    ro.observe(this.scroll);
+    this.render();
+  }
+  Chart.prototype.setSpec = function (spec) {
+    const fig = this.fig;
+    this.spec = spec;
     this.rows = {};
     for (const r of spec.rows) this.rows[r.g + "\u0000" + r.s] = r;
     fig.setAttribute("role", "group");
     if (spec.label) fig.setAttribute("aria-label", spec.label);
+    if (this.lg) this.lg.remove();
+    this.lg = null;
+    if (spec.legend === false) return;
     // legend (always, even for one model: the whisker key lives here too)
-    const lg = h("div", "bc-legend", null, fig);
+    const lg = h("div", "bc-legend", null, null);
+    this.lg = lg;
+    fig.insertBefore(lg, this.scroll || null);
     const seen = {};
     for (const s of spec.series) {
       const it = h("span", null, null, lg);
       const sw = h("i", null, null, it);
-      sw.style.background = colour(s);
+      sw.style.background = swatch(s.model, s.pattern);
       h("span", "bc-k", s.label + (s.legendSuffix || ""), it);
       seen[s.model] = true;
     }
@@ -110,13 +160,13 @@
       h("span", null, spec.interval, it);
     }
     if (spec.legendNote) h("span", "bc-wrap", spec.legendNote, lg);
-    this.scroll = h("div", "bc-scroll", null, fig);
-    this.tip = h("div", "bc-tip", null, fig);
+  };
+  Chart.prototype.update = function (spec) {
+    this.setSpec(spec);
+    this.hide();
     this.w = 0;
-    const ro = new ResizeObserver(() => this.render());
-    ro.observe(this.scroll);
     this.render();
-  }
+  };
 
   Chart.prototype.render = function () {
     const avail = Math.floor(this.scroll.clientWidth);
@@ -124,7 +174,8 @@
     this.w = avail;
     const S = this.spec, G = S.groups, SR = S.series, nG = G.length, nS = SR.length;
     let L = 40;
-    const R = 6, T = 22, gap = 2, minBar = 5, maxBar = 24, fill = 0.84;
+    const hasBand = G.some(g => g.band);
+    const R = 6, T = hasBand ? 40 : 22, gap = 2, minBar = 5, maxBar = 24, fill = 0.84;
     let plotW = avail - L - R;
     let slot = plotW / nG;
     // narrow slots: x labels turn 45 degrees (full name, one line) instead of wrapping into fragments
@@ -151,6 +202,21 @@
 
     this.scroll.textContent = "";
     const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": S.label || "bar chart" }, this.scroll);
+    svg.bcId = this.id;
+    if (hasBand) {                         // band labels over runs of groups; hairline between bands
+      let i0 = 0;
+      for (let i = 1; i <= nG; i++) {
+        if (i < nG && G[i].band === G[i0].band) continue;
+        const x0 = L + i0 * slot, x1 = L + i * slot;
+        if (G[i0].band) {
+          const bt = el("text", { class: "bc-band", x: (x0 + x1) / 2, y: 28, "text-anchor": "middle" }, svg);
+          bt.textContent = G[i0].band;
+          el("line", { class: "bc-bandrule", x1: x0 + 4, x2: x1 - 4, y1: 33.5, y2: 33.5 }, svg);
+        }
+        if (i < nG) el("line", { class: "bc-gl", x1: Math.round(x1) + .5, x2: Math.round(x1) + .5, y1: 18, y2: T + PH }, svg);
+        i0 = i;
+      }
+    }
     // y axis: 0-100, hairline grid, one axis only
     for (let v = 0; v <= 100; v += 25) {
       el("line", { class: v === 0 ? "bc-base" : "bc-gl", x1: L, x2: L + plotW, y1: Math.round(y(v)) + .5, y2: Math.round(y(v)) + .5 }, svg);
@@ -186,7 +252,7 @@
         if (r) {
           const p = r.p != null ? r.p : 100 * r.x / r.n;
           const hgt = Math.max(p > 0 ? 0 : 2, y(0) - y(p));   // a zero bar keeps a 2px stub so it reads as 0, not missing
-          const bar = el("path", { class: "bc-bar", d: barPath(bx, y(0), bw, hgt), fill: colour(s) }, svg);
+          const bar = el("path", { class: "bc-bar", d: barPath(bx, y(0), bw, hgt), fill: fillFor(s, svg) }, svg);
           let top = y(p);
           if (r.lo != null && r.hi != null) {
             const cx = bx + bw / 2, cw = Math.min(bw * 0.6, 8) / 2;
@@ -224,7 +290,7 @@
   Chart.prototype.line = function (s, r) {
     const row = h("div", "bc-row", null, null);
     const name = h("span", null, null, row);
-    const k = h("i", "bc-tk", null, name); k.style.background = colour(s);
+    const k = h("i", "bc-tk", null, name); k.style.background = swatch(s.model, s.pattern);
     name.appendChild(document.createTextNode(s.label));
     h("b", null, r ? valText(r) : "no data", row);
     return row;
@@ -233,7 +299,7 @@
     const tip = this.tip; tip.textContent = "";
     h("b", null, valText(r), tip);
     const m = h("div", null, null, tip);
-    const k = h("i", "bc-tk", null, m); k.style.background = colour(s);
+    const k = h("i", "bc-tk", null, m); k.style.background = swatch(s.model, s.pattern);
     m.appendChild(document.createTextNode(s.label));
     h("div", null, (g.full || g.label) + (g.star ? "*" : ""), tip);
     if (g.note) h("div", "bc-m", "* " + g.note, tip);
@@ -244,6 +310,7 @@
       if (m2) h("div", "bc-m", m2[2], tip);
     }
     if (r.note) h("div", "bc-m", (r.star && !/^\*/.test(r.note) ? "* " : "") + r.note, tip);
+    if (r.notes) for (const n of r.notes) h("div", "bc-m", n, tip);
     this.bars.forEach(b => b.classList.toggle("on", b === bar));
     this.place(e.clientX, e.clientY);
   };
@@ -264,6 +331,6 @@
   function init() {
     document.querySelectorAll("figure[data-barchart]").forEach(f => { if (!f.bcChart) f.bcChart = new Chart(f); });
   }
-  window.BarChart = { init, MODELS };
+  window.BarChart = { init, MODELS, swatch, create: (fig, spec) => (fig.bcChart = new Chart(fig, spec)) };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

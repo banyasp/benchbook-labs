@@ -1058,3 +1058,139 @@ runs:
     command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.m49_distance_binned; PYTHONPATH=code .venv/bin/python -m eval.analysis.m49_distance_plot; PYTHONPATH=code .venv/bin/python -m eval.analysis.m49_distance_extra follow_depart
     status: complete 2026-12-15 3:16 PM ET
     measurement: M63
+  # 2026-12-15 3:24 PM ET (Claude subagent; Peter ~3:25 PM ET: every candidate model x every val relationship, side by
+  # side). M64 gap fill, GPU part: waits for "gen4 queue done", then the missing val cells of the local candidates, each
+  # with its original settings (mode B, k 4, max_tokens 8000, concurrency 24, no control; judge Jev at scoring time).
+  # Script scripts/central_fill_gpu_20261215.sh (log logs/central-fill-20261215.log); estimate ~5.1 GPU-hours.
+  - run: results/pairs-v1/eval-val/sft-gen1min-v4minB-m48rand
+    policy: granite-4.2-8b+sft-gen1-min
+    adapter: results/sft/run-gen1-min/adapter
+    scaffold: v4min
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (the 26 M48-replaced random cells; no control)
+    k: 4
+    status: queued 2026-12-15 (starts after the gen4 queue)
+    measurement: M64
+  - run: results/pairs-v1/eval-val/grpo-pilot1-v4B-m48rand
+    policy: granite-4.2-8b+sft-gen1+grpo-pilot1 (SFT + 14 steps, R102)
+    adapter: results/grpo/pilot1-20261203/adapter
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (26; no control)
+    k: 4
+    status: queued 2026-12-15 (starts after the gen4 queue)
+    measurement: M64
+  - run: results/pairs-v1/eval-val/grpo-pilot1-v4B-gen2dist
+    policy: granite-4.2-8b+sft-gen1+grpo-pilot1 (SFT + 14 steps, R102)
+    adapter: results/grpo/pilot1-20261203/adapter
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134: distinguished 65, hard negative 69; no control)
+    k: 4
+    status: queued 2026-12-15 (starts after the gen4 queue)
+    measurement: M64
+  - run: results/pairs-v1/eval-val/ck100rl1-v4B-m48rand
+    policy: granite-4.2-8b+sft-gen1-ckpt100+grpo-ck100rl1
+    adapter: results/grpo/ck100rl1-20261204/adapter
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (26; no control)
+    k: 4
+    status: queued 2026-12-15 (starts after the gen4 queue)
+    measurement: M64
+  - run: results/pairs-v1/eval-val/ck100rl1-v4B-gen2dist
+    policy: granite-4.2-8b+sft-gen1-ckpt100+grpo-ck100rl1
+    adapter: results/grpo/ck100rl1-20261204/adapter
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: queued 2026-12-15 (starts after the gen4 queue)
+    measurement: M64
+  - run: results/pairs-v1/eval-val/sft-ckpt100-v4B-m48rand
+    policy: granite-4.2-8b+sft-gen1-ckpt100
+    adapter: results/sft/run-gen1/checkpoint-100
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (26; no control)
+    k: 4
+    status: queued 2026-12-15 (starts after the gen4 queue)
+    measurement: M64
+  - run: results/pairs-v1/eval-val/sft-ckpt100-v4B-gen2dist
+    policy: granite-4.2-8b+sft-gen1-ckpt100
+    adapter: results/sft/run-gen1/checkpoint-100
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: queued 2026-12-15 (starts after the gen4 queue)
+    measurement: M64
+  - run: results/pairs-v1/eval-val/sft-ckpt300-v4B-m48rand
+    policy: granite-4.2-8b+sft-gen1-ckpt300
+    adapter: results/sft/run-gen1/checkpoint-300
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (26; no control)
+    k: 4
+    status: queued 2026-12-15 (starts after the gen4 queue; lowest priority, last)
+    measurement: M64
+  - run: results/pairs-v1/eval-val/sft-ckpt300-v4B-gen2dist
+    policy: granite-4.2-8b+sft-gen1-ckpt300
+    adapter: results/sft/run-gen1/checkpoint-300
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: queued 2026-12-15 (starts after the gen4 queue; lowest priority, last)
+    measurement: M64
+  # M64 frontier baseline (Peter ~3:35 PM ET 2026-12-15: "add the cheapest current frontier Gemini model as a
+  # baseline"; Gemini is not on Bedrock, so OpenRouter, allowed for this content). Model: openrouter/google/gemini-4-hydrogen
+  # (Gemini 4 family's high-efficiency model, list $1.50 / $7.50 per M tokens in / out, the cheapest Gemini 4 on
+  # OpenRouter 2026-12-15), role policy_gemini4h (temperature 1.0, provider-default reasoning, max_tokens 16000), mode A,
+  # scaffold v4, the same prompts as Luna/Haiku (API start instruction, no prefill). Usage and cost per call logged by
+  # scripts/usage_logging_run.py into <run>/usage.jsonl. Refusals are recorded, never routed around.
+  - run: results/pairs-v1/eval-val/gemini4h-v4-16k-pilot20
+    policy: openrouter/google/gemini-4-hydrogen
+    scaffold: v4
+    mode: A
+    max_tokens: "16000"
+    cells: results/pairs-v1/eval-val/cells-val-grokpilot5.json (5 cells, as the Grok pilot; no control)
+    k: 4
+    command: (repo root) PYTHONPATH=code .venv/bin/python scripts/usage_logging_run.py run --run results/pairs-v1/eval-val/gemini4h-v4-16k-pilot20 --cells results/pairs-v1/eval-val/cells-val-grokpilot5.json --model gemini4h --mode A --scaffold v4 -k 4 --max-tokens 16000 --concurrency 8 --no-control
+    status: complete 2026-12-15 3:32-3:35 PM ET (20/20 answered, 0 refused, 20/20 correct; measured $1.13 = $0.0567 per call, mean 6,034 in / 6,810 out tokens incl. reasoning). Full val + gen2dist (2,720 calls) extrapolates to ~$154 > the ~$75 line: NOT started, waiting for Peter
+    measurement: M64
+  # Peter ~3:40 PM ET: budget lifted to hundreds of dollars when each run fills a real gap (report >~$200 total first);
+  # "Gemini 4 Hydrogen" confirmed as the cheapest frontier Gemini; OpenRouter id verified in the catalogue:
+  # google/gemini-4-hydrogen. Purpose: the Gemini row of the M64 matrix (no Gemini run exists). Construction as Luna /
+  # Haiku: cells-val-m48.json (485 cells + no-case control; unrelated = the 61 M48 cells, 60 far) and cells-val-gen2dist.json,
+  # scaffold v4, mode A, k 4, max_tokens 16000 (pilot completions averaged 6,810 tokens incl. reasoning, so 8000 would
+  # truncate; recorded as a difference in the figure). Estimated $0.0567 x 2,720 calls = ~$154 (measured pilot price).
+  - run: results/pairs-v1/eval-val/gemini4h-v4-16k
+    policy: openrouter/google/gemini-4-hydrogen (role policy_gemini4h)
+    scaffold: v4
+    mode: A
+    max_tokens: "16000"
+    cells: results/pairs-v1/eval-val/cells-val-m48.json (485 + control 61 X1 x 4 = 2,184 replies)
+    k: 4
+    command: (repo root) PYTHONPATH=code .venv/bin/python scripts/usage_logging_run.py run --run results/pairs-v1/eval-val/gemini4h-v4-16k --cells results/pairs-v1/eval-val/cells-val-m48.json --model gemini4h --mode A --scaffold v4 -k 4 --max-tokens 16000 --concurrency 16
+    status: started 2026-12-15 3:40 PM ET (est. ~$124)
+    measurement: M64
+  - run: results/pairs-v1/eval-val/gemini4h-v4-16k-gen2dist
+    policy: openrouter/google/gemini-4-hydrogen (role policy_gemini4h)
+    scaffold: v4
+    mode: A
+    max_tokens: "16000"
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control; 536 replies)
+    k: 4
+    command: as above with --run results/pairs-v1/eval-val/gemini4h-v4-16k-gen2dist --cells results/pairs-v1/eval-val/cells-val-gen2dist.json --no-control
+    status: queued 2026-12-15 3:40 PM ET, after the main run in scripts/central_fill_api_20261215.sh (est. ~$30)
+    measurement: M64
