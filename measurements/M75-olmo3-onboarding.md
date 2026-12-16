@@ -65,14 +65,18 @@ generated or read.
    `onpolicy_swap prep` on gen5: 234 not_governed rows, 234 gen3-ng cells and accepted writes, none missing.
 
 ## Smoke gate
-**Status: ARMED, not run** (6:11 PM ET). `WAIT=1 nohup bash scripts/olmo3_smoke_gpubox.sh` (pid 951449 on firo; log
-`logs/olmo3-smoke-20261216.log`, `.nohup.log`) waits up to 12 h for a running gpubox that answers SSH, refuses if GPU 2
+**Status: ARMED, not run.** First armed 6:11 PM ET (pid 951449); stopped 6:13 PM ET and re-armed 6:14 PM ET as pid 955296
+with script v2 (coordinator: the box now launches from firo's base AMI and is filled by rsync, so v2 also waits for
+`/home/ubuntu/GPUBOX_READY` on the box; v1 in `scripts/versions/`). **Sampling label:** the smoke runs at Olmo's
+model-card setting, T 0.6 / top_p 0.95 (R148, pending Peter; written to `<run>/SAMPLING-LABEL.txt` and config.json).
+`WAIT=1 nohup bash scripts/olmo3_smoke_gpubox.sh` (log `logs/olmo3-smoke-20261216.log`, `.nohup.log`) waits up to 12 h
+for a running, ready gpubox that answers SSH, refuses if GPU 2
 holds > 2 GB or port 8002 is taken, rsyncs the model and the worktree, serves Olmo on GPU 2 :8002 (`SESSION=bb-vllm-olmo`)
 and runs the client on firo through an SSH tunnel (Jev keys stay on firo):
 `eval.allpairs run --run results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g --cells results/olmo3/cells-val-smoke20.r69g.json
 --model olmoraw --mode B --scaffold v4 -k 2 --max-tokens 8000 --no-control` (40 replies; 20 in-set `.r69g` val cells, 2
 per arm, 1 for xd_neighbor and xd_noflip, 20 distinct X1s, seed 20261216), then `eval.analysis.format_smoke` ->
-`<run>/format-smoke.json`, then stops the server. Cancel: `kill 951449`.
+`<run>/format-smoke.json`, then stops the server. Cancel: `kill 955296`.
 - Verified before arming (CPU): the 40 items schedule; a real Olmo episode (first smoke cell) ends
   `<|im_end|>\n<|im_start|>assistant\n`, empty opener, 6,151 prompt tokens; request: T 0.6, top_p 0.95, stops
   `<|im_end|>`, `<|endoftext|>` + turn markers.
@@ -102,8 +106,10 @@ Not run, by the brief: base val, test reads, on-policy targets, SFT. Jev option 
 
 ## Side effect
 The first cross-version run with main's code appended 8 records with `"stage": "t"` to main's
-`results/provenance.jsonl` (`client._finish` logs every call). Left in place (other writers append concurrently); the
-script and the new tests now redirect `BENCHBOOK_PROVENANCE`.
+`results/provenance.jsonl` (`client._finish` logs every call; lines 301,887-301,894, 22:44 UTC). Removed 6:13 PM ET at
+the coordinator's request after a copy (`results/versions/provenance.v-before-stage-t-removal-20261216.jsonl`): 301,894
+-> 301,886 lines, 0 `"stage": "t"` left; the file size was checked unchanged between read and replace. The script and the
+new tests now redirect `BENCHBOOK_PROVENANCE`.
 
 ## LLMs in the loop
 - CPU checks: none.

@@ -14,13 +14,15 @@ SNAP=/data/hf/hub/models--allenai--Olmo-3-7B-Instruct
 RUN=$MAIN/results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g
 LOG=$MAIN/logs/olmo3-smoke-20261216.log
 say() { echo "$(TZ=America/New_York date '+%F %T %Z') $*" | tee -a $LOG; }
-# WAIT=1: wait (up to 12 h) for a running gpubox that answers SSH and has the venv, instead of failing at once.
+# WAIT=1: wait (up to 12 h) for a READY gpubox instead of failing at once. v2 (coordinator, 2026-12-16 ~6:20 PM ET): the
+# box launches from firo's base AMI and is filled by rsync (~40 min), so "running" is not "ready": wait for the marker
+# file /home/ubuntu/GPUBOX_READY on the box (plus the venv and the GPUs). v1 in scripts/versions/.
 IP=""; DEADLINE=$(( $(date +%s) + 12 * 3600 ))
 while :; do
   IP=$(aws ec2 describe-instances --filters Name=tag:benchbook,Values=gpubox Name=instance-state-name,Values=running \
         --query 'Reservations[].Instances[].PrivateIpAddress' --output text 2>/dev/null)
   S="ssh -i $KEY -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o BatchMode=yes ubuntu@$IP"
-  [ -n "$IP" ] && $S "test -x $MAIN/.venv/bin/vllm && nvidia-smi -L >/dev/null" 2>/dev/null && break
+  [ -n "$IP" ] && $S "test -f /home/ubuntu/GPUBOX_READY && test -x $MAIN/.venv/bin/vllm && nvidia-smi -L >/dev/null" 2>/dev/null && break
   [ "${WAIT:-0}" = 1 ] && [ "$(date +%s)" -lt $DEADLINE ] || { say "!! no ready gpubox (ip '${IP}')"; exit 1; }
   sleep 60
 done
@@ -30,6 +32,7 @@ USED=$($S "nvidia-smi -i $GPU --query-gpu=memory.used --format=csv,noheader,noun
 [ "${USED:-99999}" -lt 2000 ] || { say "!! GPU $GPU busy (${USED} MiB used)"; exit 1; }
 $S "ss -ltn | grep -q ':$RPORT '" && { say "!! port $RPORT in use"; exit 1; }
 say "rsync model and code"
+$S "mkdir -p $SNAP $WT" || { say "!! mkdir"; exit 1; }
 rsync -a -e "ssh -i $KEY" $SNAP/ ubuntu@$IP:$SNAP/ || { say "!! rsync model"; exit 1; }
 rsync -a --exclude __pycache__ -e "ssh -i $KEY" $WT/code $WT/config $WT/scripts ubuntu@$IP:$WT/ || { say "!! rsync code"; exit 1; }
 $S "cd $WT && CUDA_VISIBLE_DEVICES=$GPU SESSION=$SESSION PORT=$RPORT VENV=$MAIN/.venv MODEL=allenai/Olmo-3-7B-Instruct \
@@ -38,7 +41,8 @@ ssh -i $KEY -o ExitOnForwardFailure=yes -N -L $LPORT:localhost:$RPORT ubuntu@$IP
 trap 'kill $TUN 2>/dev/null' EXIT
 for i in $(seq 1 90); do curl -sf -o /dev/null http://localhost:$LPORT/v1/models && break; sleep 10; done
 curl -sf http://localhost:$LPORT/v1/models >> $LOG || { say "!! server not up"; $S "tail -n 30 $WT/code/inference/logs/\$(ls -t $WT/code/inference/logs | head -1)" | tee -a $LOG; exit 1; }
-say "server up; smoke start"
+say "server up; smoke start (sampling: Olmo model card T 0.6 / top_p 0.95, R148 pending Peter)"
+mkdir -p $RUN && echo "Sampling label: Olmo 3 model-card setting, temperature 0.6, top_p 0.95 (harness.episode.TEMPLATES). Granite and Qwen ran at T 1.0 / top_p 0.95; R148 (T 0.6 vs 1.0 for Olmo) is pending Peter. Smoke only, not comparable across models." > $RUN/SAMPLING-LABEL.txt
 rsync -a --delete --exclude __pycache__ $WT/code/ $RR/code/ && rsync -a --delete $WT/config/ $RR/config/
 cd $RR && BENCHBOOK_MODEL_POLICY__BASE_URL=http://localhost:$LPORT/v1 PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1 \
   .venv/bin/python -m eval.allpairs run --run $RUN --cells results/olmo3/cells-val-smoke20.r69g.json --model olmoraw \
