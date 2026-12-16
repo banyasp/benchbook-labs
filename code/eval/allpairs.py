@@ -752,6 +752,13 @@ def read_ids(path: str) -> list[str]:
     return [l.strip() for l in Path(path).read_text().splitlines() if l.strip() and not l.startswith("#")]
 
 
+def filter_in_set(cells: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Split cells into (kept, dropped): a cell marked `in_set: false` is out of the eval (R140 trace-less X1s, R143
+    case-record leaks, R146 unstatable back-flips, R145 exclusions). A missing `in_set` counts as in set."""
+    kept = [c for c in cells if c.get("in_set") is not False]
+    return kept, [c for c in cells if c.get("in_set") is False]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("phase", choices=["run", "confirm", "rescore"])
@@ -779,6 +786,8 @@ def main(argv=None):
     ap.add_argument("--llm-repair", action="store_true",
                     help="rescore only: also compute the SECONDARY score after an LLM YAML repair (eval.llm_repair, M57)")
     ap.add_argument("--limit", type=int, help="first N scheduled items only (smoke test)")
+    ap.add_argument("--include-out-of-set", action="store_true",
+                    help="with --cells: keep cells marked in_set: false (default: skip them; Peter 2026-12-16, P15)")
     ap.add_argument("--cells", help="JSON list of {x1, x2, arm}: explicit cells instead of the full grid (transfer pilot)")
     ap.add_argument("--allow-test-x2", action="store_true",
                     help="allow cells whose served case is test-split while X1 is not (refused by default; O46/R111)")
@@ -796,10 +805,16 @@ def main(argv=None):
             raise SystemExit("--x1 or --cells is required on the first run")
         x1s = read_ids(a.x1) if a.x1 else []
         cells = json.loads(Path(a.cells).read_text()) if a.cells else None
+        dropped_oos = []
+        if cells and not a.include_out_of_set:
+            cells, dropped_oos = filter_in_set(cells)
+            if dropped_oos:
+                print(f"skipping {len(dropped_oos)} cells marked in_set: false (pass --include-out-of-set to keep them)")
         if cells:
             x1s = list(dict.fromkeys(c["x1"] for c in cells))
         cfg = {"x1": x1s, "x2": (sorted({c["x2"] for c in cells}) if cells else (read_ids(a.x2) if a.x2 else x1s)),
-               "cells": cells, "control_only": a.control_only, "no_control": a.no_control, "model": a.model, "equities": a.equities,
+               "cells": cells, "out_of_set_skipped": [c.get("cell") for c in dropped_oos] if a.cells else [],
+               "control_only": a.control_only, "no_control": a.no_control, "model": a.model, "equities": a.equities,
                "k": a.k, "max_tokens": a.max_tokens, "seed": a.seed, "mode": a.mode, "scaffold": a.scaffold,
                "ar_prompt": SCAFFOLDS[a.scaffold]["analogical"], "format_spec": SCAFFOLDS[a.scaffold]["format_spec"],
                "modes_version": a.modes_version or SCAFFOLDS[a.scaffold]["modes_version"],
