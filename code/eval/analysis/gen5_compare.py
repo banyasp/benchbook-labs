@@ -98,6 +98,8 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--changed-only", nargs="*", help="cells json file(s): restrict to their (x1, x2) pairs; output "
                                                       "suffix -changed")
+    ap.add_argument("--inset", help="suffix (e.g. r69g): keep only cells in set in data/datasets/pairs-v1/backflip-repair/"
+                                    "cells-val-*.<suffix>.json (audit RF3); outputs compare-inset.*")
     ap.add_argument("--runs", nargs="*", help="override main runs: key=run (e.g. gen5=sft-gen5-v4minB-r69val)")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
@@ -105,6 +107,21 @@ def main():
         (OUT / "check.json").write_text(json.dumps(check(), indent=1))
         return
     keep = None
+    if a.inset:
+        import re
+        keep, dropped = set(), []
+        for name in ("m48", "gen2dist", "styleswap", "revcomp"):
+            orig = {c["cell"]: c for c in json.load(open(EV / f"cells-val-{name}.json"))}
+            for c in json.load(open(S.ROOT / f"data/datasets/pairs-v1/backflip-repair/cells-val-{name}.{a.inset}.json")):
+                o = orig[re.sub(r"-r69[a-z]*$", "", c["cell"])]
+                (dropped.append((name, o["cell"], c.get("oos_reason"))) if c.get("in_set") is False
+                 else keep.add((o["x1"], o["x2"])))
+        drop_keys = set()
+        for name in ("m48", "gen2dist", "styleswap", "revcomp"):
+            orig = {c["cell"]: c for c in json.load(open(EV / f"cells-val-{name}.json"))}
+            drop_keys |= {(orig[cid]["x1"], orig[cid]["x2"]) for n_, cid, _ in dropped if n_ == name}
+        keep -= drop_keys                                  # a (x1, x2) out of set in any file is out everywhere
+        (OUT / "inset-dropped.json").write_text(json.dumps(dropped, indent=1))
     if a.changed_only:
         keep = set()
         for f in a.changed_only:
@@ -137,9 +154,9 @@ def main():
             res["paired"][f"{A_}-{B_}"] = {arm: {**S.paired([C[A_][arm]], [C[B_][arm]], s2),
                                                  "ci_total_upper": S.paired([C[A_][arm]], [C[B_][arm]], s2u)["ci_total"]}
                                            for arm, _ in arms() if arm in C[A_] and arm in C[B_]}
-    suf = "-changed" if keep is not None else ""
+    suf = "-inset" if a.inset else "-changed" if keep is not None else ""
     (OUT / f"compare{suf}.json").write_text(json.dumps(res, indent=1))
-    L = [f"# gen5 vs gen4 vs gen3-first 1ep, val, per relationship{' (changed val cells only)' if keep else ''}", "",
+    L = [f"# gen5 vs gen4 vs gen3-first 1ep, val, per relationship{' (in-set cells only, ' + a.inset + ')' if a.inset else ' (changed val cells only)' if keep else ''}", "",
          "Code: `eval.analysis.gen5_compare` (seed_ci's estimator, M63). k = 4. Unrelated: M48-far cells vs the base "
          f"F/K-prefilled no-case reference (R118). Intervals: 95% X1-cluster bootstrap + training-seed SD (upper bound "
          f"{res['sigma_seed_upper95_pts']:.2f} pts, gen3's two seeds), one seed per model.", "",
@@ -158,11 +175,11 @@ def main():
         L.append(f"| {lab} | " + " | ".join(row) + " |")
     (OUT / f"compare{suf}.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
-    if keep is None:
-        flip_split(models)
+    if keep is None or a.inset:
+        flip_split(models, keep if a.inset else None, suf)
 
 
-def flip_split(models):
+def flip_split(models, keep=None, suf=""):
     """eval.analysis.flip_flag_split's split (R123 audit: clean = a back-flip item holds in X1's facts) for these models."""
     from eval.analysis import flip_flag_split as F
     flag = {(c["x1"], c["x2"]): c["status"] == "ok" for c in json.load(open(F.AUDIT)) if c["split"] == "val"}
@@ -182,6 +199,8 @@ def flip_split(models):
             if s.get("phase") not in F.ARMS:
                 continue
             key = (s["x1"], s["x2"])
+            if keep is not None and key not in keep:
+                continue
             if key not in flag:
                 miss[s["phase"]] += 1
                 continue
@@ -194,7 +213,7 @@ def flip_split(models):
             pc = f"{c[0]:.0f}/{c[1]} ({100 * c[0] / c[1]:.1f})" if c[1] else "–"
             pf = f"{f[0]:.0f}/{f[1]} ({100 * f[0] / f[1]:.1f})" if f[1] else "–"
             L.append(f"| {lab} | {arm} | {pc} | {pf} | {len(cells[(arm, 'clean')])} / {len(cells[(arm, 'flagged')])} | {miss[arm]} |")
-    (OUT / "flip-flag-split.md").write_text("\n".join(L) + "\n")
+    (OUT / f"flip-flag-split{suf}.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
 
 

@@ -760,6 +760,148 @@ def cmd_delta_r69b():
     print(json.dumps(summ, indent=1))
 
 
+def cmd_option_a():
+    """Option (a) (main, 2026-12-16 evening, from audit RF2; Peter has not decided): distinguished rows whose stripped
+    condition is a back-flip M69 REPAIRED (status pass) take their repaired-X1 cell (.r69f), as flip cells do under
+    .r69g. Re-derives the rows (the matching rule of `unrepaired`, on repaired units), classifies them (parent = X1 or
+    another parent; X1 repaired in .r69f or not), builds each changeable row's .r69f cell and its v4min prompt (the gen4
+    pair with the live X1 swapped and the .r69f served card), and looks for an already generated target with exactly
+    that prompt (results/sft/gen5/{g2,delta/g2}/sft.jsonl rebuilt to v4min). -> results/sft/gen5/option-a/"""
+    import re
+    from bench.schema import Case
+    from pipeline.sft import targets as T
+    from pipeline.store import Store
+    store = Store()
+    D = OUT / "option-a"
+    D.mkdir(parents=True, exist_ok=True)
+    last = {}
+    for r in _jl(BFR / "repair.jsonl"):
+        if r.get("ts", "") < CUTOFF and r["split"] == "train":
+            last[r["P"]] = r
+    units = {(u["P"], u["phi"]): u for u in json.loads((BFR / "units.json").read_text()) if u["split"] == "train"}
+    byxf = defaultdict(list)
+    for P, r in last.items():
+        for x in r["results"]:
+            if x.get("status") == "pass":
+                u = units[(P, x["phi"])]
+                byxf[u["xf"]].append(u)
+    norm = lambda t: re.sub(r"\W+", " ", (t or "").lower()).strip()
+    g5 = [r for r in _jl(OUT / "sft.jsonl") if r["arm"] == "distinguished"]
+    cells, W = src_cells(), src_writes()
+    f69 = {re.sub(r"-r69[a-z]*$", "", c["cell"]): c for c in json.load(open(NEW / "cells-gen3-m49-train.r69f.json"))}
+    newr, _ = new_rows()                                  # every generated row (all dirs, later dirs win), v4min prompts
+    out, cls = [], Counter()
+    for r in g5:
+        c = cells[r["cell"]]
+        src = cells[c["src_cell"]]
+        hit = [u for x in [*src["chain"], c["x2"]] for u in byxf.get(x, [])
+               if (c["x2"] == u["xf"] and u["back_item"] in (c.get("stripped") or []))
+               or norm(c.get("strip_cond")) == norm(u["back_if"])]
+        if not hit:
+            cls["no repaired back-flip stripped"] += 1
+            continue
+        own = any(u["P"] == c["x1"] for u in hit)
+        n = f69.get(r["cell"])
+        x1f = n["x1"] if n else c["x1"]
+        k = ("parent is X1" if own else "other parent") + ("; X1 repaired in r69f" if x1f != c["x1"] else "; X1 not repaired")
+        cls[k] += 1
+        rec = {"cell": r["cell"], "id": r["id"], "class": k, "x1_v1": c["x1"], "x1_r69f": x1f,
+               "units": [[u["P"], u["phi"], u["xf"]] for u in hit]}
+        if x1f != c["x1"]:
+            served = n.get("served_case") or c.get("served_case")
+            p = T.prepare(store, c, call=_nollm, aligned=(W.get(r["cell"]) or {}).get("aligner"))
+            C = p.built.C.model_copy(update={"case": Case.model_validate(served)})
+            prompt = _episode(store, p.built.pair, C, x1=x1f).generation_prompt
+            g = newr.get(r["cell"])
+            rec["r69f_prompt_sha"] = hashlib.sha256(prompt.encode()).hexdigest()
+            rec["generated"] = None if not g else {"cell": g["cell"], "src_run": g["src_run"], "x1": g["x1"],
+                                                    "same_prompt": g["prompt"] == prompt}
+            rec["cell_r69f"] = {**{k2: v for k2, v in n.items() if k2 != "aligned"}, "src_arm": c["src_arm"],
+                                "src_cell": c["src_cell"], "stripped": c.get("stripped"), "strip_cond": c.get("strip_cond"),
+                                "chain": [x1f] + list(src["chain"][1:]), "cell": f"{r['cell']}-r69f",
+                                "gen4_cell": r["cell"], "gen4_row": r["id"]}
+        out.append(rec)
+    (D / "rows.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
+    reuse = [x for x in out if (x.get("generated") or {}).get("same_prompt")]
+    need = [x for x in out if x.get("cell_r69f") and not (x.get("generated") or {}).get("same_prompt")]
+    (D / "need-cells.json").write_text(json.dumps([x["cell_r69f"] for x in need], indent=1, ensure_ascii=False))
+    print({"distinguished_rows": len(g5), **dict(cls), "changeable": sum(1 for x in out if x.get("cell_r69f")),
+           "generated_target_with_identical_prompt": len(reuse), "need_generation": len(need)})
+
+
+def cmd_option_a_stage(write_config: bool):
+    """Stage option (a): gen5's rows with the 42 changeable distinguished rows on their .r69f cell (repaired X1@v2).
+    40 reuse a generated, gated target with the identical prompt; the rest come from results/sft/gen5/option-a/run
+    (Luna write done here; Granite W+V needs the GPU) and stay on gen5's row until that run has a target (reported).
+    -> results/sft/gen5/{sft,golden}.v-option-a.jsonl, option-a/stage.json, config sft_lora.v10a-gen5-option-a-1ep.yaml"""
+    from pipeline.sft.gen2_assemble import min_episode
+    from pipeline.sft import targets as T
+    from pipeline.store import Store
+    from pipeline.sft.gen4_assemble import sizing, spec
+    store = Store()
+    D = OUT / "option-a"
+    rows5 = _jl(OUT / "sft.jsonl")
+    recs = {x["cell"]: x for x in json.load(open(D / "rows.json")) if x.get("cell_r69f")}
+    newr, _ = new_rows()
+    run = D / "run"
+    W = {w["cell"]: w for w in _jl(run / "write.jsonl") if w.get("accepted")}
+    V = {v["cell"]: v for v in _jl(run / "wv.jsonl") if v.get("target")}
+    split = json.load(open(ROOT / "results/rl/split-proposal-v2/split.json"))["split"]
+    out, st = [], Counter()
+    for r in rows5:
+        x = recs.get(r.get("gen4_cell") or r["cell"])
+        if not x:
+            out.append(r)
+            continue
+        g = newr.get(x["cell"])
+        if (x.get("generated") or {}).get("same_prompt") and g:
+            out.append(g)
+            st["reused generated target (identical prompt)"] += 1
+            continue
+        c = x["cell_r69f"]
+        cid = c["cell"]
+        if cid in W and cid in V:
+            p, ep = min_episode(store, c, W[cid].get("aligner"))
+            comp = T.drop_flips(V[cid]["target"])
+            fam = store.scenario(c["x1"]).family
+            n = {**{k: r[k] for k in ("arm", "format", "prompt_scaffold", "mode")}, "id": f"sft-{cid}", "cell": cid,
+                 "x1": c["x1"], "x2": c["x2"], "relation": V[cid]["relation"], "gold_choice": V[cid]["choice"],
+                 "target_choice": V[cid].get("target_choice"), "source": V[cid]["source"], "policy": "granite-4.2-8b",
+                 "src_run": "gen5-option-a", "grounded": False, "family": fam,
+                 "part": "first" if split.get(fam) == "sft" else "unknown", "gen4_cell": x["cell"], "gen4_row": x["id"],
+                 "cells_tag": "r69f", "chain": c.get("chain"), "prompt": ep.generation_prompt, "completion": comp,
+                 "messages": [*ep.messages, {"role": "assistant", "content": ep.opener + comp}], "tools": ep.tools}
+            n["sha256"] = hashlib.sha256((n["prompt"] + "\x00" + comp).encode()).hexdigest()
+            out.append(n)
+            st["new target (option-a/run)"] += 1
+        else:
+            out.append(r)
+            st["PENDING Granite W+V (gen5 row kept)"] += 1
+    assert len(out) == len(rows5)
+    assert Counter(r["arm"] for r in out) == Counter(r["arm"] for r in rows5)
+    with open(OUT / "sft.v-option-a.jsonl", "w") as f:
+        for r in out:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    with open(OUT / "golden.v-option-a.jsonl", "w") as f:
+        for r in out:
+            f.write(json.dumps({"id": r["id"], "prompt_text": r["prompt"], "completion": r["completion"], "prefill": "",
+                                "meta": {"mode": "B", "format": r["format"], "arm": r["arm"], "source": r["source"],
+                                         "cell": r["cell"], "sha256": r["sha256"], "part": "first", "scaffold": "v4min"}},
+                               ensure_ascii=False) + "\n")
+    sz = sizing(spec(), len(out))
+    (D / "stage.json").write_text(json.dumps({"status": dict(st), "rows": len(out), "sizing": sz}, indent=1))
+    if write_config:
+        src = ROOT / "code/training/configs/sft_lora.v10-gen5-1ep.yaml"
+        dst = ROOT / "code/training/configs/sft_lora.v10a-gen5-option-a-1ep.yaml"
+        head = (f"# LoRA SFT, v10a-gen5-option-a-1ep (Claude subagent, 2026-12-16; STAGED, not trained; Peter has not "
+                f"decided): v10-gen5-1ep on results/sft/gen5/golden.v-option-a.jsonl = gen5 with the 42 distinguished "
+                f"rows whose stripped back-flip M69 repaired and whose X1 has a repaired version moved to their .r69f "
+                f"cell (audit RF2 option (a)); {len(out)} rows, {sz['steps']} steps. Status {dict(st)}.\n"
+                f"# (v10 header follows.)\n")
+        dst.write_text(head + src.read_text())
+    print({"rows": len(out), **dict(st), "sizing": sz})
+
+
 # ------------------------------------------------------------------------------------------------------------ assemble
 # Generation dirs, in precedence order (later wins): main r69 runs, the 14-row retry, then the r69b delta.
 #   (dir under results/sft/gen5, procedure, grounding dir or None)
@@ -995,7 +1137,7 @@ def cmd_diff():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["delta-r69b", "run-assemble", "val-subsets", "nocase-ref-val", "m48-val", "m48-v1recheck", "unrepaired", "check-r69", "gold-unchanged", "affected", "cells", "g2cells", "m48", "assemble", "diff"])
+    ap.add_argument("cmd", choices=["option-a-stage", "option-a", "delta-r69b", "run-assemble", "val-subsets", "nocase-ref-val", "m48-val", "m48-v1recheck", "unrepaired", "check-r69", "gold-unchanged", "affected", "cells", "g2cells", "m48", "assemble", "diff"])
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--write-config", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
@@ -1007,7 +1149,7 @@ def main(argv=None):
     if a.base:
         OUT = OUT / a.base
     {"nocase-ref-val": lambda: cmd_nocase_ref_val(a.workers, a.suffix), "m48-val": lambda: cmd_m48_val(a.workers, a.suffix),
-     "val-subsets": lambda: cmd_val_subsets(a.suffix), "run-assemble": lambda: cmd_run_assemble(a.proc), "delta-r69b": cmd_delta_r69b, "m48-v1recheck": lambda: cmd_m48_v1recheck(a.workers), "unrepaired": cmd_unrepaired, "check-r69": cmd_check_r69, "gold-unchanged": cmd_gold_unchanged, "affected": cmd_affected, "cells": cmd_cells, "g2cells": cmd_g2cells, "m48": lambda: cmd_m48(a.workers),
+     "val-subsets": lambda: cmd_val_subsets(a.suffix), "run-assemble": lambda: cmd_run_assemble(a.proc), "delta-r69b": cmd_delta_r69b, "option-a": cmd_option_a, "option-a-stage": lambda: cmd_option_a_stage(a.write_config), "m48-v1recheck": lambda: cmd_m48_v1recheck(a.workers), "unrepaired": cmd_unrepaired, "check-r69": cmd_check_r69, "gold-unchanged": cmd_gold_unchanged, "affected": cmd_affected, "cells": cmd_cells, "g2cells": cmd_g2cells, "m48": lambda: cmd_m48(a.workers),
      "assemble": lambda: cmd_assemble(a.write_config, a.dry_run), "diff": cmd_diff}[a.cmd]()
 
 
