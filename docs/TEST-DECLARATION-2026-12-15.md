@@ -34,3 +34,4 @@ revert it before read 1 starts. `results/pairs-v1/eval-test/` is empty at the ti
   onboarded; frontier baselines GPT-6 Luna, Claude Haiku, Gemini 3.5 Flash-Lite (Peter, 2026-12-16).
 - **Read 2:** unchanged in purpose; its revised-family cells are the original v1 cells (the C′ carry was undone, M73).
 - **Amendment 1a (5:42 PM ET, Peter):** the frozen Granite SFT adapter for test is **gen5** (`results/sft/run-gen5/adapter`), chosen before its val result. Haiku is dropped from test for now.
+- **Amendment 1b (6:33 PM ET):** Gemini 3.5 Flash-Lite is NOT approved for test (Peter, 2026-12-16: about $56-63 per read from his own OpenRouter funds; revisit only if he approves). Baselines on test for now: GPT-6 Luna and Amazon Nova 2 Lite (Bedrock). Llama 3.1 8B only as a locally served open model, once Hugging Face access is granted. Shared sampling for every open model: T 1.0 / top_p 0.95 (R148).
