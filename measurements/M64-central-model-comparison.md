@@ -1,5 +1,17 @@
 # M64 · 2026-12-15 · Central comparison: every candidate model × every val relationship
 
+**Status (2026-12-16, ~3 PM ET, Claude subagent): PARTIAL. Every local model is complete; only API-model slots are
+missing.** The local GPU gap-fill queue (9 runs) finished at 2:29 AM ET, and all nine runs are complete (section
+"Update 2026-12-16: local gap fill complete" below). What is still missing:
+(1) **Gemini 4 Hydrogen**: `gemini4h-v4-16k` has 306 of 2,184 replies, and `gemini4h-v4-16k-gen2dist` was never
+started, so it has no distinguished, hard-negative, flip-neighbor or unrelated-vs-reference bar. (2) **Gemini 3.5
+Flash-Lite**: `gemini35fl-v4-16k` has 2,044 of 2,184 replies and `-gen2dist` has 46 of 536. The coordinator's brief
+says Peter has put Gemini on hold (RECORD, brief of 2026-12-16), so these slots stay missing and are asterisked as
+partial runs. (3) **Claude Haiku 5.5**: the 26 M48-replaced unrelated cells are still not runnable, as recorded
+below. (4) **SFT trained alone** has the no-case control only, by design (Peter to decide). The earlier status
+paragraphs follow, unchanged.
+
+*(Original status of 2026-12-15, kept:)*
 **Status: PARTIAL** (written 2026-12-15, 3:24-3:45 PM ET, by a Claude subagent). Complete for 16 of 20 model slots on
 the relationships their runs cover; waiting for (1) the gen4 evals (gen4 queue, ~9-10 PM ET), (2) the local gap-fill
 runs below (`scripts/central_fill_gpu_20261215.sh`, starts when the gen4 queue logs "gen4 queue done"), (3) the
@@ -212,3 +224,120 @@ follow-group bar among trained models (M45).
 Gemini 4 Hydrogen pilot $1.13 and Gemini 3.5 Flash-Lite pilot $0.098 (OpenRouter, measured) + Jev judge for 40
 replies (negligible); Hydrogen run $21.98 (stopped, partial) and Flash-Lite runs $9.99 (partial), both measured from OpenRouter usage; M64
 OpenRouter total so far **$33.20**. Finishing both Gemini runs needs ~$135 more (Hydrogen ~$130, Flash-Lite ~$3). Luna $0 (no gaps). GPU: ~5.0 h queued. Bedrock: $0.
+
+## Update 2026-12-16: local gap fill complete (Claude subagent, written ~3 PM ET; still PARTIAL, Gemini only)
+
+**Queue.** `scripts/central_fill_gpu_20261215.sh`, log `logs/central-fill-20261215.log`. The log shows "gen4 queue
+done seen" at 02:26:16Z (9:26 PM ET, 2026-12-15) and "central fill done" at 07:29:59Z (2:29 AM ET, 2026-12-16); the
+ET times come from `TZ=America/New_York date -d <UTC>`. No `!!` failure lines. Run windows (ET, from the log):
+
+| run | adapter served (vLLM log `--lora-modules` path) | window (ET) | replies / scheduled | eval errors |
+|---|---|---|---|---|
+| sft-gen1min-v4minB-m48rand | results/sft/run-gen1-min/adapter | 12-15 9:27-9:36 PM | 104 / 104 | 0 |
+| grpo-pilot1-v4B-m48rand | results/grpo/pilot1-20261203/adapter | 9:37-9:50 PM | 104 / 104 | 0 |
+| grpo-pilot1-v4B-gen2dist | same | 9:50-10:49 PM | 536 / 536 | 0 |
+| ck100rl1-v4B-m48rand | results/grpo/ck100rl1-20261204/adapter | 10:50-11:03 PM | 104 / 104 | 0 |
+| ck100rl1-v4B-gen2dist | same | 11:03 PM-12:02 AM | 536 / 536 | 0 |
+| sft-ckpt100-v4B-m48rand | results/sft/run-gen1/checkpoint-100 | 12-16 12:03-12:17 AM | 104 / 104 | 0 |
+| sft-ckpt100-v4B-gen2dist | same | 12:17-1:17 AM | 536 / 536 | 0 |
+| sft-ckpt300-v4B-m48rand | results/sft/run-gen1/checkpoint-300 | 1:18-1:30 AM | 104 / 104 | 0 |
+| sft-ckpt300-v4B-gen2dist | same | 1:30-2:29 AM | 536 / 536 | 0 |
+
+**Completeness: VERIFIED.** The check script was ad hoc and not saved; its checks and outputs are below.
+- For each run, the (x1, x2) pairs in `samples.jsonl` match its cells file exactly: 26 of 26 for
+  `cells-val-m48-randreplaced.json` and 134 of 134 for `cells-val-gen2dist.json`. There are 0 missing pairs, 0 extra
+  pairs, exactly 4 replies per pair, and unique sample ids.
+- Every reply is in the val split (`x1_split` = val, 2,664 of 2,664), has `finish_reason` stop, and has 0
+  `score_error`. No reply lacks a judge-scored `frame_question` / `options_enum`, so the Jev calls on OpenRouter went
+  through.
+- Each `logs/eval-<run>.log` ends with `errors_total 0`, `ran` = `scheduled`, and `skipped_done 0`.
+- Each `config.json` has: model sft, k 4, max_tokens 8000, mode B, no_control true, scaffold v4 (v4min for gen1-min).
+- The adapter for each server start was read from `code/inference/logs/vllm-20261216-{022701,023656,034951,050303,061748}.log`.
+- The `correct` counts in the samples match the central table: gen2dist hard negative + distinguished = 482
+  (pilot 1), 441 (ck100rl1), 439 (ckpt-100) and 475 (ckpt-300). Unrelated vs the key, earlier cells + m48rand =
+  77 + 61 = 138 (ckpt-100), 84 + 65 = 149 (ckpt-300), 90 + 60 = 150 (pilot 1), 77 + 65 = 142 (ck100rl1) and
+  74 + 67 = 141 (gen1-min).
+
+**API-side logs.**
+- `logs/central-fill-api-20261215.log` ends at "start gemini4h-v4-16k" (20:39:58Z) with no "done" line. That run
+  was stopped at 4:05 PM ET on 12-15 (as recorded above). The files are unchanged: 306 samples and 614 errors
+  (`wc -l`).
+- `logs/central-fill-api2-20261215.log` shows both Flash-Lite runs "done" by 21:05:32Z, but they are partial:
+  2,044 samples / 140 errors and 46 samples / 490 errors, all of them the 402 credit failures.
+- No API run was resumed, and `gemini4h-v4-16k-gen2dist` has no directory with samples.
+
+**Scoring version (RECORD + VERIFIED).**
+- The nine new runs (and gen4) are scored `allpairs-scoring-v5.2`. The older runs are v5.1, checked on
+  `sft-final-v4B`, `sft-final-v4B-gen2dist`, `sft-ckpt100-v4B`, `-randfix` and `base-v4B-m48rand`.
+- M70 records that v5.2 changes only the two via rows, not `correct`. The central figure reads only `correct`, so the
+  bars are comparable across the two versions.
+- The figure header said "v5.1 as stored", which was no longer true. Changed to "v5.1 / v5.2 as stored ..." in
+  `code/eval/analysis/central_compare.py`; the old copy is `code/eval/analysis/versions/central_compare.v2-before-gapfill-scoring-note.py`.
+- The inventory note in `docs/site/build_central.py` said the gap fill was queued and gen4 was due ~9-10 PM ET. It now
+  says both queues finished and Gemini is on hold. The old copy is `docs/site/versions/build_central.v2-before-gapfill-text.py`.
+
+**Figure rebuilt.**
+- Command: `PYTHONPATH=code .venv-evals/bin/python docs/site/build_central.py`, run 2026-12-16 ~2:57 PM ET and again
+  after the text edits.
+- Previous outputs are kept in `results/pairs-v1/eval-val/central/versions/central.v-before-gapfill-20261216.{json,md}`
+  and `docs/site/versions/results.v-before-central-gapfill-20261216.html`.
+- The rebuild reran M65 (`unrelated_metrics`), because the new samples were newer than `metrics.json`. The previous
+  file is in `unrelated-metrics/versions/metrics.v-20261216T1457.json`.
+- VERIFIED: `results.html` outside `<!-- CENTRAL START/END -->` is byte-identical to the previous copy (same hash
+  after the section is removed).
+- Diff of `central.md` against the previous copy: the only changed rows are hard negative, distinguished, the three
+  unrelated groups, and the qualification notes of the five gap-filled models (the "fewer cells: 34 of 60", "runs not
+  (yet) present" and "PARTIAL 223 of 240" lines are gone).
+- Why gen1-min showed 223 of 240 before (INFERRED): the evening gen4 rebuild ran at 02:34-02:35Z, while
+  `sft-gen1min-v4minB-m48rand` was still writing (02:27-02:36Z).
+
+**Bar charts.**
+- Command: `PYTHONPATH=code python3 docs/site/build_barcharts.py`. This used system python3, as the script's
+  docstring says, because `.venv-evals` has no scipy, which `eval.analysis.seed_ci` imports. No venv was modified.
+- It rebuilt all 15 charts and wrote no page: every output was identical (VERIFIED: `git status docs/site` shows no
+  new change).
+- None of the per-page charts reads the gap-filled runs. `results-m17` (ckpt-300) reads the static
+  `m17-report.json`, and `results-grpo` reads `docs/CATCHUP-2026-12-06.md` (30-trace subset). The grouped bar chart
+  that shows these models on the full val set is the central figure itself (preset "gen1 checkpoints and RL pilots").
+
+### Results for the five gap-filled models (from `results/pairs-v1/eval-val/central/central.md`, 2026-12-16 rebuild)
+% correct (correct / replies) [95% CI: X1-cluster bootstrap + training-seed term]. Unrelated: the 60 M48-far cells
+(240 replies). Every unrelated group carries `*`, because it uses another reference or metric (see Method).
+SFT gen1 final is included as the reference model.
+
+| model | hard negative | distinguished | unrelated vs no-case ref* | unrelated vs answer key* | unrelated: declared copy* (lower = better) |
+|---|---|---|---|---|---|
+| SFT gen1 (final) | 98.2 (271/276) [93.9, 100.0] | 80.0 (208/260) [68.4, 90.7] | 58.8 (141/240) [48.0, 69.7] | 60.0 (144/240) [49.8, 70.2] | 0.0 (0/240) [0.0, 3.6] |
+| SFT gen1 ckpt-100 | 97.1 (268/276) [92.8, 100.0] | 65.8 (171/260) [53.3, 78.2] | 50.4 (121/240) [41.0, 60.1] | 57.5 (138/240) [48.3, 66.4] | 6.2 (15/240) [1.1, 11.7] |
+| SFT gen1 ckpt-300 | 99.3 (274/276) [95.5, 100.0] | 77.3 (201/260) [65.0, 88.4] | 57.5 (138/240) [47.7, 67.8] | 62.1 (149/240) [52.7, 71.2] | 0.4 (1/240) [0.0, 4.0] |
+| GRPO pilot 1 (gen1 + 14 steps) | 97.8 (270/276) [93.7, 100.0] | 81.5 (212/260) [70.7, 91.6] | 57.5 (138/240) [47.3, 67.8] | 62.5 (150/240) [53.4, 71.6] | 0.4 (1/240) [0.0, 4.1] |
+| GRPO ck100rl1 (ckpt-100 + 24 steps) | 96.0 (265/276) [90.3, 100.0] | 67.7 (176/260) [55.6, 78.9] | 57.9 (139/240) [48.9, 67.2] | 59.2 (142/240) [50.4, 68.1] | 1.2 (3/240) [0.0, 5.3] |
+| SFT gen1-min* (v4min prompt) | 96.7 (267/276) [91.8, 100.0] | 78.5 (204/260) [66.5, 89.9] | 55.8 (134/240) [45.7, 66.2] | 58.8 (141/240) [48.9, 68.7] | 0.4 (1/240) [0.0, 4.2] |
+
+Every other relationship of these models is unchanged from the table above. The no-case control is unchanged:
+ckpt-100 56.1 (137/244), ckpt-300 61.1 (149/244), GRPO pilot 1 58.2 (142/244), ck100rl1 54.9 (134/244),
+gen1-min 0.4 (1/244)*.
+
+Reading notes (Claude-read, from the table; the intervals overlap, so no ordering is claimed):
+- On distinguished, the point estimates of both ckpt-100-based models are below the gen1-final-based ones: ckpt-100 65.8% and ck100rl1
+  67.7%, against gen1 final 80.0% and GRPO pilot 1 81.5%.
+- ckpt-100 has the highest declared-copy share of the trained Granite models: 15 of 240 replies (6.2%).
+- How each model labelled the 26 M48-replaced cells, from the m48rand runs' `model_relation` (104 replies each):
+  - ckpt-100 said not_governed on 74 (follows 20, flips 8, distinguished 2).
+  - ck100rl1 said not_governed on 87 (follows 11, flips 6).
+  - pilot 1 said not_governed on 103 and ckpt-300 on 103; gen1-min said not_governed on 104.
+- Off-menu replies on those cells: gen1-min 10, pilot 1 10, ck100rl1 9, ckpt-100 14 and ckpt-300 7 of 104. For
+  comparison, base-v4B-m48rand had 18 and sft-final-v4B-m48rand 12.
+- Each RL pilot differs from its own start (pilot 1 from gen1 final, ck100rl1 from ckpt-100) both in the RL steps and
+  in being a separate training run. The 95% intervals of each pair overlap, so nothing is attributed
+  to RL here.
+
+### LLMs in the loop (this update)
+- Policy: Granite 4.2 8B, served with each of the five adapters above on the local vLLM (2,664 new replies
+  in total = 5 × 104 + 4 × 536).
+- Judge: Jev (`openrouter/typesafe/jev-1.14`, roles `judge_choice` and `judge_noul`) at scoring time, on the same
+  replies.
+- Claude-read: the reading notes above. Not used: Bedrock, Luna or any Gemini call. OpenRouter spend for the Jev calls
+  is not separately measured (no usage logging on local runs).
+- Notebook artifact (slug 5ca47ac6-…, "Benchbook research notebook"): `results.html` alone was updated over version
+  1797389112-83f9 → **1797451355-03bc** (2026-12-16 20:02:36Z = 3:02 PM ET, from the publish result).

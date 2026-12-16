@@ -231,7 +231,7 @@ def main():
     far = far_cells()
     R = {"granite": refs("granite"), "qwen": refs("qwen")}
     sd = seed_sd("upper")
-    res = {"generated_by": "eval.analysis.central_compare (M64)", "scoring": "allpairs-scoring-v5.1 as stored",
+    res = {"generated_by": "eval.analysis.central_compare (M64)", "scoring": "allpairs-scoring-v5.1 / v5.2 as stored (v5.2: the gen4 runs and the 2026-12-16 gap-fill runs; it changes only the two via rows, not choice correctness, M70)",
            "reference": REFERENCE, "pending_rels": PENDING_RELS,
            "seed_sd_pts": 100 * sd, "far_cells": len(far), "relationships": [list(x) for x in RELS], "models": [],
            "not_charted": [list(x) for x in NOT_CHARTED]}
