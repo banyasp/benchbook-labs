@@ -17,6 +17,7 @@ cprime-carry/versions.jsonl) in x2 / cprime / chain, and its x1 is the pre-carry
 
     PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_freeze build
     PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_freeze withdraw-carry
+    PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_freeze build-g    # .r69f -> .r69g (repair scoped to flip cells)
 """
 from __future__ import annotations
 
@@ -38,11 +39,15 @@ def is_revised(c: dict) -> bool:
 
 
 def orig_id(c: dict) -> str:
-    return (c.get("repair_m69") or {}).get("from_cell") or c.get("cell")
+    """The source cell id: repair_m69.from_cell, else the id without a -r69 / -r69b / -r69m tag (cells that only gained
+    a mark or flag were renamed without a repair_m69 record)."""
+    import re
+    return (c.get("repair_m69") or {}).get("from_cell") or re.sub(r"-r69[a-z]*$", "", c.get("cell") or "")
 
 
 def files() -> list[tuple[str, str, Path, bool]]:
-    """(split, stem, source path, complete) for every .r69b file."""
+    """(split, stem, source path, complete) for every .r69b file. Cells without an id (lookalike) are keyed
+    <name>#<index> as the cell builders key them (src_index)."""
     out = []
     for split, fs in SPLIT_FILES.items():
         for name, (path, complete) in fs.items():
@@ -50,6 +55,11 @@ def files() -> list[tuple[str, str, Path, bool]]:
             if (NEW / f"{stem}.r69b.json").exists():
                 out.append((split, stem, path, complete))
     return out
+
+
+def src_index(stem: str, split: str, path: Path) -> dict:
+    name = stem.removeprefix("cells-").removesuffix(f"-{split}") if stem.startswith("cells-") and stem.endswith(f"-{split}") else stem
+    return {(c.get("cell") or f"{name}#{i}"): c for i, c in enumerate(_load_cells(path))}
 
 
 def build() -> dict:
@@ -60,7 +70,7 @@ def build() -> dict:
         b = json.loads((NEW / f"{stem}.r69b.json").read_text())
         mpath = NEW / f"{stem}.r69m.json"
         m = {orig_id(c): c for c in json.loads(mpath.read_text())} if mpath.exists() else {}
-        src = {(c.get("cell") or f"#{i}"): c for i, c in enumerate(_load_cells(path))}
+        src = src_index(stem, split, path)
         rows, maps, reverted = [], [], 0
         for c in b:
             if not is_revised(c):
@@ -109,6 +119,77 @@ def build() -> dict:
     return summary
 
 
+FLIP_ARMS = {"same_domain_flip", "transfer_flip", "flip_neighbor"}
+ID_FIELDS = ("x1", "x2", "chain", "cprime", "twin_x2", "v1_x2", "served_case")
+
+
+def is_flip_cell(c: dict) -> bool:
+    """Flip cells (Peter 2026-12-16 evening): same_domain_flip, transfer_flip, flip_neighbor and their styleswap
+    counterparts. revised_*flip compositions are revised-family, not flip cells."""
+    return str(c.get("arm") or "").removeprefix("styleswap_") in FLIP_ARMS
+
+
+def build_g() -> dict:
+    """.r69f -> .r69g: the repair is scoped to flip cells (Peter, 2026-12-16 evening, relayed by main). Flip cells keep
+    their .r69f version exactly; every other cell reverts to its v1 source cell (original X1, served case, chain,
+    inline case), with every out-of-set mark of .r69f re-applied (back-flip, R145 POW, R143 leaks, M66). Checks: no
+    non-flip cell differs from its source in any id field or inline case; flip cells are byte-identical to .r69f; no
+    out-of-set mark lost; self-sourced hard negatives (x2 == x1) all on the v1 source."""
+    from pipeline.store import write_json
+    summary = {}
+    for split, stem, path, complete in files():
+        f = json.loads((NEW / f"{stem}.r69f.json").read_text())
+        src = src_index(stem, split, path)
+        rows, maps, reverted = [], [], 0
+        for c in f:
+            if is_flip_cell(c):
+                rows.append(c)
+                continue
+            oid = orig_id(c)
+            pre = copy.deepcopy(src.get(oid))
+            if pre is None:
+                raise KeyError(f"{stem}: no source cell for {oid}")
+            changed = any(c.get(k) != pre.get(k) for k in ID_FIELDS) or c.get("cell") != pre.get("cell")
+            if c.get("in_set") is False:
+                pre["in_set"] = False
+            for k in MARK_FIELDS:
+                if k in c:
+                    pre[k] = c[k]
+            if c.get("flags") or pre.get("flags"):
+                pre["flags"] = sorted(set(pre.get("flags") or []) | set(c.get("flags") or []))
+            if changed:
+                reverted += 1
+                maps.append({"r69f": c.get("cell"), "r69g": pre.get("cell"), "orig": oid, "arm": c.get("arm"),
+                             "r69f_ids": {k: c.get(k) for k in ("x1", "x2", "cprime")},
+                             "r69g_ids": {k: pre.get(k) for k in ("x1", "x2", "cprime")}})
+            if complete or pre != src.get(oid) or pre.get("in_set") is False:
+                rows.append(pre)
+        # checks
+        fb = {json.dumps(c, sort_keys=True) for c in f if is_flip_cell(c)}
+        gb = {json.dumps(c, sort_keys=True) for c in rows if is_flip_cell(c)}
+        nonflip_bad = [r.get("cell") for r in rows if not is_flip_cell(r)
+                       and any(r.get(k) != src[orig_id(r)].get(k) for k in ID_FIELDS)]
+        oos_f = {orig_id(c) for c in f if c.get("in_set") is False}
+        oos_g = {orig_id(c) for c in rows if c.get("in_set") is False}
+        self_hn = [r.get("cell") for r in rows if r.get("arm") == "hardneg" and r.get("x2") == r.get("x1")
+                   and (r.get("x1") != src[orig_id(r)].get("x1") or r.get("served_case") != src[orig_id(r)].get("served_case"))]
+        if fb != gb or nonflip_bad or (oos_f - oos_g) or self_hn:
+            raise AssertionError(f"{stem}: flip cells differ {len(fb ^ gb)}; non-flip not on source {nonflip_bad[:3]}; "
+                                 f"marks lost {sorted(oos_f - oos_g)[:3]}; self hard negatives off source {self_hn[:3]}")
+        write_json(NEW / f"{stem}.r69g.json", rows)
+        (NEW / f"mapping-{stem.removeprefix('cells-')}.r69g.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in maps))
+        summary[f"{stem}.r69g.json"] = {
+            "split": split, "complete": complete, "cells": len(rows), "cells_reverted": reverted,
+            "out_of_set": sum(1 for r in rows if r.get("in_set") is False),
+            "flip_cells": sum(1 for r in rows if is_flip_cell(r)),
+            "flip_cells_identical_to_r69f": len(fb), "self_sourced_hardneg": sum(1 for r in rows if r.get("arm") == "hardneg" and r.get("x2") == r.get("x1")),
+            "self_sourced_hardneg_off_source": 0, "nonflip_not_on_source": 0, "oos_marks_lost": 0,
+            "out_of_set_by_reason": dict(Counter(str(r.get("oos_reason") or r.get("in_set_reason") or r.get("out_of_set_reason") or "source flag")[:60]
+                                                 for r in rows if r.get("in_set") is False))}
+    write_json(NEW / "summary.r69g.json", summary)
+    return summary
+
+
 def withdraw_carry() -> list[dict]:
     """The carry's C′ versions: status rejected, tags superseded + repair:withdrawn, file kept (write_yaml keeps the
     previous copy in versions/); listed in results/backflip-repair/withdrawn.jsonl."""
@@ -131,10 +212,12 @@ def withdraw_carry() -> list[dict]:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["build", "withdraw-carry"])
+    ap.add_argument("cmd", choices=["build", "build-g", "withdraw-carry"])
     a = ap.parse_args(argv)
     if a.cmd == "build":
         print(json.dumps(build(), indent=1))
+    elif a.cmd == "build-g":
+        print(json.dumps(build_g(), indent=1))
     else:
         rs = withdraw_carry()
         print(json.dumps({"withdrawn": len(rs)}))

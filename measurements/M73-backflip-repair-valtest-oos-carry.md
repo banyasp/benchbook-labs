@@ -1,6 +1,6 @@
 # M73 · 2026-12-16 · Back-flip repair on val and test, v3 fact wording, out-of-set ruling, C′ carry
 
-**Status: COMPLETE; carry undone; data frozen for gen5 and the paper (Peter, 2026-12-16 evening).** (3:14 PM to 5:10 PM ET, 2026-12-16; Claude subagent.) The frozen cell set is `.r69f`; see the last section. Follows M69 (train, route (i)). Covers:
+**Status: COMPLETE; carry undone; data frozen for gen5 and the paper; repair scoped to flip cells (Peter, 2026-12-16 evening).** (3:14 PM to 5:16 PM ET, 2026-12-16; Claude subagent.) The final cell set is `.r69g` (last section); `.r69f` is kept as the record. Follows M69 (train, route (i)). Covers:
 - route (i) on val and test, as M69 ran it on train;
 - the v3 fact-wording redo on all three splits (main's instruction, ~3:40 PM ET, after Peter's question; O86);
 - Peter's out-of-set ruling (~4 PM ET, relayed by main), which replaces route (ii);
@@ -203,3 +203,41 @@ That is far under the $150/day cap. GPT-6 Luna only.
   | test | gen2dist | 601 | 0 | 0 |
 
 - **After this, no further data changes.** The C′ carry results above stay as the record of what was tried.
+
+## Repair scoped to flip cells (Peter, 2026-12-16 evening, relayed by main): `.r69g`
+- **Peter's reasoning:** the arms were derived from the original case in order. Pushing a repaired base case into cells derived for other purposes risks the integrity of the data. A scenario may therefore exist in two forms: repaired inside flip cells, original everywhere else.
+- **`.r69g`** = `.r69f`, except:
+  - flip cells (same_domain_flip, transfer_flip, flip_neighbor and their styleswap counterparts) keep their `.r69f` version exactly;
+  - every other cell reverts to its v1 source cell (original X1, served case, chain, inline case). That covers self, neighbor, transfer, noflip, xd_*, random, lookalike, distinguished, hardneg, all revised-family cells and styleswap non-flip cells;
+  - every out-of-set mark of `.r69f` is re-applied to whichever version the cell now has (back-flip, R145 POW, R143 leaks, M66).
+  - Code: `pipeline.ops.backflip_freeze build-g`.
+  - Outputs: `*.r69g.json`, `mapping-*.r69g.jsonl`, `summary.r69g.json`; built 5:15 PM ET.
+- **Checks** (VERIFIED twice: the build's own assertions, then a separate script over the saved files):
+  - flip cells are identical to `.r69f` in all 20 files;
+  - 0 non-flip cells reference an id that is not @v1;
+  - 0 out-of-set marks lost.
+- **The self-sourced hard negatives (x2 == X1) whose X1 is not v1:** 36 in `.r69f` (20 in train gen3-m49, the rest in val / test gen2dist), 0 in `.r69g`. The inline-strip mismatch is gone.
+- **Per file** (cells / reverted / out of set / flip cells). In changed-only files, a reverted cell identical to its source and in set is not listed, so it falls back to the source cell. That is why the train lookalike file is empty.
+
+  | split | file | cells | reverted | out of set | flip cells |
+  |---|---|---|---|---|---|
+  | train | cells-full-train | 349 | 517 | 60 | 344 |
+  | train | cells-full-ext-train | 143 | 135 | 29 | 142 |
+  | train | cells-revised-comp-train-train | 36 | 0 | 36 | 0 |
+  | train | cells-lookalike-train | 0 | 177 | 0 | 0 |
+  | train | cells-gen3-m49-train | 310 | 577 | 50 | 289 |
+  | val | cells-full-val | 48 | 74 | 11 | 48 |
+  | val | cells-full-ext-val | 19 | 15 | 6 | 19 |
+  | val | cells-lookalike-val | 0 | 23 | 0 | 0 |
+  | val | cells-revised-comp-val-val | 4 | 0 | 4 | 0 |
+  | val | cells-val-m48 | 485 | 80 | 16 | 159 |
+  | val | cells-val-revcomp | 76 | 0 | 15 | 1 |
+  | val | cells-val-styleswap | 39 | 10 | 2 | 10 |
+  | val | cells-val-gen2dist | 134 | 38 | 3 | 0 |
+  | val | cells-val-followsarms | 212 | 45 | 1 | 0 |
+  | test | cells-full-test | 232 | 326 | 46 | 232 |
+  | test | cells-full-ext-test | 94 | 64 | 23 | 94 |
+  | test | cells-revised-comp-test-test | 27 | 0 | 27 | 0 |
+  | test | cells-test-m49 | 2,322 | 362 | 71 | 795 |
+  | test | cells-test-random-m48 | 333 | 128 | 1 | 0 |
+  | test | cells-test-gen2dist | 601 | 123 | 0 | 0 |
