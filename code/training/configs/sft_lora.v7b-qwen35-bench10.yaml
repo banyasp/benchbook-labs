@@ -1,0 +1,46 @@
+# SFT step-time bench (R130, 2026-12-16, Claude subagent): sft_lora.v7-qwen35-wsd-branch.yaml with max_steps 10, no eval, no checkpoints, cosine
+# schedule (WSD needs --branch-save's num_decay_steps). Same model, LoRA, batch 1 x grad-accum 8, bf16, gradient
+# checkpointing, max_length 16000, sequential order as the gen3 run. For timing only; never for a real run.
+#   PYTHONPATH=code .venv-qwen/bin/python -m training.bench_qwen_kernels sft [--block fla,causal_conv1d] -- --config code/training/configs/sft_lora.v7b-qwen35-bench10.yaml \
+#       --data results/sft/gen3-qwen35/golden.jsonl --out <scratch> --no-wandb
+policy_role: policy_qwen35
+hf_ids:
+  qwen3.5-9b: Qwen/Qwen3.5-9B
+
+model:
+  attn_implementation: sdpa
+  auto_class: image_text_to_text
+
+data:
+  path: null                   # pass --data
+  eval_path: null             # bench: no validation set
+  require_mode: B
+  max_length: 16000
+  verify_format: true
+  drop_report_share_fail: 0.02
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: '.*language_model.*\.(q_proj|k_proj|v_proj|o_proj|in_proj_qkv|in_proj_z|out_proj|gate_proj|up_proj|down_proj)$'
+
+train:
+  learning_rate: 1.0e-4
+  num_train_epochs: 1          # one pass over the data (Peter, 2026-11-14)
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 8
+  warmup_steps: 0.05
+  lr_scheduler_type: cosine   # bench: WSD needs num_decay_steps from --branch-save; the schedule does not change step time
+  train_sampling_strategy: sequential      # v7: keep the first/second order for --branch-save
+  weight_decay: 0.0
+  bf16: true
+  gradient_checkpointing: true
+  use_liger_kernel: false
+  logging_steps: 1
+  max_steps: 10                # bench: 10 optimizer steps (80 rows, the data's first 80 in sequential order)
+  eval_strategy: 'no'
+  save_strategy: 'no'          # bench: no checkpoints
+  save_total_limit: null   # keep every checkpoint (Peter, 2026-11-14)
+  seed: 0
