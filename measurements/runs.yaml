@@ -1040,8 +1040,24 @@ runs:
   - run: results/sft/run-gen4, then results/pairs-v1/eval-val/sft-gen4-v4minB-revcomp, sft-gen4-v4minB-styleswap, sft-gen4-v4minB, sft-gen4-v4minB-gen2dist
     policy: base ibm-granite/granite-4.2-8b + LoRA r16 trained on results/sft/gen4/golden.jsonl (sft_lora.v9-gen4-1ep, seed 0, eval data results/sft/gen2/val/golden.jsonl, as run-gen3-first-1ep); evals mode B, scaffold v4min, k 4, max_tokens 8000, judge Jev at scoring time
     command: (repo root) nohup bash scripts/gen4_queue_20261215.sh  (log logs/gen4-queue-20261215.log)
-    status: started 2026-12-15 1:34 PM ET
-    measurement: M60 (gen4 section to come)
+    status: started 2026-12-15 1:34 PM ET; complete (log, UTC converted to ET) train 4:51 PM ET (282 steps; adapter and checkpoints 50-282 read-only), sft-gen4-v4minB-revcomp 4:52-5:16 PM (244 replies + 60 errors, trace-less X1s, O73/M66), -styleswap 5:16-5:30 PM (152 + 4 errors, same cause), sft-gen4-v4minB 5:30-8:38 PM (2,184 replies incl. control), -gen2dist 8:38-9:25 PM ET (536); all scored allpairs-scoring-v5.2
+    measurement: M60 (gen4 section to come); written 2026-12-15 evening, M60 section "gen4 results" (the revised-row ablation)
+  # gen4 ablation analysis (2026-12-15 evening, Claude subagent): no LLM call, no GPU; val only
+  - run: results/pairs-v1/eval-val/seed-ci/seed-ci.{json,md} with gen4 (previous in seed-ci/versions/seed-ci.v2-before-gen4.*), docs/site/fig/seed-ci-per-arm.png
+    policy: none (analysis of stored replies; adds sft-gen4-v4minB, -gen2dist)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.seed_ci --gen4   (.venv read-only, scipy)
+    status: complete 2026-12-15 evening (split-half check 1.07 over 84 run x relationship pairs; gen4 - gen3-first per relationship, M60 table 1)
+    measurement: M60, M63
+  - run: results/revcomp/v1/eval-val-gen4.json, results/revcomp/styleswap/eval-val-gen4.json (new files; the M60 v1 files are unchanged)
+    policy: none (analysis of stored replies of base, gen3-first 1-ep and gen4)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.revcomp_eval ... --model gen4=...sft-gen4-v4minB-revcomp,...sft-gen4-v4minB; eval.analysis.styleswap_eval ... --model gen4=...sft-gen4-v4minB-styleswap:...sft-gen4-v4minB-revcomp,...sft-gen4-v4minB (full commands in M60)
+    status: complete 2026-12-15 evening (61 in-set composition cells, 0 missing; 38 probe cells)
+    measurement: M60
+  - run: results/pairs-v1/eval-val/gen4-ablation/{failures,gen3first-failures}.{md,jsonl}, success-sample.jsonl, revcomp-paired.{md,json}; results/pairs-v1/eval-val/via-report.{md,json} and results/revcomp/backflip-audit/val-split.md with gen4 (previous in versions/), results/pairs-v1/eval-val/unrelated-metrics/metrics.* with gen4 (previous in unrelated-metrics/versions/metrics.v-before-gen4-20261215.*), results/pairs-v1/eval-val/central/central.{json,md} with gen4 (previous in central/versions/)
+    policy: none (stored replies; scenario store; base Granite no-case references)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.{gen4_failures [--swap],via_report,flip_flag_split,unrelated_metrics}; PYTHONPATH=code .venv/bin/python -m eval.analysis.gen4_revcomp_paired; PYTHONPATH=code .venv-evals/bin/python docs/site/build_central.py
+    status: complete 2026-12-15 evening; failure-mode reading Claude-read (114 failure digests, 6 successes)
+    measurement: M60, M64, M65
   # 2026-12-15 3:05-3:25 PM ET (Claude subagent): seed-aware intervals (no LLM call, no GPU)
   - run: results/pairs-v1/eval-val/seed-ci/seed-ci.{json,md} and docs/site/fig/seed-ci-per-arm.png (seed_ci v2; v1 outputs in seed-ci/versions/)
     policy: none (analysis of stored replies of base-v4B*, sft-gen3-v4minB*, sft-gen3s1-v4minB*, sft-gen3first1ep-v4minB*, qwensft-v4minB*)

@@ -8,6 +8,15 @@ two Gemini runs, both PARTIAL because the OpenRouter account ran out of credits 
 `PYTHONPATH=code .venv-evals/bin/python docs/site/build_central.py`, then update this entry. Val only; the test split
 was not read.
 
+**Update 2026-12-15 evening (Claude subagent, gen4 ablation; still PARTIAL):** waiting item (1) is done. The gen4 queue
+logged "gen4 queue done" at 02:25:29Z (9:25 PM ET); `docs/site/build_central.py` was rerun with the gen4 runs
+(`sft-gen4-v4minB`, `-gen2dist`) and fills the gen4 column on every relationship (previous outputs:
+`results/pairs-v1/eval-val/central/versions/central.v-before-gen4-20261215.*`, `docs/site/versions/results.v-before-gen4-ablation-20261215.html`).
+Every other model's column is unchanged (diff of central.md without the gen4 lines). The rebuild also reran
+`unrelated_metrics` (M65; deterministic, previous copy in `unrelated-metrics/versions/`). Items (2) and (3), the local
+gap-fill runs (GPU queue running) and the Gemini runs, are still pending. gen4 vs gen3-first per relationship: M60
+"gen4 results".
+
 Peter (~3:25 PM ET): "that bar chart would make a wonderful central figure: literally every single candidate model that
 we've used as a base model or trained ... (or pulled from Haiku or Luna to participate), so we could see them as
 baselines ... the val set for all of the arms evaluated on all of these different candidate models ... side by side".

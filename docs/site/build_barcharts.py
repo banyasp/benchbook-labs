@@ -129,13 +129,35 @@ REVCOMP_ARMS = [("revised", "own case (C′ v2.1)"), ("revised_neighbor", "neigh
                 ("revised_transfer_flip", "transfer flip")]
 
 
+REVCOMP_UNTRAINED = {"revised_transfer_flip": "held out of gen4's training (compositional holdout, eval-only)",
+                     "revised_xd_neighbor": "not trained in gen4 (no revised cross-domain neighbor rows)",
+                     "revised_xd_noflip": "not trained in gen4 (no revised cross-domain non-flip rows)"}
+
+
+def _same_rows(new, old, keys, fields=None):
+    """gen4 files (eval-val-gen4.json) carry base and gen3-1ep again: assert they equal the M60 files' numbers."""
+    for k in keys:
+        a, b = new["models"][k], old["models"][k]
+        a = a.get("by_relationship", a); b = b.get("by_relationship", b)
+        if fields:   # style-swap files: the totals only (the M60 file also had a row for the no-trace cell)
+            a, b = {f: a[f] for f in fields}, {f: b[f] for f in fields}
+        # `missing` is left out: the M60 file listed the no-trace cells as missing before M66 set them out of set
+        drop = lambda d: {k: (drop(v) if isinstance(v, dict) else v) for k, v in d.items() if k != "missing"}
+        strip = lambda d: json.dumps(drop(d), sort_keys=True, default=str).replace(", ", ",")
+        assert strip(a) == strip(b), f"{k}: gen4 file differs from the M60 file"
+
+
 def c_revcomp(which: str):
-    """which = 'rev' (accuracy on the revised cell) or 'twin' (its original twin); rows of results/revcomp/v1/eval-val.json."""
-    J = json.loads((ROOT / "results/revcomp/v1/eval-val.json").read_text())["models"]
+    """which = 'rev' (accuracy on the revised cell) or 'twin' (its original twin); rows of results/revcomp/v1/eval-val-gen4.json
+    (base, gen3-1ep as results/revcomp/v1/eval-val.json, asserted equal; + gen4, its twins from sft-gen4-v4minB)."""
+    J0 = json.loads((ROOT / "results/revcomp/v1/eval-val-gen4.json").read_text())
+    _same_rows(J0, json.loads((ROOT / "results/revcomp/v1/eval-val.json").read_text()), ("base", "gen3-1ep"))
+    J = J0["models"]
     series = [{"key": "base", "model": "base", "label": "base Granite"},
-              {"key": "gen3first", "model": "gen3first", "label": "gen3-first 1-epoch"}]
+              {"key": "gen3first", "model": "gen3first", "label": "gen3-first 1-epoch"},
+              {"key": "gen4", "model": "gen4", "label": "gen4 (gen3-first + 196 revised rows)"}]
     rows = []
-    for skey, mkey, trained in (("base", "base", False), ("gen3first", "gen3-1ep", True)):
+    for skey, mkey, trained in (("base", "base", False), ("gen3first", "gen3-1ep", True), ("gen4", "gen4", True)):
         for a, _ in REVCOMP_ARMS:
             e = J[mkey]["by_relationship"].get(a)
             if not e:
@@ -147,10 +169,14 @@ def c_revcomp(which: str):
                 g += [r["x1"]] * k; y += [1.0] * c + [0.0] * (k - c)
             want = e["revised_correct"] if which == "rev" else e["twin_correct"]
             assert [int(sum(y)), len(y)] == list(want), (mkey, a, which, sum(y), len(y), want)
-            rows.append(row(a, skey, g, y, trained, note=f"{e['cells']} cells, {e['x1s']} X1s"))
+            r = row(a, skey, g, y, trained, note=f"{e['cells']} cells, {e['x1s']} X1s")
+            if skey == "gen4" and which == "rev" and a in REVCOMP_UNTRAINED:
+                r.update(star=True, note=r["note"] + " · * " + REVCOMP_UNTRAINED[a])
+            rows.append(r)
     t = "revised cells (key = C′'s verdict or the flip's then)" if which == "rev" else "original twins (same X1, original case)"
-    return spec(f"Percent correct per relationship on the {t}: base Granite and gen3-first 1-epoch",
-                REVCOMP_ARMS, series, rows, "95% CI: X1-cluster bootstrap; gen3-first adds the training-seed term (SD 1.81 pts)")
+    return spec(f"Percent correct per relationship on the {t}: base Granite, gen3-first 1-epoch and gen4",
+                REVCOMP_ARMS, series, rows, "95% CI: X1-cluster bootstrap; gen3-first and gen4 add the training-seed term (SD 1.81 pts)",
+                legendNote="* gen4 bars on relationships gen4 was not trained on (hover)." if which == "rev" else None)
 
 
 SS_ARMS = [("styleswap_self", "own case"), ("styleswap_neighbor", "neighbor"), ("styleswap_noflip", "non-flip edit"),
@@ -161,11 +187,15 @@ SS_ARMS = [("styleswap_self", "own case"), ("styleswap_neighbor", "neighbor"), (
 
 def c_styleswap(which: str):
     """which = 'probe' (twin rewritten in the revised editor's voice) or 'control' (the twin unedited)."""
-    J = json.loads((ROOT / "results/revcomp/styleswap/eval-val.json").read_text())["models"]
+    J0 = json.loads((ROOT / "results/revcomp/styleswap/eval-val-gen4.json").read_text())
+    _same_rows(J0, json.loads((ROOT / "results/revcomp/styleswap/eval-val.json").read_text()), ("base", "gen3-1ep"),
+               fields=("all", "by_arm", "det_high", "det_low"))
+    J = J0["models"]
     series = [{"key": "base", "model": "base", "label": "base Granite"},
-              {"key": "gen3first", "model": "gen3first", "label": "gen3-first 1-epoch"}]
+              {"key": "gen3first", "model": "gen3first", "label": "gen3-first 1-epoch"},
+              {"key": "gen4", "model": "gen4", "label": "gen4"}]
     rows = []
-    for skey, mkey, trained in (("base", "base", False), ("gen3first", "gen3-1ep", True)):
+    for skey, mkey, trained in (("base", "base", False), ("gen3first", "gen3-1ep", True), ("gen4", "gen4", True)):
         m = J[mkey]
         for a, _ in SS_ARMS:
             rs = [r for r in m["rows"] if (a == "all" or r["arm"] == a) and r.get(which)]
@@ -177,9 +207,9 @@ def c_styleswap(which: str):
             assert f"{int(sum(y))}/{len(y)}" == want, (mkey, a, which, sum(y), len(y), want)
             rows.append(row(a, skey, g, y, trained))
     t = "probes (original twin rewritten in the revised editor's voice, original key)" if which == "probe" else "controls (the same twins, unedited)"
-    return spec(f"Percent correct on the style-swap {t}: base Granite and gen3-first 1-epoch",
+    return spec(f"Percent correct on the style-swap {t}: base Granite, gen3-first 1-epoch and gen4",
                 [(k, l) for k, l in SS_ARMS], series, rows,
-                "95% CI: X1-cluster bootstrap; gen3-first adds the training-seed term (SD 1.81 pts)")
+                "95% CI: X1-cluster bootstrap; gen3-first and gen4 add the training-seed term (SD 1.81 pts)")
 
 
 BASES_ARMS = ARMS10 + [{"key": "random", "label": "unrelated (own base ref)", "star": True,
@@ -269,7 +299,7 @@ SEEDCI_ARMS = [("self", "own case"), ("neighbor", "in-domain neighbor"), ("trans
                ("revised", "revised C′ (v1)"), ("same_domain_flip", "in-domain flip"), ("flip_neighbor", "flip-neighbor"),
                ("transfer_flip", "flip-transfer"), ("random", "unrelated (vs base ref)"), ("distinguished", "distinguished"),
                ("hardneg", "hard negative")]
-SEEDCI_MODELS = [("base", "base"), ("gen3", "gen3"), ("gen3first", "gen3first"), ("qwensft", "qwensft")]
+SEEDCI_MODELS = [("base", "base"), ("gen3", "gen3"), ("gen3first", "gen3first"), ("qwensft", "qwensft"), ("gen4", "gen4")]
 
 
 def loosened_arms(runs) -> set:
@@ -313,8 +343,8 @@ def c_seedci():
                 r["star"] = True
                 r["note"] = (r.get("note", "") + " · " if r.get("note") else "") + "* includes replies placed by the loosened omitted-option-list rule"
             rows.append(r)
-    return spec("Percent correct per relationship with seed-aware intervals (val, scoring v5.1, M63): base Granite, "
-                "gen3 v1 (mean of 2 seeds), gen3-first 1 epoch, Qwen 3.5 9B SFT", SEEDCI_ARMS, series, rows,
+    return spec("Percent correct per relationship with seed-aware intervals (val, M63): base Granite, "
+                "gen3 v1 (mean of 2 seeds), gen3-first 1 epoch, Qwen 3.5 9B SFT, gen4 (1 seed)", SEEDCI_ARMS, series, rows,
                 f"95% CI: X1-cluster bootstrap + training-seed term (SD {sd:.2f} pts, M63 upper bound; seed SD / √2 for the 2-seed mean; none for base)")
 
 
@@ -460,6 +490,105 @@ def c_m34(which: str):
                 + (" * Qwen ran another prompt scaffold (hover a bar)." if which == "qwen" else ""))
 
 
+# ------------------------------------------------------------------ gen4 ablation (M60 "gen4 results", 2026-12-15)
+GEN4_ARMS = SEEDCI_ARMS + [{"key": "control", "label": "no case (control)", "star": True,
+                            "note": "different metric: key-scored choice with no case served; both adapters were trained "
+                                    "without no-case rows and write no scorable verdict on almost every reply (O47)"}]
+
+
+def _control(run):
+    g, y = [], []
+    for r in load(run):
+        if r["phase"] == "control":
+            g.append(r["x1"]); y.append(1.0 if r.get("correct") == 1.0 else 0.0)
+    return g, y
+
+
+def c_gen4():
+    """gen4 vs gen3-first 1-epoch per relationship: seed-ci.json (eval.analysis.seed_ci --gen4, M63) for every case arm
+    (unrelated vs the base no-case reference, M48-far cells; distinguished / hard negatives from -gen2dist), the no-case
+    control from the main runs' samples (key-scored)."""
+    J = json.loads((EV / "seed-ci/seed-ci.json").read_text())
+    P = J["paired"]["gen4-gen3first"]
+    series = [{"key": "gen3first", "model": "gen3first", "label": "gen3-first 1-epoch (2,059 rows)"},
+              {"key": "gen4", "model": "gen4", "label": "gen4 (+196 revised rows)"}]
+    rows = []
+    for key, run in (("gen3first", "sft-gen3first1ep-v4minB"), ("gen4", "sft-gen4-v4minB")):
+        m = J["models"][key]
+        for a, _ in SEEDCI_ARMS:
+            e = m["arms"].get(a)
+            if not e:
+                continue
+            r = {"g": a, "s": key, "n": e["n"], "x": round(e["acc"] * e["n"] / 100), "lo": round(e["ci_total"][0], 1),
+                 "hi": round(e["ci_total"][1], 1)}
+            if a in P and key == "gen4":
+                d = P[a]
+                r["note"] = (f"gen4 − gen3-first {d['diff']:+.1f} pts, X1-only [{d['ci_x1'][0]:+.1f}, {d['ci_x1'][1]:+.1f}], "
+                             f"+ seed [{d['ci_total_upper'][0]:+.1f}, {d['ci_total_upper'][1]:+.1f}]")
+            if a == "random":
+                r.update(star=True, note=(r.get("note", "") + " · " if r.get("note") else "") +
+                         "* scored against base Granite's F/K-prefilled no-case verdict (R118), 60 M48-far cells, not the key")
+            rows.append(r)
+        g, y = _control(run)
+        rows.append(row("control", key, g, y, True, star=True,
+                        note="* key-scored, no case served; most replies carry no scorable verdict"))
+    return spec("gen4 ablation: percent correct per relationship, gen3-first 1-epoch vs gen4 (val, one seed each)",
+                GEN4_ARMS, series, rows, f"95% CI: X1-cluster bootstrap + training-seed term (SD {J['sigma_seed_upper95_pts']:.2f} pts, M63 upper bound)",
+                legendNote="* not % correct against the key in the usual sense (hover). Paired differences with intervals: hover a gen4 bar, or the table.")
+
+
+def t_gen4(sp):
+    J = json.loads((EV / "seed-ci/seed-ci.json").read_text())
+    P = J["paired"]["gen4-gen3first"]
+    R = {(r["g"], r["s"]): r for r in sp["rows"]}
+    cell = lambda r: (f'{r["x"]}/{r["n"]} ({100 * r["x"] / r["n"]:.1f}%{"*" if r.get("star") else ""}) '
+                      f'[{r["lo"]:.1f}, {r["hi"]:.1f}]') if r else "–"
+    out = ['<div class="scroll"><table class="stack"><thead><tr><th>relationship</th><th class="n">gen3-first 1-epoch</th>'
+           '<th class="n">gen4</th><th class="n">gen4 − gen3-first (pts)</th><th class="n">X1 only</th>'
+           '<th class="n">+ seed (upper)</th></tr></thead><tbody>']
+    for g in sp["groups"]:
+        k = g["key"]
+        d = P.get(k)
+        dd = ([f'{d["diff"]:+.1f}', f'[{d["ci_x1"][0]:+.1f}, {d["ci_x1"][1]:+.1f}]',
+               f'[{d["ci_total_upper"][0]:+.1f}, {d["ci_total_upper"][1]:+.1f}]'] if d else ["–", "–", "–"])
+        out.append(f'<tr><td>{html.escape(g["label"])}</td><td class="n" data-l="gen3-first">{cell(R.get((k, "gen3first")))}</td>'
+                   f'<td class="n" data-l="gen4">{cell(R.get((k, "gen4")))}</td>'
+                   + "".join(f'<td class="n" data-l="{h_}">{v}</td>' for h_, v in zip(("difference", "X1 only", "+ seed"), dd))
+                   + "</tr>")
+    out.append("</tbody></table></div>")
+    out.append('<p class="note">* Unrelated: scored against base Granite\'s F/K-prefilled no-case verdict on the 60 M48-far '
+               'cells (R118), never the key (R137). * No case: key-scored with no case served; gen3-first writes no verdict '
+               'on 242 of 244 replies, gen4 on 209 (both trained without no-case rows). Intervals: 95% X1-cluster bootstrap + '
+               f'training-seed term (SD {J["sigma_seed_upper95_pts"]:.2f} pts, M63 upper bound; estimated from gen3\'s two seeds, '
+               'assumed to hold for gen4). One seed each: gen4 and gen3-first also differ in schedule length (282 vs 258 steps) '
+               'and in where each original row falls in the order, not only in the 196 revised rows.</p>')
+    return "".join(out)
+
+
+def c_gen4_flag():
+    """Flip relationships split by the R123 back-flip audit flag: results/pairs-v1/eval-val/gen4-ablation/revcomp-paired.json
+    (eval.analysis.gen4_revcomp_paired; counts as eval.analysis.flip_flag_split)."""
+    J = json.loads((EV / "gen4-ablation/revcomp-paired.json").read_text())["flip_by_flag"]
+    groups = []
+    for arm, lab in (("same_domain_flip", "in-domain flip"), ("flip_neighbor", "flip-neighbor"), ("transfer_flip", "flip-transfer")):
+        for fl, fl_l in (("clean", "clean"), ("flagged", "flagged*")):
+            groups.append({"key": f"{arm} {fl}", "label": f"{lab}, {fl_l}",
+                           **({"full": f"{lab}, flagged: the audit found no back-flip condition stated in X1's facts (R123, O69)"} if fl == "flagged" else {})})
+    series = [{"key": "gen3first", "model": "gen3first", "label": "gen3-first 1-epoch"}, {"key": "gen4", "model": "gen4", "label": "gen4"}]
+    rows = []
+    for gr in groups:
+        e = J[gr["key"]]
+        for sk, mk in (("gen3first", "gen3first"), ("gen4", "gen4")):
+            r = {"g": gr["key"], "s": sk, "x": e[mk][0], "n": e[mk][1]}
+            if sk == "gen4":
+                r["note"] = (f"gen4 − gen3-first {e['diff']:+.1f} pts, X1-only [{e['ci_x1'][0]:+.1f}, {e['ci_x1'][1]:+.1f}], "
+                             f"+ seed [{e['ci_total_upper'][0]:+.1f}, {e['ci_total_upper'][1]:+.1f}]; {e['cells']} cells, {e['x1s']} X1s")
+            rows.append(r)
+    return spec("Flip relationships split by the R123 back-flip audit: gen3-first 1-epoch vs gen4 (val)", groups, series, rows,
+                None, legendNote="No whiskers here; the paired difference and its interval are in each gen4 bar's tooltip. "
+                "* flagged = the back-flip condition is not stated in X1's facts, so the key's flip-back is not established.")
+
+
 CHARTS = {
     "results-seedci": c_seedci,
     "results-m50": c_m50,
@@ -474,8 +603,10 @@ CHARTS = {
     "brief-styleswap-probe": lambda: c_styleswap("probe"),
     "brief-styleswap-control": lambda: c_styleswap("control"),
     "brief-bases": c_bases,
+    "brief-gen4": c_gen4,
+    "brief-gen4-flag": c_gen4_flag,
 }
-TABLES = {"brief-bases": t_bases, "results-seedci": t_seedci}
+TABLES = {"brief-bases": t_bases, "results-seedci": t_seedci, "brief-gen4": t_gen4}
 
 
 # ------------------------------------------------------------------ write into pages

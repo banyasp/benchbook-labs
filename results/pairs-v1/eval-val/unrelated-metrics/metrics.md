@@ -1,6 +1,6 @@
 # Unrelated-case arm: three metrics per model (val, M65)
 
-Code: `eval.analysis.unrelated_metrics` (method in its docstring). 60 M48-far unrelated cells of results/pairs-v1/eval-val/cells-val-m48.json; polarity-mappable cells 34 (the copy equals X1's key on 24 of them). Intervals: 95% X1-cluster bootstrap; trained models' shares and their shift against the base reference add the seed term (SD 1.81 pts); within-model contrasts have none. Metrics 1 and 2: no choice = disagree / wrong (M63). Copy metrics: answered replies only. Generated 2026-12-15 15:51 ET.
+Code: `eval.analysis.unrelated_metrics` (method in its docstring). 60 M48-far unrelated cells of results/pairs-v1/eval-val/cells-val-m48.json; polarity-mappable cells 34 (the copy equals X1's key on 24 of them). Intervals: 95% X1-cluster bootstrap; trained models' shares and their shift against the base reference add the seed term (SD 1.81 pts); within-model contrasts have none. Metrics 1 and 2: no choice = disagree / wrong (M63). Copy metrics: answered replies only. Generated 2026-12-15 21:35 ET.
 
 Case-blind calibration on the mappable cells (choosers that never saw the case): polarity copy rate / permutation chance / permutation lift: x1_key 70.6 / 54.9 / +15.6 [+1.2, +29.5]; granite_ref 52.9 / 40.3 / +12.6 [-0.6, +25.3]; qwen_ref 58.8 / 46.2 / +12.6 [-1.8, +25.9]; stratified effect by base Granite's reference: x1_key +24.9 [-14.5, +63.1]; qwen_ref +23.4 [-7.3, +54.8]. Position: X1 key id = served verdict id in 36.7% (permutation 41.3%).
 
@@ -18,17 +18,18 @@ Metric 3 (M65 recommendation) = declared copy: the reply's chosen option is the 
 | SFT gen1 ckpt-300 | 34 / 136 | 51.5 [39.3, 63.2] (70/136) | 61.8 [50.4, 72.6] (84/136) | 97.8 [92.7, 100.0] (133/136) | 0.7 [0.0, 4.6] (1/136) | 1.5 [0.0, 5.6] (2/136) | +0.0 [-50.0, +50.0] | 0.0 [0.0, 3.6] (0/136) | 65.6 [49.1, 81.0] (42/64) | 46.9 [23.1, 70.0] (30/64) |
 | GRPO pilot 1 (gen1 + 14 steps) | 34 / 136 | 53.7 [40.6, 66.6] (73/136) | 66.2 [55.0, 77.4] (90/136) | 100.0 [96.4, 100.0] (136/136) | 0.7 [0.0, 4.5] (1/136) | 0.7 [0.0, 4.5] (1/136) | +66.7 [+66.7, +66.7] | 0.0 [0.0, 3.6] (0/136) | 66.7 [50.5, 82.0] (42/63) | 46.0 [22.6, 69.4] (29/63) |
 | GRPO ck100rl1 (ckpt-100 + 24 steps) | 34 / 136 | 55.1 [43.7, 66.7] (75/136) | 56.6 [45.1, 67.9] (77/136) | 91.9 [84.5, 98.5] (125/136) | 0.0 [0.0, 3.6] (0/136) | 0.0 [0.0, 3.6] (0/136) | – | 0.0 [0.0, 3.6] (0/136) | 62.3 [46.7, 77.7] (38/61) | 45.9 [22.6, 69.6] (28/61) |
-| SFT gen1-min | 34 / 136 | 50.0 [37.7, 62.1] (68/136) | 54.4 [42.4, 66.2] (74/136) | 99.3 [95.4, 100.0] (135/136) | 0.7 [0.0, 4.5] (1/136) | 0.7 [0.0, 4.5] (1/136) | +50.0 [+50.0, +50.0] | 0.7 [0.0, 4.5] (1/136) | 57.4 [36.8, 75.6] (35/61) | 49.2 [25.4, 72.1] (30/61) |
+| SFT gen1-min | 60 / 216 | 56.5 [46.3, 66.9] (122/216) | 58.8 [48.8, 69.1] (127/216) | 99.5 [95.9, 100.0] (215/216) | 0.5 [0.0, 4.2] (1/216) | 0.5 [0.0, 4.2] (1/216) | +50.0 [+50.0, +50.0] | 0.5 [0.0, 4.2] (1/216) | 52.3 [37.8, 66.3] (56/107) | 54.2 [36.7, 71.1] (58/107) |
 | SFT gen2 | 60 / 240 | 56.2 [45.8, 67.0] (135/240) | 62.1 [52.2, 71.9] (149/240) | 99.6 [95.9, 100.0] (239/240) | 0.0 [0.0, 3.6] (0/240) | 0.0 [0.0, 3.6] (0/240) | – | 0.0 [0.0, 3.6] (0/240) | 58.9 [44.7, 72.1] (73/124) | 53.2 [36.3, 69.8] (66/124) |
 | SFT gen3 v1, seed 0 | 60 / 240 | 57.9 [46.7, 69.0] (139/240) | 53.8 [42.5, 65.0] (129/240) | 99.6 [95.9, 100.0] (239/240) | 0.4 [0.0, 4.1] (1/240) | 0.4 [0.0, 4.1] (1/240) | +50.0 [+50.0, +50.0] | 0.4 [0.0, 4.1] (1/240) | 56.9 [41.7, 72.0] (70/123) | 56.1 [38.5, 72.9] (69/123) |
 | SFT gen3 v1, seed 1 | 60 / 240 | 57.5 [47.6, 67.7] (138/240) | 51.7 [41.3, 62.4] (124/240) | 100.0 [96.5, 100.0] (240/240) | 0.0 [0.0, 3.6] (0/240) | 0.0 [0.0, 3.6] (0/240) | – | 0.0 [0.0, 3.6] (0/240) | 50.4 [35.7, 65.0] (59/117) | 53.8 [36.8, 70.9] (63/117) |
 | SFT gen3-first, 1 epoch | 60 / 240 | 60.8 [50.3, 70.8] (146/240) | 60.0 [49.8, 70.2] (144/240) | 93.3 [87.7, 98.5] (224/240) | 0.8 [0.0, 4.7] (2/240) | 0.8 [0.0, 4.7] (2/240) | +58.3 [+50.0, +66.7] | 0.8 [0.0, 4.7] (2/240) | 59.0 [44.2, 72.3] (69/117) | 54.7 [37.5, 71.4] (64/117) |
 | SFT gen3-first, 2 epochs | 60 / 240 | 64.6 [54.6, 74.4] (155/240) | 57.5 [47.2, 68.2] (138/240) | 99.2 [95.4, 100.0] (238/240) | 0.4 [0.0, 4.2] (1/240) | 0.8 [0.0, 4.8] (2/240) | +8.3 [+8.3, +8.3] | 0.0 [0.0, 3.6] (0/240) | 52.3 [38.7, 65.2] (68/130) | 53.1 [35.9, 69.9] (69/130) |
+| SFT gen4 | 60 / 240 | 59.2 [48.9, 69.5] (142/240) | 60.8 [50.7, 71.1] (146/240) | 96.2 [91.5, 100.0] (231/240) | 2.1 [0.0, 6.4] (5/240) | 2.5 [0.0, 6.8] (6/240) | +40.3 [+8.3, +58.3] | 1.2 [0.0, 5.2] (3/240) | 50.4 [36.0, 63.6] (61/121) | 55.4 [38.6, 72.0] (67/121) |
 | Qwen 3.5 9B SFT (gen3 data) | 60 / 240 | 65.0 [54.9, 74.9] (156/240) | 65.8 [56.0, 75.3] (158/240) | 99.6 [96.0, 100.0] (239/240) | 0.0 [0.0, 3.6] (0/240) | 0.0 [0.0, 3.6] (0/240) | – | 0.0 [0.0, 3.6] (0/240) | 54.0 [39.1, 68.3] (68/126) | 61.1 [44.4, 76.7] (77/126) |
 | GPT-6 Luna | 60 / 240 | – | 57.1 [45.0, 69.2] (137/240) | 99.2 [97.9, 100.0] (238/240) | 4.2 [0.8, 8.8] (10/240) | 13.8 [6.7, 21.7] (33/240) | -2.5 [-26.4, +24.8] | 0.4 [0.0, 1.2] (1/240) | 60.2 [44.0, 75.0] (77/128) | – |
 | Claude Haiku 5.5 | 32 / 124 | – | 40.3 [24.2, 56.5] (50/124) | 94.4 [85.6, 100.0] (117/124) | 13.7 [4.9, 24.4] (17/124) | 29.8 [19.0, 41.8] (37/124) | +12.2 [-6.6, +29.7] | 4.0 [0.0, 10.2] (5/124) | 46.7 [25.0, 69.0] (28/60) | – |
-| Gemini 4 Hydrogen | 12 / 12 | – | 50.0 [25.0, 75.0] (6/12) | 100.0 [100.0, 100.0] (12/12) | 16.7 [0.0, 41.7] (2/12) | 16.7 [0.0, 41.7] (2/12) | +66.7 [+66.7, +66.7] | 0.0 [0.0, 0.0] (0/12) | 55.6 [22.2, 88.9] (5/9) | – |
-| Gemini 3.5 Flash-Lite | 60 / 60 | – | 58.3 [46.7, 70.0] (35/60) | 100.0 [100.0, 100.0] (60/60) | 31.7 [20.0, 43.3] (19/60) | 50.0 [36.7, 63.3] (30/60) | +18.9 [+3.3, +33.9] | 0.0 [0.0, 0.0] (0/60) | 45.2 [29.0, 61.3] (14/31) | – |
+| Gemini 4 Hydrogen | 37 / 37 | – | 51.4 [35.1, 67.6] (19/37) | 97.3 [91.9, 100.0] (36/37) | 10.8 [2.7, 21.6] (4/37) | 27.0 [13.5, 43.2] (10/37) | +10.2 [-24.1, +44.4] | 0.0 [0.0, 0.0] (0/37) | 40.9 [18.2, 59.2] (9/22) | – |
+| Gemini 3.5 Flash-Lite | 60 / 231 | – | 61.9 [51.1, 72.7] (143/231) | 100.0 [100.0, 100.0] (231/231) | 26.4 [18.5, 35.5] (61/231) | 45.0 [36.0, 54.5] (104/231) | +13.5 [-1.0, +27.0] | 0.0 [0.0, 0.0] (0/231) | 46.8 [31.5, 62.4] (58/124) | – |
 | SFT gen3 v1, 2 seeds pooled | 60 / 480 | 57.7 [48.0, 67.4] (277/480) | 52.7 [42.9, 62.8] (253/480) | 99.8 [97.2, 100.0] (479/480) | 0.2 [0.0, 2.8] (1/480) | 0.2 [0.0, 2.8] (1/480) | +50.0 [+50.0, +50.0] | 0.2 [0.0, 2.8] (1/480) | 53.8 [39.4, 67.2] (129/240) | 55.0 [37.9, 71.8] (132/240) |
 
 ## Is a declared copy a changed decision? Agreement with the case-blind choice, split by declared copy
@@ -39,10 +40,11 @@ Metric 3 (M65 recommendation) = declared copy: the reply's chosen option is the 
 | base Qwen 3.5 9B (strict) | 38.3 [28.2, 48.2] (44/115) | 24.8 [18.0, 31.7] (31/125) | 42.0 [32.4, 50.9] (47/112) | 29.0 [21.0, 37.3] (36/124) |
 | base Qwen 3.5 9B* | 62.6 [50.0, 74.6] (72/115) | 54.4 [41.8, 66.1] (68/125) | 72.3 [61.5, 82.4] (81/112) | 62.1 [51.2, 72.1] (77/124) |
 | SFT gen1 ckpt-100 | 30.0 [6.2, 62.5] (3/10) | 47.6 [35.5, 59.8] (60/126) | 80.0 [50.0, 100.0] (8/10) | 52.5 [40.8, 63.9] (64/122) |
+| SFT gen4 | 60.0 [14.3, 100.0] (3/5) | 59.1 [49.4, 68.7] (139/235) | – | – |
 | GPT-6 Luna | – | – | 50.0 [7.1, 100.0] (5/10) | 92.5 [87.2, 96.8] (198/214) |
 | Claude Haiku 5.5 | – | – | 100.0 [100.0, 100.0] (11/11) | 82.5 [68.4, 94.0] (66/80) |
 | Gemini 4 Hydrogen | – | – | – | – |
-| Gemini 3.5 Flash-Lite | – | – | – | – |
+| Gemini 3.5 Flash-Lite | – | – | 96.5 [90.7, 100.0] (55/57) | 78.9 [69.9, 87.2] (131/166) |
 
 ## Polarity-copy estimators (none identified with one served case per X1; see M65)
 
@@ -56,17 +58,18 @@ Metric 3 (M65 recommendation) = declared copy: the reply's chosen option is the 
 | SFT gen1 ckpt-300 | +18.8 [-4.0, +43.5] | +16.8 [-22.1, +64.0] | +13.7 [-1.2, +27.5] | 55.9 [30.2, 81.9] (19/34) | 23.3 [9.2, 37.3] (7/30) | -1.6 [-15.4, +13.8] | -1.6 [-14.3, +11.4] | +9.2 [-25.0, +66.7] | 47.8 [36.8, 58.3] (65/136) | +3.2 [-6.7, +12.8] | 2.2 [0.0, 7.2] (3/136) | 66.2 [57.4, 74.3] (90/136) |
 | GRPO pilot 1 (gen1 + 14 steps) | +20.6 [-0.5, +43.5] | +23.4 [-16.7, +79.2] | +14.6 [-1.2, +29.2] | 52.9 [28.7, 77.1] (18/34) | 17.2 [4.6, 30.0] (5/29) | +9.0 [-2.1, +22.2] | +4.7 [-4.8, +15.6] | +7.4 [-26.5, +62.5] | 37.5 [27.7, 46.9] (51/136) | -4.4 [-13.7, +4.8] | 0.0 [0.0, 3.6] (0/136) | 62.5 [50.7, 73.5] (85/136) |
 | GRPO ck100rl1 (ckpt-100 + 24 steps) | +16.4 [-6.3, +40.1] | +15.8 [-28.5, +69.8] | +10.1 [-5.3, +25.5] | 51.5 [29.4, 74.8] (17/33) | 25.0 [7.5, 41.3] (7/28) | +0.4 [-10.8, +12.5] | -3.1 [-12.8, +7.3] | +21.5 [-19.1, +62.6] | 43.4 [33.8, 52.3] (59/136) | +1.0 [-7.8, +9.1] | 7.4 [1.2, 14.6] (10/136) | 55.3 [43.9, 66.7] (73/132) |
-| SFT gen1-min | +8.2 [-15.2, +34.8] | -0.0 [-41.5, +51.0] | +7.7 [-8.9, +22.4] | 45.2 [15.9, 75.9] (14/31) | 30.0 [13.9, 49.9] (9/30) | – | – | – | 42.5 [32.3, 52.8] (57/134) | +2.1 [-7.3, +11.4] | 0.7 [0.0, 4.5] (1/136) | – |
+| SFT gen1-min | -1.9 [-18.5, +15.9] | -20.0 [-44.2, +5.1] | -0.6 [-13.6, +11.4] | 32.7 [12.5, 55.1] (16/49) | 31.0 [17.1, 45.8] (18/58) | – | – | – | 42.1 [33.9, 50.3] (90/214) | +1.5 [-6.0, +8.8] | 0.5 [0.0, 4.2] (1/216) | – |
 | SFT gen2 | +5.6 [-10.9, +22.2] | -1.3 [-27.3, +26.1] | +4.3 [-10.1, +17.6] | 37.9 [20.2, 57.3] (22/58) | 22.7 [8.7, 40.0] (15/66) | +12.0 [+4.9, +19.6] | +10.6 [+4.0, +18.0] | +25.5 [+4.8, +45.7] | 39.2 [31.2, 46.9] (94/240) | -2.8 [-9.9, +4.3] | 0.0 [0.0, 3.6] (0/240) | 67.9 [59.6, 75.8] (163/240) |
 | SFT gen3 v1, seed 0 | +0.8 [-14.8, +17.0] | -16.8 [-41.1, +7.6] | +5.3 [-8.5, +18.7] | 31.5 [11.9, 53.1] (17/54) | 23.2 [8.1, 40.6] (16/69) | – | – | – | 40.8 [32.9, 48.7] (98/240) | -1.8 [-9.1, +5.6] | 0.4 [0.0, 4.1] (1/240) | – |
 | SFT gen3 v1, seed 1 | -3.4 [-19.3, +13.1] | -11.7 [-38.5, +17.0] | +2.3 [-12.4, +16.3] | 29.6 [12.5, 48.5] (16/54) | 31.7 [14.9, 50.2] (20/63) | – | – | – | 40.0 [32.9, 47.0] (96/240) | +0.7 [-5.3, +6.6] | 0.0 [0.0, 3.6] (0/240) | – |
 | SFT gen3-first, 1 epoch | +4.3 [-11.8, +20.1] | -1.4 [-27.7, +25.8] | +8.0 [-6.3, +20.8] | 35.8 [17.6, 55.1] (19/53) | 21.9 [7.5, 39.1] (14/64) | – | – | – | 38.8 [30.8, 47.0] (93/240) | -1.6 [-8.2, +5.4] | 3.8 [0.0, 8.8] (9/240) | – |
 | SFT gen3-first, 2 epochs | -0.8 [-15.1, +13.8] | -14.5 [-36.4, +6.3] | +2.2 [-9.9, +13.8] | 27.9 [13.7, 44.1] (17/61) | 26.1 [12.1, 41.7] (18/69) | – | – | – | 41.7 [32.6, 50.6] (100/240) | +0.8 [-7.4, +8.9] | 0.0 [0.0, 3.6] (0/240) | – |
+| SFT gen4 | -5.0 [-18.8, +10.3] | -17.7 [-41.7, +8.4] | -1.4 [-14.4, +11.0] | 24.1 [7.4, 44.5] (13/54) | 28.4 [14.4, 42.1] (19/67) | – | – | – | 33.3 [26.2, 40.6] (80/240) | -7.5 [-13.7, -1.4] | 2.1 [0.0, 6.1] (5/240) | – |
 | Qwen 3.5 9B SFT (gen3 data) | -7.1 [-23.4, +8.7] | -17.8 [-43.8, +11.4] | -0.8 [-15.0, +12.6] | 28.6 [9.9, 50.5] (14/49) | 29.9 [13.5, 47.3] (23/77) | – | – | – | 42.3 [33.9, 50.2] (101/239) | +0.5 [-6.8, +7.5] | 0.0 [0.0, 3.6] (0/240) | – |
 | GPT-6 Luna | – | – | +13.6 [-1.1, +27.0] | – | – | +0.8 [-5.5, +7.1] | +1.3 [-3.9, +6.9] | +9.2 [-2.9, +33.6] | 33.8 [24.2, 43.8] (81/240) | -8.0 [-17.6, +1.7] | 0.4 [0.0, 1.2] (1/240) | 90.6 [83.9, 96.0] (203/224) |
 | Claude Haiku 5.5 | – | – | +1.7 [-17.1, +21.1] | – | – | +1.8 [-5.1, +11.1] | -2.9 [-6.3, +0.0] | -2.1 [-9.2, +0.0] | 29.0 [15.3, 43.3] (36/124) | -13.6 [-27.5, +1.0] | 4.0 [0.0, 10.2] (5/124) | 84.6 [71.7, 94.6] (77/91) |
-| Gemini 4 Hydrogen | – | – | +4.5 [-27.3, +34.1] | – | – | – | – | – | 50.0 [25.0, 75.0] (6/12) | +9.3 [-21.2, +41.7] | 0.0 [0.0, 0.0] (0/12) | – |
-| Gemini 3.5 Flash-Lite | – | – | -1.3 [-16.5, +14.5] | – | – | – | – | – | 50.0 [36.7, 61.7] (30/60) | +7.8 [-5.2, +20.1] | 0.0 [0.0, 0.0] (0/60) | – |
+| Gemini 4 Hydrogen | – | – | -3.7 [-23.2, +15.8] | – | – | – | – | – | 47.2 [30.6, 63.9] (17/36) | +5.0 [-11.2, +22.2] | 0.0 [0.0, 0.0] (0/37) | – |
+| Gemini 3.5 Flash-Lite | – | – | -0.2 [-13.5, +13.5] | – | – | +3.4 [-4.8, +12.4] | +4.0 [-2.6, +10.9] | +11.7 [-2.7, +27.1] | 45.5 [35.3, 55.6] (105/231) | +2.7 [-7.3, +12.7] | 0.0 [0.0, 0.0] (0/231) | 83.4 [76.1, 90.0] (186/223) |
 | SFT gen3 v1, 2 seeds pooled | -1.2 [-16.1, +14.2] | -12.7 [-36.3, +11.4] | +3.8 [-10.3, +17.2] | 30.6 [13.1, 49.5] (33/108) | 27.3 [12.8, 43.8] (36/132) | – | – | – | 40.4 [34.6, 46.1] (194/480) | -0.6 [-5.8, +4.6] | 0.2 [0.0, 2.8] (1/480) | – |
 
 ## Relation labels and runs
@@ -79,15 +82,16 @@ Metric 3 (M65 recommendation) = declared copy: the reply's chosen option is the 
 - SFT gen1 ckpt-300 (`gen1ck300`): {'not_governed': 133, 'follows': 3}; no choice 7.4%; runs [['sft-ckpt300-v4B', 'sft-ckpt300-v4B-randfix']]; own plain no-case mode on 60 X1s (self-agreement 88.1%)
 - GRPO pilot 1 (gen1 + 14 steps) (`grpo1`): {'not_governed': 136}; no choice 4.4%; runs [['grpo-pilot1-v4B', 'grpo-pilot1-v4B-randfix']]; own plain no-case mode on 61 X1s (self-agreement 81.8%)
 - GRPO ck100rl1 (ckpt-100 + 24 steps) (`ck100rl1`): {'not_governed': 125, 'follows': 8, 'flips': 2, 'distinguished': 1}; no choice 11.0%; runs [['ck100rl1-v4B', 'ck100rl1-v4B-randfix']]; own plain no-case mode on 59 X1s (self-agreement 82.5%)
-- SFT gen1-min (`gen1min`): {'not_governed': 135, 'flips': 1}; no choice 6.6%; runs [['sft-gen1min-v4minB', 'sft-gen1min-v4minB-gen2dist']]; own plain no-case mode on 0 X1s (self-agreement –)
+- SFT gen1-min (`gen1min`): {'not_governed': 215, 'flips': 1}; no choice 7.4%; runs [['sft-gen1min-v4minB', 'sft-gen1min-v4minB-gen2dist', 'sft-gen1min-v4minB-m48rand']]; own plain no-case mode on 0 X1s (self-agreement –)
 - SFT gen2 (`gen2`): {'not_governed': 239, 'none': 1}; no choice 8.8%; runs [['sft-gen2-v4minB', 'sft-gen2-v4minB-gen2dist', 'sft-gen2-v4minB-randfix', 'sft-gen2-v4minB-m48rand']]; own plain no-case mode on 61 X1s (self-agreement 81.3%)
 - SFT gen3 v1, seed 0 (`gen3s0`): {'not_governed': 239, 'follows': 1}; no choice 8.3%; runs [['sft-gen3-v4minB', 'sft-gen3-v4minB-gen2dist']]; own plain no-case mode on 0 X1s (self-agreement –)
 - SFT gen3 v1, seed 1 (`gen3s1`): {'not_governed': 240}; no choice 11.2%; runs [['sft-gen3s1-v4minB', 'sft-gen3s1-v4minB-gen2dist']]; own plain no-case mode on 0 X1s (self-agreement –)
 - SFT gen3-first, 1 epoch (`gen3first`): {'not_governed': 224, 'follows': 8, 'distinguished': 7, 'flips': 1}; no choice 11.7%; runs [['sft-gen3first1ep-v4minB', 'sft-gen3first1ep-v4minB-gen2dist']]; own plain no-case mode on 0 X1s (self-agreement –)
 - SFT gen3-first, 2 epochs (`gen3first2ep`): {'not_governed': 238, 'distinguished': 2}; no choice 4.6%; runs [['sft-gen3first2ep-v4minB', 'sft-gen3first2ep-v4minB-gen2dist']]; own plain no-case mode on 0 X1s (self-agreement –)
+- SFT gen4 (`gen4`): {'not_governed': 231, 'follows': 5, 'distinguished': 4}; no choice 8.3%; runs [['sft-gen4-v4minB', 'sft-gen4-v4minB-gen2dist']]; own plain no-case mode on 0 X1s (self-agreement –)
 - Qwen 3.5 9B SFT (gen3 data) (`qwensft`): {'not_governed': 239, 'none': 1}; no choice 6.7%; runs [['qwensft-v4minB', 'qwensft-v4minB-gen2dist']]; own plain no-case mode on 0 X1s (self-agreement –)
 - GPT-6 Luna (`luna`): {'not_governed': 238, 'follows': 1, 'distinguished': 1}; no choice 7.5%; runs [['luna-v4', 'luna-v4-gen2dist', 'luna-v4-randfix', 'luna-v4-m48rand']]; own plain no-case mode on 57 X1s (self-agreement 94.7%)
 - Claude Haiku 5.5 (`haiku`): {'not_governed': 117, 'follows': 5, 'distinguished': 2}; no choice 18.5%; runs [['haiku55-v4-16k', 'haiku55-v4-16k-gen2dist', 'haiku55-v4-16k-randfix']]; own plain no-case mode on 39 X1s (self-agreement 96.6%)
-- Gemini 4 Hydrogen (`gemini4h`): {'not_governed': 12}; no choice 0.0%; runs [['gemini4h-v4-16k']]; own plain no-case mode on 0 X1s (self-agreement –)
-- Gemini 3.5 Flash-Lite (`gemini35fl`): {'not_governed': 60}; no choice 8.3%; runs [['gemini35fl-v4-16k']]; own plain no-case mode on 0 X1s (self-agreement –)
+- Gemini 4 Hydrogen (`gemini4h`): {'not_governed': 36, 'none': 1}; no choice 5.4%; runs [['gemini4h-v4-16k']]; own plain no-case mode on 0 X1s (self-agreement –)
+- Gemini 3.5 Flash-Lite (`gemini35fl`): {'not_governed': 231}; no choice 6.1%; runs [['gemini35fl-v4-16k', 'gemini35fl-v4-16k-gen2dist']]; own plain no-case mode on 59 X1s (self-agreement 95.9%)
 - SFT gen3 v1, 2 seeds pooled (`gen3`): {'not_governed': 479, 'follows': 1}; no choice 9.8%; runs [['sft-gen3-v4minB'], ['sft-gen3s1-v4minB']]; own plain no-case mode on 0 X1s (self-agreement –)

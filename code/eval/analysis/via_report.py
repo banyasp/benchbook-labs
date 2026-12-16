@@ -18,7 +18,7 @@ from pathlib import Path
 D = Path("results/pairs-v1/eval-val")
 MODELS = {"base Granite": "base-v4B", "base Qwen": "qwenraw-v4B", "gen3 s0": "sft-gen3-v4minB",
           "gen3 s1": "sft-gen3s1-v4minB", "gen3-first 1ep": "sft-gen3first1ep-v4minB", "Qwen SFT": "qwensft-v4minB",
-          "Luna": "luna-v4"}
+          "Luna": "luna-v4", "gen4": "sft-gen4-v4minB"}   # gen4 added 2026-12-15 (v1: versions/via_report.v1-before-gen4.py)
 ARMS = ["self", "neighbor", "transfer", "xd_neighbor", "noflip", "xd_noflip", "same_domain_flip", "flip_neighbor",
         "transfer_flip", "revised", "random"]
 
