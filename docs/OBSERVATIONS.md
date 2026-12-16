@@ -10,6 +10,19 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O87 · 2026-12-16 · The M48 "zero decisive counterparts" label does not reproduce on a re-run for about one in four train pairs
+- Found in M72 (gen5). The 82 train not_governed pairs in gen4 (random 51, lookalike 31) were all far in both samples
+  in M48 (`results/governs-check/m48/placed.jsonl`). The same pairs, re-judged with the same prompt, role
+  (`capability_audit`, Luna), 2 samples and placement code: far in both samples for 63 of 82 (far in at least one
+  sample for 75). The repaired (r69) pairs: far in 65 of 82. Cross-table (repaired far / v1 re-run far):
+  58 both, 7 repaired only, 5 v1 only, 12 neither. VERIFIED: `pipeline.sft.gen5_assemble m48-v1recheck` ->
+  `results/sft/gen5/m48-v1recheck/table.json`, `placed.jsonl`; repaired pairs `results/sft/gen5/m48/placed.jsonl`.
+- So the repair did not move these pairs out of the far set; the judge's test-retest did (the discordant cells are
+  symmetric, 7 vs 5). INFERRED: a second draw of the M48 check would relabel roughly a quarter of the not_governed
+  training cells (and val's: 3 of 20 changed val random cells not far on r69, 6 of 20 on r69b,
+  `results/sft/gen5/m48-val-r69{,b}/far.json`).
+- Risk: R147.
+
 ### O86 · 2026-12-16 · The back-flip repair facts are worded as findings far more often than the facts around them (a shortcut-cue risk); v3 reduced it, and the 1.5x gate still fails by design
 - Peter's question (2026-12-16), checked by main (`code/eval/analysis/backflip_fact_wording.py`,
   `results/backflip-repair/fact-wording.txt`) and in M73 (`eval.analysis.backflip_repair_report.wording_check`,
@@ -75,6 +88,7 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
   served case in random 2 (+ gen3 m49 1); SFT rows: only as the served unrelated case (gen1 2, gen1-min 2, gen2 2,
   gen3-ng 1, gen3 1, gen3-qwen35 1); no val / test cell. Not changed, not dropped (main session raises it with Peter). R145.
 - Sources: `results/backflip-repair/pow-case-usage.md`; scenario `data/store/scenarios/CORPUS-NX-7ec7d268/`; M69.
+- **2026-12-16 (4:47 PM ET), Peter:** put this case out of set. Its 11 cells in the train `.r69b` files are marked `in_set: false`; family listed in `data/datasets/pairs-v1/exclusions.json`; no gen4 row uses it (grep). Peter declined a corpus-wide scan for other condemned golds (a scan was started and stopped unfinished, no output).
 
 ### O83 · 2026-12-15 · Route (i) repairs about four in five unsupported back-flips; the rest need the back-flip reworded, and transfer flips stay unestablished in the live trace
 - M69 added one normal-state fact per flagged condition to the train flip parents (Luna writer, independent Luna critic,
