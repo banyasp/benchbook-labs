@@ -7,6 +7,8 @@
 #    timings (Qwen without kernels, Qwen with kernels, Granite), then the SDPA backend probe (Granite, Olmo 3, Gemma 4);
 # 3. rsync the results back to firo (results/bench/qwen-kernels-20261216/).
 # Never stops or modifies either instance; refuses to start a GPU job while GPU 3 holds > 2 GB.
+# The gpubox is launched from firo's base AMI and filled by the main session's rsync; nothing runs here until
+# /home/ubuntu/GPUBOX_READY exists on it (coordinator, 2026-12-16 6:15 PM ET).
 set -uo pipefail
 IP=${1:?private ip}
 KEY=~/.ssh/id_ed25519_gpubox
@@ -15,8 +17,23 @@ OUT=results/bench/qwen-kernels-20261216
 SSH="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i $KEY ubuntu@$IP"
 log() { echo "[$(TZ=America/New_York date '+%Y-%m-%d %H:%M:%S %Z')] $*"; }
 cd "$R"
+until $SSH "test -e /home/ubuntu/GPUBOX_READY" 2>/dev/null; do sleep 60; done
+log "GPUBOX_READY present"
 log "smoke: $($SSH 'nvidia-smi --query-gpu=index,name,memory.used --format=csv,noheader' | tr '\n' ';')"
 log "rsync .venv-qwen + code"
+# the venv's interpreter is uv's managed CPython (symlinked); the base AMI may not have it
+$SSH "test -x /home/ubuntu/.local/share/uv/python/cpython-3.12.14-linux-x86_64-gnu/bin/python3.12" || {
+  log "uv CPython 3.12.14 missing on gpubox -> rsync"; $SSH "mkdir -p /home/ubuntu/.local/share/uv/python";
+  rsync -a -e "ssh -i $KEY" /home/ubuntu/.local/share/uv/python/cpython-3.12.14-linux-x86_64-gnu /home/ubuntu/.local/share/uv/python/cpython-3.12-linux-x86_64-gnu "ubuntu@$IP:/home/ubuntu/.local/share/uv/python/"; }
+# model weights (Qwen, Granite) if the main session's fill did not bring them; configs only for the attn probe
+for m in models--Qwen--Qwen3.5-9B models--ibm-granite--granite-4.2-8b; do
+  $SSH "test -d /data/hf/hub/$m/snapshots" || { log "$m missing -> rsync"; $SSH "sudo mkdir -p /data/hf/hub && sudo chown ubuntu /data /data/hf /data/hf/hub";
+    rsync -a -e "ssh -i $KEY" "/data/hf/hub/$m" "ubuntu@$IP:/data/hf/hub/"; }
+done
+for m in models--allenai--Olmo-3-7B-Instruct models--google--gemma-4-12B-it; do
+  $SSH "test -d /data/hf/hub/$m/snapshots" || { log "$m missing -> rsync config files only";
+    (cd /data/hf/hub && rsync -aRL -e "ssh -i $KEY" $m/refs $m/snapshots/*/config.json "ubuntu@$IP:/data/hf/hub/"); }
+done
 rsync -a --delete -e "ssh -i $KEY" "$R/.venv-qwen/" "ubuntu@$IP:$R/.venv-qwen/" || { log "rsync venv failed"; exit 2; }
 rsync -a -e "ssh -i $KEY" "$R/code/training/" "ubuntu@$IP:$R/code/training/"
 rsync -a -e "ssh -i $KEY" "$R/scripts/qwen_kernels_gpubox.sh" "$R/scripts/build_venv_qwen.sh" "ubuntu@$IP:$R/scripts/"
