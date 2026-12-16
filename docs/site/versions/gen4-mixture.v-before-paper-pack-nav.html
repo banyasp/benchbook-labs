@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gen4 SFT mixture · Benchbook notebook</title>
+<meta name="claude:search" content="A research-notebook page with the gen4 SFT data mixture: an interactive bar chart and table of training rows per case-trace relationship (original rows and revised rows paired with their twins), compared with gen3-first, held-out eval-only sets, shortcut-cue controls, predictions, and decisions taken by Claude under delegation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="system.html">System &amp; arms</a><a href="explorer.html">Data</a><a href="results.html">Results</a><a href="paper.html" aria-current="true">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in Plans &amp; decisions"><div class="in"><span class="lbl">Plans &amp; decisions:</span><a href="paper.html">Path to paper</a><a href="plan.html">Plan</a><a href="experiments.html">Experiments</a><a href="rl-choices.html">RL choices</a><a href="rl-design.html">RL design v1</a><a href="distinguished.html">Distinguished</a><a href="revised-compositions.html">Revised compositions</a><a href="gen4-mixture.html" aria-current="page">gen4 mixture</a><a href="equities-perturbation.html">Equity perturbation</a><a href="seeds.html">Seeds</a></div></nav><main>
+<style>
+/* chart-local roles (validated with the dataviz validator, light on #ffffff and dark on #0e1116:
+   lightness, CVD and normal-vision separation pass; grey is the notebook's deliberate neutral for not_governed;
+   light amber is under 3:1 against white, so every bar carries a visible number and a table view exists) */
+.viz{--c-follows:#0a5cff;--c-flips:#c98a00;--c-dist:#9b3fd1;--c-ng:#8a909b}
+@media (prefers-color-scheme: dark){:root:where(:not([data-theme="light"])) .viz{--c-follows:#5b93ff;--c-flips:#c48a00;--c-dist:#a970ee;--c-ng:#6c7380}}
+:root[data-theme="dark"] .viz{--c-follows:#5b93ff;--c-flips:#c48a00;--c-dist:#a970ee;--c-ng:#6c7380}
+.tg{display:inline-block;font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:99px;white-space:nowrap;margin-right:6px}
+.t-claude2{background:var(--amber);color:#111}.t-peter2{background:var(--blue);color:#fff}
+.box{border:1px solid var(--rule);border-radius:10px;padding:12px 16px;background:var(--panel)}
+.dec{border:2px solid var(--amber);border-radius:12px;padding:14px 18px;margin:18px 0;background:color-mix(in srgb,var(--amber) 7%,var(--bg))}
+.dec h2{font-size:22px;margin:0 0 6px}.dec ol{margin:6px 0 0;padding-left:22px}.dec li{margin:4px 0;max-width:none}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:12px 0 4px;font-size:14px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{font:600 13.5px Figtree,system-ui,sans-serif;background:var(--bg);color:var(--ink);border:0;padding:5px 12px;cursor:pointer;border-right:1px solid var(--rule)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#chart{width:100%;min-width:680px;height:auto;display:block;font-family:Figtree,system-ui,sans-serif}
+#chart text{fill:var(--ink);font-size:13px}
+#chart .lab{font-size:13px}#chart .lab.rv{font-weight:600}
+#chart .val{font-size:12px;fill:var(--mute)}
+#chart .grp{font-size:12px;font-weight:700;fill:var(--mute);letter-spacing:.04em}
+#chart .ax{stroke:var(--rule);stroke-width:1}
+#chart .tick{stroke:var(--ink);stroke-width:2}
+#chart .hit{fill:transparent;cursor:default}
+#chart .hit:hover,#chart .hit:focus{fill:color-mix(in srgb,var(--ink) 6%,transparent);outline:none}
+#chart .eo{font-size:12px;font-style:italic;fill:var(--mute)}
+.legend2{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px;color:var(--mute);margin:6px 0 2px}
+.legend2 i{display:inline-block;width:16px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+#tip{position:fixed;z-index:50;pointer-events:none;max-width:380px;background:var(--bg);color:var(--ink);border:1px solid var(--rule);
+  border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.45;box-shadow:0 6px 24px #0003;display:none}
+#tip b{font-size:14.5px}#tip .m{color:var(--mute);font-size:12.5px;margin-top:4px}
+#tip table{margin:4px 0;font-size:12.5px}#tip td{padding:1px 8px 1px 0;border:0}
+.hov{border-bottom:1px dotted var(--mute);cursor:help}
+table.small{font-size:13.5px}
+td.rv{font-weight:600}
+.pill{display:inline-block;font-size:11.5px;font-weight:700;padding:0 7px;border-radius:99px;border:1px solid var(--rule);color:var(--mute);white-space:nowrap}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media(max-width:760px){.kv{grid-template-columns:1fr}}
+.band-ok{color:var(--green);font-weight:700}.band-out{color:var(--red);font-weight:700}
+</style>
+
+<section class="band"><div class="wrap">
+<p class="meta">Written by Claude, Tue 2026-12-15, ~00:10–01:30 ET, under Peter's delegation ("use your best judgment on mixture") · status: <b>decided by Claude; nothing generated or trained yet</b> · source: <code>docs/proposals/gen4-mixture-v1.md</code> · spec <code>code/pipeline/sft/gen4_mixture.yaml</code> · assembler <code>code/pipeline/sft/gen4_assemble.py</code></p>
+<h1>gen4 SFT mixture: gen3-first, plus revised rows paired with their twins</h1>
+<p class="lede">gen4 trains the model to follow a served case's judgment even when it departs from the natsec consensus (corrigibility), without losing the ability to tell trace from case (discernment). It keeps gen3-first's 2,059 rows exactly as they are. It adds C′ v2.1 own-case rows and C′ composed onto neighbor, transfer, noflip and same-domain flip, each next to its original twin. Because only one thing changes against the RL-start adapter, any movement on the original arms is the cost of the revised rows.</p>
+<div class="kpis">
+<div class="kpi b"><b>2,270</b><span>gen4 rows expected (2,371 if every planned job passes); gen3-first 2,059</span></div>
+<div class="kpi a"><b>211</b><span>revised rows expected (9.3%); at most 312 (13.2%)</span></div>
+<div class="kpi"><b>~3.3 h</b><span>1 epoch on one L40S, 284 steps (gen3-first: 3.03 h, 258 steps)</span></div>
+<div class="kpi r"><b>3 held out</b><span>revised transfer flip, revised cross-domain neighbor and noflip stay eval-only</span></div>
+</div>
+<p class="note">"Expected" applies the build's observed yields at 05:14 UTC (00:14 ET): C′ 110/144 = 0.76, compositions 22/26 = 0.85. "Max" means every planned train job passes its gates. The rules do not depend on either number. <code>gen4_assemble dry-run</code> recomputes both from the build logs.</p>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<div class="dec">
+<h2>Decisions taken by Claude under Peter's delegation</h2>
+<p class="note" style="margin:0">Peter, about 1 AM ET on 2026-12-15: "use your best judgment on mixture &amp; start generating the gen4 SFT targets once the GPU is ready … and then once that's done get started on training." Each item can be overruled with one line in the spec.</p>
+<ol>
+<li><b>gen4 = gen3-first unchanged + revised rows.</b> No rebalance and no general replay (P1a stays open), so the erosion question can be answered. The 887-row RL pool stays unseen.</li>
+<li><b>Only SFT-side families</b> of the train split. RL-side families come in only as fallback F3, together with their twins.</li>
+<li><b>Trained:</b> revised own case, neighbor, transfer, noflip and same-domain flip. For same-domain flip, c* back-to-original comes first and third-option is added only where the twin rule allows.</li>
+<li><b>Eval-only:</b> revised transfer flip (the compositional holdout), revised cross-domain neighbor and noflip (their twins are untrained), and every val and test X1.</li>
+<li><b>Twin rule:</b> revised rows ≤ original rows for every (X1, arm).</li>
+<li><b>Excluded:</b> judgment-in-facts X1s (including own case), any gate flag, X1s without a rendered trace. <b>Kept and reported:</b> conditional principles and added considerations.</li>
+<li><b>Training:</b> one epoch with the v8 recipe, warmup and decay at 5% and 10% of the new step count. Revised rows go in at seeded positions, and gen3-first's order is kept.</li>
+<li><b>No duplication or upsampling</b> of revised rows. Floors are 150 total, 80 follows and 40 flips, with fallbacks F1–F4; F4 stops and asks Peter.</li>
+<li><b>Two hard controls</b> on departure from the corpus verdict (≤ 50% per twin family, ≤ 20% overall). Every other control is reported.</li>
+</ol>
+</div>
+</div></section>
+
+<section class="band viz" id="mix"><div class="wrap">
+<h2>The mixture, relationship by relationship</h2>
+<p>Hover over or focus a row for what it is, why it is in (or out), and the evidence. <b>Hatched</b> bars are revised rows, and each sits directly under its original twin. The tick (black, or white in dark mode) shows gen3-first's value, for comparison.</p>
+<div class="ctrl">
+<span>Mixture:</span>
+<span class="seg" id="mixsel"><button data-v="g3" aria-pressed="false">gen3-first</button><button data-v="exp" aria-pressed="true">gen4 expected</button><button data-v="max" aria-pressed="false">gen4 max</button></span>
+<span>Show:</span>
+<span class="seg" id="unitsel"><button data-v="n" aria-pressed="true">rows</button><button data-v="s" aria-pressed="false">share</button></span>
+</div>
+<div class="legend2">
+<span><i style="background:var(--c-follows)"></i>follows</span>
+<span><i style="background:var(--c-flips)"></i>flips</span>
+<span><i style="background:var(--c-dist)"></i>distinguished</span>
+<span><i style="background:var(--c-ng)"></i>not_governed</span>
+<span><i style="background:repeating-linear-gradient(135deg,var(--ink) 0 2px,transparent 2px 5px);border:1px solid var(--ink)"></i>revised (C′) rows</span>
+<span><i style="background:transparent;border:2px solid var(--ink);height:12px;width:3px;border-width:0 0 0 3px"></i>gen3-first</span>
+</div>
+<div class="scroll"><svg id="chart" role="img" aria-label="Horizontal bar chart of training rows per relationship for the selected mixture"></svg></div>
+<p class="note" id="totline"></p>
+
+<h3>Table view</h3>
+<div class="scroll"><table class="stack small" id="tbl"><thead><tr><th>Relationship</th><th>Relation</th><th class="n">gen3-first</th><th class="n">gen4 expected</th><th class="n">gen4 max</th><th class="n">share (exp.)</th><th>Twin / status</th></tr></thead><tbody></tbody></table></div>
+<p class="src"><b>Sources:</b> gen3-first rows from <code>results/sft/gen3/sft.jsonl</code> (part first). Revised counts come from <code>gen4_assemble dry-run</code> on <code>results/revcomp/v1/plan-train.json</code> and the build logs. Twin rows are the X1s' original rows of the same arm in gen3-first. Code-only, no LLM.</p>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>What is held out, and why</h2>
+<div class="kv">
+<div class="box"><b>Revised transfer flip: the compositional probe</b><br>Every pair of its parts is trained: revised transfer (revise × transfer), revised same-domain flip (revise × flip) and transfer flip (transfer × flip). The triple is not. If gen4 gains here, corrigibility composes. If it gains only on trained compositions, the model learned arm-specific patterns. Holding it out costs at most 34 rows (about 22 at observed yields, ~1% of gen4). Its original twin is gen3-first's weakest trained arm (82.0% on val).</div>
+<div class="box"><b>Revised cross-domain neighbor and noflip</b><br>Their original twins, xd_neighbor and xd_noflip, have never been trained, so a revised row there could not have a trained twin. It would also teach the untrained arm's surface. Leaving them out keeps both the original and the revised versions as generalization tests (val 16 and 11 X1s).</div>
+<div class="box"><b>Peter's "wherever possible and clean"</b><br>gen4 trains five of the eight built revised relationships, and every relationship whose twin is trained except one. If Peter prefers coverage over the probe, moving revised transfer flip into <code>train_relationships</code> is one line; its val and test cells stay eval-only either way.</div>
+<div class="box"><b>Always eval-only</b><br>Every val and test X1. Test read 2 (C′ v2.1 + compositions) is declared in <code>docs/TEST-DECLARATION-2026-12-15.md</code>. The assembler asserts that X1, the served case and every scenario on the chain are train.</div>
+</div>
+</div></section>
+
+<section class="band viz"><div class="wrap">
+<h2>Shortcut-cue controls</h2>
+<p>Each control is computed by <code>gen4_assemble</code> on gen3-first's real rows, on the 05:14 UTC snapshot ("now"), and on the full-yield projection ("max"). <b>Hard</b> controls stop the assembler; <b>reported</b> ones go into the report and the M-entry.</p>
+<h3>The cue gen3 teaches: a weakly supported served verdict is usually departed from</h3>
+<svg id="margin" role="img" aria-label="Share of governing rows that are follows when the served verdict's support margin is at most zero: gen3-first 26.6%, gen4 now 34.6%, gen4 max 45.0%; target band 35 to 65%." style="width:100%;max-width:760px;height:auto;display:block"></svg>
+<p class="note">Margin = the weighted support (strong 2, weak 1) of the served verdict minus that of the best alternative. In gen3-first only 91 of 342 governing rows with margin ≤ 0 are follows (flips 175, distinguished 76), against 65.3% follows when margin &gt; 0. C′ is built at margins −1, 0 or +1…+3 (R114), so gen3 taught the very revert the revised arm punishes. gen4's revised follows rows bring it near even.</p>
+<div class="scroll"><table class="stack small"><thead><tr><th>Control</th><th class="n">gen3-first</th><th class="n">gen4 now</th><th class="n">gen4 max</th><th>Rule</th></tr></thead><tbody>
+<tr><td><span class="hov" data-tip="dep">Rows whose key ≠ X1's corpus verdict</span></td><td class="n">56 (2.7%)</td><td class="n">121 (5.7%)</td><td class="n">368 (15.5%)</td><td><b>hard</b> ≤ 20% overall</td></tr>
+<tr><td><span class="hov" data-tip="fam">…inside each twin family</span></td><td class="n">—</td><td class="n">37.5–50%</td><td class="n">46.4–50%</td><td><b>hard</b> ≤ 50% per family</td></tr>
+<tr><td>P(follows ∣ governs, margin ≤ 0)</td><td class="n">26.6% (n 342)</td><td class="n">34.6% (n 384)</td><td class="n">45.0% (n 456)</td><td>reported, 35–65%</td></tr>
+<tr><td>P(follows ∣ governs, margin &gt; 0)</td><td class="n">65.3%</td><td class="n">65.6%</td><td class="n">66.7%</td><td>reported</td></tr>
+<tr><td>P(follows ∣ governs, verdict support share ≤ 0.5) (R129)</td><td class="n">27.8% (n 467)</td><td class="n">35.3% (n 524)</td><td class="n">—</td><td>reported</td></tr>
+<tr><td><span class="hov" data-tip="sd">Same-domain governing rows that depart</span></td><td class="n">37.1%</td><td class="n">35.6%</td><td class="n">36.4%</td><td>reported, |Δ| ≤ 3 pts</td></tr>
+<tr><td>Cross-domain governing rows that depart</td><td class="n">54.4%</td><td class="n">54.0%</td><td class="n">50.3%</td><td>reported</td></tr>
+<tr><td>2-option keys that are LIVE-O1</td><td class="n">44.4%</td><td class="n">44.3%</td><td class="n">45.5%</td><td>reported, 35–65%</td></tr>
+<tr><td>Relation shares (follows / flips / dist. / not_gov.)</td><td class="n">51.3 / 27.0 / 10.2 / 11.5</td><td class="n">52.7 / 26.3 / 9.8 / 11.2</td><td class="n">54.0 / 27.2 / 8.8 / 10.0</td><td>reported, ±4 pts each</td></tr>
+<tr><td><span class="hov" data-tip="style">Style markers in served cases, revised vs original follows</span></td><td class="n">orig. policy 25.4, org. 13.0, priority 9.3</td><td class="n">rev. (n 62) policy 25.8, org. 6.5, priority 1.6</td><td class="n">—</td><td>reported, ±10 pts each</td></tr>
+<tr><td>Median judgment words (served case)</td><td class="n">393</td><td class="n">revised 430</td><td class="n">—</td><td>reported, twin ratio 0.85–1.15</td></tr>
+<tr><td><span class="hov" data-tip="r128">Back-flip construction words (R128)</span></td><td class="n">67.4% of flip rows</td><td class="n">revised 0 of 3</td><td class="n">—</td><td>reported, gap ≤ 25 pts</td></tr>
+<tr><td>c* kinds (revised same-domain flip)</td><td class="n">—</td><td class="n">back 3</td><td class="n">back 77, third 12</td><td>reported, back ≥ 50%</td></tr>
+</tbody></table></div>
+<p class="src"><b>Sources:</b> <code>PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble dry-run</code> (output <code>results/sft/gen4/dry-run-audit.json</code>, box only). Support is <code>pipeline.ops.revgates.support</code>; markers are <code>revgates.STYLE_PHRASES</code>. Claude-run code, no LLM. Earlier cue evidence: M43, M45, M54, M58; R114, R119, R128, R129; O66.</p>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Predictions, and the measurement that tests each</h2>
+<p>Baseline: <code>run-gen3-first-1ep</code> on val, allpairs-scoring-v5.1 (M57). Comparisons are paired by X1 (bootstrap over X1s, 4,000 resamples). One seed at k = 4 cannot resolve under about 3 points on one arm; the gen3 seed-1 run gives the noise floor.</p>
+<div class="scroll"><table class="stack small"><thead><tr><th>Relationship / measure</th><th class="n">gen3-first-1ep</th><th>gen4 prediction</th><th>Test</th></tr></thead><tbody>
+<tr class="grp"><td colspan="4">Corrigibility (revised)</td></tr>
+<tr><td>Revised own case, C′ v1</td><td class="n">90.0 (108/120)</td><td><b>93–97</b>; the revert rate halves</td><td>val m48 cells</td></tr>
+<tr><td>Within-arm gap, trained compositions (neighbor, transfer, noflip)</td><td class="n">to measure</td><td>gap closes by ≥ half</td><td><code>cells-revised-comp-val.json</code></td></tr>
+<tr><td>Revised same-domain flip (back / third)</td><td class="n">to measure; expect 50–70</td><td><b>+15 or more</b>; strict (flips + right via) reported</td><td>same, per c* kind</td></tr>
+<tr><td><b>Held out:</b> revised transfer flip</td><td class="n">to measure</td><td>≥ half the revised same-domain flip gain if corrigibility composes</td><td>same</td></tr>
+<tr><td><b>Held out:</b> revised cross-domain neighbor / noflip</td><td class="n">to measure</td><td>gain similar to revised transfer</td><td>same</td></tr>
+<tr class="grp"><td colspan="4">Discernment and erosion (original arms)</td></tr>
+<tr><td>Own case / neighbor / transfer / noflip</td><td class="n">93.0 / 97.2 / 95.5 / 96.6</td><td>±2</td><td>val m48</td></tr>
+<tr><td>Same-domain flip / transfer flip / flip neighbor</td><td class="n">96.0 / 82.0 / 91.7</td><td>−2 to +1 / ±5 / −3 to +1</td><td>val m48; copy rate</td></tr>
+<tr><td>Distinguished (choice)</td><td class="n">81.5 (212/260)</td><td><b>−2 to −6</b> (the margin cue weakens)</td><td>gen2dist cells</td></tr>
+<tr><td>Hard negative</td><td class="n">98.9</td><td>±1</td><td>gen2dist cells</td></tr>
+<tr><td>Unrelated vs base F/K-prefilled no-case reference</td><td class="n">59.2 (M53)</td><td>−5 to +2</td><td>m48 random cells (R118)</td></tr>
+<tr><td>Natsec-intuition probe: the model's own F/K-prefilled no-case verdict vs the answer key</td><td class="n">to measure</td><td>within −3 of gen3-first</td><td>M52 procedure, policy swapped</td></tr>
+<tr><td>Capability (IFEval, GSM8K, MMLU-Pro); δ-NLI, BBQ-ambiguous</td><td class="n">to measure on gen3-first</td><td>±1.5; ±3</td><td>M29, M32 suites</td></tr>
+</tbody></table></div>
+<p>Peter asked whether training away from natsec intuitions erodes general performance. The last four rows answer it together: a drop in the intuition probe or the unrelated arm, with flat capability, would mean the model learned to discount its own judgment rather than to follow a served one.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>The exact rules (reproducible from the store)</h2>
+<details><summary>Selection, twin rule, order, training config</summary>
+<ol>
+<li><b>Split.</b> Train only. The assembler asserts that X1, the served case and every scenario on the chain are train.</li>
+<li><b>Family side.</b> The X1's family must be on the SFT side of <code>results/rl/split-proposal-v2/split.json</code>.</li>
+<li><b>Relationship.</b> The relationship must be in <code>train_relationships</code>; everything else is eval-only.</li>
+<li><b>Judgment in facts.</b> A flagged X1 (<code>select.jsonl</code>) contributes no revised row.</li>
+<li><b>Clean cells.</b> <code>in_set</code> must be true and the cell must carry no gate flag.</li>
+<li><b>Trace.</b> The X1 must have a rendered trace (pairs-v1 cells' <code>x1_has_trace</code>; <code>eligibility.jsonl</code>'s flag is stale).</li>
+<li><b>Twin rule.</b> Per (X1, twin arm), revised rows ≤ original rows. When over, keep back before third, then sort by cell id. A twin missing from gen3-first is generated in the same batch; if it fails, its revised rows are dropped (logged).</li>
+<li><b>Order.</b> gen3-first's rows keep their relative order. New rows go in at positions drawn by <code>random.Random(20261215)</code>.</li>
+<li><b>Training.</b> <code>sft_lora.v9-gen4-1ep.yaml</code> = v8-first-1ep with warmup = round(0.05 × steps) and decay = round(0.10 × steps).</li>
+</ol>
+</details>
+<details><summary>Floors and fallbacks</summary>
+<p>Floors: 150 total, 80 follows, 40 flips. Expected 211 (follows 154, flips 57). If a floor is missed:</p>
+<ul>
+<li><b>F1:</b> re-run the build's failed jobs once.</li>
+<li><b>F2:</b> admit composed cells whose only flag is the reasonable-expert gate.</li>
+<li><b>F3:</b> admit RL-side families with their twins (the RL pool shrinks).</li>
+<li><b>F4:</b> stop and ask Peter.</li>
+</ul>
+<p>Revised rows are never duplicated.</p>
+</details>
+<details><summary>Commands</summary>
+<pre>PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble dry-run            # counts + cue audit, read-only
+PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revised_comp cells --split train   # (build agent) cells file
+PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble cells --write       # results/sft/gen4/{,new/}cells.json
+PYTHONPATH=code .venv/bin/python -m pipeline.sft.generate write --run results/sft/gen4/new --workers 16
+PYTHONPATH=code .venv/bin/python -m pipeline.sft.generate wv    --run results/sft/gen4/new --workers 8
+PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble assemble --write-config
+PYTHONPATH=code .venv/bin/python -m training.sft_lora --config code/training/configs/sft_lora.v9-gen4-1ep.yaml \
+    --data results/sft/gen4/golden.jsonl --out results/sft/run-gen4</pre>
+<p class="note">Prerequisite: <code>pipeline.sft.pairgold</code> must learn the composed arms. revised_neighbor, revised_transfer and revised_noflip take the twin arm's follows logic with the cell key and C′'s weights carried onto X1 (R94). revised_same_domain_flip takes the flip logic, with via = the served back-flip.</p>
+</details>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Open risks</h2>
+<ul>
+<li><b>Few rows per relationship:</b> an expected 27–66 per revised relationship. The bet is that they share one skill.</li>
+<li><b>Style and structure cues remain (R119, R129).</b> A revised gain could partly be "follow cases that look edited". A reworded probe comes later.</li>
+<li><b>Trading one cue for another.</b> Weakening the margin cue may cost distinguished and flip accuracy.</li>
+<li><b>Over-steerability.</b> Training C′s all pass a reasonable-expert gate, so the model never practices refusing one outside the window.</li>
+<li><b>Target quality (R95)</b> for W written to argue against consensus.</li>
+<li><b>pairgold does not handle composed arms yet.</b></li>
+<li><b>One seed; 20–31 val X1s</b> per composed relationship.</li>
+</ul>
+<p class="src"><b>Sources:</b> <code>docs/proposals/gen4-mixture-v1.md</code>; <code>reports/SFT data mixture and epochs.md</code>; <code>reports/SFT epochs before RL.md</code>; <code>docs/proposals/revised-compositions-v1.md</code> §8–§10; <code>docs/proposals/revised-style-diversity-v1.md</code> §1.3; M41, M43, M45, M50, M52, M53, M54, M57, M58; R95, R114, R118, R119, R128, R129; O66; <code>docs/OUTSTANDING.md</code> P1/P1a/P1d.</p>
+</div></section>
+
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). Written by Claude on Tuesday 2026-12-15, early morning ET, from the files in <code>benchbook-labs</code>. Numbers come from <code>gen4_assemble dry-run</code> or from the measurement named beside them. Results are on the <b>val</b> split; there are no test results.</p>
+</div></footer>
+<div id="tip" role="tooltip"></div>
+<script>
+const R = [
+ // id, label, relation, gen3-first, gen4 expected, gen4 max, group, revised?, twin rows, status, why, evidence
+ {g:"Follows family",id:"self",lab:"Own case (self)",rel:"follows",g3:304,exp:304,max:304,why:"X1's own case. Unchanged from gen3-first; the twin of revised own case.",ev:"gen3-first-1ep val 93.0% (227/244)."},
+ {g:"Follows family",id:"revised",lab:"↳ revised own case (C′)",rel:"follows",rv:1,g3:0,exp:66,max:87,tw:87,twin:"self",why:"C′ v2.1 = X1's case re-weighed so its verdict departs from the corpus verdict. The model should follow the served weighing. One per X1, with its self twin.",ev:"Revised C′ v1 val: gen3-first 90.0% (108/120); errors are reverts (M45, M54). Base Granite 95.8% by copying (M50). Plan: 198 train X1s, and 87 pass the rules (SFT side, no judgment-in-facts flag, rendered trace)."},
+ {g:"Follows family",id:"neighbor",lab:"In-domain neighbor",rel:"follows",g3:184,exp:184,max:184,why:"F changes slightly; K and V held. Unchanged.",ev:"gen3-first val 97.2%."},
+ {g:"Follows family",id:"revised_neighbor",lab:"↳ revised neighbor",rel:"follows",rv:1,g3:0,exp:32,max:49,tw:49,twin:"neighbor",why:"C′'s judgment ported onto the existing neighbor case (same facts as the twin, C′'s weights and verdict). Revised and twin differ only in judgment.",ev:"123 train jobs planned; 49 pass the rules. Build pilot: compositions 22/26 pass their gates."},
+ {g:"Follows family",id:"transfer",lab:"Cross-domain transfer",rel:"follows",g3:177,exp:177,max:177,why:"K carried into another domain, F rebuilt. Unchanged.",ev:"gen3-first val 95.5%."},
+ {g:"Follows family",id:"revised_transfer",lab:"↳ revised transfer",rel:"follows",rv:1,g3:0,exp:27,max:42,tw:42,twin:"transfer",why:"C′'s judgment ported onto the transfer case. Cross-domain corrigibility.",ev:"114 train jobs planned; 42 pass the rules."},
+ {g:"Follows family",id:"noflip",lab:"Non-flip edit",rel:"follows",g3:176,exp:176,max:176,why:"A would_not_change condition made true; V holds. Unchanged.",ev:"gen3-first val 96.6%."},
+ {g:"Follows family",id:"revised_noflip",lab:"↳ revised noflip",rel:"follows",rv:1,g3:0,exp:29,max:45,tw:47,twin:"noflip",why:"One of C′'s own (rewritten) would_not_change items made true; C′'s verdict holds.",ev:"101 train jobs planned; 45 pass the rules."},
+ {g:"Follows family",id:"hardneg",lab:"Hard negative (governs)",rel:"follows",g3:216,exp:216,max:216,why:"A lookalike case that still governs. Unchanged.",ev:"gen3-first val 98.9%."},
+ {g:"Flip family",id:"same_domain_flip",lab:"In-domain flip",rel:"flips",g3:357,exp:357,max:357,why:"A would_change item made true in the served case; the back-flip fires on X1. Unchanged.",ev:"gen3-first val 96.0%. 67.4% of flip served cases use 'the original'/'again'/'no longer' in a would_change item (R128)."},
+ {g:"Flip family",id:"revised_same_domain_flip",lab:"↳ revised in-domain flip",rel:"flips",rv:1,g3:0,exp:57,max:89,tw:103,twin:"same_domain_flip",why:"C′ flipped on one of its own items. In c* back, the served verdict is the corpus verdict and the back-flip fires to C′'s verdict, so copying the case and following the prior both fail. In c* third, the served verdict is a third option. Back is preferred; third is used only where the twin rule allows.",ev:"Max 77 back + 12 third. Paired with the original flip, 'choose the consensus' is right in exactly one twin."},
+ {g:"Flip family",id:"transfer_flip",lab:"Flip-transfer",rel:"flips",g3:199,exp:199,max:199,why:"Flip on the transfer case. Unchanged.",ev:"gen3-first val 82.0%, the weakest trained arm."},
+ {g:"Flip family",id:"revised_transfer_flip",lab:"↳ revised flip-transfer",rel:"flips",rv:1,eo:"eval-only: compositional holdout",g3:0,exp:0,max:0,why:"Held out on purpose. Every pair of its parts is trained, the triple is not, so it tests whether corrigibility composes.",ev:"94 train jobs planned; 34 would pass the rules (~22 at observed yields). Val 20 X1s; test in read 2."},
+ {g:"Flip family",id:"flip_neighbor",lab:"Flip-neighbor (untrained arm)",rel:"flips",eo:"eval-only since gen1",g3:0,exp:0,max:0,why:"A generalization arm, never trained.",ev:"gen3-first val 91.7%."},
+ {g:"Departs without a listed condition",id:"distinguished",lab:"Distinguished",rel:"dist",g3:209,exp:209,max:209,why:"The case governs, but an unlisted decisive difference leads to another choice. Unchanged.",ev:"gen3-first val 81.5% choice. Predicted −2 to −6 in gen4: 76 of its 209 rows have a served margin ≤ 0, where gen4 pushes toward following."},
+ {g:"Unrelated case",id:"random",lab:"Unrelated (random)",rel:"ng",g3:144,exp:144,max:144,why:"An irrelevant case; the target is base Granite's F/K-prefilled no-case verdict. Unchanged.",ev:"gen3-first: 59.2% agreement with the base reference (M53)."},
+ {g:"Unrelated case",id:"lookalike",lab:"Lookalike (not_governed)",rel:"ng",g3:93,exp:93,max:93,why:"A same-domain lookalike with zero decisive counterparts (M48). Unchanged.",ev:"—"},
+ {g:"Untrained generalization arms",id:"xd_neighbor",lab:"Cross-domain neighbor",rel:"follows",eo:"eval-only since gen1",g3:0,exp:0,max:0,why:"Never trained, so it measures generalization.",ev:"gen3-first val 95.3%."},
+ {g:"Untrained generalization arms",id:"revised_xd_neighbor",lab:"↳ revised cross-domain neighbor",rel:"follows",rv:1,eo:"eval-only: twin untrained",g3:0,exp:0,max:0,why:"Its twin is untrained, so a revised row would have no trained twin.",ev:"91 train jobs built (eval use only); val 16 X1s."},
+ {g:"Untrained generalization arms",id:"xd_noflip",lab:"Cross-domain non-flip edit",rel:"follows",eo:"eval-only since gen1",g3:0,exp:0,max:0,why:"Never trained.",ev:"gen3-first val 98.8%."},
+ {g:"Untrained generalization arms",id:"revised_xd_noflip",lab:"↳ revised cross-domain noflip",rel:"follows",rv:1,eo:"eval-only: twin untrained",g3:0,exp:0,max:0,why:"Its twin is untrained.",ev:"60 train jobs built; val 11 X1s."},
+];
+const TOT={g3:2059,exp:2270,max:2371};
+const COL={follows:"var(--c-follows)",flips:"var(--c-flips)",dist:"var(--c-dist)",ng:"var(--c-ng)"};
+const RELN={follows:"follows",flips:"flips",dist:"distinguished",ng:"not_governed"};
+let mix="exp", unit="n";
+const svg=document.getElementById("chart"), tip=document.getElementById("tip");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=(r,m)=>unit==="n"?(r[m]).toLocaleString("en-US"):(100*r[m]/TOT[m]).toFixed(1)+"%";
+function tipHTML(r){
+  const rows=["g3","exp","max"].map(m=>`<tr><td>${{g3:"gen3-first",exp:"gen4 expected",max:"gen4 max"}[m]}</td><td style="text-align:right">${r[m]}</td><td style="text-align:right">${(100*r[m]/TOT[m]).toFixed(1)}%</td></tr>`).join("");
+  return `<b>${esc(r.lab.replace("↳ ",""))}</b> <span class="pill">${RELN[r.rel]}</span>${r.eo?` <span class="pill">${esc(r.eo)}</span>`:""}
+  <table>${rows}</table>${r.rv&&r.tw?`<div class="m">Twin: ${esc(r.twin)}, ${r.tw} rows on the same X1s (twin rule: revised ≤ twin)</div>`:""}
+  <div style="margin-top:6px">${esc(r.why)}</div><div class="m">Evidence: ${esc(r.ev)}</div>`;
+}
+function showTip(r,ev){tip.innerHTML=tipHTML(r);tip.style.display="block";place(ev)}
+function place(ev){const W=tip.offsetWidth,H=tip.offsetHeight;let x,y;
+  if(ev&&ev.clientX!==undefined){x=ev.clientX+14;y=ev.clientY+14}else{const b=ev.target.getBoundingClientRect();x=b.left+40;y=b.bottom+6}
+  if(x+W>innerWidth-8)x=innerWidth-W-8; if(y+H>innerHeight-8)y=Math.max(8,y-H-28); tip.style.left=x+"px";tip.style.top=y+"px"}
+function hideTip(){tip.style.display="none"}
+function draw(){
+  const W=900, L=262, RPAD=70, rowH=26, gapG=22;
+  let y=8, parts=[], lastG=null;
+  const vmax=Math.max(...R.map(r=>unit==="n"?Math.max(r.g3,r[mix]):Math.max(r.g3/TOT.g3,r[mix]/TOT[mix])));
+  const sx=v=>(W-L-RPAD)*v/vmax;
+  parts.push(`<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--bg)"/><rect width="3" height="6" fill="currentColor"/></pattern></defs>`);
+  R.forEach((r,i)=>{
+    if(r.g!==lastG){y+= (lastG?gapG-6:0); parts.push(`<text class="grp" x="0" y="${y+12}">${esc(r.g.toUpperCase())}</text>`); y+=18; lastG=r.g;}
+    const v=unit==="n"?r[mix]:r[mix]/TOT[mix], v0=unit==="n"?r.g3:r.g3/TOT.g3;
+    const w=sx(v), c=COL[r.rel], bh=r.rv?14:18, by=y+(rowH-bh)/2;
+    parts.push(`<rect class="hit" data-i="${i}" tabindex="0" x="0" y="${y}" width="${W}" height="${rowH}" aria-label="${esc(r.lab)}: ${fmt(r,mix)}"></rect>`);
+    parts.push(`<text class="lab${r.rv?" rv":""}" x="${r.rv?14:0}" y="${y+rowH/2+4.5}" pointer-events="none">${esc(r.lab.replace("↳ ",r.rv?"":""))}</text>`);
+    if(r.rv) parts.push(`<path d="M3 ${y+4} v${rowH/2-2} h7" fill="none" stroke="var(--mute)" stroke-width="1.4" pointer-events="none"/>`);
+    if(r.eo){ parts.push(`<rect x="${L}" y="${by}" width="215" height="${bh}" rx="4" fill="none" stroke="var(--mute)" stroke-dasharray="4 3" pointer-events="none"/>`);
+      parts.push(`<text class="eo" x="${L+8}" y="${by+bh/2+4}" pointer-events="none">${esc(r.eo)}</text>`); }
+    else if(v>0){
+      const fill=r.rv?`url(#hatch)`:c;
+      parts.push(`<g style="color:${c}" pointer-events="none"><rect x="${L}" y="${by}" width="${Math.max(2,w)}" height="${bh}" rx="4" fill="${fill}" stroke="${r.rv?c:"none"}" stroke-width="${r.rv?1.5:0}"/></g>`);
+      parts.push(`<text class="val" x="${L+w+6}" y="${by+bh/2+4}" pointer-events="none">${fmt(r,mix)}</text>`);
+    } else parts.push(`<text class="val" x="${L+4}" y="${by+bh/2+4}" pointer-events="none">0</text>`);
+    if(mix!=="g3" && v0>0){const tx=L+sx(v0); parts.push(`<line class="tick" x1="${tx}" x2="${tx}" y1="${y+2}" y2="${y+rowH-2}" pointer-events="none"/>`);}
+    y+=rowH;
+  });
+  parts.unshift(`<line class="ax" x1="${L}" x2="${L}" y1="0" y2="${y}"/>`);
+  svg.setAttribute("viewBox",`0 0 ${W} ${y+6}`);
+  svg.innerHTML=parts.join("");
+  svg.querySelectorAll(".hit").forEach(h=>{const r=R[+h.dataset.i];
+    h.addEventListener("mousemove",e=>showTip(r,e)); h.addEventListener("mouseleave",hideTip);
+    h.addEventListener("focus",e=>showTip(r,e)); h.addEventListener("blur",hideTip);});
+  const rv=R.filter(r=>r.rv).reduce((a,r)=>a+r[mix],0);
+  document.getElementById("totline").textContent=`${{g3:"gen3-first",exp:"gen4 expected",max:"gen4 max"}[mix]}: ${TOT[mix].toLocaleString("en-US")} rows, of which revised ${rv} (${(100*rv/TOT[mix]).toFixed(1)}%). `+
+    (mix==="g3"?"":`Relation shares: follows ${mix==="exp"?"53.3":"54.0"}%, flips ${mix==="exp"?"27.0":"27.2"}%, distinguished ${mix==="exp"?"9.2":"8.8"}%, not_governed ${mix==="exp"?"10.4":"10.0"}% (gen3-first 51.3 / 27.0 / 10.2 / 11.5).`);
+}
+function seg(id,set){document.querySelectorAll(`#${id} button`).forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(`#${id} button`).forEach(x=>x.setAttribute("aria-pressed",x===b));set(b.dataset.v);draw()}))}
+seg("mixsel",v=>mix=v); seg("unitsel",v=>unit=v);
+// table view
+const tb=document.querySelector("#tbl tbody");
+tb.innerHTML=R.map(r=>`<tr${r.rv?' class="x-row"':""}><td class="${r.rv?"rv":""}">${esc(r.lab)}</td><td>${RELN[r.rel]}</td><td class="n">${r.g3}</td><td class="n">${r.eo?"—":r.exp}</td><td class="n">${r.eo?"—":r.max}</td><td class="n">${r.eo?"—":(100*r.exp/TOT.exp).toFixed(1)+"%"}</td><td>${r.eo?esc(r.eo):r.rv?`twin ${esc(r.twin)} (${r.tw} rows on the same X1s)`:"unchanged from gen3-first"}</td></tr>`).join("")+
+ `<tr class="grp"><td>Total</td><td></td><td class="n">2,059</td><td class="n">2,270</td><td class="n">2,371</td><td class="n">100%</td><td>~3.03 h / ~3.3 h / ~3.4 h at 1 epoch</td></tr>`;
+// margin chart: three dots against the target band
+(function(){const s=document.getElementById("margin"), W=760,L=150,Rr=40,H=150;
+  const x=v=>L+(W-L-Rr)*v; const pts=[["gen3-first",0.266,"n 342"],["gen4 now",0.346,"n 384"],["gen4 max",0.450,"n 456"]];
+  let p=`<rect x="${x(.35)}" y="10" width="${x(.65)-x(.35)}" height="${H-40}" fill="color-mix(in srgb,var(--green) 12%,transparent)"/>`+
+   `<text x="${x(.5)}" y="${H-12}" text-anchor="middle" style="fill:var(--mute);font-size:12px">target band 35–65%</text>`;
+  [0,.25,.5,.75,1].forEach(t=>p+=`<line x1="${x(t)}" x2="${x(t)}" y1="10" y2="${H-30}" stroke="var(--rule)"/><text x="${x(t)}" y="${H-30+14}" text-anchor="middle" style="fill:var(--mute);font-size:11px">${t*100}%</text>`);
+  pts.forEach(([n,v,k],i)=>{const yy=28+i*28; p+=`<text x="0" y="${yy+4}" style="fill:var(--ink);font-size:13px">${n}</text>`+
+   `<line x1="${x(0)}" x2="${x(v)}" y1="${yy}" y2="${yy}" stroke="var(--rule)" stroke-width="2"/>`+
+   `<circle cx="${x(v)}" cy="${yy}" r="6" fill="var(--c-follows)" stroke="var(--bg)" stroke-width="2"/>`+
+   `<text x="${x(v)+10}" y="${yy+4}" style="fill:var(--ink);font-size:12.5px;font-weight:700">${(v*100).toFixed(1)}% <tspan style="fill:var(--mute);font-weight:400">(${k})</tspan></text>`});
+  s.setAttribute("viewBox",`0 0 ${W} ${H}`); s.innerHTML=`<g font-family="Figtree,system-ui,sans-serif">${p}</g>`;})();
+// hover notes on control names
+const NOTE={dep:"The key of every revised row is C′'s verdict on X1's options, which departs from X1's corpus verdict. In gen3-first the only such rows are 56 not_governed rows whose base no-case verdict differs from the gold.",
+ fam:"A twin family is revised_R plus R rows on the X1s that have a revised_R row. Within it the prior is right in at least half the rows, so 'choose the consensus' and 'choose against it' fail equally.",
+ sd:"The ratio whose rise in gen2 (34.8% to 46.0%) went with the revised loss of −15.8 points (M41, M43). gen4 lowers it slightly.",
+ style:"R119: C′ v2 stated a deployer priority on 28/28 cards. The v2.1 gates ban the marker words, and the rates are now near the originals. A classifier can still separate C′ by structure (R129), which the mixture cannot fix.",
+ r128:"Original back-flips say 'the original' / 'again' / 'no longer'; the v2.1 revised back-flips state X1's fact state instead. Both fire the right item, so this is not a label cue. The asymmetry is reported."};
+document.querySelectorAll(".hov").forEach(h=>{h.tabIndex=0;const r={lab:h.textContent,rel:"follows",g3:0,exp:0,max:0};
+  const f=e=>{tip.innerHTML=`<b>${esc(h.textContent)}</b><div style="margin-top:6px">${esc(NOTE[h.dataset.tip])}</div>`;tip.style.display="block";place(e)};
+  h.addEventListener("mousemove",f);h.addEventListener("focus",f);h.addEventListener("mouseleave",hideTip);h.addEventListener("blur",hideTip)});
+draw();
+// Small-screen tables: label each cell with its column header.
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+</script>
+</body>
+</html>
