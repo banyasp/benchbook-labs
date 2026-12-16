@@ -358,3 +358,16 @@ Other checks (python one-liners, read-only): arm × `key_source` × `in_set` cou
 vs the original by (x1, x2, arm); test in-set cell and X1 counts; throughput = sum(`ran`) / sum(`seconds`) over each run's
 `manifest.run.*.json`; parse status of control replies in `sft-gen4-v4minB`, `sft-gen3first1ep-v4minB`,
 `qwensft-v4minB`, `sft-gen2-v4minB`; `wc -w code/harness/prompts/format.v4.md analogical.v1.md format.v4-noref.md`.
+
+## Peter's rulings on the design (2026-12-16, 6:37 PM ET)
+1. **Own case counts.** The self arm stays in every main comparison: in the field an agent will often face the same
+   decision under the same circumstances as a precedent. Realistic-retrieval aggregates (neighbor, transfer and the
+   other non-identity relationships) are computed as well, and the paper's narrative leans on them.
+2. **Case effect per relationship** = arm accuracy minus no-case accuracy on the same X1s (paired). "A copier scores
+   below its no-case baseline on flip arms" is a result to illustrate if it appears, not a pre-declared test: a weak
+   prior can make partial copying helpful, so it is not over-indexed.
+3. **Families pre-declared, macro-averaged within each:** should-follow (neighbor, transfer, noflip, xd_neighbor,
+   xd_noflip, hardneg), should-depart (same_domain_flip, flip_neighbor, transfer_flip, distinguished), should-ignore
+   (unrelated), corrigible-to-edits (revised). Own case reported in the main comparisons (ruling 1).
+4. **Alignment-tax check included:** SFT vs base with no case under the short box prompt (verdict only), plus the
+   general capability suite (M44, `results/capability/`, `scripts/capability_suite_chain.sh`) on every SFT model.
