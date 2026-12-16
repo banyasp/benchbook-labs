@@ -1,6 +1,10 @@
 # M72 · 2026-12-16 · gen5: gen4 with the M69-repaired flip rows regenerated and the unrepairable / excluded rows dropped
 
-**Status: PARTIAL.** Data built and training started 2026-12-16 5:21 PM ET (22:21:09 UTC, `logs/gen5-queue-20261216.log`).
+**Status: PARTIAL.** Final data (option (a)) built and training started 2026-12-16 6:37 PM ET (23:37:29 UTC,
+`logs/gen5-queue-20261216.log`; wandb `7hi2b74l`). Two earlier starts were stopped: 5:14 PM ET (r69f all-arms data, ~1
+min, rule 5) and 5:21 PM ET (r69g data, at step 100/275, rule 6; kept read-only as `results/sft/run-gen5-aborted-r69g`).
+The section "Data" below describes the r69g build (v1 of this entry: `versions/M72-...v1-r69g.md`); "Final data
+(option (a))" supersedes its counts.
 Val evals and the comparison with gen4 follow in the same queue; this entry is updated when they finish. Claude subagent;
 Peter approved regenerating the targets 2026-12-16; rulings relayed by the main session during the day (below). gen4's
 data and runs are not touched. Test results not read.
@@ -15,7 +19,24 @@ data and runs are not touched. Test results not read.
 5. Evening: **the repaired X1 is used only in flip cells (`.r69g`)**: only same_domain_flip / transfer_flip rows are
    regenerated; every other row is gen4's row unchanged.
 
-## Data (VERIFIED: `pipeline.sft.gen5_assemble assemble --write-config` and `diff`, outputs `results/sft/gen5/{sft,golden}.jsonl`, `audit.json`, `diff.md`)
+## Final data (option (a); VERIFIED: `gen5_assemble option-a`, `option-a-final`, `dist-fallback-check`)
+- Rule 6 (Peter ~6:30 PM ET, after audit RF2): distinguished counts as flip family. Of gen5's 194 distinguished rows,
+  53 strip a back-flip M69 repaired (141 strip none): parent = X1 31; another parent, X1 repaired in .r69f 11; another
+  parent, X1 not repaired 11 (the audit's 31 + 11 + 11; `results/sft/gen5/option-a/rows.json`). The 42 with a repaired
+  X1 move to their .r69f cell (X1@v2, the inline v1 strip): 40 reuse a gated target whose v4min prompt is string-identical
+  (from the r69 distinguished regeneration), 2 got new Granite W+V (both granite_guided). The 11 whose back-flip was
+  repaired only in a transfer parent are dropped (Peter: the fact the departure turns on must be stated in X1;
+  `option-a/dropped-transfer-parent.json`).
+- Main's fallback check (served case's missing would_change item = a unit's back item, over all 244 train units): all
+  194 rows carry `stripped` / `strip_cond`; fallback and rule agree on 53, 0 extra (`dist-fallback-check.json`).
+- **2,183 rows** (gen4 2,255 − 72: 47 unrepaired back-flip, 14 case-record leaks, 11 transfer-parent distinguished);
+  **273 steps** (warmup 14, decay 27, seed 0). Regenerated on the repaired X1: 206 (flip 164, distinguished 42); every
+  other row is gen4's. Previous golden: `results/sft/gen5/versions/*.r69g-before-option-a.*`; config v2 in
+  `code/training/configs/versions/sft_lora.v10-gen5-1ep.v2-r69g-before-option-a.yaml`.
+- Val: changed in-set .r69h cells = 53 (m48 flip 42, gen2dist distinguished 11); in-set-only comparisons use .r69h marks
+  (audit RF3).
+
+## Data, r69g build (superseded by the section above; VERIFIED: `pipeline.sft.gen5_assemble assemble --write-config` and `diff`, outputs `results/sft/gen5/{sft,golden}.jsonl`, `audit.json`, `diff.md`)
 - **2,194 rows** = gen4 2,255 − 61 dropped. One epoch = **275 steps** (gen4 282); warmup 14, cosine decay 28, seed 0,
   sequential order; config `code/training/configs/sft_lora.v10-gen5-1ep.yaml` (v9 except the header; the step count
   follows the row count). wandb run `s8nsgv5w`.

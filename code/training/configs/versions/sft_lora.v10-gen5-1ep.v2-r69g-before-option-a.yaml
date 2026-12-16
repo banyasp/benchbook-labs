@@ -1,0 +1,64 @@
+# LoRA SFT, v10-gen5-1ep (Claude subagent, 2026-12-16; written by pipeline.sft.gen5_assemble): v9-gen4-1ep on results/sft/gen5 = gen4 with the FLIP rows whose cell the M69 back-flip repair changed regenerated on .r69g (164 rows: {'same_domain_flip': 104, 'transfer_flip': 60}; every other arm is gen4's row, Peter 2026-12-16 evening) and the 61 rows dropped (Peter 2026-12-16): the 47 whose gold depends on a back-flip route (i) could not repair (r69b out-of-set flips + flagged distinguished) and 14 under exclusions.json ({'case_record_leaks.gen4_rows': 14}); by arm {'same_domain_flip': 28, 'distinguished': 15, 'transfer_flip': 10, 'random': 3, 'revised': 1, 'transfer': 1, 'hardneg': 1, 'self': 2}. 2194 rows, one epoch -> 275 steps (gen4: 282); warmup 14 (5%), cosine decay over the last 28 (10%), seed 0, sequential order. Everything else as v9 (M72).
+# (v9 header follows.)
+# LoRA SFT, v9-gen4-1ep (gen4-mixture-v1; written by pipeline.sft.gen4_assemble): v8-first-1ep on results/sft/gen4 (2255 rows, 282 steps), warmup 14 (5%), cosine decay over the last 28 (10%). Everything else as v8.
+# (v8 header follows.)
+# LoRA SFT, v8-first-1ep (2026-12-13, Claude): v5 (WSD, sequential order) on the gen3 SFT-side rows only (results/sft/gen3-first), 1 epoch(s), cosine decay over the last 26 steps (~10%), no --branch-save. Epoch comparison before RL (reports/SFT epochs before RL.md).
+# (v5 header follows.)
+# design (reviews 27, 28). Use with training.order_for_branch data and `--branch-save`. Otherwise identical to v4.
+# (v4 header follows.)
+# LoRA SFT, v4 (2026-11-14): the defaults for gen2 and later. Same as v3 (gen1) except:
+#   - ONE epoch (Peter, 2026-11-14): each training row is seen once. In gen1 (M16) epoch 2 cut the training loss by
+#     ~0.05 but validation loss by only ~0.004, and validation entropy kept falling: the second pass mostly fit the
+#     training rows again.
+#   - checkpoints every 50 steps (each validation point has a checkpoint), all kept (no save_total_limit).
+#   - no data path: pass --data (and --eval-data if the val targets change) for the generation being trained.
+# The cosine schedule now decays to 0 over one epoch, so a one-epoch run is not the same model as gen1's checkpoint-300
+# (whose learning rate was still ~half its peak at step 300).
+#
+#   PYTHONPATH=code .venv/bin/python -m training.sft_lora --config code/training/configs/sft_lora.v4-1epoch.yaml \
+#       --data results/sft/<gen>/golden.jsonl --out results/sft/run-<gen>
+#
+# Sizing: rows are <= ~11.4k tokens (prompt ~6.3k median, reply ~2.5k median), so the logits (11.4k x 100k vocab) are
+# ~2.3 GB bf16 + the fp32 upcast; fine without liger-kernel at batch 1 with gradient checkpointing.
+policy_role: policy
+hf_ids:
+  granite-4.2-8b: ibm-granite/granite-4.2-8b
+
+model:
+  attn_implementation: sdpa
+
+data:
+  path: null                   # pass --data
+  eval_path: results/sft/gen-val/golden.jsonl
+  require_mode: B              # targets have no thinking block (Peter, 2026-11-13)
+  max_length: 16000            # longer rows are DROPPED (never truncated) and logged
+  verify_format: true
+  drop_report_share_fail: 0.02
+
+lora:
+  r: 16                        # serve.sh LORA_RANK must be >= r
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+train:
+  learning_rate: 1.0e-4
+  num_train_epochs: 1          # v8: epoch comparison (Peter raised it 2026-12-13)
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 8
+  warmup_steps: 14              # v8: absolute (5% of one epoch), so the 1- and 2-epoch runs share an identical prefix
+  lr_scheduler_type: warmup_stable_decay   # v5: flat after warmup, decay only at the end (num_decay_steps set by --branch-save: last 10% of steps)
+  lr_scheduler_kwargs: {decay_type: cosine, min_lr_ratio: 0.0, num_decay_steps: 28}
+  train_sampling_strategy: sequential      # v5: keep the first/second order from training.order_for_branch
+  weight_decay: 0.0
+  bf16: true
+  gradient_checkpointing: true
+  use_liger_kernel: false
+  logging_steps: 5
+  eval_strategy: steps
+  eval_steps: 50
+  save_strategy: steps
+  save_steps: 50
+  save_total_limit: null   # keep every checkpoint (Peter, 2026-11-14)
+  seed: 0

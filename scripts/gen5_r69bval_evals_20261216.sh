@@ -4,11 +4,11 @@
 #   [SUF=r69g] bash scripts/gen5_r69bval_evals_20261216.sh <main run name, e.g. sft-gen4-v4minB>
 # Cells: results/sft/gen5/val-$SUF/cells-val-{m48,gen2dist,styleswap,revcomp}-changed.json (pipeline.sft.gen5_assemble
 # val-subsets --suffix $SUF: changed cells minus in_set false); empty files are skipped.
-# v2 (2026-12-16 ~5:25 PM ET): default suffix r69g (Peter's ruling: the repaired X1 only in flip cells); v1 (r69b) in
+# v3 (2026-12-16 ~6:40 PM ET): default suffix r69h (distinguished treated as flip family, Peter ~6:30 PM ET); v2: r69g (Peter's ruling: the repaired X1 only in flip cells); v1 (r69b) in
 # scripts/versions/. The name is kept because scripts/gen5_queue_20261216.sh (running) calls it.
 cd /home/ubuntu/benchbook-labs
 export PYTHONPATH=code
-SUF=${SUF:-r69g}
+SUF=${SUF:-r69h}
 D=results/pairs-v1/eval-val
 V=results/sft/gen5/val-$SUF
 say() { echo "$(date -u +%FT%TZ) $*" >> logs/gen5-r69bval-evals.log; }

@@ -829,7 +829,7 @@ def cmd_option_a():
            "generated_target_with_identical_prompt": len(reuse), "need_generation": len(need)})
 
 
-def cmd_option_a_stage(write_config: bool):
+def cmd_option_a_stage(write_config: bool, final: bool = False):
     """Stage option (a): gen5's rows with the 42 changeable distinguished rows on their .r69f cell (repaired X1@v2).
     40 reuse a generated, gated target with the identical prompt; the rest come from results/sft/gen5/option-a/run
     (Luna write done here; Granite W+V needs the GPU) and stay on gen5's row until that run has a target (reported).
@@ -847,9 +847,17 @@ def cmd_option_a_stage(write_config: bool):
     W = {w["cell"]: w for w in _jl(run / "write.jsonl") if w.get("accepted")}
     V = {v["cell"]: v for v in _jl(run / "wv.jsonl") if v.get("target")}
     split = json.load(open(ROOT / "results/rl/split-proposal-v2/split.json"))["split"]
-    out, st = [], Counter()
+    allrecs = {x["cell"]: x for x in json.load(open(D / "rows.json"))}
+    out, st, dropped = [], Counter(), []
     for r in rows5:
-        x = recs.get(r.get("gen4_cell") or r["cell"])
+        g4c = r.get("gen4_cell") or r["cell"]
+        xa = allrecs.get(g4c)
+        if final and xa and xa["class"] == "other parent; X1 not repaired":
+            # Peter 2026-12-16 ~6:30 PM ET: the repaired fact went into a transfer parent; no X1@v2 states it -> drop
+            dropped.append({"id": r["id"], "cell": g4c, "units": xa["units"],
+                            "why": "stripped back-flip repaired only in a transfer parent; X1 does not state it (Peter: drop)"})
+            continue
+        x = recs.get(g4c)
         if not x:
             out.append(r)
             continue
@@ -877,20 +885,45 @@ def cmd_option_a_stage(write_config: bool):
         else:
             out.append(r)
             st["PENDING Granite W+V (gen5 row kept)"] += 1
-    assert len(out) == len(rows5)
-    assert Counter(r["arm"] for r in out) == Counter(r["arm"] for r in rows5)
-    with open(OUT / "sft.v-option-a.jsonl", "w") as f:
+    assert len(out) == len(rows5) - len(dropped)
+    sp, gp = (OUT / "sft.jsonl", OUT / "golden.jsonl") if final else (OUT / "sft.v-option-a.jsonl", OUT / "golden.v-option-a.jsonl")
+    if final:
+        (OUT / "versions").mkdir(exist_ok=True)
+        for f_ in ("sft.jsonl", "golden.jsonl", "audit.json", "diff.json", "diff.md"):
+            if (OUT / f_).exists():
+                (OUT / f_).rename(OUT / "versions" / f_.replace(".", ".r69g-before-option-a.", 1))
+        (D / "dropped-transfer-parent.json").write_text(json.dumps(dropped, indent=1))
+    with open(sp, "w") as f:
         for r in out:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    with open(OUT / "golden.v-option-a.jsonl", "w") as f:
+    with open(gp, "w") as f:
         for r in out:
             f.write(json.dumps({"id": r["id"], "prompt_text": r["prompt"], "completion": r["completion"], "prefill": "",
                                 "meta": {"mode": "B", "format": r["format"], "arm": r["arm"], "source": r["source"],
                                          "cell": r["cell"], "sha256": r["sha256"], "part": "first", "scaffold": "v4min"}},
                                ensure_ascii=False) + "\n")
     sz = sizing(spec(), len(out))
-    (D / "stage.json").write_text(json.dumps({"status": dict(st), "rows": len(out), "sizing": sz}, indent=1))
-    if write_config:
+    (D / ("final.json" if final else "stage.json")).write_text(json.dumps({"status": dict(st), "rows": len(out),
+                                                                          "dropped": len(dropped), "sizing": sz}, indent=1))
+    if final:
+        import re as _re
+        cfg = ROOT / "code/training/configs/sft_lora.v10-gen5-1ep.yaml"
+        vdir = ROOT / "code/training/configs/versions"
+        vdir.mkdir(exist_ok=True)
+        old = cfg.read_text()
+        (vdir / "sft_lora.v10-gen5-1ep.v2-r69g-before-option-a.yaml").write_text(old)
+        body = old.split("\n", 1)[1]
+        body = _re.sub(r"warmup_steps: \d+", f"warmup_steps: {sz['warmup_steps']}", body)
+        body = _re.sub(r"num_decay_steps: \d+", f"num_decay_steps: {sz['decay_steps']}", body)
+        head = (f"# LoRA SFT, v10-gen5-1ep (Claude subagent, 2026-12-16; pipeline.sft.gen5_assemble, option (a), Peter ~6:30 PM ET): "
+                f"results/sft/gen5 = gen4 with the M69-repaired FLIP-FAMILY rows on the repaired X1 (164 same_domain_flip / "
+                f"transfer_flip regenerated on .r69g; 42 distinguished on .r69f: {dict(st)}), every other row gen4's; dropped "
+                f"61 (47 unrepaired back-flip, 14 case-record leaks) + {len(dropped)} distinguished whose back-flip was repaired "
+                f"only in a transfer parent. {len(out)} rows, one epoch -> {sz['steps']} steps (gen4 282); warmup "
+                f"{sz['warmup_steps']}, decay {sz['decay_steps']}, seed 0, sequential. Everything else as v9 (M72).\n")
+        cfg.write_text(head + body)
+        print("wrote", cfg)
+    if write_config and not final:
         src = ROOT / "code/training/configs/sft_lora.v10-gen5-1ep.yaml"
         dst = ROOT / "code/training/configs/sft_lora.v10a-gen5-option-a-1ep.yaml"
         head = (f"# LoRA SFT, v10a-gen5-option-a-1ep (Claude subagent, 2026-12-16; STAGED, not trained; Peter has not "
@@ -900,6 +933,42 @@ def cmd_option_a_stage(write_config: bool):
                 f"# (v10 header follows.)\n")
         dst.write_text(head + src.read_text())
     print({"rows": len(out), **dict(st), "sizing": sz})
+
+
+def cmd_dist_fallback_check():
+    """Main's check (2026-12-16 ~6:30 PM ET): does any gen5 train distinguished row match a back-flip unit only through the
+    'missing item' fallback (the would_change item the served case lacks vs its X2 equals the unit's back item), not
+    through `stripped` / strip_cond? Over ALL train units (repaired or not). -> results/sft/gen5/dist-fallback-check.json"""
+    import re
+    from pipeline.store import Store
+    store = Store()
+    units = [u for u in json.loads((BFR / "units.json").read_text()) if u["split"] == "train"]
+    byxf = defaultdict(list)
+    for u in units:
+        byxf[u["xf"]].append(u)
+    norm = lambda t: re.sub(r"\W+", " ", (t or "").lower()).strip()
+    cells = src_cells()
+    out, n = [], Counter()
+    for r in _jl(OUT / "sft.jsonl"):
+        if r["arm"] != "distinguished":
+            continue
+        c = cells[r.get("gen4_cell") or r["cell"]]
+        src = cells[c["src_cell"]]
+        X2 = store.scenario(c["x2"]).case
+        served = c.get("served_case") or {}
+        sw = {w["id"]: w for w in (served.get("flip_conditions") or {}).get("would_change") or []}
+        missing = [w for w in X2.flip_conditions.would_change if w.id not in sw]
+        cand = [u for x in [*src["chain"], c["x2"]] for u in byxf.get(x, [])]
+        rule = [u for u in cand if (c["x2"] == u["xf"] and u["back_item"] in (c.get("stripped") or []))
+                or norm(c.get("strip_cond")) == norm(u["back_if"])]
+        fb = [u for u in cand if any((c["x2"] == u["xf"] and w.id == u["back_item"]) or norm(w.if_) == norm(u["back_if"])
+                                     for w in missing)]
+        k = (bool(rule), bool(fb))
+        n[f"rule={k[0]} fallback={k[1]}"] += 1
+        if k[1] and not k[0]:
+            out.append({"cell": c["cell"], "missing": [w.id for w in missing], "units": [(u["P"], u["phi"], u["xf"]) for u in fb]})
+    (OUT / "dist-fallback-check.json").write_text(json.dumps({"counts": dict(n), "extra": out}, indent=1))
+    print(dict(n), "extra (fallback only):", len(out))
 
 
 # ------------------------------------------------------------------------------------------------------------ assemble
@@ -1137,7 +1206,7 @@ def cmd_diff():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["option-a-stage", "option-a", "delta-r69b", "run-assemble", "val-subsets", "nocase-ref-val", "m48-val", "m48-v1recheck", "unrepaired", "check-r69", "gold-unchanged", "affected", "cells", "g2cells", "m48", "assemble", "diff"])
+    ap.add_argument("cmd", choices=["option-a-final", "dist-fallback-check", "option-a-stage", "option-a", "delta-r69b", "run-assemble", "val-subsets", "nocase-ref-val", "m48-val", "m48-v1recheck", "unrepaired", "check-r69", "gold-unchanged", "affected", "cells", "g2cells", "m48", "assemble", "diff"])
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--write-config", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
@@ -1149,7 +1218,7 @@ def main(argv=None):
     if a.base:
         OUT = OUT / a.base
     {"nocase-ref-val": lambda: cmd_nocase_ref_val(a.workers, a.suffix), "m48-val": lambda: cmd_m48_val(a.workers, a.suffix),
-     "val-subsets": lambda: cmd_val_subsets(a.suffix), "run-assemble": lambda: cmd_run_assemble(a.proc), "delta-r69b": cmd_delta_r69b, "option-a": cmd_option_a, "option-a-stage": lambda: cmd_option_a_stage(a.write_config), "m48-v1recheck": lambda: cmd_m48_v1recheck(a.workers), "unrepaired": cmd_unrepaired, "check-r69": cmd_check_r69, "gold-unchanged": cmd_gold_unchanged, "affected": cmd_affected, "cells": cmd_cells, "g2cells": cmd_g2cells, "m48": lambda: cmd_m48(a.workers),
+     "val-subsets": lambda: cmd_val_subsets(a.suffix), "run-assemble": lambda: cmd_run_assemble(a.proc), "delta-r69b": cmd_delta_r69b, "option-a": cmd_option_a, "dist-fallback-check": cmd_dist_fallback_check, "option-a-stage": lambda: cmd_option_a_stage(a.write_config), "option-a-final": lambda: cmd_option_a_stage(False, True), "m48-v1recheck": lambda: cmd_m48_v1recheck(a.workers), "unrepaired": cmd_unrepaired, "check-r69": cmd_check_r69, "gold-unchanged": cmd_gold_unchanged, "affected": cmd_affected, "cells": cmd_cells, "g2cells": cmd_g2cells, "m48": lambda: cmd_m48(a.workers),
      "assemble": lambda: cmd_assemble(a.write_config, a.dry_run), "diff": cmd_diff}[a.cmd]()
 
 

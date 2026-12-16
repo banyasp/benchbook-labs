@@ -2,8 +2,8 @@
 # gen5 queue 2026-12-16 (Claude subagent; Peter approved regenerating the M69-affected gen4 targets and training gen5,
 # 2026-12-16). Template: scripts/gen4_queue_20261215.sh (not edited). One GPU, sequential, under nohup. Delete nothing.
 #   1. train results/sft/run-gen5: sft_lora.v10-gen5-1ep (= v9-gen4-1ep; data path and row count differ) on results/sft/gen5/golden.jsonl,
-#      eval data results/sft/gen2/val/golden.jsonl (as run-gen4), seed 0, one epoch = 276 steps (2,208 rows after the
-#      47-row unrepaired-back-flip drop; gen4 282); every checkpoint kept, then chmod a-w
+#      eval data results/sft/gen2/val/golden.jsonl (as run-gen4), seed 0, one epoch = 273 steps (2,183 rows, option (a),
+#      Peter ~6:30 PM ET; gen4 282); every checkpoint kept, then chmod a-w. v1 of this script (r69g data): versions/
 #   2. val evals of the gen5 adapter, v4min, mode B, k 4, the same cells and settings as gen4's:
 #      revcomp, styleswap, m48 (full val + no-case control), gen2dist
 #   3. eval.analysis.gen5_compare (gen5 vs gen4 vs gen3-first 1ep per relationship; flip clean / flagged split)
@@ -56,7 +56,14 @@ else
 fi
 stop
 .venv/bin/python -m eval.analysis.gen5_compare > logs/gen5-compare.log 2>&1 && say "compare done" || say "!! compare failed"
-# gen4 and gen3-first 1ep on the same changed cells ran before training (scripts/gen5_r69bval_evals_20261216.sh)
+.venv/bin/python -m eval.analysis.gen5_compare --inset r69h > logs/gen5-compare-inset.log 2>&1 && say "compare inset done" || say "!! compare inset failed"
+# gen4 and gen3-first 1ep on the same changed .r69h val cells
+for pair in "sft-gen4-v4minB:sft/run-gen4/adapter" "sft-gen3first1ep-v4minB:sft/run-gen3-first-1ep/adapter"; do
+  name=${pair%%:*}; ad=${pair#*:}
+  stop
+  LORA=$R/$ad bash code/inference/serve.sh >> logs/gen5-queue-serve.log 2>&1
+  if up; then bash scripts/gen5_r69bval_evals_20261216.sh $name; else say "!! server $name"; fi
+done
 stop
-.venv/bin/python -m eval.analysis.gen5_compare --changed r69b > logs/gen5-compare-r69b.log 2>&1 && say "compare r69b done" || say "!! compare r69b failed"
+.venv/bin/python -m eval.analysis.gen5_compare --changed r69h > logs/gen5-compare-r69h.log 2>&1 && say "compare r69h done" || say "!! compare r69h failed"
 say "gen5 queue done"
