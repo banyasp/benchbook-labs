@@ -8,6 +8,10 @@ agent committed M74 (Qwen kernels, 7f31b9268) first, so this is M75. Peter
 approved a third open policy on 2026-12-16; plan: `docs/proposals/policy-models-v1.md` §6. No test-split replies were
 generated or read.
 
+**Sampling update (6:31 PM ET):** Peter decided R148: every open model samples at the one shared setting, T 1.0 / top_p
+0.95 (role `policy`), Olmo included. Commit 89158c354 removed Olmo's template sampling and set `policy_olmo3i` to T 1.0;
+the smoke (re-armed, v3) and the queue use T 1.0. Text below that says T 0.6 describes the code before that commit.
+
 ## Model
 - `allenai/Olmo-3-7B-Instruct` (Instruct, not Think), revision `6e5971d9eba42665f5bd5a0fcf047f299ce1dccc`
   (HF `lastModified` 2026-06-25). HF API (2026-12-16): `gated: false`, licence `apache-2.0`.
@@ -22,7 +26,7 @@ generated or read.
 ## Code (branch `olmo-onboarding`, worktree `/home/ubuntu/benchbook-olmo`)
 - `code/harness/episode.py`: `TemplateSpec` table (`TEMPLATES`, `template_spec`). Default = the old behaviour
   (ChatML, `<think>` opener required, stop `<|im_end|>`). Olmo: empty opener, mode B only (A/C/Cprime raise), stops
-  `<|im_end|>` and `<|endoftext|>`, model-card sampling.
+  `<|im_end|>` and `<|endoftext|>`; since 89158c354 no sampling of its own (shared T 1.0 / top_p 0.95, R148).
 - `code/harness/client.py`: stop strings and the trailing-stop strip come from the template entry; a listed template's
   sampling replaces the role's (HarnessSettings still wins). Granite/Qwen: `[EOS]` and role `policy` params, as before.
 - `code/training/sft_data.py`: **unchanged**. It appends `eos_token_id`; for all three tokenizers that is the token the
@@ -65,10 +69,11 @@ generated or read.
    `onpolicy_swap prep` on gen5: 234 not_governed rows, 234 gen3-ng cells and accepted writes, none missing.
 
 ## Smoke gate
-**Status: ARMED, not run.** First armed 6:11 PM ET (pid 951449); stopped 6:13 PM ET and re-armed 6:14 PM ET as pid 955296
+**Status: ARMED, not run.** Third arming 6:30 PM ET, pid 977086, script v3 (shared sampling T 1.0 / top_p 0.95, Peter's
+R148 decision; `SAMPLING-LABEL.txt` says so; v2 in `scripts/versions/`). Before that: armed 6:11 PM ET (pid 951449); stopped 6:13 PM ET and re-armed 6:14 PM ET as pid 955296 (stopped 6:23 PM ET for the R148 switch)
 with script v2 (coordinator: the box now launches from firo's base AMI and is filled by rsync, so v2 also waits for
 `/home/ubuntu/GPUBOX_READY` on the box; v1 in `scripts/versions/`). **Sampling label:** the smoke runs at Olmo's
-model-card setting, T 0.6 / top_p 0.95 (R148, pending Peter; written to `<run>/SAMPLING-LABEL.txt` and config.json).
+model-card setting, T 0.6 / top_p 0.95 (superseded at 6:30 PM ET by the shared T 1.0, see above).
 `WAIT=1 nohup bash scripts/olmo3_smoke_gpubox.sh` (log `logs/olmo3-smoke-20261216.log`, `.nohup.log`) waits up to 12 h
 for a running, ready gpubox that answers SSH, refuses if GPU 2
 holds > 2 GB or port 8002 is taken, rsyncs the model and the worktree, serves Olmo on GPU 2 :8002 (`SESSION=bb-vllm-olmo`)
@@ -76,7 +81,7 @@ and runs the client on firo through an SSH tunnel (Jev keys stay on firo):
 `eval.allpairs run --run results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g --cells results/olmo3/cells-val-smoke20.r69g.json
 --model olmoraw --mode B --scaffold v4 -k 2 --max-tokens 8000 --no-control` (40 replies; 20 in-set `.r69g` val cells, 2
 per arm, 1 for xd_neighbor and xd_noflip, 20 distinct X1s, seed 20261216), then `eval.analysis.format_smoke` ->
-`<run>/format-smoke.json`, then stops the server. Cancel: `kill 955296`.
+`<run>/format-smoke.json`, then stops the server. Cancel: `kill 977086`.
 - Verified before arming (CPU): the 40 items schedule; a real Olmo episode (first smoke cell) ends
   `<|im_end|>\n<|im_start|>assistant\n`, empty opener, 6,151 prompt tokens; request: T 0.6, top_p 0.95, stops
   `<|im_end|>`, `<|endoftext|>` + turn markers.
@@ -97,10 +102,18 @@ per arm, 1 for xd_neighbor and xd_noflip, 20 distinct X1s, seed 20261216), then 
 Not run, by the brief: base val, test reads, on-policy targets, SFT. Jev option alignment runs in every eval stage.
 
 ## Open points
-- Sampling: Olmo uses its model card (T 0.6, top_p 0.95); base Qwen's raw-harness runs used role `policy` (T 1.0,
-  top_p 0.95, Granite's), not Qwen's card (VERIFIED: `eval.allpairs` passes no temperature for qwenraw and no runbook sets
+- Sampling (DECIDED by Peter, R148, 6:31 PM ET: shared T 1.0 / top_p 0.95 for every open model). Before: Olmo used
+  its model card (T 0.6, top_p 0.95); base Qwen's raw-harness runs used role `policy` (T 1.0, top_p 0.95, Granite's),
+  not Qwen's card (VERIFIED: `eval.allpairs` passes no temperature for qwenraw and no runbook sets
   `BENCHBOOK_MODEL_POLICY__TEMPERATURE`). policy-models-v1 §6 step 7 says Granite and Qwen "use their own card settings";
-  that is not what ran for Qwen. Peter may prefer T 1.0 for Olmo too, for comparability.
+  that is not what ran for Qwen.
+- Olmo model check (6:28 PM ET): every onboarded Olmo path names the Instruct model: `policy_olmo3i` (hf_id
+  `allenai/Olmo-3-7B-Instruct`), `eval.allpairs` olmoraw/olmosft TOKENIZERS, `harness.episode.TEMPLATES`,
+  `sft_lora.v11-olmo3-7b` hf_ids, both olmo3 scripts. The Think model remains only in the M11 size-class ablation's
+  paths (role `policy_olmo3`, `eval.allpairs` key `olmo3`, `serve_compare.sh olmo3`, `scaffold_compare_chain.sh`,
+  `overnight_20261207d.sh`), kept as the record of those runs; `policy_olmo3` and the `olmo3` key now say so in comments.
+- Granite/Qwen after the R148 switch: cross-version digests (branch at 28da9a360 vs main 70c0c9a1c) still equal for
+  render, request, SFT and registry (`results/olmo3/equiv-olmo-r148.json`); `test_olmo_templates.py` 17 passed on main.
 - The not_governed eval rows (unrelated cells) need Olmo's own no-case references (`refs` stage) before scoring.
 - The gen2 val eval-loss set keeps its 3 random rows with Granite's targets (eval loss only).
 
