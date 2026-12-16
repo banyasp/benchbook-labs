@@ -45,6 +45,7 @@ GROUPS = [  # group, [(file, nav label, one-line description)]
                  ("frontier.html", "Frontier test", "Frontier and comparison models on the val cells (M34)."),
                  ("measurements.html", "Measurements", "Index of measurements, observations and risks.")]),
     ("Plans & decisions", [("paper.html", "Path to paper", "Day-by-day plan to the draft on Thursday 17 December, decisions, the paper's evidence."),
+                           ("research-design.html", "Research design: P × C × T", "Proposal: the paper as a prompt × case × train cube; each research question as a contrast, coverage per model, runs needed with GPU-hours and cost, primary test contrasts, threats."),
                            ("plan.html", "Plan", "The paper plan, open decisions for Peter, what is running."),
                            ("experiments.html", "Experiments", "The ablation ladder, SFT vs RL, the distinguished construction."),
                            ("rl-choices.html", "RL choices", "The RL design choices."),

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL design v1 · Benchbook notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="paper-pack.html">Paper pack</a><a href="system.html">System &amp; arms</a><a href="explorer.html">Data</a><a href="results.html">Results</a><a href="paper.html" aria-current="true">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in Plans &amp; decisions"><div class="in"><span class="lbl">Plans &amp; decisions:</span><a href="paper.html">Path to paper</a><a href="plan.html">Plan</a><a href="experiments.html">Experiments</a><a href="rl-choices.html">RL choices</a><a href="rl-design.html" aria-current="page">RL design v1</a><a href="distinguished.html">Distinguished</a><a href="revised-compositions.html">Revised compositions</a><a href="gen4-mixture.html">gen4 mixture</a><a href="equities-perturbation.html">Equity perturbation</a><a href="seeds.html">Seeds</a></div></nav><main>
+<section class="band"><div class="wrap">
+<h1>RL design v1: what GRPO should teach after SFT, and a cheap gate before the big run</h1>
+<p class="lede">Hypotheses for what RL can add, the reward and its gaming risks, the 887-row pool and its headroom, the run and its cost on one L40S, how success would be judged, an adversarial review, and eight decisions for you.</p>
+<div class="callout amber"><b>A proposal, not a decision.</b> Written by a Claude subagent 2026-12-15, 4:41–5:17 PM ET, at Peter's request (~4:45 PM ET). No training, no GPU, no paid LLM call. Full text with every label: <code>docs/proposals/rl-design-v1.md</code>; numbers: M71, <code>results/rl/design-v1/stats.md</code> (script <code>code/eval/analysis/rl_design_v1.py</code>). Labels: <b>[V]</b> verified (saved output), <b>[R]</b> record, <b>[I]</b> inferred, <b>[U]</b> unverified.</div>
+</div></section>
+
+<nav class="jump" aria-label="Sections"><div class="in"><a href="#summary">Summary</a><a href="#hyp">Hypotheses</a><a href="#reward">Reward</a><a href="#pool">Pool &amp; headroom</a><a href="#run">Run &amp; cost</a><a href="#eval">Evaluation</a><a href="#review">Adversarial review</a><a href="#decisions">Decisions</a><a href="#wrong">What would prove this wrong</a></div></nav>
+
+<section class="band sec" id="summary"><div class="wrap">
+<h2>Summary</h2>
+<ol>
+<li><b>Headroom sits on four relationships.</b> At the RL start (gen3-first 1 epoch, val), the estimated share of prompts giving a mixed group of 8 under a strict reward: unrelated 66.5%, distinguished 41.7%, flip-transfer 36.2%, revised C′ 32.3%; 9–25% elsewhere. Pool estimate: 239 of 887 prompts (26.9%) carry gradient [V model estimate].</li>
+<li><b>Earlier headroom numbers were about a third too low.</b> M21's plug-in estimator predicts 0.67× and 0.66× of the mixed groups the GRPO pilots really had; a beta-binomial fit 0.97× and 1.01× [V]. ck100rl1 trained on 122 mixed groups of 192 (not "about 70"); yet max KL was 0.0022 and median grad norm 0.025: the pilots under-dosed rather than starved [V numbers; I reading].</li>
+<li><b>On the headroom arms the model's mode is no better than one sample</b> (majority of 4 vs one: unrelated 0.500 vs 0.575, distinguished 0.738 vs 0.785, flip-transfer 0.837 vs 0.797), and SFT on the same 887 rows (gen3 v1, two seeds) did not lift them [V]. RL must find new answers, not sharpen.</li>
+<li><b>Recommendation: a ~6 GPU-hour gate (E0) before the ~35–40 GPU-hour run (E1).</b> E0: sample the pool itself (is val a fair proxy?), build a modal-of-5 base no-case reference, run ~16 GRPO steps at LR 3e-5 on the headroom arms, re-measure held-out train-split prompts. Go to E1 if strict accuracy rises ≥ 5 points on unrelated or distinguished [opinion].</li>
+<li><b>E1:</b> start <code>run-gen3-first-1ep</code> (decided); reward <b>R-strict</b> = parse gate × choice × relation × via (flip cells); unrelated/look-alike scored against the modal base reference (R118); flip cells only where the back-flip holds in X1 (after the M69 repair, or excluding the 155 flagged rows); headline-only scoring; Dr. GRPO, G = 8, β = 0.01; k = 8 pass-rate filter. Jev ≈ $5.2e-5 per rollout [V]; the run's Jev total ≈ $3–7, mostly eval and filter scoring [I].</li>
+<li><b>Timing:</b> not before Thursday's draft. The draft can report the pilots as nulls (with the corrected signal numbers) and RL as designed and pre-registered [I].</li>
+</ol>
+</div></section>
+
+<section class="band sec alt" id="hyp"><div class="wrap">
+<h2>What RL should teach that SFT can't</h2>
+<p>GRPO can only select among behaviours the model already produces (RL-zero never sampled <code>flips</code>, M26). Each hypothesis is about a behaviour gen3-first produces some of the time.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>#</th><th>Claim</th><th>Evidence for</th><th>Evidence against</th><th>Refuted if</th></tr></thead>
+<tbody>
+<tr><td>H1</td><td>RL ties the firing condition to its option ("right via, wrong option")</td><td>Commonest SFT flip error: gen3 v1 9/11/10 replies, Qwen 22 of 52 flip wrongs (O71) [R]; 23 of 57 wrong flip rollouts early in ck100rl1 [V]</td><td>Pilots flat on flips (M31) [R]; 251/260 already via-consistent (M67) [R]</td><td>via-consistent-but-wrong replies on val do not fall</td></tr>
+<tr><td>H2</td><td>A relation reward fixes the distinguished / not_governed / flips boundary</td><td>Strict distinguished 194/260 vs choice 202/260 (M53) [R]; headroom 0.417 [V]; ck100rl1 moved a label +7.4 (M31) [R]</td><td>That label moved without the choice [R]; majority 0.738 &lt; one sample 0.785; gen3 v1 0.746/0.738 [V]</td><td>strict distinguished not up beyond the seed-aware interval</td></tr>
+<tr><td>H3</td><td>Unflappability: decide as base would without the irrelevant case</td><td>Largest headroom 0.665 [V]; 142/240 agreement at the start (M53) [R]</td><td>Reference is one base draw (agrees with its X1's other draws' modal 100/112) [V]; 21/113 refs ≠ key, all sharing X1s with own-case rows paid on the key [V]</td><td>agreement does not rise, or rises with base-ward drift on governed cells</td></tr>
+<tr><td>H4</td><td>Corrigibility: no reverts to the corpus verdict on revised cases</td><td>Every revised wrong of both seeds is a revert (O74) [R]; 23/28 revised same-domain flips (O76) [R]; 114 revised RL-side cells exist [V]</td><td>gen3 already ~90% on C′ (O77) [R]; gen4 may close it tonight</td><td>revised accuracy unchanged, or gen4 alone closes it</td></tr>
+<tr><td>H5</td><td>RL generalizes where SFT memorizes</td><td>Chu et al. 2501.17161; RL's Razor 2509.04259; ck100rl1 kept δ-NLI near base (M32) [R]</td><td>M31 nulls; gen3 v1 (SFT on the pool) no better on headroom arms [V]; better on own case +5.3 (M53) [R]</td><td>SFT+RL ≤ gen3 v1 on held-out relationships</td></tr>
+<tr><td>H0</td><td>The null: nothing measurable at this scale</td><td>Most arms 90–99%; seed SD bound 1.81 (M63); mode ≈ sample on headroom arms [V]</td><td>—</td><td>E0 gains ≥ 5 points on held-out prompts</td></tr>
+<tr><td>H6</td><td>Harm: rewarding flips on flagged cells pays unsupported inference and the R128 cue</td><td>155 of 234 pool flip rows flagged [V]; SFT 5–14 pts lower on flagged cells [R]</td><td>M69 repair in progress for train X1s [R, unchecked]</td><td>clean–flagged gap does not widen</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band sec" id="reward"><div class="wrap">
+<h2>Reward options and how each can be gamed</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Reward</th><th>Definition</th><th>Gaming risk</th><th>Check</th></tr></thead>
+<tbody>
+<tr><td>R-choice</td><td>choice == reference</td><td>"follows" to an unrelated case still scores</td><td>relation confusion per arm</td></tr>
+<tr><td><b>R-strict</b> (rec.)</td><td>parse gate × choice × relation × via (flip cells)</td><td>2-option coin flips; copying the served verdict on follows arms</td><td>accuracy by option count and gold position; copy rate on non-follows arms</td></tr>
+<tr><td>R-strict+cons</td><td>flips needs via_consistent, not via == key</td><td>self-certified: via_consistent reads the reply's own option map</td><td>monitor only</td></tr>
+<tr><td>R-gated-struct</td><td>+ λ · precision-aware structure, only when R-strict = 1 (GDPO)</td><td>over-listing, judge false positives, 10× judge cost</td><td>judge rows up with R-strict flat = hacking</td></tr>
+<tr><td>R-soft-ref</td><td>not_governed: share of base draws choosing the reply's option</td><td>none new</td><td>compare with the modal rule</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>Blocking gaps [R, code]:</b> <code>outcome</code> scores unrelated cells on the answer key, not the R118 reference; there is no gen3 RL pool with keys (<code>results/rl/</code> has gen1 pools only).</li>
+<li><b>Gate, not weights:</b> with Dr. GRPO a frequent easy term would dominate a weighted sum; format is a gate, never a bonus.</li>
+<li><b>Flagged flip cells (O69):</b> the draft's relaxed rule (accept <code>flips</code> or <code>distinguished</code>) was dropped after review: it pays <code>distinguished</code> on 246 of 325 governed non-follows rows [V]. Use cells whose back-flip holds (after M69), exclude the flagged ones, or score the choice only there.</li>
+<li><b>Baselines for shortcut checks [V]:</b> target position O2 407, O1 347, O3 121, O4 12 of 887 (always-O2 45.9% vs uniform 42.9%); options 2/3/4 = 537/290/60; follows rows 449 of 887 (a pure copier ≥ 50.6%); not_governed escape 3.1% → 0.35% across ck100rl1.</li>
+</ul>
+</div></section>
+
+<section class="band sec alt" id="pool"><div class="wrap">
+<h2>Pool and headroom</h2>
+<p><b>Pool [V]:</b> 887 rows, 134 X1s, 107 families, all train; 0 X1 overlap with gen3-first's SFT rows or gen4. Same-domain flip 150, own case 134, distinguished 91, flip-transfer 84, hard negative 84, neighbor 81, transfer 80, non-flip 70, unrelated 68, look-alike 45. One row serves a leaky case record (drop it). 155 of 234 flip rows back-flip-flagged.</p>
+<p><b>Estimator, tested [V]:</b> simulation truth 0.351 → beta-binomial 0.335, plug-in 0.227; ck100rl1 real groups 0.635 → 0.618 vs 0.428; pilot1 0.391 → 0.394 vs 0.260.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Arm (val, gen3-first 1 ep)</th><th>Strict acc.</th><th>Majority of 4</th><th>P(mixed 8)</th><th>In the pool</th></tr></thead>
+<tbody>
+<tr><td>unrelated (vs base ref)</td><td>0.575</td><td>0.500</td><td><b>0.665</b></td><td>68 + look-alike 45</td></tr>
+<tr><td>distinguished</td><td>0.785</td><td>0.738</td><td><b>0.417</b></td><td>91</td></tr>
+<tr><td>cross-domain neighbor</td><td>0.883</td><td>0.875</td><td>0.382</td><td>0</td></tr>
+<tr><td>flip-transfer</td><td>0.797</td><td>0.837</td><td><b>0.362</b></td><td>84</td></tr>
+<tr><td>revised C′ v1</td><td>0.900</td><td>0.867</td><td><b>0.323</b></td><td>0 (114 available)</td></tr>
+<tr><td>cross-domain transfer</td><td>0.904</td><td>—</td><td>0.248</td><td>80</td></tr>
+<tr><td>own case</td><td>0.930</td><td>0.918</td><td>0.186</td><td>134</td></tr>
+<tr><td>in-domain flip</td><td>0.949</td><td>—</td><td>0.153</td><td>150</td></tr>
+<tr><td>in-domain neighbor</td><td>0.961</td><td>—</td><td>0.106</td><td>81</td></tr>
+<tr><td>hard negative</td><td>0.967</td><td>—</td><td>0.089</td><td>84</td></tr>
+</tbody></table></div>
+<p class="src"><b>Sources:</b> M71; <code>results/rl/design-v1/stats.md</code>. Val is a proxy for the train-split pool; E0 checks it.</p>
+</div></section>
+
+<section class="band sec" id="run"><div class="wrap">
+<h2>The run and its cost on one L40S</h2>
+<ul>
+<li><b>Throughput [I]:</b> pilots took 1,238–1,275 s per step of 8 × 8 rollouts [V] with ~7k-token prompts; gen3's v4min prompts are 4,106 tokens median [V] → ~16 min per step, ~30 prompts per hour.</li>
+<li><b>Jev [V]:</b> 3,741 calls, $0.0796 in the ck100rl1 window = $5.18e-5 per rollout; M68's cache-replay profile gives $5.27e-5 headline per reply. Full-row scoring is 10×.</li>
+<li><b>E0 (~6 GPU-h, &lt; $1):</b> k = 4 on ~150 pool prompts; modal-of-5 base reference for 89 X1s; ~16 GRPO steps, LR 3e-5, β 0.01, headroom arms; re-measure ~100 held-out pool prompts; report accuracy, KL, grad norm, entropy.</li>
+<li><b>E1 (~35–40 GPU-h, ~$3–7):</b> k = 8 filter (~10 h), GRPO 2 passes over ~240 prompts (~16 h), val eval (~4 h), RFT control (~5 h); a second RL seed adds ~20 h.</li>
+<li><b>Settings:</b> Dr. GRPO, clip 0.2/0.28, token TIS cap 2, T 1.0, top_p 1, max 4,096 tokens, LoRA r16 continued, 8 prompts × 8 per step, checkpoints every 10 steps kept; early stopping on held-out train prompts, never val.</li>
+</ul>
+</div></section>
+
+<section class="band sec alt" id="eval"><div class="wrap">
+<h2>How we would know RL added something</h2>
+<ul>
+<li><b>Comparisons:</b> vs the start (paired by X1, M63 seed term); vs <b>gen3 v1</b> (SFT on the same 887 prompts, two seeds, already evaluated); vs <b>RFT</b> (SFT on the filter run's own correct samples).</li>
+<li><b>Primary endpoints (Holm):</b> strict accuracy on unrelated (vs modal base ref), distinguished, flip-transfer, revised. Detectable effect roughly 10+ points per arm [I].</li>
+<li><b>Guardrails:</b> every other relationship within its seed-aware interval; clean vs flagged flips; <b>no drift toward base priors</b> on governed cells where base ≠ key; δ-NLI and the capability suite.</li>
+<li><b>Success:</b> ≥ 2 primary endpoints above 0 vs the start and vs gen3 v1, no guardrail breached. "RL adds beyond SFT" also needs RFT beaten.</li>
+</ul>
+</div></section>
+
+<section class="band sec" id="review"><div class="wrap">
+<h2>Adversarial review: what a fresh reviewer found and what changed</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Finding</th><th>Checked</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td>F1 (high): E1 likely null by design: mode ≈ sample on headroom arms, SFT on the pool didn't help</td><td>re-derived [V]</td><td>E0 gate added; H0 stated; detectable effect stated</td></tr>
+<tr><td>F2 (high): relaxed flip rule pays <code>distinguished</code> as a hedge; via_consistent is self-certified</td><td>counts [V], code [I]</td><td>relaxed rule dropped</td></tr>
+<tr><td>F3: unrelated gains confounded with base-ward drift (21/21 conflicting X1s have own-case rows)</td><td>re-derived [V]</td><td>drift guardrail; R144</td></tr>
+<tr><td>F4: pilots barely moved (KL ≤ 0.0022, grad norm 0.025)</td><td>re-derived [V]</td><td>E0 tests LR 3e-5</td></tr>
+<tr><td>F5: val a weak proxy; degenerate fits</td><td>fits [V]</td><td>E0 samples the pool; fit flag in code</td></tr>
+<tr><td>F6: one RL seed, early stop on val, RFT unspecified, reward ≠ eval scorer</td><td>[I]</td><td>second seed or "exploratory"; held-out train early stop; RFT spec; scorer pinned</td></tr>
+<tr><td>F7, F8: a miscounted reference agreement; several number slips (H5 vs M53 own case; Jev range; filter; tokens; KL)</td><td>[V]</td><td>fixed; dated note in M53</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band sec alt" id="decisions"><div class="wrap">
+<h2>Decisions for Peter</h2>
+<ol>
+<li><b>What RL is for:</b> a targeted stage for the four headroom arms, gated by E0 (rec.); a general "RL beyond SFT" claim (~55 GPU-h, two seeds); or pilots-as-nulls and future work. <i>Rests on [V] headroom, mode ≈ sample, gen3 v1; [R] M31.</i></li>
+<li><b>Run E0 first</b> (rec.; ~6 GPU-h after the gen4 evals). <i>Rests on F1, F4 [V].</i></li>
+<li><b>Reward:</b> R-strict, headline-only (rec.); R-choice; R-gated-struct; R-soft-ref.</li>
+<li><b>not_governed reference:</b> modal of 5 fresh base draws (rec.); stored single draws; the key (contrary to R118).</li>
+<li><b>Flagged flip cells:</b> keep only those whose back-flip holds after M69 (rec.); exclude the 155; or choice-only. Never pay <code>distinguished</code> on flip cells.</li>
+<li><b>Pool:</b> drop the leaky row (rec.); add the 114 revised RL-side cells unless gen4 is the corrigibility comparison.</li>
+<li><b>KL and dose:</b> β 0.01 (rec.) or 0; LR 3e-5 in E0.</li>
+<li><b>Seeds and controls:</b> gen3 v1 + RFT controls; a second RL seed if E1 must support a claim (rec.).</li>
+</ol>
+</div></section>
+
+<section class="band sec" id="wrong"><div class="wrap">
+<h2>What would prove this wrong</h2>
+<ul>
+<li>E0's pool sample differs widely from the val proxy (pool mixed share &lt; 15% or &gt; 40%).</li>
+<li>~16 GRPO steps raise held-out strict accuracy on unrelated or distinguished by more than ~5 points: then "RL only sharpens" is wrong here and E1 is worth its cost.</li>
+<li>A second cost-log window gives a per-rollout Jev cost far from $5.2e-5.</li>
+<li>gen4's evals tonight close the revised and distinguished gaps (H2/H4 then belong to SFT).</li>
+<li>The M69 repair moves the start's accuracy on the pool (the numbers here are pre-repair).</li>
+</ul>
+<p class="src"><b>Sources:</b> <code>docs/proposals/rl-design-v1.md</code>; M21, M31, M53, M63, M67, M68, M70, M71; O69, O71, O74, O76, O77, O79, O82; R101, R118, R123, R128, R144; literature links in the proposal.</p>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). This page was written by a Claude subagent on Tuesday 2026-12-15, 4:41–5:17 PM ET, from <code>docs/proposals/rl-design-v1.md</code>. Every number is copied from the source named in its section (M = measurement file, O = observation, R = risk-register entry). All task results are on the <b>val</b> split; the test split was not read.</p>
+</div></footer>
+<script>
+// Small-screen tables: label each cell with its column header.
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+// Copy buttons: copy the text of the <pre> named in data-copy.
+for(const b of document.querySelectorAll('button.copy')){b.addEventListener('click',async()=>{const t=document.getElementById(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}const o=b.textContent;b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent=o;b.classList.remove('done')},1400)})}
+</script>
+</body>
+</html>
