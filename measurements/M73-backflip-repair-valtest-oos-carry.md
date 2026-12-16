@@ -1,6 +1,6 @@
 # M73 · 2026-12-16 · Back-flip repair on val and test, v3 fact wording, out-of-set ruling, C′ carry
 
-**Status: COMPLETE** (3:14 PM to 4:45 PM ET, 2026-12-16; Claude subagent). Follows M69 (train, route (i)). Covers:
+**Status: COMPLETE; carry undone; data frozen for gen5 and the paper (Peter, 2026-12-16 evening).** (3:14 PM to 5:10 PM ET, 2026-12-16; Claude subagent.) The frozen cell set is `.r69f`; see the last section. Follows M69 (train, route (i)). Covers:
 - route (i) on val and test, as M69 ran it on train;
 - the v3 fact-wording redo on all three splits (main's instruction, ~3:40 PM ET, after Peter's question; O86);
 - Peter's out-of-set ruling (~4 PM ET, relayed by main), which replaces route (ii);
@@ -165,3 +165,41 @@ That is far under the $150/day cap. GPT-6 Luna only.
   - Check: rerun the R123 audit over every flip-arm cell's actual served via, not the chain.
 - The carry failures rest on one critic draw each. A second draw could pass many of them.
 - The "45 of 67" uses a word list on condition text, not a reading of each condition.
+
+## Carry undone; data frozen for gen5 and the paper (Peter, 2026-12-16 evening, relayed by main)
+- **`.r69f`** = `.r69b`, with every revised-family cell ("revised" in the arm) put back to its v1 source cell: old X1 and C′@v1.
+  - Main's ruling for M69's own r69 rows in revised-comp-train: 29 had X1@v2 and 4 a derive-made C′@v2. They also go to the source cell, so they differ from their `.r69m` rows.
+  - Every `in_set:false` of `.r69b` is kept: the back-flip marks, the main session's R145 POW and R143 case-record-leak marks, and M66's source marks.
+  - `.r69b` is untouched.
+  - Code: `pipeline/ops/backflip_freeze.py` (`build`, `withdraw-carry`).
+  - Output: `data/datasets/pairs-v1/backflip-repair/*.r69f.json`, `mapping-*.r69f.jsonl`, `summary.r69f.json`.
+- **Check** (VERIFIED, over the saved `.r69f` files): 335 revised-family cells in all splits.
+  - 0 with X1 not @v1, 0 with C′ not @v1, 0 with any chain element or x2 not @v1, 0 referencing a carry version.
+  - The build also asserts that no out-of-set mark of `.r69b` is lost.
+- **The carry's 92 C′ versions are withdrawn:** status rejected, tags superseded + repair:withdrawn, files kept; listed in `results/backflip-repair/withdrawn.jsonl`. VERIFIED: 92 of 92 load with status rejected.
+- **Per file** (cells / revised-family cells reverted / out of set). In changed-only files, a reverted cell identical to its source and in set is not listed, so it falls back to the source cell:
+
+  | split | file | cells | reverted | out of set |
+  |---|---|---|---|---|
+  | train | full | 861 | 29 | 60 |
+  | train | full-ext | 277 | 0 | 29 |
+  | train | revised-comp | 36 | 98 | 36 |
+  | train | lookalike | 177 | 0 | 0 |
+  | train | gen3-m49 | 866 | 0 | 50 |
+  | val | full | 122 | 4 | 11 |
+  | val | full-ext | 34 | 0 | 6 |
+  | val | lookalike | 23 | 0 | 0 |
+  | val | revised-comp | 4 | 20 | 4 |
+  | val | m48 | 485 | 4 | 16 |
+  | val | revcomp | 76 | 16 | 15 |
+  | val | styleswap | 39 | 0 | 2 |
+  | val | gen2dist | 134 | 0 | 3 |
+  | val | followsarms | 212 | 4 | 1 |
+  | test | full | 558 | 15 | 46 |
+  | test | full-ext | 158 | 0 | 23 |
+  | test | revised-comp | 27 | 92 | 27 |
+  | test | m49 | 2,322 | 13 | 71 |
+  | test | random-m48 | 333 | 0 | 1 |
+  | test | gen2dist | 601 | 0 | 0 |
+
+- **After this, no further data changes.** The C′ carry results above stay as the record of what was tried.
