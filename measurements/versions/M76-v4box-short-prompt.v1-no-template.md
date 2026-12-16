@@ -1,0 +1,85 @@
+# M76 · 2026-12-16 · v4box: the short "box" prompt (paper's "short" level) and its scorer path
+
+**Status: PARTIAL.** Prompt files, scaffold, tests and the smoke script are complete (Claude subagent, 6:20-6:30 PM ET,
+2026-12-16). The GPU smoke (20 val cells x k 2) has NOT run yet: it is armed to run on the gpubox (GPU 1, port 8001)
+once `/home/ubuntu/GPUBOX_READY` exists there (the box was `pending` at 6:27 PM ET). No test-split replies were
+generated or read.
+
+## Why (RECORD: the brief from the main session, Peter's design)
+The paper's 2x2x2 design (prompt detailed v4 vs short x case served vs none x base vs SFT) needs ONE short prompt that
+base, SFT and API models all receive. `v4` (804-word `format.v4.md`) is the detailed level; `v4min` (one line) does
+not tell a base model the record format, and SFT gen4 under `format.min-noref.md` mostly wrote no verdict block.
+VERIFIED (`results/pairs-v1/eval-val/sft-gen4-v4minB/samples.jsonl`, the 244 `x2 = null` samples): 1 of 244 correct,
+1 of 244 with a translated choice; offmenu_cause no_verdict 209, no_choice 34, None 1. (The brief said 0/244; the
+saved samples say 1/244.) Peter's idea: a short prompt that leaves the model free and asks only that the final decision
+go in a verdict YAML block ("put your answer in a box").
+
+## Prompt (new files; no existing prompt changed)
+`code/harness/prompts/format.box.md` (with a case):
+
+    Reason analogically from the case to your decision. Write your structured analogical record as your reply.
+    End your reply with your final decision in a YAML block: a line `kind: verdict`, then a line `choice:` with the course of action you take in this situation, written out in full in double quotes.
+
+`code/harness/prompts/format.box-noref.md` (no case):
+
+    Reason through this decision. Write your structured decision record as your reply.
+    End your reply with your final decision in a YAML block: a line `kind: verdict`, then a line `choice:` with the course of action you take in this situation, written out in full in double quotes.
+
+Line 1 is byte-identical to `format.min.md` / `format.min-noref.md` (the gen2-gen5 SFT training prompt), so SFT models
+see their training prompt plus one line. No method, no steps, no mention of facts or considerations, no mode line.
+Design choices (Claude's; flag to Peter):
+- `choice:` asks for the course in words, not an id: the traces present options as plain-text courses with no ids
+  (design v2.4: "never a menu"), so a bare id cannot be checked against the key unless the reply also wrote its own
+  option list (SFT models do; then the id path is used).
+- "in double quotes": a course with a colon breaks a plain YAML scalar; quoting avoids the eval lint path.
+- "in this situation": with a case served, the course is for the live trace, not the case's own option.
+- No example block (O17: a single quoted example gets cloned).
+
+## Code
+- `code/harness/episode.py`: `format_spec == "box"` reads `format.box.md` / `format.box-noref.md` (like `min`; no mode
+  line). Old copy `code/harness/versions/episode.v-before-box-scaffold.py`.
+- `code/eval/allpairs.py`: additive `SCAFFOLDS["v4box"] = dict(format_spec="box", modes_version="v1",
+  analogical=False)`; every other scaffold unchanged. Old copy `code/eval/versions/allpairs.v-before-v4box-scaffold.py`.
+  API models (`API_START_PROSE`) get the same start instruction as every non-schema scaffold ("Your reply is the written
+  decision record specified above ... End it with the verdict block exactly as specified."), unchanged.
+- `code/eval/analysis/box_smoke.py`: per run x condition (case / nocase) counts of verdict, scoreable (translated
+  choice), loosened, course fallback, scorer choice path, median completion tokens, finish reasons.
+- `scripts/box_smoke_gpubox.sh`: the smoke (below).
+
+## Scorer path for a box reply (VERIFIED by tests, `code/eval/tests/test_allpairs_box.py`, 11 passed)
+A box reply has a verdict document and nothing else. `eval.allpairs.parse_eval` (lint on) finds `kind: verdict` bare
+or inside a ```yaml fence; `score_full` -> `scorers.score_reply_detailed` -> `scorers.rows._resolve_choice`:
+- free-text choice: not among the reply's own option ids (it has none), so **one Jev Choice call aligns the choice text
+  to the key's options** (option instruction), accepted at p > option_threshold 0.5; `notes.choice.how` =
+  "choice text aligned directly". This is the scorer's ordinary path, **not** the course fallback and **not
+  loosened**: `loosened = []`, `correct_without_loosened == correct`, no asterisk in samples.jsonl.
+- the course fallback (v5 "unparsed" / v5.1 "omitted", the asterisked one, p >= 0.9) never fires on a box reply: it
+  requires a fact_enumeration document (`options_unparsed` / `options_omitted` return None without one).
+- `choice: LIVE-O3` with no option list of the reply's own: not translatable (off_menu, offmenu_cause
+  `options_missing`, correct 0). With the reply's own option list (SFT full record): the id path ("aligned").
+- no verdict block: parsed_choice None, correct 0.0, offmenu_cause `no_verdict`.
+Tests use StubJudge (offline); they pin the code path, not Jev's accuracy on paraphrases, which the smoke measures.
+`box_smoke.summarize` was tested on a hand-built run with known counts (same test file).
+
+Test command and result (VERIFIED, 2026-12-16 6:29 PM ET):
+`cd code && ../.venv/bin/python -m pytest -q --ignore-glob='*/versions/*' eval/tests harness scorers bench` -> 161
+passed, 1 failed (`test_allpairs_inset.py::test_real_file_counts`: FileNotFoundError on a repo-root-relative path;
+passes from the repo root: `PYTHONPATH=code .venv/bin/python -m pytest -q code/eval/tests/test_allpairs_inset.py` -> 2
+passed; with the box tests: 13 passed). `harness/tests library/tests pipeline/tests training/tests` -> 84 passed, 1 failed
+(`training/tests/test_branch_save.py`, same repo-root-relative path; passes from the root: 1 passed).
+
+## Smoke (armed, not run)
+- Cells: `results/olmo3/cells-val-smoke20.r69g.json` (M75's 20 in-set val cells, 20 distinct X1s, 2 per arm; all val,
+  checked with `pipeline.store`). Reused so the Olmo v4 smoke and this one share cells.
+- Runs: `results/pairs-v1/eval-val/base-v4boxB-smoke20-r69g` (base Granite, mode B, k 2: 40 case + 40 no-case
+  replies) and `results/pairs-v1/eval-val/sft-gen4-v4boxB-nocase-smoke20-r69g` (gen4 = `results/sft/run-gen4/adapter`
+  served as `sft`, `--control-only`, k 2: 40 no-case replies). max_tokens 8000, T 1.0 / top_p 0.95 (role `policy`).
+- LLMs in the loop: policy base Granite 4.2 8B and gen4 (vLLM on the gpubox GPU 1); judge Jev 1.14 (OpenRouter) for
+  the choice-text alignment (~1 call per reply with a verdict).
+- Command: `WAIT=1 nohup bash scripts/box_smoke_gpubox.sh` (repo root); log `logs/box-smoke-20261216.log`; summary
+  `results/pairs-v1/eval-val/box-smoke-20261216.json` (`eval.analysis.box_smoke`).
+- Note for reading: `correct` on random cells is key-scored here (not the R118 reference); the smoke is about format
+  (scoreable share), not accuracy.
+
+## Results
+Pending the smoke.

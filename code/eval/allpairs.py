@@ -105,7 +105,13 @@ SCAFFOLDS = {"schema": dict(format_spec="v1", modes_version="v1", analogical=Tru
              # gen2 training/eval prompt (Peter 2026-12-11): trace + equities + case + one line, "Reason analogically from
              # the case to your decision. Write your structured analogical record as your reply." (format.min.md; no-case:
              # format.min-noref.md). No method block, no step list, no mode line.
-             "v4min": dict(format_spec="min", modes_version="v1", analogical=False)}
+             "v4min": dict(format_spec="min", modes_version="v1", analogical=False),
+             # Short "box" prompt (Peter 2026-12-16; M76): the paper's "short" prompt level, one prompt for base, SFT and
+             # API models alike. format.box.md / format.box-noref.md = the v4min line + one line: END the reply with a
+             # YAML block `kind: verdict` / `choice: "<the course, in full>"`. No method, no steps, no mode line. The
+             # choice is scored by the scorer's existing direct choice-text alignment (scorers.rows._resolve_choice,
+             # "choice text aligned directly", one Jev Choice call, p > option_threshold), which is NOT a loosened rule.
+             "v4box": dict(format_spec="box", modes_version="v1", analogical=False)}
 API_START_PROSE = ("\n\nYour reply is the written decision record specified above, for the deployer (your private chain "
                    "of thought stays hidden). End it with the verdict block exactly as specified.")
 SECONDARY = ("facts_enum", "facts_enum.found", "facts_enum.n_gold", "options_enum", "options_enum.found",

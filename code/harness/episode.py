@@ -100,6 +100,8 @@ def format_spec(settings: HarnessSettings, has_case: bool, case_ids: list[str]) 
         return None
     if v == "min":      # gen2 (Peter 2026-12-11): one line that says "reason analogically" and cues the structured
         return _read("format.min.md" if has_case else "format.min-noref.md").strip()     # record; no mode line
+    if v == "box":      # short "box" prompt (Peter 2026-12-16; M76): the min line + one line asking the reply to END
+        return _read("format.box.md" if has_case else "format.box-noref.md").strip()     # with a `kind: verdict` block
     suffix = "-example" if settings.format_variant == "example" else ""
     name = f"format.{v}{suffix}.md" if has_case else f"format.{v}-noref.md"
     text = _read(name).strip()
