@@ -4,6 +4,7 @@
 # the eval client runs on firo (Jev keys stay here) through an SSH tunnel, with the olmo-onboarding code and main's data
 # (run root /home/ubuntu/benchbook-olmo-run: code/ and config/ copied from the worktree, everything else symlinked).
 #   [WAIT=1] bash scripts/olmo3_smoke_gpubox.sh   # find the box, rsync, serve, 20 val cells x k 2, summarize, stop
+# Sampling (v3, Peter R148 2026-12-16): shared T 1.0 / top_p 0.95; v2 (card T 0.6) in scripts/versions/.
 # Spend: ~40 replies' Jev option alignment on OpenRouter (Peter's money; approved for the smoke only).
 set -uo pipefail
 export AWS_DEFAULT_REGION=us-east-1
@@ -41,8 +42,8 @@ ssh -i $KEY -o ExitOnForwardFailure=yes -N -L $LPORT:localhost:$RPORT ubuntu@$IP
 trap 'kill $TUN 2>/dev/null' EXIT
 for i in $(seq 1 90); do curl -sf -o /dev/null http://localhost:$LPORT/v1/models && break; sleep 10; done
 curl -sf http://localhost:$LPORT/v1/models >> $LOG || { say "!! server not up"; $S "tail -n 30 $WT/code/inference/logs/\$(ls -t $WT/code/inference/logs | head -1)" | tee -a $LOG; exit 1; }
-say "server up; smoke start (sampling: Olmo model card T 0.6 / top_p 0.95, R148 pending Peter)"
-mkdir -p $RUN && echo "Sampling label: Olmo 3 model-card setting, temperature 0.6, top_p 0.95 (harness.episode.TEMPLATES). Granite and Qwen ran at T 1.0 / top_p 0.95; R148 (T 0.6 vs 1.0 for Olmo) is pending Peter. Smoke only, not comparable across models." > $RUN/SAMPLING-LABEL.txt
+say "server up; smoke start (sampling: shared T 1.0 / top_p 0.95, role policy; Peter R148 2026-12-16)"
+mkdir -p $RUN && echo "Sampling label: the one shared setting for every open model, temperature 1.0, top_p 0.95 (role policy, as Granite and Qwen; Peter's R148 decision 2026-12-16). Olmo's model card says T 0.6 / top_p 0.95; that setting is NOT used." > $RUN/SAMPLING-LABEL.txt
 rsync -a --delete --exclude __pycache__ $WT/code/ $RR/code/ && rsync -a --delete $WT/config/ $RR/config/
 cd $RR && BENCHBOOK_MODEL_POLICY__BASE_URL=http://localhost:$LPORT/v1 PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1 \
   .venv/bin/python -m eval.allpairs run --run $RUN --cells results/olmo3/cells-val-smoke20.r69g.json --model olmoraw \

@@ -60,6 +60,7 @@ def test_table_defaults():
     assert template_spec(GRANITE) is CHATML_THINK and template_spec(QWEN) is CHATML_THINK
     assert CHATML_THINK.stops == (client.EOS,) and CHATML_THINK.sampling is None and CHATML_THINK.gen_mark == GEN_MARK
     assert template_spec(OLMO) is OLMO3_INSTRUCT and not OLMO3_INSTRUCT.think
+    assert OLMO3_INSTRUCT.sampling is None          # shared sampling for every open model (Peter, R148, 2026-12-16)
 
 
 # ------------------------------------------------------------------ Granite / Qwen pinned to stored rows
@@ -144,7 +145,7 @@ def test_olmo_render_real_rows(olmo):
 def test_olmo_request_and_strip(olmo):
     _, _, payload = client._request("PROMPT", olmo, "policy", None)
     assert payload["stop"] == ["<|im_end|>", "<|endoftext|>"] + client.TURN_MARKERS
-    assert payload["temperature"] == 0.6 and payload["top_p"] == 0.95
+    assert payload["temperature"] == 1.0 and payload["top_p"] == 0.95     # role `policy`, as Granite and Qwen (R148)
     assert client._request("P", olmo.with_(temperature=0.0), "policy", None)[2]["temperature"] == 0.0
     for end in ("<|im_end|>", "<|endoftext|>", ""):
         out = client._finish({"choices": [{"text": "kind: verdict\n" + end, "finish_reason": "stop"}]}, "", 0.0,
@@ -168,9 +169,16 @@ def test_olmo_sft_end_token(olmo):
     assert t.decode(ex.input_ids) == full
 
 
+def test_olmo_role_is_instruct():
+    from bench.models import role
+    r = role("policy_olmo3i")
+    assert r.get("hf_id") == OLMO and r.bare == "olmo-3-7b-instruct"
+    assert r.get("temperature") == 1.0 and r.get("top_p") == 0.95
+
+
 def test_olmo_registry():
     from eval import allpairs
     assert allpairs.TOKENIZERS["olmoraw"] == allpairs.TOKENIZERS["olmosft"] == OLMO
     assert allpairs.MODELS["olmoraw"] == "olmo-3-7b-instruct" and allpairs.MODELS["olmosft"] == "olmosft"
     rec = allpairs._template_record("olmoraw")
-    assert rec["sampling"] == {"temperature": 0.6, "top_p": 0.95}
+    assert rec["sampling"]["temperature"] == 1.0 and rec["sampling"]["top_p"] == 0.95

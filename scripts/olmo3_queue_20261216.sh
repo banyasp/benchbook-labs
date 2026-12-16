@@ -7,8 +7,8 @@
 # Stages (each resumable where the underlying tool is; none overwrites an existing output folder):
 #   baseval   serve base Olmo; val reads (frozen .r69g cells, as the test declaration amendment 1): cells-val-m48.r69g
 #             (with the no-case control) and cells-val-gen2dist.r69g (--no-control); v4 scaffold, mode B, k 4, 8k tokens.
-#             Same settings as base Qwen's qwenraw-v4B runs, except the cells (.r69g) and the sampling (Olmo's model
-#             card, T 0.6 / top_p 0.95, via harness.episode.TEMPLATES; Granite and Qwen use the policy role, T 1.0 / 0.95).
+#             Same settings as base Qwen's qwenraw-v4B runs, except the cells (.r69g). Sampling: role `policy`'s shared
+#             T 1.0 / top_p 0.95 for every open model (Peter, R148, 2026-12-16; v1 used Olmo's card T 0.6, see versions/).
 #   refs      serve base Olmo; no-case references (eval.nocase_ref, k 5) for the random X1s of val .r69g and of the test
 #             files (cells-test-m49.r69g + cells-test-random-m48.r69g). This generates test-X1 references (not scored
 #             test replies); the main session decides when.

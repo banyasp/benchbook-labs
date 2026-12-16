@@ -60,7 +60,8 @@ MODELS = {"base": "granite-4.2-8b", "sft": "sft", "luna": "bedrock/us.openai.gpt
           "qwenraw": "qwen3.5-9b", "qwensft": "qwensft",
           # Olmo 3 7B Instruct through the RAW harness (2026-12-16, policy-models-v1 §6): `olmoraw` = base, served as
           # olmo-3-7b-instruct; `olmosft` = an Olmo LoRA served under that name. Mode B only (no think block); sampling
-          # is the model card's (T 0.6, top_p 0.95), set by harness.episode.TEMPLATES, recorded in config.json.
+          # is role `policy`'s shared T 1.0 / top_p 0.95 (Peter, R148, 2026-12-16), recorded in config.json.
+          # (`olmo3` above is the Think model of the M11 size-class ablation, chat endpoint; not the onboarded policy.)
           "olmoraw": "olmo-3-7b-instruct", "olmosft": "olmosft"}
 TOKENIZERS = {"qwenraw": "Qwen/Qwen3.5-9B", "qwensft": "Qwen/Qwen3.5-9B",   # harness render; others use Granite's
               "olmoraw": "allenai/Olmo-3-7B-Instruct", "olmosft": "allenai/Olmo-3-7B-Instruct"}
@@ -572,10 +573,14 @@ def git_state() -> dict:
 def _template_record(model: str) -> dict:
     """config.json fields for a raw-harness model with its own template entry (Olmo, 2026-12-16): tokenizer, stop
     strings and the model-card sampling the client applies (harness.episode.TEMPLATES)."""
+    from bench.models import role
     from harness.episode import template_spec
     spec = template_spec(TOKENIZERS[model])
+    pol = role("policy")
     return {"tokenizer": TOKENIZERS[model], "template_stops": list(spec.stops),
-            "sampling": dict(spec.sampling) if spec.sampling else "policy role params"}
+            "sampling": dict(spec.sampling) if spec.sampling else
+            {"temperature": pol.get("temperature"), "top_p": pol.get("top_p"),
+             "source": "role policy, shared by every open model (Peter, R148, 2026-12-16)"}}
 
 
 def api_generate(ep, role: str, max_tokens: int, start: str = API_START, local: bool = False):

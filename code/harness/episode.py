@@ -52,9 +52,10 @@ class TemplateSpec:
 CHATML_THINK = TemplateSpec(GEN_MARK, True, ("<|im_end|>",))
 # Olmo 3 7B Instruct (revision 6e5971d9): ChatML, no think block. The template closes a FINAL assistant turn with
 # eos_token `<|endoftext|>` and earlier turns with `<|im_end|>`; generation_config stops on both (100265, 100257).
-# Sampling: model card and generation_config.json (temperature 0.6, top_p 0.95).
-OLMO3_INSTRUCT = TemplateSpec(GEN_MARK, False, ("<|im_end|>", "<|endoftext|>"),
-                              (("temperature", 0.6), ("top_p", 0.95)))
+# Sampling: none of its own (Peter, R148, 2026-12-16: every open model uses the one shared setting, role `policy`'s
+# T 1.0 / top_p 0.95, as Granite and Qwen). Olmo's card / generation_config.json say T 0.6, top_p 0.95; the previous
+# entry used them (versions/episode.v-before-shared-sampling-r148.py).
+OLMO3_INSTRUCT = TemplateSpec(GEN_MARK, False, ("<|im_end|>", "<|endoftext|>"))
 TEMPLATES = {"allenai/Olmo-3-7B-Instruct": OLMO3_INSTRUCT}
 
 
