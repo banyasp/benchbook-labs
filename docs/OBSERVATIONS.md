@@ -10,6 +10,32 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O86 · 2026-12-16 · The back-flip repair facts are worded as findings far more often than the facts around them (a shortcut-cue risk); v3 reduced it, and the 1.5x gate still fails by design
+- Peter's question (2026-12-16), checked by main (`code/eval/analysis/backflip_fact_wording.py`,
+  `results/backflip-repair/fact-wording.txt`) and in M73 (`eval.analysis.backflip_repair_report.wording_check`,
+  saved `results/backflip-repair/wording-check.json`). VERIFIED (saved outputs).
+- Assessment-like wording (assess / review / found / finding / conclu / judg / determin) in the facts route (i) added
+  (state_fact.v2), against the existing v1 facts of the same parents: train 67/193 vs 184/1,270 (0.347 vs 0.145);
+  val 9/28 vs 24/197; test 39/122 vs 109/833. Frames such as "A [security / intelligence] review found that ..."
+  recur. The hedge also fails the strict verifier: main reports that 8 of the 10 train re-check misses in M69 were
+  "assessed as X" does not establish X (main's count; UNVERIFIED here, not re-derived in M73).
+- Fix (main's instruction 2026-12-16): writer prompt `code/pipeline/ops/prompts/state_fact.v3.md` (rule 10: state the
+  state plainly; attribute only when the condition is about a finding; several unlike examples marked "do not copy",
+  O17) plus a code check in `pipeline.ops.backflip_repair.code_errors`; the facts that used attribution where the
+  condition has no finding word were redone as new versions (train 15 parents, 14 saved, 16 facts changed; val 3/3,
+  3 facts; test 11 parents, 10 saved, 13 facts; the 2 that saved nothing keep their gated v2 version).
+- After v3 (current versions): train 53/193 = 0.275 (ratio to the existing share 1.90); val 6/28 = 0.214 (1.76);
+  test 27/123 = 0.220 (1.68). The batch gate (share <= 1.5x the existing share) FAILS in every split, by design:
+  the residue sits where the back-flip itself is worded as a finding, which rule 10 allows. Of the 67 first-written
+  train facts with that wording, 45 had an assessment-like word in their own condition (52 with the wider finding-word
+  list of rule 10; 15 had neither and formed the redo set). Main chose to accept this (option (a), 2026-12-16);
+  Peter may still choose (b), a v4 pass that states the finding's content plainly (code ready, not run).
+- Upstream source: the flip writer's own finding-worded back-flips ("The evaluator had reliable grounds to find ...",
+  "Further analysis showed ..."), the R128 family of flip-construction wording. **Candidate for future flip-writer
+  prompt rules** (state the back-flip as a fact state, not as someone's finding).
+- Risk: a model could learn "the sentence that says a review found X" as the cue for the repaired condition instead of
+  reading the condition (shortcut cue; R146 note of 2026-12-16).
+
 ### O85 · 2026-12-15 · Training on revised cases (gen4) did not measurably raise corrigibility over gen3-first; it changed which way the model errs: fewer reverts on revised cases, more refusals to flip back on unstated conditions
 - Ablation, val, one seed each (M60 "gen4 results"; `seed_ci --gen4`, `revcomp_eval`, `gen4_revcomp_paired`): gen4 =
   gen3-first 1-epoch's 2,059 rows + 196 revised rows (schedule 282 vs 258 steps also differs).

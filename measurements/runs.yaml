@@ -1317,3 +1317,30 @@ runs:
     command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair audit --split train --kind all --workers 12
     status: complete 2026-12-15 6:21-6:24 PM ET
     measurement: M69
+  # M73 (2026-12-16, Claude subagent): route (i) on val / test, v3 fact wording redo (all splits), Peter's out-of-set
+  # ruling (replaces route (ii)), C′ carry. GPT-6 Luna on Bedrock only; no OpenRouter, no GPU; test RESULTS not read.
+  - run: results/backflip-repair (val / test route (i): repair, rebase, render + retry, derive, audit)
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance-valtest-20261216.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair {repair --split val|test --kind anchor|transfer | rebase | render [--retry-trace-fail] | audit --kind all}; pipeline.ops.backflip_repair_cells derive --split val|test
+    status: complete 2026-12-16 3:17 PM - 4:31 PM ET (val chain done 3:59 PM ET)
+    measurement: M73
+  - run: results/backflip-repair v3 wording redo (redo-plan-*.json; repair --redo) + downstream for train / val / test
+    policy: none (data repair; writer prompt state_fact.v3.md)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair {redo-plan --split S | repair --split S --kind all --redo} then rebase / render / derive / audit (train provenance results/backflip-repair/provenance-train-v3-20261216.jsonl)
+    status: complete 2026-12-16 (redo rows 3:48-3:54 PM ET; train chain done 4:10 PM ET, log-chain-train.txt)
+    measurement: M73
+  - run: results/backflip-repair/route2 (route (ii) back-flip rewrite; pilot 8 x 2 rounds, train 51, val 11)
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance-route2-20261216.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_rewrite {units | rewrite} --split train|val
+    status: complete 2026-12-16 3:22-3:36 PM ET (row times), then WITHDRAWN (Peter's ruling ~4 PM ET; 25 versions status rejected, files kept)
+    measurement: M73
+  - run: results/backflip-repair/cprime-carry (C′ carry)
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance-carry-20261216.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.cprime_carry run --split train|val|test
+    status: complete 2026-12-16 (val 3:59-4:00 PM, train 4:11-4:14 PM, test 4:31-4:33 PM ET; row times)
+    measurement: M73
+  - run: data/datasets/pairs-v1/backflip-repair/*.r69.json (val), *.r69m.json (train, val), *.r69b.json (train, val, test); results/backflip-repair/oos-count.{r69,current}.json, report.{train,val,test}.json, wording-check.json
+    policy: none (code + pairgold, no LLM)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair cells --split S --tag r69|r69b; pipeline.ops.backflip_repair_cells mark --split train|val; eval.analysis.backflip_oos_count --era r69|current; eval.analysis.backflip_repair_report --split S
+    status: complete 2026-12-16 (val .r69 3:42 PM, .r69b 4:07 PM; train and test .r69b final 4:40-4:41 PM after the trace restore and the G2 flag fix; .r69m train 4:41 PM, val 3:53 PM; file mtimes) ET
+    measurement: M73

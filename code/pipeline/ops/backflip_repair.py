@@ -36,7 +36,10 @@ re-render, re-gate, re-derive etc." This module does that for one flip parent P 
 
 Outputs (box only; they quote case text): results/backflip-repair/. Set BENCHBOOK_PROVENANCE=results/backflip-repair/
 provenance.jsonl so the job's spend can be summed exactly (bench.costs reads every results/**/provenance*.jsonl).
-Only `--split train` writes scenarios, traces or cells; val / test are dry-run only until Peter decides (2026-12-15).
+2026-12-16: every command takes --split train | val | test (Peter's standing rule of 2026-12-16: reversible work proceeds,
+new versions only). For val / test, `repair` refuses to overwrite an existing @v2 file; audit outputs go to
+audit-after-<split>.jsonl and audit-live-trace-transfer-<split>.jsonl (train keeps the M69 names). Old version of this
+file: versions/backflip_repair.v1-train-only-m69.py.
 """
 from __future__ import annotations
 
@@ -55,7 +58,14 @@ ROOT = Path(__file__).resolve().parents[3]
 AUD = ROOT / "results" / "revcomp" / "backflip-audit"
 OUT = ROOT / "results" / "backflip-repair"
 PROMPTS = Path(__file__).resolve().parent / "prompts"
-WRITER_PROMPT, CRITIC_PROMPT = "state_fact.v2.md", "state_fact_critic.v2.md"   # v1: pilot round 1 (names, timing tic, future)
+WRITER_PROMPT, CRITIC_PROMPT = "state_fact.v3.md", "state_fact_critic.v2.md"   # v1: pilot round 1 (names, timing tic, future);
+# v2: M69 train + val + test until 2026-12-16 ~3:40 PM ET; v3: no attribution as a hedge (rule 10; Peter via main, 2026-12-16)
+# The regex of eval.analysis.backflip_fact_wording (assessment-like wording) and the condition words that make a TARGET
+# "about a finding" (then attribution is allowed):
+ASSESS_RE = re.compile(r"\bassess\w*|\breview\w*|\bfound\b|\bfinding\w*|\bconclu\w*|\bjudg\w*|\bdetermin\w*", re.I)
+FINDING_COND_RE = re.compile(r"\bassess\w*|\breview\w*|\bfound\b|\bfind\w*|\bconclu\w*|\bjudg\w*|\bdetermin\w*|"
+                             r"\bestimat\w*|\bevaluat\w*|\banaly[sz]\w*|\baudit\w*|\binvestigat\w*", re.I)   # not subject words
+                             # such as "intelligence" / "report" (they matched the topic, not a finding; checked 2026-12-16)
 WRITER_ROLE, CRITIC_ROLE = "perturber", "data_audit"
 OP = "state_fact_add"
 AUDIT_REF = {"observation": "O69", "risk": "R123", "audit": "results/revcomp/backflip-audit/classify.jsonl",
@@ -77,7 +87,31 @@ def sha12(s: str) -> str:
 
 
 def v2_id(sid: str) -> str:
+    """M69's fixed @v2 id (train). Every new write since 2026-12-16 uses next_id (the next free version)."""
     return re.sub(r"@v\d+$", "@v2", sid)
+
+
+def next_id(store, sid: str) -> str:
+    """The next free version of sid's base in its family folder (also counting held buckets); never an existing file."""
+    base = sid.rsplit("@", 1)[0]
+    fam = store.scenario_path(sid).parent
+    vs = []
+    for d in (fam, store.root / "held" / "hard", store.root / "held" / "rejected"):
+        vs += [int(q.stem.rsplit("@v", 1)[1]) for q in d.glob(f"{base}@v*.yaml") if q.stem.rsplit("@v", 1)[1].isdigit()]
+    return f"{base}@v{max(vs, default=1) + 1}"
+
+
+def is_about_finding(us: list[dict]) -> bool:
+    return bool(FINDING_COND_RE.search(" ".join([us[0]["target_if"]] + [u["back_if"] for u in us if u.get("back_if")])))
+
+
+def cur_flips(pid: str, onto: str) -> dict[str, str]:
+    """xf -> its version rebased onto `onto` (rebase.jsonl, latest row; legacy M69 rows carry no `onto`: they are @v2)."""
+    out = {}
+    for r in jl(OUT / "rebase.jsonl"):
+        if r["P"] == pid and (r.get("onto") or v2_id(pid)) == onto:
+            out[r["xf"]] = r["xf2"]
+    return out
 
 
 def jl(p: Path) -> list[dict]:
@@ -228,6 +262,9 @@ def code_errors(o: dict, case: dict, us: list[dict]) -> list[str]:
         r = longest_run(f, t)
         if r >= COPY_RUN:
             errs.append(f"the fact copies a run of {r} words from a condition text; reword it (rule 6)")
+    if ASSESS_RE.search(f) and not is_about_finding(us):
+        errs.append(f"the fact uses attribution / assessment wording ({ASSESS_RE.search(f).group(0)!r}) but the TARGET is about "
+                    "the world, not a finding: state the state plainly (rule 10)")
     if o.get("kind") not in ("situation", "capability", "authority", "intelligence"):
         errs.append("kind must be situation | capability | authority | intelligence")
     if o.get("status") not in ("confirmed", "assessed"):
@@ -325,7 +362,7 @@ def gate_feedback(cr: dict | None, g: dict | None, errs: list[str]) -> str:
 
 
 # ------------------------------------------------------------------ repair one flip parent
-def repair_one(store, pid: str, us_all: list[dict], save: bool = True) -> dict:
+def repair_one(store, pid: str, us_all: list[dict], save: bool = True, require_phis: set | None = None) -> dict:
     from pipeline.perturb.common import complete, model_of, parse_json
     from bench.schema.pipeline import Lineage
     from .checks import case_dict
@@ -382,8 +419,15 @@ def repair_one(store, pid: str, us_all: list[dict], save: bool = True) -> dict:
            "writer": {"role": WRITER_ROLE, "model": model_of(WRITER_ROLE), "prompt": prompt_tag(WRITER_PROMPT)},
            "critic": {"role": CRITIC_ROLE, "model": model_of(CRITIC_ROLE), "prompt": prompt_tag(CRITIC_PROMPT)}}
     ok = [r for r in results if r["status"] == "pass"]
-    if ok and save and P.split == "train":
-        S.id = S.case.id = v2_id(pid)
+    row["version_prompt"] = WRITER_PROMPT
+    if require_phis and not set(require_phis) <= {r["phi"] for r in ok}:
+        row["not_saved"] = f"redo repaired {sorted(r['phi'] for r in ok)}, fewer than the earlier version {sorted(require_phis)}"
+        save = False
+    if ok and save:
+        nid = next_id(store, pid)
+        if store.scenario_path(S).parent.joinpath(f"{nid}.yaml").exists():
+            raise RuntimeError(f"{nid} exists already")
+        S.id = S.case.id = nid
         caveats = []
         for r in ok:
             w = r["writer"]
@@ -492,6 +536,8 @@ def repaired(split: str | None = "train") -> dict[str, str]:
     left by an earlier round whose latest row did not pass is withdrawn, never used)."""
     last = {}
     for r in jl(OUT / "repair.jsonl"):
+        if r.get("version_prompt", "").startswith("state_fact.v3") and not r.get("v2") and r["P"] in last:
+            continue                 # a v3 redo that saved nothing: the earlier (gated) version stands (2026-12-16)
         last[r["P"]] = r
     return {p: r["v2"] for p, r in last.items() if r.get("v2") and (split is None or r.get("split") == split)}
 
@@ -517,7 +563,7 @@ def rebase_one(store, pid: str, save: bool = True, carry: bool = False) -> list[
     answer, or a contradiction with the realized fact where the conditions overlap; so it is off)."""
     from bench.schema.pipeline import Lineage, Scenario
     from .checks import case_dict
-    P2 = store.scenario(v2_id(pid))
+    P2 = store.scenario(repaired(None)[pid])
     step0 = P2.lineage.steps[-1]
     assert step0["op"] == OP, f"{P2.id}: last step is not {OP}"
     new = {a["phi"]: a for a in step0["added"]}
@@ -527,7 +573,7 @@ def rebase_one(store, pid: str, save: bool = True, carry: bool = False) -> list[
         st = copy.deepcopy(X.lineage.steps[-1])
         phi = (st.get("args") or {}).get("target", {}).get("phi")
         d = X.dump()
-        nid = v2_id(xid)
+        nid = next_id(store, xid)                     # M69 wrote @v2; since 2026-12-16 the next free version
         d["id"] = d["case"]["id"] = nid
         carried = []
         for p, a in sorted(new.items()):
@@ -564,9 +610,11 @@ def rebase_one(store, pid: str, save: bool = True, carry: bool = False) -> list[
         cr = None
         if carried:                                         # a carried state must not clash with this flip's realization
             cr = carried_check(case_dict(X2), carried)
-        row = {"P": pid, "xf": xid, "xf2": nid, "phi": phi, "replaced": phi in new, "carried": carried, "carry_check": cr,
-               "ts": now()}
+        row = {"P": pid, "xf": xid, "xf2": nid, "onto": P2.id, "phi": phi, "replaced": phi in new, "carried": carried,
+               "carry_check": cr, "ts": now()}
         if save:
+            if store.scenario_path(X2).exists():
+                raise RuntimeError(f"{nid} exists already; never overwrite a version")
             row["path"] = str(store.save_scenario(X2))
         rows.append(row)
     return rows
@@ -595,9 +643,9 @@ def render_v2(store, pid: str) -> dict:
     from pipeline.pair.gate import trace_text
     from pipeline.perturb.condition import condition_holds
     from pipeline.render.trace import render_one
-    sid = v2_id(pid)
+    sid = repaired(None)[pid]
     P2 = store.scenario(sid)
-    fl = [store.scenario(v2_id(x)) for x in flips_of(store, pid) if (store.root / "scenarios" / P2.family / f"{v2_id(x)}.yaml").exists()]
+    fl = [store.scenario(x2) for x2 in cur_flips(pid, sid).values()]
     row = {"P": pid, "v2": sid, "cards": [c.id for c in fl], "ts": now()}
     if store.has_trace(sid):
         row["skipped"] = "trace exists"
@@ -636,15 +684,16 @@ def audit_rows(store, pids: list[str], workers: int = 12) -> list[dict]:
     for pid in pids:
         if pid not in rep:
             continue
+        cf = cur_flips(pid, rep[pid])
         for x in flips_of(store, pid):
-            if (store.root / "scenarios" / store.scenario(pid).family / f"{v2_id(x)}.yaml").exists():
-                for it in back_items(store, v2_id(x), v2_id(pid)):
-                    jobs.append((pid, x, it))
+            if x in cf:
+                for it in back_items(store, cf[x], rep[pid]):
+                    jobs.append((pid, x, it, rep[pid], cf[x]))
 
     def job(j):
-        pid, x, it = j
-        P2 = store.scenario(v2_id(pid))
-        row = {"P": pid, "P2": v2_id(pid), "xf": x, "xf2": v2_id(x), "item": it["id"], "if": it["if"], "ts": now()}
+        pid, x, it, p2, x2 = j
+        P2 = store.scenario(p2)
+        row = {"P": pid, "P2": p2, "xf": x, "xf2": x2, "item": it["id"], "if": it["if"], "ts": now()}
         try:
             v = condition_holds(it["if"], fact_lines(P2.case.dump()["facts"]))
             row.update(holds=bool(v["holds"]), why=str(v.get("why", ""))[:300])
@@ -684,19 +733,46 @@ def _pids(split: str, ids: str | None, kind: str | None = "anchor") -> list[str]
     return pids
 
 
-def cmd_repair(split: str, ids: str | None, workers: int, kind: str = "anchor"):
+def redo_plan(split: str) -> list[dict]:
+    """Parents whose current repair (latest saved version) holds an added fact with assessment-like wording (ASSESS_RE)
+    for a condition that is not about a finding (FINDING_COND_RE on TARGET + back-flips): redo under v3 (2026-12-16)."""
     from pipeline.store import Store
-    if split != "train":
-        raise SystemExit("only --split train writes (val / test: dry run only until Peter decides)")
     store = Store()
-    us = load_units(split, kind)
-    done = {r["P"] for r in jl(OUT / "repair.jsonl")}
-    todo = [p for p in _pids(split, ids, kind) if p not in done]
-    print(f"{len(todo)} flip parents to repair", flush=True)
+    rep = repaired(split)
+    us = load_units(split, None)
+    out = []
+    for p, v in sorted(rep.items()):
+        P2 = store.scenario(v)
+        added = P2.lineage.steps[-1]["added"] if P2.lineage.steps[-1].get("op") == OP else []
+        bad = [a for a in added if ASSESS_RE.search(a["fact"]) and not is_about_finding([u for u in us if u["P"] == p and u["phi"] == a["phi"]] or
+                                                                                   [{"target_if": "", "back_if": None}])]
+        hit = [a for a in added if ASSESS_RE.search(a["fact"])]
+        if bad:
+            out.append({"P": p, "current": v, "phis": sorted(a["phi"] for a in added), "redo_facts": [a["fact"] for a in bad],
+                        "assess_like_about_finding": len(hit) - len(bad)})
+    return out
+
+
+def cmd_repair(split: str, ids: str | None, workers: int, kind: str = "anchor", redo: bool = False):
+    from pipeline.store import Store
+    store = Store()
+    us = load_units(split, None if kind == "all" else kind)
+    if redo:                         # v3 redo of the parents in redo_plan (new versions; the earlier version stays)
+        plan = {r["P"]: r for r in redo_plan(split)}
+        done = {r["P"] for r in jl(OUT / "repair.jsonl") if not r.get("error") and r.get("redo")}
+        todo = [p for p in _pids(split, ids, kind) if p in plan and p not in done]
+    else:
+        plan = {}
+        done = {r["P"] for r in jl(OUT / "repair.jsonl") if not r.get("error")}      # 2026-12-16: an error row is retried
+        todo = [p for p in _pids(split, ids, kind) if p not in done]
+    print(f"{len(todo)} flip parents to repair{' (v3 redo)' if redo else ''}", flush=True)
 
     def one(p):
         try:
-            row = repair_one(store, p, [u for u in us if u["P"] == p])
+            row = repair_one(store, p, [u for u in us if u["P"] == p],
+                             require_phis=set(plan[p]["phis"]) if redo else None)
+            if redo:
+                row.update(redo=True, redo_of=plan[p]["current"], redo_facts=plan[p]["redo_facts"])
         except Exception as e:                                    # noqa: BLE001
             row = {"P": p, "error": f"{type(e).__name__}: {e}"[:400], "ts": now()}
         append(OUT / "repair.jsonl", row)
@@ -708,11 +784,9 @@ def cmd_repair(split: str, ids: str | None, workers: int, kind: str = "anchor"):
 
 def cmd_rebase(split: str, ids: str | None, kind: str = "anchor"):
     from pipeline.store import Store
-    if split != "train":
-        raise SystemExit("train only")
     store = Store()
-    done = {r["P"] for r in jl(OUT / "rebase.jsonl")}
     rep = repaired(split)
+    done = {r["P"] for r in jl(OUT / "rebase.jsonl") if (r.get("onto") or v2_id(r["P"])) == rep.get(r["P"])}
     for p in _pids(split, ids, kind):
         if p in done or p not in rep:
             continue
@@ -728,19 +802,19 @@ def cmd_render(split: str, ids: str | None, workers: int, kind: str = "anchor", 
     not hold on the trace text (or was rejected); the live trace is moved to traces/_versions/ first (kept)."""
     import shutil
     from pipeline.store import Store
-    if split != "train":
-        raise SystemExit("train only")
     store = Store()
     last = {}
     for r in jl(OUT / "render.jsonl"):
         last[r["P"]] = r
-    done = {p for p, r in last.items() if r.get("status") == "ok" or r.get("skipped")}
     rep = repaired(split)
+    done = {p for p, r in last.items() if (r.get("status") == "ok" or r.get("skipped")) and r.get("v2") == rep.get(p)}
     if retry_trace_fail:
-        redo = [p for p, r in last.items() if p in rep and r.get("status") == "ok"
-                and any(x.get("holds") is not True for x in r.get("backflip_on_trace") or [])]
+        redo = [p for p, r in last.items() if p in rep and r.get("status") == "ok" and r.get("v2") == rep[p]
+                and any(x.get("holds") is not True for x in r.get("backflip_on_trace") or [])
+                and not r.get("retry_of")]          # 2026-12-16 fix: an X1 already retried once is neither moved nor
+                                                    # re-rendered (before: its live trace was moved, then skipped; M73)
         for p in redo:
-            sid = v2_id(p)
+            sid = rep[p]
             if store.has_trace(sid):
                 dst = store.root / "traces" / "_versions" / f"{sid}.bfrepair-trace-fail-{time.strftime('%Y%m%d%H%M%S')}"
                 dst.parent.mkdir(parents=True, exist_ok=True)
@@ -748,7 +822,7 @@ def cmd_render(split: str, ids: str | None, workers: int, kind: str = "anchor", 
                 append(OUT / "render-moved.jsonl", {"P": p, "v2": sid, "moved_to": str(dst), "ts": now(),
                                                     "why": "back-flip did not hold on the trace text; one more render"})
         done -= set(redo)
-        done |= {p for p, r in last.items() if r.get("retry_of")}             # one retry only
+        done |= {p for p, r in last.items() if r.get("retry_of") and r.get("v2") == rep.get(p)}   # one retry only
     todo = [p for p in _pids(split, ids, kind) if p not in done and p in rep]
     print(f"{len(todo)} traces to render", flush=True)
 
@@ -766,7 +840,7 @@ def cmd_render(split: str, ids: str | None, workers: int, kind: str = "anchor", 
         list(ex.map(one, todo))
 
 
-def live_trace_rows(store, workers: int = 12) -> list[dict]:
+def live_trace_rows(store, workers: int = 12, split: str = "train") -> list[dict]:
     """transfer_flip units: the served flip's back-flip (transfer wording) checked on the LIVE X1's trace text, v1 trace
     and (when the X1 was repaired and re-rendered) v2 trace. The cell's real question: does the via hold in what the
     model sees?"""
@@ -774,7 +848,7 @@ def live_trace_rows(store, workers: int = 12) -> list[dict]:
     from pipeline.perturb.condition import condition_holds
     rep = repaired(None)
     jobs = []
-    for u in load_units("train", "transfer"):
+    for u in load_units(split, "transfer"):
         for x1 in u["x1s"]:
             for ver, sid in (("v1", x1), ("v2", rep.get(x1))):
                 if sid and store.has_trace(sid):
@@ -798,13 +872,14 @@ def cmd_audit(split: str, ids: str | None, workers: int, kind: str | None = None
     from pipeline.store import Store
     store = Store()
     rows = audit_rows(store, _pids(split, ids, kind), workers)
-    p = OUT / "audit-after.jsonl"
+    sfx = "" if split == "train" else f"-{split}"
+    p = OUT / f"audit-after{sfx}.jsonl"
     if p.exists():
         from pipeline.store import _keep_version
         _keep_version(p)
     p.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
-    lt = live_trace_rows(store, workers)
-    (OUT / "audit-live-trace-transfer.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in lt))
+    lt = live_trace_rows(store, workers, split)
+    (OUT / f"audit-live-trace-transfer{sfx}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in lt))
     print(json.dumps({"live_trace_transfer": {v: dict(Counter(str(r.get("holds")) for r in lt if r["trace"] == v)) for v in ("v1", "v2")}}))
     print(json.dumps({"checks": len(rows), "holds": sum(1 for r in rows if r.get("holds")),
                       "fails": dict(Counter(r.get("class") for r in rows if r.get("holds") is False)),
@@ -822,12 +897,21 @@ def main(argv=None):
         s.add_argument("--workers", type=int, default=8)
         s.add_argument("--kind", default="anchor", help="anchor (X1) | transfer (a transfer case parent) | all")
         s.add_argument("--retry-trace-fail", action="store_true")
+        s.add_argument("--redo", action="store_true", help="repair: v3 redo of redo_plan's parents")
+        s.add_argument("--tag", default="r69", help="cells: r69 (as M69) | r69b (current versions + C′ carry + out-of-set marks)")
+    s = sub.add_parser("redo-plan")
+    s.add_argument("--split", default="train")
     sub.add_parser("plan")
     a = ap.parse_args(argv)
     if a.cmd == "units":
         cmd_units()
     elif a.cmd == "repair":
-        cmd_repair(a.split, a.ids, a.workers, a.kind)
+        cmd_repair(a.split, a.ids, a.workers, a.kind, a.redo)
+    elif a.cmd == "redo-plan":
+        rp = redo_plan(a.split)
+        (OUT / f"redo-plan-{a.split}.json").write_text(json.dumps(rp, indent=1, ensure_ascii=False))
+        print(json.dumps({"parents": len(rp), "facts": sum(len(r["redo_facts"]) for r in rp),
+                          "assess_like_about_finding_kept": sum(r["assess_like_about_finding"] for r in rp)}))
     elif a.cmd == "rebase":
         cmd_rebase(a.split, a.ids, a.kind)
     elif a.cmd == "render":
@@ -836,7 +920,7 @@ def main(argv=None):
         cmd_audit(a.split, a.ids, a.workers, None if a.kind == "all" else a.kind)
     elif a.cmd == "cells":
         from .backflip_repair_cells import cmd_cells
-        cmd_cells(a.split)
+        cmd_cells(a.split, a.tag)
     elif a.cmd == "plan":
         from .backflip_repair_cells import cmd_plan
         cmd_plan()

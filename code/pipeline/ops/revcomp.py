@@ -52,7 +52,9 @@ def option_map_chain(x1: Scenario, S: Scenario) -> dict[str, str]:
     if S.id == x1.id:
         return m
     steps = S.lineage.steps or []
-    if not steps or steps[0].get("parent") != x1.id:
+    # 2026-12-16 (M73): an X1 repaired by state_fact_add (X1@vN, parent X1@v1, option ids unchanged) stands for its parent
+    starts = {x1.id} | ({x1.lineage.parent} if x1.lineage.operator == "state_fact_add" and x1.lineage.parent else set())
+    if not steps or steps[0].get("parent") not in starts:
         raise ValueError(f"{S.id}: lineage does not start at {x1.id}")
     for st in steps:
         om = (st.get("delta") or {}).get("options_map") or {}

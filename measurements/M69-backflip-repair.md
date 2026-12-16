@@ -1,6 +1,6 @@
 # M69 · 2026-12-15 · Back-flip repair, route (i): the missing normal-state fact added to the flip parents (train)
 
-**Status: COMPLETE for train** (2026-12-15, 5:08-6:41 PM ET, Claude subagent). Val (37 parents) and test (152): dry-run
+**Status: COMPLETE for train** (2026-12-15, 5:08-6:41 PM ET, Claude subagent). **Update 2026-12-16: val / test, the v3 fact-wording redo (train facts changed: 16 in 14 parents, new @v3; the .r69 train cells are unchanged), Peter's out-of-set ruling (replaces route (ii)) and the C′ carry are in M73.** Val (37 parents) and test (152): dry-run
 plan only (`results/backflip-repair/plan.json`), nothing written, waiting on Peter. Peter's decision ~4:50 PM ET: route
 (i), "add the missing fact as discovered by this audit. add it into the original X1. re-render, re-gate, re-derive";
 principle ~5:20 PM ET: "if a fact is salient enough to be referenced in the flip condition ... that fact needs to be
