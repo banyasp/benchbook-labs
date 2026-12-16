@@ -1,6 +1,6 @@
 # M73 · 2026-12-16 · Back-flip repair on val and test, v3 fact wording, out-of-set ruling, C′ carry
 
-**Status: COMPLETE; carry undone; data frozen for gen5 and the paper; repair scoped to flip cells (Peter, 2026-12-16 evening).** (3:14 PM to 5:16 PM ET, 2026-12-16; Claude subagent.) The final cell set is `.r69g` (last section); `.r69f` is kept as the record. Follows M69 (train, route (i)). Covers:
+**Status: COMPLETE; carry undone; data frozen; repair scoped to flip cells; distinguished treated as flip family (Peter, 2026-12-16 evening).** (3:14 PM to 6:31 PM ET, 2026-12-16; Claude subagent.) The final cell set is `.r69h` (last section); `.r69f` and `.r69g` are kept as the record. Follows M69 (train, route (i)). Covers:
 - route (i) on val and test, as M69 ran it on train;
 - the v3 fact-wording redo on all three splits (main's instruction, ~3:40 PM ET, after Peter's question; O86);
 - Peter's out-of-set ruling (~4 PM ET, relayed by main), which replaces route (ii);
@@ -241,3 +241,28 @@ That is far under the $150/day cap. GPT-6 Luna only.
   | test | cells-test-m49 | 2,322 | 362 | 71 | 795 |
   | test | cells-test-random-m48 | 333 | 128 | 1 | 0 |
   | test | cells-test-gen2dist | 601 | 123 | 0 | 0 |
+
+## Distinguished treated as flip family (Peter, 2026-12-16 ~6:30 PM ET, relayed by main): `.r69h`
+- **Ruling:** distinguished cells are built from flip cells by stripping the via item, and the departure turns on the back-flip fact, so that fact must be stated in the live X1. Codebase audit RF2.
+- **`.r69h`** = `.r69g`, except for distinguished cells whose stripped condition is a flagged back-flip (M69 `units.json`, repaired or not):
+  - repaired in X1 itself → their `.r69f` version (X1@vN, inline strip exactly as `.r69f`);
+  - repaired only in a transfer parent, not repaired, or repaired but `.r69f` kept X1@v1 (re-render rejected) → `in_set: false`, reason "distinguished: decisive fact not stated in X1 (Peter 2026-12-16)". This replaces the earlier flag-only treatment.
+  - Existing marks stay. Code: `pipeline.ops.backflip_freeze build-h`. Outputs: `*.r69h.json`, `mapping-*.r69h.jsonl`, `summary.r69h.json`.
+- **Matching rule:** `pipeline.sft.gen5_assemble.cmd_unrepaired`'s rule. When the served case is the flip itself, it uses the stripped ids; val/test gen2dist cells carry none, so for those it falls back to the strip-condition text.
+  - VERIFIED: in all 9 val and 43 test cells matched this way, the item missing from the inline served case is exactly the unit's back item.
+  - RF2's eval count (val 5+2, test 22+6; a subagent's, not re-derived there) missed these cells (INFERRED: it matches the count without them).
+- **Checks** (VERIFIED: the build's assertions, then a separate script over the 20 saved files): every non-distinguished cell identical to `.r69g`; 0 out-of-set marks lost.
+- **Per file** (cells / moved to X1@vN / newly out of set / out of set in total); the other 17 files are identical to `.r69g`:
+
+  | split | file | cells | moved to v2 | newly out of set | out of set |
+  |---|---|---|---|---|---|
+  | train | cells-gen3-m49-train | 382 | 44 | 48 | 98 |
+  | val | cells-val-gen2dist | 134 | 11 | 9 | 12 |
+  | test | cells-test-gen2dist | 601 | 33 | 54 | 54 |
+
+- **Categories:**
+  - cells-gen3-m49-train: not affected 208; repaired in X1 -> .r69f (X1@vN) 44; repaired only in a transfer parent 28; not repaired 20
+  - cells-val-gen2dist: not affected 45; repaired in X1 -> .r69f (X1@vN) 11; not repaired 5; repaired only in a transfer parent 4
+  - cells-test-gen2dist: not affected 211; repaired in X1 -> .r69f (X1@vN) 33; not repaired 26; repaired in X1 but .r69f kept X1@v1 (re-render rejected) 4; repaired only in a transfer parent 24
+
+- **Train scope:** the train count is over gen3-m49's distinguished rows (300). RF2's 53 is over gen5's 194 distinguished rows, a different row set; gen5 applies the ruling to its own rows.
