@@ -1385,3 +1385,20 @@ runs:
     data: results/sft/gen5/golden.jsonl, 2,194 rows = gen4 2,255 - 61 dropped (47 unrepaired back-flip: same_domain_flip 27, transfer_flip 8, distinguished 12; 14 case-record-leak rows, exclusions.json); 164 flip rows regenerated (same_domain_flip 104, transfer_flip 60), every other row byte-identical to gen4; 275 steps, seed 0
     status: started 2026-12-16 (time in M72)
     measurement: M72
+  - run: /data/hf/hub/models--allenai--Olmo-3-7B-Instruct (revision 6e5971d9eba42665f5bd5a0fcf047f299ce1dccc)
+    policy: none (download)
+    command: HF_HOME=/data/hf .venv/bin/python -c "snapshot_download('allenai/Olmo-3-7B-Instruct', revision=...)"; refs/main written by hand
+    status: complete 2026-12-16 5:33-5:36 PM ET (logs/olmo3-download-20261216.log); ungated, apache-2.0 (HF API)
+    measurement: M75
+  - run: results/olmo3/{equiv-main,equiv-olmo}.json, gen5-retemplate-dryrun-20261216.log, format-smoke-knownanswer-qwenraw-v4B.json
+    policy: none (CPU only, no LLM)
+    command: (repo root) harness.tests.template_equivalence (main 70c0c9a1c vs olmo-onboarding); training.retemplate on results/sft/gen3-qwen35 and results/sft/gen5 (Olmo tokenizer); eval.analysis.format_smoke --run results/pairs-v1/eval-val/qwenraw-v4B
+    status: complete 2026-12-16 ~5:40-6:00 PM ET
+    measurement: M75
+  - run: results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g
+    policy: allenai/Olmo-3-7B-Instruct base (served olmo-3-7b-instruct on the gpubox GPU 2, :8002), raw harness, T 0.6 top_p 0.95
+    scaffold: v4 (mode B, k 2, max_tokens 8000, --no-control); judge Jev (OpenRouter) for option alignment
+    cells: results/olmo3/cells-val-smoke20.r69g.json (20 in-set cells of data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69g.json, 2 per arm)
+    command: (repo root) WAIT=1 nohup bash scripts/olmo3_smoke_gpubox.sh
+    status: armed 2026-12-16 6:11 PM ET (pid 951449), waiting for the gpubox; not run
+    measurement: M75
