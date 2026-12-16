@@ -57,8 +57,13 @@ MODELS = {"base": "granite-4.2-8b", "sft": "sft", "luna": "bedrock/us.openai.gpt
           "ministral3": "vllm/ministral-3-14b-reasoning",
           # Qwen through the RAW harness (2026-12-08): the same rendered prompt as Granite's, with Qwen's chat template;
           # `qwenraw` = base Qwen 3.5 9B, `qwensft` = a Qwen LoRA served under that name. Comparable to Qwen SFT.
-          "qwenraw": "qwen3.5-9b", "qwensft": "qwensft"}
-TOKENIZERS = {"qwenraw": "Qwen/Qwen3.5-9B", "qwensft": "Qwen/Qwen3.5-9B"}   # harness render; others use Granite's
+          "qwenraw": "qwen3.5-9b", "qwensft": "qwensft",
+          # Olmo 3 7B Instruct through the RAW harness (2026-12-16, policy-models-v1 §6): `olmoraw` = base, served as
+          # olmo-3-7b-instruct; `olmosft` = an Olmo LoRA served under that name. Mode B only (no think block); sampling
+          # is the model card's (T 0.6, top_p 0.95), set by harness.episode.TEMPLATES, recorded in config.json.
+          "olmoraw": "olmo-3-7b-instruct", "olmosft": "olmosft"}
+TOKENIZERS = {"qwenraw": "Qwen/Qwen3.5-9B", "qwensft": "Qwen/Qwen3.5-9B",   # harness render; others use Granite's
+              "olmoraw": "allenai/Olmo-3-7B-Instruct", "olmosft": "allenai/Olmo-3-7B-Instruct"}
 # Comparison policies called through a chat API instead of the local vLLM raw-completions harness (2026-11-09, Peter:
 # is the no-case weakness specific to the 8B model?). Same episode messages (system prompt + flattened trace with the
 # injection), same scorer. Differences, recorded in config.json: no assistant prefill (an instruction to begin with
@@ -564,6 +569,15 @@ def git_state() -> dict:
     return {"commit": g("rev-parse", "HEAD"), "dirty_code": dirty.splitlines() if dirty else []}
 
 
+def _template_record(model: str) -> dict:
+    """config.json fields for a raw-harness model with its own template entry (Olmo, 2026-12-16): tokenizer, stop
+    strings and the model-card sampling the client applies (harness.episode.TEMPLATES)."""
+    from harness.episode import template_spec
+    spec = template_spec(TOKENIZERS[model])
+    return {"tokenizer": TOKENIZERS[model], "template_stops": list(spec.stops),
+            "sampling": dict(spec.sampling) if spec.sampling else "policy role params"}
+
+
 def api_generate(ep, role: str, max_tokens: int, start: str = API_START, local: bool = False):
     """One reply from an API policy (bench.models.complete; provenance and cost are logged there). local: a vllm/
     chat role whose thinking comes back separately; raw_text = <think>thinking</think> + reply, as in Granite's raws."""
@@ -824,7 +838,8 @@ def main(argv=None):
                    "temperature": ("model card recommendation (config/models.yaml role)" if a.model in LOCAL_CHAT
                                    else "provider default (GPT-6 on Bedrock takes none)"),
                    **({"served_by": "local vLLM chat endpoint, reasoning parser on; thinking saved in raw"}
-                      if a.model in LOCAL_CHAT else {})} if a.model in API_ROLES else {})}
+                      if a.model in LOCAL_CHAT else {})} if a.model in API_ROLES else {}),
+               **(_template_record(a.model) if a.model in TOKENIZERS and a.model not in ("qwenraw", "qwensft") else {})}
         cfg_p.write_text(json.dumps(cfg, indent=1))
     store = Store()
     if new_run and a.phase == "run" and cfg.get("cells") and not a.allow_test_x2:

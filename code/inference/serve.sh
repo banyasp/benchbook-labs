@@ -6,7 +6,8 @@
 #   bash code/inference/serve.sh --status   is it up? (GET /v1/models)
 #
 # Uses the Benchbook venv (Python 3.12, Firo Labs pins; see requirements-gpu.in).
-# Override with env vars: MODEL, PORT, MAX_LEN, GPU_UTIL, VENV, EXTRA (more vllm serve flags).
+# Override with env vars: MODEL, PORT, MAX_LEN, GPU_UTIL, VENV, SESSION, EXTRA (more vllm serve flags).
+# Olmo 3 7B Instruct (2026-12-16): MODEL=allenai/Olmo-3-7B-Instruct NAME=olmo-3-7b-instruct [LORA=<adapter> LORA_NAME=olmosft].
 #
 # Prefix caching is always on (--enable-prefix-caching): eval/rejection sampling send the same 15-20k-token prompt
 # prefix many times (n per request, arms/cells sharing trace + equities).
@@ -35,7 +36,7 @@ MAX_LEN="${MAX_LEN:-32768}"
 GPU_UTIL="${GPU_UTIL:-0.90}"
 DP="${DP:-1}"
 VENV="${VENV:-$(cd ../.. && pwd)/.venv}"
-SESSION=bb-vllm
+SESSION="${SESSION:-bb-vllm}"   # tmux session; override to run a second server on another port (2026-12-16)
 export HF_HOME="${HF_HOME:-/data/hf}"
 # FlashInfer's sampler JIT-compiles a kernel and this box has no nvcc (no /usr/local/cuda); use the PyTorch sampler.
 export VLLM_USE_FLASHINFER_SAMPLER=0

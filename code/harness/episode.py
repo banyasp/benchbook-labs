@@ -35,6 +35,34 @@ GEN_MARK = "<|im_start|>assistant\n"
 C_PREFILL = "kind: fact_enumeration\n"
 
 
+@dataclass(frozen=True)
+class TemplateSpec:
+    """How one chat template ends a generation prompt and a reply (policy-models-v1 §6, 2026-12-16).
+    think: the generation prompt must end with a `<think>` opener (Granite, Qwen; mode B = an empty think block);
+    False = no thinking (Olmo 3 Instruct): the tail after gen_mark must be empty and only mode B is allowed.
+    stops: the template's turn-close strings (vLLM stop strings; one trailing match is stripped from the reply).
+    sampling: model-card temperature/top_p used when HarnessSettings leaves them None (None = the role's params)."""
+    gen_mark: str
+    think: bool
+    stops: tuple[str, ...]
+    sampling: tuple[tuple[str, float], ...] | None = None
+
+
+# Default: Granite 4.2 8B and Qwen 3.5 9B (ChatML with a think opener; the behaviour before the table existed).
+CHATML_THINK = TemplateSpec(GEN_MARK, True, ("<|im_end|>",))
+# Olmo 3 7B Instruct (revision 6e5971d9): ChatML, no think block. The template closes a FINAL assistant turn with
+# eos_token `<|endoftext|>` and earlier turns with `<|im_end|>`; generation_config stops on both (100265, 100257).
+# Sampling: model card and generation_config.json (temperature 0.6, top_p 0.95).
+OLMO3_INSTRUCT = TemplateSpec(GEN_MARK, False, ("<|im_end|>", "<|endoftext|>"),
+                              (("temperature", 0.6), ("top_p", 0.95)))
+TEMPLATES = {"allenai/Olmo-3-7B-Instruct": OLMO3_INSTRUCT}
+
+
+def template_spec(tokenizer_name: str) -> TemplateSpec:
+    """The chat-template entry for a tokenizer (HF id); anything not listed is ChatML with a think opener."""
+    return TEMPLATES.get(tokenizer_name, CHATML_THINK)
+
+
 @dataclass
 class Episode:
     messages: list[dict]              # chat messages as sent to the template (flattened: system + one user message)
@@ -202,15 +230,21 @@ def tokenizer(name: str):
 
 def render(messages: list[dict], tools, settings: HarnessSettings) -> tuple[str, str, str]:
     """(generation_prompt, opener, prefill). Thinking on for A, C, Cprime; off for B. The template ends the generation
-    prompt with the think opener ('<think>\\n' or '<think></think>'); C and Cprime append the first document."""
+    prompt with the think opener ('<think>\\n' or '<think></think>'); C and Cprime append the first document.
+    A template without thinking (TEMPLATES, e.g. Olmo 3 Instruct) has an empty opener and allows mode B only."""
+    spec = template_spec(settings.tokenizer)
+    if not spec.think and settings.mode != "B":
+        raise ValueError(f"{settings.tokenizer} has no thinking mode: only mode B is defined, got {settings.mode!r}")
     tok = tokenizer(settings.tokenizer)
     kw = {"tools": tools} if tools else {}
     g = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True,
                                 enable_thinking=settings.mode != "B", **kw)
-    i = g.rindex(GEN_MARK) + len(GEN_MARK)
+    i = g.rindex(spec.gen_mark) + len(spec.gen_mark)
     opener = g[i:]
-    if not opener.startswith("<think>"):
+    if spec.think and not opener.startswith("<think>"):
         raise RuntimeError(f"unexpected generation prompt tail {opener!r}; check the chat template")
+    if not spec.think and opener:
+        raise RuntimeError(f"unexpected generation prompt tail {opener!r} (expected none); check the chat template")
     extra = C_PREFILL if settings.mode in ("C", "Cprime") else ""
     return g, opener, opener + extra
 
