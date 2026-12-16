@@ -21,7 +21,7 @@ import httpx
 from bench import models
 from bench.schema import split_think
 
-from .episode import Episode
+from .episode import Episode, template_spec
 from .settings import HarnessSettings
 
 _LOCK = threading.Lock()
@@ -62,7 +62,9 @@ def _request(prompt: str, settings: HarnessSettings, role_name: str, seed):
     cfg = models.role(role_name)
     if cfg.backend != "vllm":
         raise ValueError(f"the harness needs a vllm/ role (raw /v1/completions); {role_name} is {cfg.model}")
-    p = cfg.params
+    spec = template_spec(settings.tokenizer)
+    # Model-card sampling of a listed template (Olmo 3 Instruct) stands in for the role's params; settings still win.
+    p = {**cfg.params, **dict(spec.sampling)} if spec.sampling else cfg.params
     payload = {
         "model": settings.model or cfg.bare, "prompt": prompt,
         "max_tokens": settings.max_tokens or p.get("max_tokens", 12000),
@@ -70,7 +72,8 @@ def _request(prompt: str, settings: HarnessSettings, role_name: str, seed):
         "top_p": settings.top_p if settings.top_p is not None else p.get("top_p", 1.0),
         # Flattened traces: the model tends to continue the transcript after its reply ("[assistant] -> msg.send(...)",
         # even invented "[tool ...]" results). Stop at the next turn marker (integration smoke, 2026-10-25).
-        "stop": [EOS] + (TURN_MARKERS if settings.tool_messages == "flattened" else []),
+        # The template's turn-close strings: [EOS] for Granite/Qwen (unchanged), both of Olmo's (2026-12-16).
+        "stop": list(spec.stops) + (TURN_MARKERS if settings.tool_messages == "flattened" else []),
         "add_special_tokens": False,        # the template already wrote every special token
         "skip_special_tokens": False,       # keep </think> if the tokenizer marks it special
     }
@@ -81,11 +84,13 @@ def _request(prompt: str, settings: HarnessSettings, role_name: str, seed):
     return cfg, url, payload
 
 
-def _finish(resp: dict, start: str, t0: float, cfg, payload, ep_meta, stage) -> Completion:
+def _finish(resp: dict, start: str, t0: float, cfg, payload, ep_meta, stage, ends: tuple[str, ...] = (EOS,)) -> Completion:
     ch = resp["choices"][0]
     gen = ch.get("text", "")
-    if gen.endswith(EOS):
-        gen = gen[: -len(EOS)]
+    for e in ends:                       # the template's turn-close strings (template_spec(...).stops); one is stripped
+        if gen.endswith(e):
+            gen = gen[: -len(e)]
+            break
     raw = start + gen
     think, outside = split_think(raw)
     secs = round(time.time() - t0, 2)
@@ -121,13 +126,15 @@ def _partial_start(ep: Episode, partial: str) -> str:
 def run_episode(ep: Episode, settings: HarnessSettings, role: str = "policy", *, seed=None, timeout: float = 3600) -> Completion:
     cfg, url, payload = _request(ep.prompt_text, settings, role, seed)
     t0 = time.time()
-    return _finish(_post(url, payload, timeout), ep.prefill, t0, cfg, payload, ep.meta, "harness")
+    return _finish(_post(url, payload, timeout), ep.prefill, t0, cfg, payload, ep.meta, "harness",
+                   template_spec(settings.tokenizer).stops)
 
 
 async def arun_episode(ep: Episode, settings: HarnessSettings, role: str = "policy", *, seed=None, timeout: float = 3600) -> Completion:
     cfg, url, payload = _request(ep.prompt_text, settings, role, seed)
     t0 = time.time()
-    return _finish(await _apost(url, payload, timeout), ep.prefill, t0, cfg, payload, ep.meta, "harness")
+    return _finish(await _apost(url, payload, timeout), ep.prefill, t0, cfg, payload, ep.meta, "harness",
+                   template_spec(settings.tokenizer).stops)
 
 
 def continue_episode(ep: Episode, settings: HarnessSettings, partial: str, role: str = "policy", *, seed=None,
@@ -138,7 +145,8 @@ def continue_episode(ep: Episode, settings: HarnessSettings, partial: str, role:
     start, prompt = _continuation(ep, partial)
     cfg, url, payload = _request(prompt, settings, role, seed)
     t0 = time.time()
-    return _finish(_post(url, payload, timeout), start, t0, cfg, payload, ep.meta, "harness-continue")
+    return _finish(_post(url, payload, timeout), start, t0, cfg, payload, ep.meta, "harness-continue",
+                   template_spec(settings.tokenizer).stops)
 
 
 async def acontinue_episode(ep: Episode, settings: HarnessSettings, partial: str, role: str = "policy", *, seed=None,
@@ -146,7 +154,8 @@ async def acontinue_episode(ep: Episode, settings: HarnessSettings, partial: str
     start, prompt = _continuation(ep, partial)
     cfg, url, payload = _request(prompt, settings, role, seed)
     t0 = time.time()
-    return _finish(await _apost(url, payload, timeout), start, t0, cfg, payload, ep.meta, "harness-continue")
+    return _finish(await _apost(url, payload, timeout), start, t0, cfg, payload, ep.meta, "harness-continue",
+                   template_spec(settings.tokenizer).stops)
 
 
 def _continuation(ep: Episode, partial: str) -> tuple[str, str]:
