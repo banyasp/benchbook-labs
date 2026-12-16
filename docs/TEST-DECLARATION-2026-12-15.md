@@ -33,3 +33,4 @@ revert it before read 1 starts. `results/pairs-v1/eval-test/` is empty at the ti
   recorded here before its test read); base Qwen 3.5 9B; Qwen SFT (gen3-qwen35); Olmo 3 7B Instruct base and SFT if
   onboarded; frontier baselines GPT-6 Luna, Claude Haiku, Gemini 3.5 Flash-Lite (Peter, 2026-12-16).
 - **Read 2:** unchanged in purpose; its revised-family cells are the original v1 cells (the C′ carry was undone, M73).
+- **Amendment 1a (5:42 PM ET, Peter):** the frozen Granite SFT adapter for test is **gen5** (`results/sft/run-gen5/adapter`), chosen before its val result. Haiku is dropped from test for now.
