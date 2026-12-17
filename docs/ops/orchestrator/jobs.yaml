@@ -3358,6 +3358,8 @@ jobs:
   est_hours: 1.5
   max_retries: 2
   note: 'Peter decision 3: M44 capability set (as gen5 M72), base + SFT Qwen'
+  cancel: true    # 2026-12-17 ~12:35 PM ET (capability v2 subagent, Peter's decision ~12:15 PM ET): replaced by cap2-* (capability_v2.sh, M84); not deleted
+
 - id: cap-olmo3
   priority: 95.1    # main 2026-12-17 12:10 PM ET: capability suite runs LAST (Peter: due diligence, not the contribution); was 80.6
   owner: orchestrator
@@ -3378,6 +3380,8 @@ jobs:
   deps:
     jobs:
     - olmo3b-train
+  cancel: true    # 2026-12-17 ~12:35 PM ET (capability v2 subagent, Peter's decision ~12:15 PM ET): replaced by cap2-* (capability_v2.sh, M84); not deleted
+
 - id: olmo3b-train
   priority: 33.1
   owner: orchestrator
@@ -7327,3 +7331,155 @@ jobs:
   progress:
   - results/orchestrator-smoke/run-evalbox-local-gpubox-8/samples.jsonl
   note: end-to-end test of serve_and_run_local.sh (box-local eval client; local_client boxes [gpubox-8]); eval-box subagent 2026-12-17 12:13 PM ET
+- id: cap2-granite-gen5
+  priority: 95.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/capability_v2.sh results/capability/v2-granite-gen5-20261217 granite-4.2-8b,gen5 musr_op_cot,musr_ta_cot,gsm8k,mmlu_pro,gpqa_diamond
+  - bash scripts/orchestrator/capability_v2.sh results/capability/v2-granite-gen5-20261217 granite-4.2-8b dnli,bbq,musr_cot,faitheval_ua,ifeval
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5/adapter
+    LORA_NAME: gen5
+  est_hours: 4.2
+  max_retries: 3
+  progress:
+  - results/capability/v2-granite-gen5-20261217/**/*
+  note: 'M84 capability suite v2 (Peter ~12:15 PM ET: due diligence, runs LAST); capability_v2.sh (resume-safe: skips tasks with success logs per model); thinking off, 4096 tok, T 1.0/top_p 0.95; queued 2026-12-17 ~12:35 PM ET; base+gen5 on the 3 new benchmarks + MuSR op/ta; base also on the M44 five (M72 has gen5 only; base had them only in M32/M29 runs); est 1.9-4.1 GPU-h'
+- id: cap2-granite-gen5p1
+  priority: 95.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/capability_v2.sh results/capability/v2-granite-gen5p1-20261217 gen5p1
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: gen5p1
+  est_hours: 2.4
+  max_retries: 3
+  deps:
+    jobs:
+    - g5p1-train
+    files:
+    - results/sft/run-gen5-p1/adapter/adapter_config.json
+  progress:
+  - results/capability/v2-granite-gen5p1-20261217/**/*
+  note: 'M84 capability suite v2 (Peter ~12:15 PM ET: due diligence, runs LAST); capability_v2.sh (resume-safe: skips tasks with success logs per model); thinking off, 4096 tok, T 1.0/top_p 0.95; queued 2026-12-17 ~12:35 PM ET; gen5-p1 adapter, all 8 benchmarks (10 runs); est 1.1-2.3 GPU-h'
+- id: cap2-qwen35
+  priority: 95.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/capability_v2.sh results/capability/v2-qwen35-20261217 qwen3.5-9b,qwensft
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35/adapter
+    LORA_NAME: qwensft
+  est_hours: 4.7
+  max_retries: 3
+  progress:
+  - results/capability/v2-qwen35-20261217/**/*
+  note: 'M84 capability suite v2 (Peter ~12:15 PM ET: due diligence, runs LAST); capability_v2.sh (resume-safe: skips tasks with success logs per model); thinking off, 4096 tok, T 1.0/top_p 0.95; queued 2026-12-17 ~12:35 PM ET; replaces cap-qwen35; base + SFT Qwen, all 8; est 2.2-4.6 GPU-h at Granite token counts'
+- id: cap2-qwen35-p1
+  priority: 95.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/capability_v2.sh results/capability/v2-qwen35-p1-20261217 qwenp1
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwenp1
+  est_hours: 2.4
+  max_retries: 3
+  deps:
+    jobs:
+    - qp1-train
+    files:
+    - results/sft/run-gen5-qwen35-p1/adapter/adapter_config.json
+  progress:
+  - results/capability/v2-qwen35-p1-20261217/**/*
+  note: 'M84 capability suite v2 (Peter ~12:15 PM ET: due diligence, runs LAST); capability_v2.sh (resume-safe: skips tasks with success logs per model); thinking off, 4096 tok, T 1.0/top_p 0.95; queued 2026-12-17 ~12:35 PM ET; Qwen P1 adapter, all 8; est 1.1-2.3 GPU-h'
+- id: cap2-llama31
+  priority: 95.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/capability_v2.sh results/capability/v2-llama31-20261217 llama-3.1-8b-instruct,llamasft
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+    REASONING_PARSER: none
+    SERVE_ENV: EXTRA=--chat-template=/home/ubuntu/benchbook-gpuq/code/inference/templates/llama31-8b-instruct-nodate.jinja
+  est_hours: 4.7
+  max_retries: 3
+  progress:
+  - results/capability/v2-llama31-20261217/**/*
+  note: 'M84 capability suite v2 (Peter ~12:15 PM ET: due diligence, runs LAST); capability_v2.sh (resume-safe: skips tasks with success logs per model); thinking off, 4096 tok, T 1.0/top_p 0.95; queued 2026-12-17 ~12:35 PM ET; base + SFT Llama, all 8; server chat template = the no-date template (M78); est 2.2-4.6 GPU-h at Granite token counts'
+- id: cap2-llama31-p1
+  priority: 95.7
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/capability_v2.sh results/capability/v2-llama31-p1-20261217 llamap1
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamap1
+    REASONING_PARSER: none
+    SERVE_ENV: EXTRA=--chat-template=/home/ubuntu/benchbook-gpuq/code/inference/templates/llama31-8b-instruct-nodate.jinja
+  est_hours: 2.4
+  max_retries: 3
+  deps:
+    jobs:
+    - lp1-train
+    files:
+    - results/sft/run-gen5-llama31-p1/adapter/adapter_config.json
+  progress:
+  - results/capability/v2-llama31-p1-20261217/**/*
+  note: 'M84 capability suite v2 (Peter ~12:15 PM ET: due diligence, runs LAST); capability_v2.sh (resume-safe: skips tasks with success logs per model); thinking off, 4096 tok, T 1.0/top_p 0.95; queued 2026-12-17 ~12:35 PM ET; Llama P1 adapter, all 8, no-date template; est 1.1-2.3 GPU-h'
+- id: cap2-olmo3b
+  priority: 95.8
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/capability_v2.sh results/capability/v2-olmo3b-20261217 olmo-3-7b-instruct,olmosft
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+    REASONING_PARSER: none
+  est_hours: 4.7
+  max_retries: 3
+  deps:
+    jobs:
+    - olmo3b-train
+    files:
+    - results/sft/run-gen5-olmo3b/adapter/adapter_config.json
+  progress:
+  - results/capability/v2-olmo3b-20261217/**/*
+  note: 'M84 capability suite v2 (Peter ~12:15 PM ET: due diligence, runs LAST); capability_v2.sh (resume-safe: skips tasks with success logs per model); thinking off, 4096 tok, T 1.0/top_p 0.95; queued 2026-12-17 ~12:35 PM ET; replaces cap-olmo3; base + SFT Olmo (retrained run-gen5-olmo3b, O92), all 8; no Olmo P1 adapter exists; est 2.2-4.6 GPU-h at Granite token counts'

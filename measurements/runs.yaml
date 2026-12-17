@@ -1800,3 +1800,50 @@ runs:
     command: "orchestrator jobs t-base-v4box-noeq-m49-p{1..8}of8, t-base-v4box-noeq-gen2dist-p{1,2}of2 (runbook v8 read base-v4box-noeq)"
     status: "queued 2026-12-17 ~11:57 AM ET (priority 36; TEST: never read by the writer)"
     measurement: M82
+  # M84 (2026-12-17, Claude subagent; Peter's decision ~12:15 PM ET relayed by main): capability suite v2 for our models,
+  # scripts/orchestrator/capability_v2.sh. 8 benchmarks: dnli, bbq (2000, sample shuffle 7), MuSR cot in all 3 domains,
+  # faitheval_ua, ifeval (flags as M44/M72) + GSM8K (500, 0-shot), MMLU-Pro (1,000, sample shuffle 7), GPQA-diamond
+  # (1 epoch) (flags as M29). Thinking off, max_tokens 4096, T 1.0 / top_p 0.95 (R148), max-connections 32. One server per
+  # (model, adapter) job; priority 95.2-95.8 (last in the queue). Not test data.
+  - run: results/capability/v2-granite-gen5-20261217
+    policy: "granite-4.2-8b (base) + LoRA results/sft/run-gen5/adapter (gen5)"
+    tasks: "base + gen5: musr_op_cot, musr_ta_cot, gsm8k, mmlu_pro, gpqa_diamond; base only: dnli, bbq, musr_cot, faitheval_ua, ifeval (gen5's are in M72)"
+    command: "orchestrator job cap2-granite-gen5"
+    status: "queued 2026-12-17 (priority 95.2)"
+    measurement: M84
+  - run: results/capability/v2-granite-gen5p1-20261217
+    policy: "granite-4.2-8b + LoRA results/sft/run-gen5-p1/adapter (gen5p1)"
+    tasks: "gen5p1: all 10 runs (8 benchmarks)"
+    command: "orchestrator job cap2-granite-gen5p1 (after g5p1-train)"
+    status: "queued 2026-12-17 (priority 95.3)"
+    measurement: M84
+  - run: results/capability/v2-qwen35-20261217
+    policy: "Qwen3.5-9B (qwen3.5-9b) + LoRA results/sft/run-gen5-qwen35/adapter (qwensft)"
+    tasks: "both: all 10 runs"
+    command: "orchestrator job cap2-qwen35 (replaces cap-qwen35)"
+    status: "queued 2026-12-17 (priority 95.4)"
+    measurement: M84
+  - run: results/capability/v2-qwen35-p1-20261217
+    policy: "Qwen3.5-9B + LoRA results/sft/run-gen5-qwen35-p1/adapter (qwenp1)"
+    tasks: "qwenp1: all 10 runs"
+    command: "orchestrator job cap2-qwen35-p1 (after qp1-train)"
+    status: "queued 2026-12-17 (priority 95.5)"
+    measurement: M84
+  - run: results/capability/v2-llama31-20261217
+    policy: "Llama-3.1-8B-Instruct (llama-3.1-8b-instruct), server chat template code/inference/templates/llama31-8b-instruct-nodate.jinja, + LoRA results/sft/run-gen5-llama31/adapter (llamasft)"
+    tasks: "both: all 10 runs"
+    command: "orchestrator job cap2-llama31"
+    status: "queued 2026-12-17 (priority 95.6)"
+    measurement: M84
+  - run: results/capability/v2-llama31-p1-20261217
+    policy: "Llama-3.1-8B-Instruct (no-date template) + LoRA results/sft/run-gen5-llama31-p1/adapter (llamap1)"
+    tasks: "llamap1: all 10 runs"
+    command: "orchestrator job cap2-llama31-p1 (after lp1-train)"
+    status: "queued 2026-12-17 (priority 95.7)"
+    measurement: M84
+  - run: results/capability/v2-olmo3b-20261217
+    policy: "Olmo-3-7B-Instruct (olmo-3-7b-instruct, REASONING_PARSER none) + LoRA results/sft/run-gen5-olmo3b/adapter (olmosft, retrained O92)"
+    tasks: "both: all 10 runs (no Olmo P1 adapter exists)"
+    command: "orchestrator job cap2-olmo3b (replaces cap-olmo3; after olmo3b-train)"
+    status: "queued 2026-12-17 (priority 95.8)"
+    measurement: M84
