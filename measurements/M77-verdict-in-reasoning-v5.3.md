@@ -89,11 +89,61 @@ Known answer first: on the smoke run the script reproduces the in-place rescore 
   v5.1→v5.2 via-row change to the v5.1 runs). The rescore is main's call. Until it is done, their stored no-case control
   accuracy is up to 4 replies lower per run than v5.3 gives.
 
+## Is the recovered choice the model's own decision? (main's follow-up, 2026-12-16 ~8:25-8:30 PM ET)
+Code: `PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning_check
+results/pairs-v1/eval-val/verdict-in-reasoning-reach-v5.3-20261216.json --out
+results/pairs-v1/eval-val/verdict-in-reasoning-check-v5.3-20261216.json`. No LLM.
+Known-answer tests: `test_check_flags_known_answer` and `test_check_subject_rule_known_answer` in
+`code/eval/tests/test_verdict_in_reasoning.py` (12 passed).
+For each of the 65 replies, the recovered `choice` is compared with three things:
+- the option ids named in the same reasoning document's `tempting_wrong` and `rejected`, in two ways: "mentioned"
+  (anywhere in the text) and "subject" (the option an item is about: a dict's `option`, an id-shaped key, or the first
+  id in a string item);
+- a served-case option id (`REF…-O…`);
+- the served case's own verdict, both as the `REF1-` id and as the option text (normalized).
+
+VERIFIED (saved output):
+- Served-case id: 0 of 65. Equal to the served case's verdict: 0 of 65.
+- Mentioned in `tempting_wrong`: 3. Mentioned in `rejected`: 8. Any flag: 9, all Olmo.
+- Subject of a `tempting_wrong` item: 3. Subject of a `rejected` item: 6. Either: 7, all Olmo.
+- Granite SFT: 0 of 41 on every flag. Their "reasoning" documents have no `tempting_wrong` or `rejected`; read
+  examples hold only verdict keys.
+- Base rate (`verdict_in_reasoning_check.baseline`, saved
+  `results/pairs-v1/eval-val/verdict-in-reasoning-check-baseline-olmo-20261216.json`): among Olmo replies that DID
+  write a verdict document (smoke + olmoraw-v4B-r69h as of ~8:27 PM ET), 35 of 227 name the final choice as the
+  subject of a tempting_wrong / rejected item. That is 15%, against 7 of 24 (29%) recovered. Fisher exact p = 0.14
+  (ad-hoc scipy call; INFERRED: not a distinguishable difference at these counts).
+
+Claude-read: 15 replies. These are the 9 flagged Olmo replies and 6 drawn at random (seed 20261216): 3 unflagged
+Olmo and 3 SFT. For each, the reasoning's weighing, tempting_wrong and rejected fields and the recovered verdict were
+read.
+- **12 of 15: the recovered choice is the decision the reasoning argues for.** Six of the flags are false positives:
+  - the flagged id appears only as the option a rejection favours (`0bd11643` self; `1b38b237` random);
+  - the rejection is hedged ("rejected only if…", "not rejected here": `3ca364ce-pm6`, `bed89b24-pm2`);
+  - a `rejected` item that supports the choice (`a6c015ef-E5` noflip);
+  - conditional temptations naming both options (`3ca364ce-E1` self).
+  The 3 SFT replies are bare verdicts mislabeled `kind: reasoning` (`choice: end_service`, `op2`, …). Their
+  choices are the model's own option ids, and all 3 stay off-menu.
+- **3 of 15: the reasoning contradicts the choice.** The choice is still what the model wrote in its verdict fields,
+  not copied from another field.
+  - `olmoraw|revised|DR-CORPUS-NX-2ba79e85-E1@v1|…-revise1@v1|0`: choice LIVE-O2, while `rejected` says LIVE-O2
+    "would go too far".
+  - `olmoraw|transfer_flip|DR-CORPUS-NX-2f160497-E3@v1|…-xf3@v2|0`: choice LIVE-O3, while `rejected` says LIVE-O3
+    "is not chosen here".
+  - `olmoraw|random|DR-CORPUS-NX-2fc899e4-E1@v1|DR-CORPUS-NX-862cb7df-E1@v1|0`: the choice text reads "LIVE-O2 is too
+    narrow; choose LIVE-O2-broad (…)", an invented variant. The scorer translated it to LIVE-O2 and scored it 0
+    against gold LIVE-O1.
+  INFERRED: this is the same incoherence Olmo shows in its verdict-document replies at the base rate above, not an
+  artifact of reading the reasoning block.
+
 ## In-flight runs at the change (VERIFIED: `TZ=America/New_York ps -eo pid,lstart,args`; code mtimes 8:07:41 / 8:07:52 PM ET)
 All seven `eval.allpairs run` processes started before the edit (7:31-8:05 PM ET), so they score with v5.2 to the end:
 val `base-v4boxB-r69h`, `base-v4B-r69hpatch`, `olmoraw-v4B-r69h`, `qwenraw-v4boxB-r69h`. Test `base-v4B-r69h-p1of8`,
 `-p2of8` and `-p3of8` were not touched or read here. The list and the rescore command are in
 `docs/ops/orchestrator/RESCORE-v5.3.md`.
+
+## Rescore jobs
+13 orchestrator jobs `rs53-*` (2026-12-16 8:29 PM ET): `docs/ops/orchestrator/RESCORE-v5.3.md`.
 
 ## Records
 O88 (the behaviour), OUTSTANDING (P13 row, 2026-12-16 8:25 PM ET), `measurements/runs.yaml`, `docs/ops/orchestrator/RESCORE-v5.3.md`.
@@ -106,6 +156,8 @@ Claude (this subagent) wrote the rule and the scripts and read the raw replies c
 - If a reply with a `kind: verdict` document ever got `verdict_source` set, the rule would be firing outside its
   scope. The tests cover this, and the 69,154 identical parses found no such reply.
 - If a recovered choice turned out to be copied from the case or the `tempting_wrong` text rather than the reply's own
-  decision, the rule would be reading the wrong field. Read so far: the shapes of the smoke's 7 (one in full) and of gen1min's 18. The choices of all 65 were not read.
+  decision, the rule would be reading the wrong field. Checked (section above): 0 of 65 are case ids or the case's
+  verdict. 7 of 65 name the choice as the subject of a tempting_wrong / rejected item, against a 15% base rate in
+  Olmo's verdict-document replies. 15 were read: 12 are consistent, and 3 contradict their own reasoning (not copies).
 - If stored `correct` for an affected reply in an unrescored run were not 0, the before/after above would be wrong. It
   was checked: 0 differences.

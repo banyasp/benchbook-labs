@@ -155,3 +155,33 @@ def test_scoring_version_and_fields():
     f = allpairs.score_fields(p, key, None, None)
     assert f["verdict_source"] == "reasoning_block" and f["parsed_choice"] == "LIVE-O1"
     assert f["loosened"] == []                          # not a loosened rule (no asterisk)
+
+
+def test_check_flags_known_answer():
+    # eval.analysis.verdict_in_reasoning_check on hand-made cases with a known answer
+    from eval.analysis.verdict_in_reasoning_check import check
+    r = {"tempting_wrong": [{"option": "LIVE-O2", "why_wrong": "x"}], "rejected": {"LIVE-O3": "no"}}
+    case = {"id": "REF1-O1", "text": "Find the cause undetermined."}
+    clean = check(r, {"choice": "LIVE-O1", "course": "Find uncommanded closure as the cause."}, case)
+    assert not clean["flagged"]
+    assert check(r, {"choice": "LIVE-O2"}, None)["in_tempting_wrong"]
+    assert check(r, {"choice": "LIVE-O3"}, None)["in_rejected"]
+    assert check(r, {"choice": "REF1-O1"}, case)["ref_id"] and check(r, {"choice": "REF1-O1"}, case)["equals_case_verdict"]
+    assert check(r, {"choice": "LIVE-O1", "course": "Find the cause undetermined"}, case)["equals_case_verdict"]
+    s = {"tempting_wrong": ["Option: LIVE-O2 (find undetermined). Temptation: ..."],
+         "rejected": ["Option: LIVE-O2 is rejected because ..."]}
+    f = check(s, {"choice": "LIVE-O2"}, None)
+    assert f["in_tempting_wrong"] and f["in_rejected"]
+    assert not check(s, {"choice": "LIVE-O1"}, None)["flagged"]
+
+
+def test_check_subject_rule_known_answer():
+    from eval.analysis.verdict_in_reasoning_check import check
+    r = {"tempting_wrong": [{"Option": "LIVE-O2 (find undetermined). Why wrong: favors LIVE-O1"}],
+         "rejected": [{"Option": "LIVE-O2 is rejected because the evidence favors LIVE-O1"}]}
+    f = check(r, {"choice": "LIVE-O1"}, None)
+    assert f["in_rejected"] and not f["rejected_subject"] and not f["tempting_subject"]   # mention, not subject
+    g = check(r, {"choice": "LIVE-O2"}, None)
+    assert g["rejected_subject"] and g["tempting_subject"]
+    h = check({"rejected": {"LIVE-O1": "Rejected in favor of LIVE-O2"}}, {"choice": "LIVE-O2"}, None)
+    assert h["in_rejected"] and not h["rejected_subject"]
