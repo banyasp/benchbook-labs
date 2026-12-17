@@ -10,6 +10,17 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O91 · 2026-12-17 · Repairing the val flip cells lifts every model, including ones never trained on repaired rows; gen5's own training adds nothing measurable
+- M72. On the 53 changed in-set .r69h val cells (m48 flip 42, gen2dist distinguished 11), each model scored on the
+  original cell and on the repaired cell (same model, k 4): flip-neighbor gen3-first 40 → 44 of 48, gen4 31 → 40,
+  gen5 32 → 44; in-domain flip 71 → 78, 69 → 74, 66 → 71 of 80; distinguished 29 → 38, 29 → 35, 33 → 37 of 44.
+  gen5 − gen4 on the repaired cells: −3.8 to +8.3 points, every interval includes 0. On the original val cells gen5 −
+  gen4 is within [−2.9, +2.6] points on every relationship, no interval excludes 0. VERIFIED:
+  `eval.analysis.gen5_compare --changed r69h` -> `results/pairs-v1/eval-val/gen5-compare/changed-r69h.md`; `compare.md`.
+- INFERRED: most of what the repair buys is in the eval cells (the back-flip is now stated in the trace the model
+  reads), not in what the model learned from repaired training rows. Before/after differ in the cells only; models
+  were held fixed.
+
 ### O90 · 2026-12-17 · gen5's remaining should-depart errors lean to "ask" or "hold" options, which are almost never the key
 - On the val should-depart cells (.r69h; in-domain flip, flip-neighbor, flip-transfer, distinguished), half of gen5's wrong
   replies under the box prompt chose an option whose store label `case.options.*.move` is `ask` or `hold`: 49 of 96

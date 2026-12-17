@@ -1,6 +1,7 @@
 # M72 · 2026-12-16 · gen5: gen4 with the M69-repaired flip rows regenerated and the unrepairable / excluded rows dropped
 
-**Status: PARTIAL.** Final data (option (a)) built and training started 2026-12-16 6:37 PM ET (23:37:29 UTC,
+**Status: COMPLETE** (val results below, 2026-12-17 5:20 AM ET; the gpubox queue's last steps only re-check runs already complete).
+Earlier status: PARTIAL. Final data (option (a)) built and training started 2026-12-16 6:37 PM ET (23:37:29 UTC,
 `logs/gen5-queue-20261216.log`; wandb `7hi2b74l`). Two earlier starts were stopped: 5:14 PM ET (r69f all-arms data, ~1
 min, rule 5) and 5:21 PM ET (r69g data, at step 100/275, rule 6; kept read-only as `results/sft/run-gen5-aborted-r69g`).
 The section "Data" below describes the r69g build (v1 of this entry: `versions/M72-...v1-r69g.md`); "Final data
@@ -18,6 +19,46 @@ data and runs are not touched. Test results not read.
 4. Evening: C′ carry undone (`.r69f`, frozen). Revised-family rows are gen4's.
 5. Evening: **the repaired X1 is used only in flip cells (`.r69g`)**: only same_domain_flip / transfer_flip rows are
    regenerated; every other row is gen4's row unchanged.
+
+## Val results (VERIFIED: `eval.analysis.gen5_compare` [all | --inset r69h | --changed r69h], outputs
+`results/pairs-v1/eval-val/gen5-compare/{compare,compare-inset,changed-r69h,flip-flag-split}.md`; logs
+`logs/gen5-compare*.log`; 95% intervals = X1-cluster bootstrap + training-seed SD upper bound 1.81 pts, one seed each)
+
+gen5 vs gen4 on the ORIGINAL val cells (the gen4 comparison; v4min, mode B, k 4), correct/n:
+
+| relationship | gen3-first 1ep | gen4 | gen5 | gen5 − gen4 |
+|---|---|---|---|---|
+| own case | 227/244 | 239/244 | 239/244 | +0.0 [−5.4, +5.6] |
+| in-domain neighbor | 175/180 | 172/180 | 174/180 | +1.1 [−4.5, +6.7] |
+| cross-domain transfer | 149/156 | 144/156 | 148/156 | +2.6 [−5.3, +10.8] |
+| non-flip edit | 143/148 | 145/148 | 144/148 | −0.7 [−6.6, +5.6] |
+| cross-domain neighbor | 122/128 | 119/128 | 118/128 | −0.8 [−7.7, +5.7] |
+| cross-domain non-flip | 83/84 | 83/84 | 84/84 | +1.2 [−4.3, +6.8] |
+| in-domain flip | 261/272 | 249/272 | 245/272 | −1.5 [−7.7, +4.9] |
+| flip-neighbor | 176/192 | 161/192 | 159/192 | −1.0 [−7.8, +5.7] |
+| flip-transfer | 141/172 | 139/172 | 137/172 | −1.2 [−7.5, +5.2] |
+| unrelated (vs base no-case ref, M48-far) | 146/240 | 142/240 | 135/240 | −2.9 [−11.4, +5.5] |
+| distinguished | 212/260 | 206/260 | 203/260 | −1.2 [−7.7, +5.7] |
+| hard negative | 273/276 | 272/276 | 269/276 | −1.1 [−6.3, +4.0] |
+| revised C′ v1 / v2.1 own case | 108/120, 74/76 | 110/120, 76/76 | 111/120, 76/76 | +0.8 / +0.0 |
+
+No gen5 − gen4 interval excludes 0; revised compositions and style-swap rows are in `compare.md` (none excludes 0).
+In-set cells only (.r69h marks, audit RF3; 36 cells out): same picture, e.g. in-domain flip 229/248 vs 225/248
+(−1.6 [−7.8, +4.7]), flip-transfer 111/136 = 111/136, distinguished 175/216 = 175/216 (`compare-inset.md`).
+
+Flip clean / flagged (R123 audit; val cells unrepaired), clean then flagged: gen5 same_domain_flip 108/112, 137/160;
+flip_neighbor 84/92, 75/100; transfer_flip 62/68, 75/104. gen4: 109/112, 140/160; 86/92, 75/100; 62/68, 77/104.
+
+Changed in-set .r69h val cells (53: m48 flip 42, gen2dist distinguished 11), before = the original cell, after = the
+repaired cell, same model: every model gains, including the two never trained on repaired rows (flip-neighbor gen3-first
+40 → 44 of 48, gen4 31 → 40, gen5 32 → 44; distinguished 29 → 38, 29 → 35, 33 → 37). gen5 − gen4 on the repaired
+cells: in-domain flip 71/80 vs 74/80 (−3.8 [−9.8, +2.5]), flip-neighbor 44/48 vs 40/48 (+8.3 [−1.1, +20.5]),
+flip-transfer 32/40 vs 31/40, distinguished 37/44 vs 35/44 (+4.5 [−2.7, +12.5]). See O91.
+
+Other gen5 runs (Peter's order; numbers in the run dirs, not compared here): `sft-gen5-v4minB-r69h` (+ -gen2dist, -revcomp,
+-styleswap), `sft-gen5-v4B-r69h` (detailed prompt), `sft-gen5-v4boxB-nocase-r69h`; capability suite (as M44, strict,
+`results/capability/m72-gen5-20261217`): δ-NLI 73.6, BBQ 83.2, MuSR CoT 66.8, FaithEval-UA 65.2, IFEval final 83.5
+(M44 base 81.6 / 93.5 / 64.0 / 66.2 / 85.8; no paired test run).
 
 ## Training (VERIFIED: `results/sft/run-gen5/log_history.json`, `logs/gen5-evals-20261217.log`)
 - Done 2026-12-16 9:51:56 PM ET: 273 steps, train_runtime 11,493 s, train_loss 0.5087; run dir read-only (adapter,
@@ -120,5 +161,6 @@ reproduces seed_ci's saved gen4 − gen3-first paired rows 13/13 exactly, `resul
   in gen5.
 
 ## What would prove this wrong
-A val gain that comes from the 61 dropped rows rather than the repaired facts: gen5 differs from gen4 in both, so a
-difference on the flip arms cannot be attributed to the repair alone (not separable without a drop-only run).
+gen5 and gen4 differ in both the repaired rows and the 72 dropped rows, so no gen5 − gen4 difference can be put on the
+repair alone (a drop-only run would separate them; not run). The "no difference" reading would be wrong if a second
+seed moved gen5 by more than the 1.81-point seed bound assumed here (one seed per model).
