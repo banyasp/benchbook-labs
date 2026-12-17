@@ -19,6 +19,14 @@ data and runs are not touched. Test results not read.
 5. Evening: **the repaired X1 is used only in flip cells (`.r69g`)**: only same_domain_flip / transfer_flip rows are
    regenerated; every other row is gen4's row unchanged.
 
+## Training (VERIFIED: `results/sft/run-gen5/log_history.json`, `logs/gen5-evals-20261217.log`)
+- Done 2026-12-16 9:51:56 PM ET: 273 steps, train_runtime 11,493 s, train_loss 0.5087; run dir read-only (adapter,
+  checkpoints 50, 100, 150, 200, 250, 273).
+- Val loss (results/sft/gen2/val, the same file as gen4): 0.4758 / 0.4547 / 0.4445 / 0.4378 / 0.4352 / 0.4297 at steps
+  50-273; gen4 0.4774 / 0.4557 / 0.4449 / 0.4360 / 0.4354 / 0.4296 at steps 50-282.
+- Val evals (Peter's order): firo `scripts/gen5_evals_20261217.sh`, gpubox-1 GPU 0 `scripts/gen5_evals_gpubox_20261217.sh`
+  (both started 9:53-9:54 PM ET).
+
 ## Final data (option (a); VERIFIED: `gen5_assemble option-a`, `option-a-final`, `dist-fallback-check`)
 - Rule 6 (Peter ~6:30 PM ET, after audit RF2): distinguished counts as flip family. Of gen5's 194 distinguished rows,
   53 strip a back-flip M69 repaired (141 strip none): parent = X1 31; another parent, X1 repaired in .r69f 11; another
