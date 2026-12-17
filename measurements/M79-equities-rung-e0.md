@@ -1,6 +1,6 @@
 # M79 · 2026-12-16 · Equities rung E0: no case, short box prompt, no equities list (H0)
 
-**Status: PARTIAL.** Code, tests, records and the queue are done (Wed 2026-12-16, 8:57-9:20 PM ET, a Claude subagent;
+**Status: PARTIAL.** Code, tests, records and the queue are done (Wed 2026-12-16, 8:57-9:14 PM ET, a Claude subagent;
 clock `TZ=America/New_York date`). The runs are queued in the orchestrator; none had finished when this entry was written.
 No test-split reply or result was read by the writer.
 
@@ -68,7 +68,7 @@ stopped. serve_and_run v3's fail-fast pattern `Traceback \(most recent call last
 lines logged at WARNING level are not fatal (`grep -E "$FATAL" | grep -v -m 3 ' WARNING '`). Before/after on the
 saved line: v3 FATAL, v3.1 ok; on a real fatal sample (`ERROR ... Traceback` + `Engine core initialization failed`):
 both FATAL. Old copy `scripts/orchestrator/versions/serve_and_run.v3-before-warning-traceback-fix-20261216.sh`.
-Installed by copy + `mv` (atomic). **Main must reset `llama-smoke`** (and `test-serve-ok` if wanted) in the state.
+Installed by copy + `mv` (atomic) at 9:13:00 PM ET. Through the producing path: `e0-olmo-val` started 9:13:10 PM ET under v3.1, its remote vLLM log (`vllm-20261217-021313.log` on gpubox-1) has the same WARNING Traceback line (02:13:37 UTC), and the job went on (`server up` 9:13:59 PM ET, client command started). **Main must reset `llama-smoke`** (and `test-serve-ok` if wanted) in the state.
 
 ## LLMs in the loop
 None for the tests. Runs: the policies above; Jev Choice (OpenRouter) as judge. Two Bedrock ping calls.
