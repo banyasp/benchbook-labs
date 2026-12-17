@@ -213,3 +213,7 @@ The crossed test read (gen5, trained on the barebones prompt, inferred with the 
 secondary by 2g) is **not run**: Peter (2026-12-17, ~11 AM ET) "if you train on p0 and then test on p1, that's just pointless
 ... let's not waste our time with that." Its 10 queued test parts (none started) were cancelled at 12:01 PM ET; ~23
 GPU-hours saved. Its val runs stay on disk as records only.
+
+**Correction (Thu 2026-12-17 2:18 PM ET, main; flagged by the paper-drafting subagent):** the header's "Written ... Tue 2026-12-15 ~12:45 AM
+ET" is wrong. The file was first committed in 624d3432e at Mon 2026-12-14 11:34:21 PM ET (= Tue 04:34 UTC; git). The
+declaration therefore dates from Mon 2026-12-14 ~11:34 PM ET or earlier. Nothing else changes: no test reply existed then.
