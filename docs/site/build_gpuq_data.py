@@ -60,11 +60,16 @@ def ets(t, f="%a %-I:%M %p"):
 
 
 # ------------------------------------------------------------------ classification
-def model_of(jid: str) -> str:
+def is_cap(jid: str) -> bool:
     s = jid.lower()
-    if re.match(r"cap\d*-", s) or "capability" in s:
-        return "Capability suite"
-    if re.search(r"(^|-)(g5p1|qp1|lp1)(-|$)", s):
+    return bool(re.match(r"cap\d*-", s)) or "capability" in s
+
+
+def model_of(jid: str) -> str:
+    """Model family (main 2026-12-17 ~12:40 PM ET: Granite = ALL Granite work, its gen5p1 chain, E0 and capability
+    jobs included; "P1 adapters" = the Qwen and Llama P1 chains only)."""
+    s = jid.lower()
+    if re.search(r"(^|-)(qp1|lp1)(-|$)", s) or "qwen35-p1" in s or "llama31-p1" in s:
         return "P1 adapters"
     if "qwen" in s:
         return "Qwen"
@@ -74,12 +79,22 @@ def model_of(jid: str) -> str:
         return "Olmo"
     if "ministral" in s:
         return "Ministral"
-    if s.startswith(("test-", "jr-", "judge-")):
+    if s.startswith(("test-", "judge-")):
         return "Ops"
     return "Granite"
 
 
-MODELS = ["Granite", "Qwen", "Llama", "Olmo", "P1 adapters", "Capability suite"]
+def groups_of(jid: str) -> list[str]:
+    """ETA groups a job counts toward (a capability job counts for its model AND the capability line)."""
+    m = model_of(jid)
+    if m == "Ops":
+        return []
+    g = [m, "Everything"]
+    g.append("Capability suite" if is_cap(jid) else "Everything except capability")
+    return g
+
+
+MODELS = ["Granite", "Qwen", "Llama", "Olmo", "P1 adapters", "Capability suite", "Everything except capability"]
 
 
 def kind_of(j: dict) -> str:
@@ -356,8 +371,7 @@ def summarize(sim, jobs_yaml):
         elif st in ("pending", "blocked", "retry_wait") and not j.get("cancel") and not j.get("track"):
             stuck.append(jid)
     for m in MODELS + ["Everything"]:
-        ids = [k for k, j in jobs.items() if not j.get("cancel") and not j.get("track") and model_of(k) != "Ops"
-               and (m == "Everything" or model_of(k) == m)]
+        ids = [k for k, j in jobs.items() if not j.get("cancel") and not j.get("track") and m in groups_of(k)]
         new = [endt[k] for k in ids if k in endt and endt[k] > sim.t0]
         st = [k for k in ids if k in stuck]
         hd = [k for k in ids if k in held]
@@ -879,12 +893,88 @@ def selftest():
           "PASS" if got3 == exp3 and sim3.js("Z")["status"] == "cancelled" else "FAIL")
 
 
+def replay(t_et: str, jobs_copy: str, window_min: float = 12):
+    """Known-answer check on a busy past moment: rebuild the queue state at t_et from events.jsonl (job statuses,
+    running jobs' box/GPUs/start), take jobs.yaml as it was then (a versions/ copy; cancel flags whose `cancelled`
+    event came after t_et are removed; preemption off if the copy's preempt note post-dates t_et is NOT inferred: pass
+    the right copy), simulate, and compare its starts in the next window_min minutes with the daemon's real starts.
+    Jobs that really failed in the window cannot be foreseen (the sim assumes success); they are listed."""
+    T = dt.datetime.strptime(t_et, "%Y-%m-%d %H:%M:%S").replace(tzinfo=ET).timestamp()
+    jy = yaml.load(Path(jobs_copy).read_text(), Loader=LOAD)
+    E = [json.loads(l) for l in open(OPS / "events.jsonl") if l.strip()]
+    canc_t = {e["job"]: e["t"] for e in E if e["event"] == "cancelled"}
+    for j in jy["jobs"]:
+        if j.get("cancel") and canc_t.get(j["id"], 0) > T:
+            j.pop("cancel")
+    ids = {j["id"] for j in jy["jobs"]}
+    st = {}
+    for e in E:
+        if e["t"] > T or e.get("dry_run") or not e.get("job"):
+            continue
+        jid, ev = e["job"], e["event"]
+        s = st.setdefault(jid, {"status": "pending", "attempts": 0})
+        if ev == "start":
+            s.update(status="running" if e.get("box") != "local" or True else "running", box=e.get("box"), gpus=[str(g) for g in e.get("gpus") or []],
+                     started=e["t"], attempts=e.get("attempt", s["attempts"] + 1), pid=None)
+            jj = next((x for x in jy["jobs"] if x["id"] == jid), {})
+            s["est_end"] = e["t"] + 3600 * float(jj.get("est_hours", 1))
+        elif ev == "done":
+            s.update(status="done", ended=e["t"])
+        elif ev == "fail":
+            s.update(status="failed" if e.get("final") else "retry_wait", ended=e["t"])
+        elif ev == "retry":
+            s["next_try"] = e["t"] + 300 * 2 ** (max(s.get("attempts", 1), 1) - 1)
+        elif ev == "preempted":
+            s.update(status="pending", why="preempted")
+        elif ev == "cancelled":
+            s["status"] = "cancelled"
+        elif ev.startswith("tracked-"):
+            s["status"] = ev.split("-", 1)[1]
+    # a job that ended between its last event and T is still "running" in our view: end it at its rc-file mtime
+    for jid, s in st.items():
+        if s["status"] == "running":
+            rc = sorted(glob.glob(str(ROOT / f"logs/orch/{jid}.a{s.get('attempts', 1)}.rc")))
+            if rc and s["started"] <= os.path.getmtime(rc[0]) <= T:
+                s.update(status="done", ended=os.path.getmtime(rc[0]))
+    launch = {}
+    try:
+        launch = json.loads(AUDIT_CACHE.read_text()).get("launch", {})
+    except Exception:                                                     # noqa: BLE001
+        pass
+    seen = {}
+    for b, v in O.BOXES.items():
+        if not isinstance(v, dict) or "gpus" not in v or launch.get(b, 0) > T:
+            continue
+        # the daemon reads boxes.json only at start: a box launched today counts only after a daemon-start after its launch
+        if launch.get(b, 0) > T - 86400 and not any(e["event"] == "daemon-start" and launch[b] < e["t"] <= T for e in E):
+            continue
+        seen[b] = {"ec2": "running", "ready": True, "gpus": {str(g): {"mem": 0, "procs": 0, "claim": None} for g in range(int(v["gpus"]))}}
+    state = {"jobs": {k: v for k, v in st.items() if k in ids}, "boxes": {}, "boxes_seen": seen}
+    sim = simulate(jy, state, T)
+    W = T + 60 * window_min
+    got = [(round(x["t"] - T), x["id"], f"{x['box']}:{','.join(x['gpus'])}") for x in sim.starts if x["t"] <= W and x["box"] != "local"]
+    real = [(round(e["t"] - T), e["job"], f"{e['box']}:{','.join(map(str, e['gpus']))}") for e in E
+            if T <= e["t"] <= W and e["event"] == "start" and e.get("box") not in (None, "local") and not e.get("dry_run")]
+    fails = [(e["job"], round(e["t"] - T)) for e in E if T <= e["t"] <= W and e["event"] == "fail"]
+    gj, rj = {g[1] for g in got}, {r[1] for r in real}
+    print(f"replay at {t_et} ET, window {window_min} min, jobs.yaml {jobs_copy}, boxes {sorted(seen)}")
+    print("  real starts:", real)
+    print("  sim  starts:", got)
+    print(f"  same jobs started: {len(gj & rj)}/{len(rj)}; sim-only {sorted(gj - rj)}; real-only {sorted(rj - gj)}")
+    same_place = sum(1 for r in real for g in got if r[1] == g[1] and r[2] == g[2])
+    print(f"  same job on the same GPU: {same_place}/{len(real)}; real failures in the window (not foreseeable): {fails}")
+    return got, real
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--audit", action="store_true")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--replay", nargs=2, metavar=("YYYY-MM-DD HH:MM:SS", "JOBS_COPY"))
     a = ap.parse_args()
-    if a.selftest:
+    if a.replay:
+        replay(*a.replay)
+    elif a.selftest:
         selftest()
     else:
         build(force_audit=a.audit)

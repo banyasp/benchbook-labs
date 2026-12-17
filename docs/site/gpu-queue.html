@@ -65,7 +65,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700}
 
 <section class="sec"><div class="wrap">
 <h2 id="eta">When each model is done</h2>
-<p>Finish time of the last queued job per group, on the GPUs that exist now, and with N extra eval-only GPUs (1-GPU boxes like gpubox-3..8, available from now). Training never runs on eval-only boxes, so extra GPUs shorten only the eval and test reads.</p>
+<p>Granite = all Granite work (base, gen5, the gen5-p1 chain, E0, its capability runs). P1 adapters = the Qwen and Llama P1 chains. A model's capability runs count both for the model and on the capability line. Finish time of the last queued job per group, on the GPUs that exist now, and with N extra eval-only GPUs (1-GPU boxes like gpubox-3..8, available from now). Training never runs on eval-only boxes, so extra GPUs shorten only the eval and test reads.</p>
 <div class="scroll"><table id="etat"></table></div>
 <p class="meta" id="heldnote"></p>
 </div></section>
@@ -153,7 +153,7 @@ function render(){
   const ec=D.est_check||{};
   $('estnote').textContent='Check on today\'s finished jobs (actual ÷ est_hours, median): '+Object.entries(ec).filter(([k,v])=>v.n>=3).map(([k,v])=>`${k} ${v.median} (n ${v.n})`).join(', ')+'. Below 1 means est_hours run long, so these ETAs lean late.';
   // ETA table
-  const M=['Granite','Qwen','Llama','Olmo','P1 adapters','Capability suite','Everything'];
+  const M=['Granite','Qwen','Llama','Olmo','P1 adapters','Everything except capability','Capability suite','Everything'];
   $('etat').innerHTML=`<tr><th>group</th><th class="n">jobs left</th><th class="n">now (${L.length} GPUs)</th>${D.whatif.map(w=>`<th class="n">+${w.n} GPUs</th>`).join('')}</tr>`+
     M.map(m=>{const e=D.eta[m]||{};return `<tr><td><b>${E(m)}</b>${e.stuck?`<small>${e.stuck} blocked: ${E(e.stuck_ids.join(', '))}</small>`:''}${e.held?`<small>${e.held} held (not counted)</small>`:''}</td><td class="n">${e.jobs_left??0}</td><td class="n"><b>${e.eta?F(e.eta):(e.done_already?'nothing left':'–')}</b></td>${D.whatif.map(w=>`<td class="n">${w.eta[m]?F(w.eta[m]):'–'}</td>`).join('')}</tr>`}).join('');
   $('heldnote').textContent=(D.held.length?`Held (parked, never scheduled): ${D.held.join(', ')}. `:'')+(D.stuck.length?`Blocked for good in the plan: ${D.stuck.join(', ')}.`:'No job is blocked for good.');
