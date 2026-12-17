@@ -1502,6 +1502,7 @@ jobs:
   max_retries: 2
   hold: true
   note: "tier I placeholder: Llama 3.1 8B Instruct (HF access approved; onboarding assigned by main; non-ChatML template, policy-models-v1 \xA76)"
+  cancel: true   # superseded by the llama-* jobs (M77, 2026-12-16 ~8:15 PM ET)
 - id: ministral3-8b
   priority: 91
   owner: orchestrator
@@ -1527,3 +1528,156 @@ jobs:
   progress:
   - results/bench/qwen-kernels-20261216/perturb
   note: 'M74 perturbation control (kernel subagent, main asked 2026-12-16 ~8:00 PM ET): 3 grads runs on one GPU, ~10 min; results/bench/qwen-kernels-20261216/perturb'
+- id: llama-smoke
+  priority: 29.1
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - "mkdir -p results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g && echo 'Sampling label: the one shared setting for every open model, temperature 1.0, top_p 0.95 (role policy; Peter R148 2026-12-16). Llama card T 0.6 / top_p 0.9 NOT used. Served with REASONING_PARSER=none.' > results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/SAMPLING-LABEL.txt"
+  - K=2 CONC=8 bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g llamaraw v4 results/olmo3/cells-val-smoke20.r69g.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.format_smoke --run results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g --out results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/format-smoke.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g > results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g --out results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/verdict-in-reasoning.json
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+  est_hours: 0.3
+  max_retries: 1
+  progress:
+  - results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/samples.jsonl
+  note: 'M77 Llama 3.1 8B Instruct smoke: 20 val cells (the Olmo smoke cells) x k 2, base, v4, mode B, T 1.0/top_p 0.95; gate for everything below = logs/GO-llama (created after format-smoke.json is checked)'
+- id: llama-baseval-v4
+  priority: 29.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamaraw-v4B-r69h llamaraw v4 data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4B-r69h > results/pairs-v1/eval-val/llamaraw-v4B-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamaraw-v4B-r69h --out results/pairs-v1/eval-val/llamaraw-v4B-r69h/verdict-in-reasoning.json
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist llamaraw v4 data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist > results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist --out results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist/verdict-in-reasoning.json
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+  est_hours: 3.5
+  max_retries: 2
+  deps:
+    jobs:
+    - llama-smoke
+    files:
+    - logs/GO-llama
+  progress:
+  - results/pairs-v1/eval-val/llamaraw-v4B-r69h*/samples.jsonl
+  note: 'M77 base Llama val, scaffold v4, .r69h m48 + no-case control and gen2dist; each eval followed by choice_path_audit + verdict_in_reasoning'
+- id: llama-baseval-v4box
+  priority: 29.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamaraw-v4boxB-r69h llamaraw v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4boxB-r69h > results/pairs-v1/eval-val/llamaraw-v4boxB-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamaraw-v4boxB-r69h --out results/pairs-v1/eval-val/llamaraw-v4boxB-r69h/verdict-in-reasoning.json
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist llamaraw v4box data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist > results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist --out results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist/verdict-in-reasoning.json
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+  est_hours: 3.5
+  max_retries: 2
+  deps:
+    jobs:
+    - llama-smoke
+    files:
+    - logs/GO-llama
+  progress:
+  - results/pairs-v1/eval-val/llamaraw-v4boxB-r69h*/samples.jsonl
+  note: 'M77 base Llama val, scaffold v4box, .r69h m48 + no-case control and gen2dist; each eval followed by choice_path_audit + verdict_in_reasoning'
+- id: llama-refs-targets
+  priority: 29.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - .venv/bin/python -m eval.nocase_ref run --model llama-3.1-8b-instruct --tokenizer meta-llama/Llama-3.1-8B-Instruct --k 5 --workers 24 --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-random-m48.r69h.json >> logs/nocase-ref-llama31.log 2>&1 && .venv/bin/python -m eval.nocase_ref summary --model llama-3.1-8b-instruct >> logs/nocase-ref-llama31.log 2>&1
+  - G=results/sft/gen5-ng-llama31; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-llama31.log 2>&1; } && .venv/bin/python -m pipeline.sft.gen3_ng wv --run $G --model llama-3.1-8b-instruct --tokenizer meta-llama/Llama-3.1-8B-Instruct --workers 24 >> logs/gen5-ng-llama31-wv.log 2>&1
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+  est_hours: 0.6
+  max_retries: 2
+  deps:
+    jobs:
+    - llama-smoke
+    files:
+    - logs/GO-llama
+  progress:
+  - results/nocase-ref/llama-3.1-8b-instruct/refs.jsonl
+  - results/sft/gen5-ng-llama31/wv.jsonl
+  - logs/gen5-ng-llama31-wv.log
+  - logs/nocase-ref-llama31.log
+  note: 'M77 base Llama no-case references (val + test X1s; F/K-prefilled, R118) and on-policy not_governed targets for gen5 (234 random/lookalike rows)'
+- id: llama-gen5-data
+  priority: 29.5
+  owner: orchestrator
+  gpus: 0
+  command: export PYTHONPATH=code; [ ! -e results/sft/gen5-llama31 ] && .venv/bin/python -m pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-llama31/wv.jsonl --out results/sft/gen5-llama31 --tag llama31 && .venv/bin/python -m training.retemplate --in results/sft/gen5-llama31/sft.jsonl --tokenizer meta-llama/Llama-3.1-8B-Instruct --out results/sft/gen5-llama31/golden.jsonl && .venv/bin/python -m training.retemplate --in results/sft/gen2/val/sft.jsonl --tokenizer meta-llama/Llama-3.1-8B-Instruct --out results/sft/gen2-val-llama31/golden.jsonl
+  est_hours: 0.1
+  max_retries: 1
+  deps:
+    jobs:
+    - llama-refs-targets
+  note: 'M77 gen5 for Llama: onpolicy_swap assemble + retemplate (gen5 train, gen2 val); CPU on firo'
+- id: llama-sft-train
+  priority: 29.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/train_on_box.sh
+  args: []
+  env:
+    CONFIG: code/training/configs/sft_lora.v13-llama31-8b.yaml
+    DATA: results/sft/gen5-llama31/golden.jsonl
+    EVAL_DATA: results/sft/gen2-val-llama31/golden.jsonl
+    OUT: results/sft/run-gen5-llama31
+    VENV: .venv
+  est_hours: 3.0
+  max_retries: 2
+  deps:
+    jobs:
+    - llama-gen5-data
+  progress:
+  - logs/orch/llama-sft-train.remote.log
+  note: 'M77 box-side SFT (train_on_box.sh: every checkpoint kept, pulled into a NEW firo dir, read-only; wandb on); config v13-llama31-8b (v10 copy, ~273 steps)'
+- id: llama-sft-val
+  priority: 29.7
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h llamasft v4min data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h > results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h --out results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h/verdict-in-reasoning.json
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist llamasft v4min data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist > results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist --out results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist/verdict-in-reasoning.json
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+    REASONING_PARSER: none
+  est_hours: 4.0
+  max_retries: 2
+  deps:
+    jobs:
+    - llama-sft-train
+  progress:
+  - results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h*/samples.jsonl
+  note: 'M77 Llama SFT val, v4min, .r69h m48 + control and gen2dist; each eval followed by choice_path_audit + verdict_in_reasoning'
