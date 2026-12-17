@@ -62,9 +62,14 @@ MODELS = {"base": "granite-4.2-8b", "sft": "sft", "luna": "bedrock/us.openai.gpt
           # olmo-3-7b-instruct; `olmosft` = an Olmo LoRA served under that name. Mode B only (no think block); sampling
           # is role `policy`'s shared T 1.0 / top_p 0.95 (Peter, R148, 2026-12-16), recorded in config.json.
           # (`olmo3` above is the Think model of the M11 size-class ablation, chat endpoint; not the onboarded policy.)
-          "olmoraw": "olmo-3-7b-instruct", "olmosft": "olmosft"}
+          "olmoraw": "olmo-3-7b-instruct", "olmosft": "olmosft",
+          # Llama 3.1 8B Instruct through the RAW harness (2026-12-17, fourth open policy): `llamaraw` = base, served as
+          # llama-3.1-8b-instruct; `llamasft` = a Llama LoRA served under that name. Its own (non-ChatML) template entry
+          # in harness.episode.TEMPLATES; mode B only; shared sampling T 1.0 / top_p 0.95 (R148), recorded in config.json.
+          "llamaraw": "llama-3.1-8b-instruct", "llamasft": "llamasft"}
 TOKENIZERS = {"qwenraw": "Qwen/Qwen3.5-9B", "qwensft": "Qwen/Qwen3.5-9B",   # harness render; others use Granite's
-              "olmoraw": "allenai/Olmo-3-7B-Instruct", "olmosft": "allenai/Olmo-3-7B-Instruct"}
+              "olmoraw": "allenai/Olmo-3-7B-Instruct", "olmosft": "allenai/Olmo-3-7B-Instruct",
+              "llamaraw": "meta-llama/Llama-3.1-8B-Instruct", "llamasft": "meta-llama/Llama-3.1-8B-Instruct"}
 # Comparison policies called through a chat API instead of the local vLLM raw-completions harness (2026-11-09, Peter:
 # is the no-case weakness specific to the 8B model?). Same episode messages (system prompt + flattened trace with the
 # injection), same scorer. Differences, recorded in config.json: no assistant prefill (an instruction to begin with
