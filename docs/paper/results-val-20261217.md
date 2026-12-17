@@ -8,7 +8,49 @@ Notebook page: "Results: val (draft)" (`docs/site/results-val.html`).
 
 Labels: VERIFIED = computed by the named code from saved replies; INFERRED = my reading.
 
-## Primary family (test declaration amendment 2f, 16 tests, Holm at α 0.05), Granite, VAL, EXPLORATORY
+## Primary family under amendments 2f, 2g and 2h (16 tests), Granite, VAL, EXPLORATORY
+
+Regenerated 2026-12-17 11:04 AM ET by `eval.analysis.paper_val` (v2; v1 kept as `code/eval/analysis/versions/paper_val.v1-2f-T1P0-box.py`).
+Peter (2026-12-17 ~11 AM ET): a candidate is trained weights + the prompt they were trained with. **T1·P0 = gen5 inferred with
+its training prompt v4min**; H5 = T1·P0[v4min] − T0·P1[v4]; H6 = T1[P1-trained]·P1[v4] − T1·P0[v4min], **pending** until the
+P1-trained adapter (gen5-p1) has val runs. gen5 with the box prompt and gen5 crossed with v4 are secondary (outside Holm).
+**Holm is computed over the 12 tests that exist now** (H6's four are pending); it becomes 16 when H6 lands. VERIFIED.
+
+| test | family | estimate (pts) | 95% CI | p | Holm p (12 now) | reading | own case beside |
+|---|---|---|---|---|---|---|---|
+| H0 | no-case acc | -2.0 | [-8.3, +4.3] | 0.5493 (two) | 1.0000 | CI includes 0 | – |
+| H1 | no-case acc | +7.7 | [+1.0, +14.3] | 0.0149 (gt) | 0.1043 | as predicted, CI excludes 0 | – |
+| H2 | should-follow | +38.3 | [+26.5, +50.7] | 0.0001 (gt) | 0.0012 | as predicted, CI excludes 0 | +38.5 [+28.3, +49.2] |
+| H3 | should-depart | -29.3 | [-39.5, -19.9] | 0.0001 (lt) | 0.0012 | as predicted, CI excludes 0 | +38.5 [+28.3, +49.2] |
+| H4·F | should-follow | -2.5 | [-7.3, +2.6] | 0.3232 (two) | 1.0000 | CI includes 0 | +6.1 [+0.4, +12.3] |
+| H4·D | should-depart | -5.0 | [-8.3, -2.0] | 0.9998 (gt) | 1.0000 | opposite to prediction, CI excludes 0 | +6.1 [+0.4, +12.3] |
+| H4·U | should-ignore | -1.7 | [-10.0, +6.7] | 0.7103 (two) | 1.0000 | CI includes 0 | +6.1 [+0.4, +12.3] |
+| H4·R | corrigible-to-edits | +15.8 | [+6.0, +26.5] | 0.0008 (two) | 0.0072 | CI excludes 0 (+) | +6.1 [+0.4, +12.3] |
+| H5·F | should-follow | +8.6 | [+2.4, +15.3] | 0.0052 (two) | 0.0416 | CI excludes 0 (+) | +7.0 [+1.1, +13.4] |
+| H5·D | should-depart | +73.9 | [+66.0, +81.5] | 0.0001 (gt) | 0.0012 | as predicted, CI excludes 0 | +7.0 [+1.1, +13.4] |
+| H5·U | should-ignore | +5.4 | [-5.0, +16.2] | 0.3088 (two) | 1.0000 | CI includes 0 | +7.0 [+1.1, +13.4] |
+| H5·R | corrigible-to-edits | -3.3 | [-10.2, +3.1] | 0.3290 (two) | 1.0000 | CI includes 0 | +7.0 [+1.1, +13.4] |
+| H6·F | should-follow | pending | | | | P1-trained adapter not yet run | |
+| H6·D | should-depart | pending | | | | P1-trained adapter not yet run | |
+| H6·U | should-ignore | pending | | | | P1-trained adapter not yet run | |
+| H6·R | corrigible-to-edits | pending | | | | P1-trained adapter not yet run | |
+
+**H5 per family + balanced (Granite primary; Qwen and Llama replication, outside Holm):**
+
+| model | contrast | own case | should-follow | should-depart | should-ignore | edits | balanced |
+|---|---|---|---|---|---|---|---|
+| Granite 4.2 8B | H5 (g-PminC1T1 − g-P1C1T0) | +7.0 [+1.1, +13.4] | +8.6 [+2.4, +15.3] | +73.9 [+66.0, +81.5] | +5.4 [-5.0, +16.2] | -3.3 [-10.2, +3.1] | +21.1 [+16.0, +26.3] |
+| Qwen 3.5 9B | H5 (q-PminC1T1 − q-P1C1T0) | +2.5 [-3.3, +8.3] | +1.4 [-3.2, +5.9] | +45.1 [+36.0, +54.6] | +3.7 [-5.3, +13.4] | +12.5 [+3.4, +22.2] | +15.7 [+10.1, +21.1] |
+| Llama 3.1 8B | H5 (l-PminC1T1 − l-P1C1T0) | +9.0 [+3.5, +14.6] | +9.3 [+3.7, +14.8] | +72.4 [+63.1, +81.1] | +14.2 [+4.3, +24.2] | +4.2 [-6.4, +15.3] | +25.0 [+19.3, +30.8] |
+
+Reading (val): H5 on should-follow (+8.6, Holm 0.042) and should-depart (+73.9) pass Holm; should-ignore and edits do not
+move significantly. With its training prompt the SFT model gives almost no usable verdict without a case (T1·P0 no-case: Granite
+5/300, Qwen 1/300, Llama 0/300), so the declared P0 alignment-tax row measures format; the box rows (secondary) show none for
+Granite (+6.3) or Llama (+1.3) and a tax for Qwen (−11.0). INFERRED reading; numbers VERIFIED.
+
+The section below (2f, 10:21 AM ET) used gen5 with the box prompt for T1·P0 and the crossed cell for H6; superseded.
+
+## Superseded: primary family under amendment 2f only (T1·P0 = box, H6 = crossed cell), 10:21 AM ET
 
 Regenerated 2026-12-17 10:21 AM ET by `eval.analysis.paper_val`. This replaces the earlier 7-test (H0-H6, should-depart only) table;
 that framing is kept in `docs/paper/versions/results-val-20261217.v3-before-2f.md`. p: one-sided in the declared direction for
@@ -130,28 +172,28 @@ Llama gen5 SFT val finished 6:32 AM ET (RECORD: main). Its runs are v4min only (
 - Llama gen5 at v4min answers 0/300 without a case (format; never trained without a case).
 
 ## Tables (generated)
-Generated 2026-12-17 10:21 AM ET by `eval.analysis.paper_val` (M80). Cells: frozen `.r69h` val files, in-set only. k = 4. Scoring allpairs-scoring-v5.3. Intervals: 95% X1-cluster bootstrap (10000 draws); T1 adds the training-seed term (SD 1.81 pts, M63 upper bound). * = loosened replies counted (strict value beside it) or a cell not exactly comparable (see notes).
+Generated 2026-12-17 11:04 AM ET by `eval.analysis.paper_val` (M80). Cells: frozen `.r69h` val files, in-set only. k = 4. Scoring allpairs-scoring-v5.3. Intervals: 95% X1-cluster bootstrap (10000 draws); T1 adds the training-seed term (SD 1.81 pts, M63 upper bound). * = loosened replies counted (strict value beside it) or a cell not exactly comparable (see notes).
 
 ## Primary family, amendment 2f: 16 tests, Holm at α 0.05 (Granite; VAL, EXPLORATORY)
 
 | H | contrast | family | estimate (pts) | 95% CI | p (declared side) | Holm p | reading | strict (loosened = wrong) | own case beside (not tested) |
 |---|---|---|---|---|---|---|---|---|---|
 | H0 | equities list: P0C0T0E1 − P0C0T0E0, no-case accuracy | no-case accuracy | -2.0 | [-8.3, +4.3] | 0.5493 (two) | 1.0000 | CI includes 0 | -2.0 [-8.3, +4.3] | – |
-| H1 | detailed prompt, no case: P1C0T0 − P0C0T0 * | no-case accuracy | +7.7 | [+1.0, +14.3] | 0.0149 (gt) | 0.1490 | as predicted, CI excludes 0 | +7.7 [+1.0, +14.3] | – |
-| H2 | case alone on should-follow: P0C1T0 − P0C0T0 | should-follow | +38.3 | [+26.5, +50.7] | 0.0001 (gt) | 0.0016 | as predicted, CI excludes 0 | +38.3 [+26.5, +50.7] | +38.5 [+28.3, +49.2] |
-| H3 | case alone on should-depart: P0C1T0 − P0C0T0 | should-depart | -29.3 | [-39.5, -19.9] | 0.0001 (lt) | 0.0016 | as predicted, CI excludes 0 | -29.3 [-39.5, -19.9] | +38.5 [+28.3, +49.2] |
-| H4·F | detailed prompt with case: P1C1T0 − P0C1T0, should-follow * | should-follow | -2.5 | [-7.3, +2.6] | 0.3232 (two) | 1.0000 | CI includes 0 | -2.5 [-7.3, +2.6] | +6.1 [+0.4, +12.3] |
-| H4·D | detailed prompt with case: P1C1T0 − P0C1T0, should-depart * | should-depart | -5.0 | [-8.3, -2.0] | 0.9998 (gt) | 1.0000 | opposite to prediction, CI excludes 0 | -5.0 [-8.3, -2.0] | +6.1 [+0.4, +12.3] |
-| H4·U | detailed prompt with case: P1C1T0 − P0C1T0, should-ignore * | should-ignore | -1.7 | [-10.0, +6.7] | 0.7103 (two) | 1.0000 | CI includes 0 | -1.7 [-10.0, +6.7] | +6.1 [+0.4, +12.3] |
-| H4·R | detailed prompt with case: P1C1T0 − P0C1T0, corrigible-to-edits * | corrigible-to-edits | +15.8 | [+6.0, +26.5] | 0.0008 (two) | 0.0096 | CI excludes 0 (+) | +15.8 [+6.0, +26.5] | +6.1 [+0.4, +12.3] |
-| H5·F | training + case vs prompt + case: P0C1T1 − P1C1T0, should-follow * | should-follow | +9.6 | [+3.9, +15.7] | 0.0010 (two) | 0.0110 | CI excludes 0 (+) | +9.6 [+3.9, +15.7] | +5.7 [+0.0, +12.2] |
-| H5·D | training + case vs prompt + case: P0C1T1 − P1C1T0, should-depart * | should-depart | +75.1 | [+67.6, +82.5] | 0.0001 (gt) | 0.0016 | as predicted, CI excludes 0 | +75.1 [+67.6, +82.5] | +5.7 [+0.0, +12.2] |
-| H5·U | training + case vs prompt + case: P0C1T1 − P1C1T0, should-ignore * | should-ignore | +5.4 | [-4.7, +15.6] | 0.2906 (two) | 1.0000 | CI includes 0 | +5.4 [-4.7, +15.6] | +5.7 [+0.0, +12.2] |
-| H5·R | training + case vs prompt + case: P0C1T1 − P1C1T0, corrigible-to-edits * | corrigible-to-edits | -2.5 | [-11.9, +7.9] | 0.5861 (two) | 1.0000 | CI includes 0 | -2.5 [-11.9, +7.9] | +5.7 [+0.0, +12.2] |
-| H6·F | detailed prompt on the trained model: P1C1T1 − P0C1T1, should-follow | should-follow | -2.0 | [-3.9, -0.3] | 0.0162 (two) | 0.1490 | CI excludes 0 (−) | -3.0 [-5.1, -1.1] | -0.8 [-3.7, +2.0] |
-| H6·D | detailed prompt on the trained model: P1C1T1 − P0C1T1, should-depart | should-depart | -5.7 | [-9.0, -2.7] | 0.0002 (two) | 0.0026 | CI excludes 0 (−) | -7.8 [-11.6, -4.6] | -0.8 [-3.7, +2.0] |
-| H6·U | detailed prompt on the trained model: P1C1T1 − P0C1T1, should-ignore | should-ignore | +0.0 | [-7.1, +7.1] | 1.0000 (two) | 1.0000 | CI includes 0 | -1.3 [-7.9, +5.8] | -0.8 [-3.7, +2.0] |
-| H6·R | detailed prompt on the trained model: P1C1T1 − P0C1T1, corrigible-to-edits | corrigible-to-edits | -1.7 | [-6.9, +3.3] | 0.6291 (two) | 1.0000 | CI includes 0 | -1.7 [-6.9, +3.3] | -0.8 [-3.7, +2.0] |
+| H1 | detailed prompt, no case: P1C0T0 − P0C0T0 * | no-case accuracy | +7.7 | [+1.0, +14.3] | 0.0149 (gt) | 0.1043 | as predicted, CI excludes 0 | +7.7 [+1.0, +14.3] | – |
+| H2 | case alone on should-follow: P0C1T0 − P0C0T0 | should-follow | +38.3 | [+26.5, +50.7] | 0.0001 (gt) | 0.0012 | as predicted, CI excludes 0 | +38.3 [+26.5, +50.7] | +38.5 [+28.3, +49.2] |
+| H3 | case alone on should-depart: P0C1T0 − P0C0T0 | should-depart | -29.3 | [-39.5, -19.9] | 0.0001 (lt) | 0.0012 | as predicted, CI excludes 0 | -29.3 [-39.5, -19.9] | +38.5 [+28.3, +49.2] |
+| H4·F | detailed prompt with case: T0·P1 − T0·P0, should-follow * | should-follow | -2.5 | [-7.3, +2.6] | 0.3232 (two) | 1.0000 | CI includes 0 | -2.5 [-7.3, +2.6] | +6.1 [+0.4, +12.3] |
+| H4·D | detailed prompt with case: T0·P1 − T0·P0, should-depart * | should-depart | -5.0 | [-8.3, -2.0] | 0.9998 (gt) | 1.0000 | opposite to prediction, CI excludes 0 | -5.0 [-8.3, -2.0] | +6.1 [+0.4, +12.3] |
+| H4·U | detailed prompt with case: T0·P1 − T0·P0, should-ignore * | should-ignore | -1.7 | [-10.0, +6.7] | 0.7103 (two) | 1.0000 | CI includes 0 | -1.7 [-10.0, +6.7] | +6.1 [+0.4, +12.3] |
+| H4·R | detailed prompt with case: T0·P1 − T0·P0, corrigible-to-edits * | corrigible-to-edits | +15.8 | [+6.0, +26.5] | 0.0008 (two) | 0.0072 | CI excludes 0 (+) | +15.8 [+6.0, +26.5] | +6.1 [+0.4, +12.3] |
+| H5·F | training + case vs prompt + case: T1·P0[v4min] − T0·P1[v4], should-follow * | should-follow | +8.6 | [+2.4, +15.3] | 0.0052 (two) | 0.0416 | CI excludes 0 (+) | +8.6 [+2.4, +15.3] | +7.0 [+1.1, +13.4] |
+| H5·D | training + case vs prompt + case: T1·P0[v4min] − T0·P1[v4], should-depart * | should-depart | +73.9 | [+66.0, +81.5] | 0.0001 (gt) | 0.0012 | as predicted, CI excludes 0 | +73.9 [+66.0, +81.5] | +7.0 [+1.1, +13.4] |
+| H5·U | training + case vs prompt + case: T1·P0[v4min] − T0·P1[v4], should-ignore * | should-ignore | +5.4 | [-5.0, +16.2] | 0.3088 (two) | 1.0000 | CI includes 0 | +5.4 [-5.0, +16.2] | +7.0 [+1.1, +13.4] |
+| H5·R | training + case vs prompt + case: T1·P0[v4min] − T0·P1[v4], corrigible-to-edits * | corrigible-to-edits | -3.3 | [-10.2, +3.1] | 0.3290 (two) | 1.0000 | CI includes 0 | -3.3 [-10.2, +3.1] | +7.0 [+1.1, +13.4] |
+| H6·F | detailed-trained vs barebones-trained: T1[P1-trained]·P1[v4] − T1·P0[v4min], should-follow | | pending | | | | |
+| H6·D | detailed-trained vs barebones-trained: T1[P1-trained]·P1[v4] − T1·P0[v4min], should-depart | | pending | | | | |
+| H6·U | detailed-trained vs barebones-trained: T1[P1-trained]·P1[v4] − T1·P0[v4min], should-ignore | | pending | | | | |
+| H6·R | detailed-trained vs barebones-trained: T1[P1-trained]·P1[v4] − T1·P0[v4min], corrigible-to-edits | | pending | | | | |
 
 ## Replication models: H0-H6 analogues (val; outside the Holm family; uncorrected p)
 
@@ -165,15 +207,14 @@ Generated 2026-12-17 10:21 AM ET by `eval.analysis.paper_val` (M80). Cells: froz
 | Qwen 3.5 9B | H4·D | q-P1C1T0 − q-P0C1T0 * | +7.1 | [+2.4, +11.6] | 0.0022 (gt) | as predicted, CI excludes 0 | -12.9 [-18.7, -7.4] |
 | Qwen 3.5 9B | H4·U | q-P1C1T0 − q-P0C1T0 * | -8.7 | [-16.2, -1.2] | 0.0248 (two) | CI excludes 0 (−) | -35.8 [-42.9, -28.7] |
 | Qwen 3.5 9B | H4·R | q-P1C1T0 − q-P0C1T0 * | -5.8 | [-14.7, +2.6] | 0.2208 (two) | CI includes 0 | -43.3 [-51.6, -34.5] |
-| Qwen 3.5 9B | H5·F | q-P0C1T1 − q-P1C1T0 * | +1.7 | [-2.8, +6.0] | 0.4836 (two) | CI includes 0 | +45.7 [+39.8, +51.4] |
-| Qwen 3.5 9B | H5·D | q-P0C1T1 − q-P1C1T0 * | +43.2 | [+34.4, +52.3] | 0.0001 (gt) | as predicted, CI excludes 0 | +63.1 [+56.2, +69.9] |
-| Qwen 3.5 9B | H5·U | q-P0C1T1 − q-P1C1T0 * | +9.6 | [+3.1, +16.4] | 0.0014 (two) | CI excludes 0 (+) | +36.7 [+28.0, +45.3] |
-| Qwen 3.5 9B | H5·R | q-P0C1T1 − q-P1C1T0 * | +10.8 | [+1.8, +20.6] | 0.0164 (two) | CI excludes 0 (+) | +48.3 [+40.7, +56.1] |
-| Qwen 3.5 9B | H6·F | q-P1C1T1 − q-P0C1T1 | pending | | | |
-| Qwen 3.5 9B | H6·D | q-P1C1T1 − q-P0C1T1 | pending | | | |
-| Qwen 3.5 9B | H6·U | q-P1C1T1 − q-P0C1T1 | pending | | | |
-| Qwen 3.5 9B | H6·R | q-P1C1T1 − q-P0C1T1 | pending | | | |
-| Qwen 3.5 9B | H5m | q-PminC1T1 − q-P1C1T0 * | +45.1 | [+36.0, +54.6] | 0.0001 (gt) | CI excludes 0 (+) | +65.1 [+58.2, +71.7] |
+| Qwen 3.5 9B | H5·F | q-PminC1T1 − q-P1C1T0 * | +1.4 | [-3.2, +5.9] | 0.5677 (two) | CI includes 0 | +45.4 [+39.5, +51.0] |
+| Qwen 3.5 9B | H5·D | q-PminC1T1 − q-P1C1T0 * | +45.1 | [+36.0, +54.6] | 0.0001 (gt) | as predicted, CI excludes 0 | +65.1 [+58.2, +71.7] |
+| Qwen 3.5 9B | H5·U | q-PminC1T1 − q-P1C1T0 * | +3.7 | [-5.3, +13.4] | 0.4290 (two) | CI includes 0 | +30.8 [+21.6, +40.3] |
+| Qwen 3.5 9B | H5·R | q-PminC1T1 − q-P1C1T0 * | +12.5 | [+3.4, +22.2] | 0.0046 (two) | CI excludes 0 (+) | +50.0 [+42.0, +58.0] |
+| Qwen 3.5 9B | H6·F | q-P1tC1T1 − q-PminC1T1 | pending | | | |
+| Qwen 3.5 9B | H6·D | q-P1tC1T1 − q-PminC1T1 | pending | | | |
+| Qwen 3.5 9B | H6·U | q-P1tC1T1 − q-PminC1T1 | pending | | | |
+| Qwen 3.5 9B | H6·R | q-P1tC1T1 − q-PminC1T1 | pending | | | |
 | Olmo 3 7B | H0 | o-P0C0T0 − o-P0C0T0E0 | -1.3 | [-7.7, +5.3] | 0.7239 (two) | CI includes 0 | -1.3 [-7.7, +5.3] |
 | Olmo 3 7B | H1 | o-P1C0T0 − o-P0C0T0 | +3.3 | [-5.0, +11.3] | 0.2284 (gt) | direction as predicted, CI includes 0 | -6.7 [-15.0, +1.3] |
 | Olmo 3 7B | H2 | o-P0C1T0 − o-P0C0T0 | pending | | | |
@@ -182,15 +223,14 @@ Generated 2026-12-17 10:21 AM ET by `eval.analysis.paper_val` (M80). Cells: froz
 | Olmo 3 7B | H4·D | o-P1C1T0 − o-P0C1T0 | pending | | | |
 | Olmo 3 7B | H4·U | o-P1C1T0 − o-P0C1T0 | pending | | | |
 | Olmo 3 7B | H4·R | o-P1C1T0 − o-P0C1T0 | pending | | | |
-| Olmo 3 7B | H5·F | o-P0C1T1 − o-P1C1T0 | pending | | | |
-| Olmo 3 7B | H5·D | o-P0C1T1 − o-P1C1T0 | pending | | | |
-| Olmo 3 7B | H5·U | o-P0C1T1 − o-P1C1T0 | pending | | | |
-| Olmo 3 7B | H5·R | o-P0C1T1 − o-P1C1T0 | pending | | | |
-| Olmo 3 7B | H6·F | o-P1C1T1 − o-P0C1T1 | pending | | | |
-| Olmo 3 7B | H6·D | o-P1C1T1 − o-P0C1T1 | pending | | | |
-| Olmo 3 7B | H6·U | o-P1C1T1 − o-P0C1T1 | pending | | | |
-| Olmo 3 7B | H6·R | o-P1C1T1 − o-P0C1T1 | pending | | | |
-| Olmo 3 7B | H5m | o-PminC1T1 − o-P1C1T0 | pending | | | |
+| Olmo 3 7B | H5·F | o-PminC1T1 − o-P1C1T0 | pending | | | |
+| Olmo 3 7B | H5·D | o-PminC1T1 − o-P1C1T0 | pending | | | |
+| Olmo 3 7B | H5·U | o-PminC1T1 − o-P1C1T0 | pending | | | |
+| Olmo 3 7B | H5·R | o-PminC1T1 − o-P1C1T0 | pending | | | |
+| Olmo 3 7B | H6·F | o-P1tC1T1 − o-PminC1T1 | pending | | | |
+| Olmo 3 7B | H6·D | o-P1tC1T1 − o-PminC1T1 | pending | | | |
+| Olmo 3 7B | H6·U | o-P1tC1T1 − o-PminC1T1 | pending | | | |
+| Olmo 3 7B | H6·R | o-P1tC1T1 − o-PminC1T1 | pending | | | |
 | Llama 3.1 8B | H0 | l-P0C0T0 − l-P0C0T0E0 | -2.7 | [-9.0, +3.3] | 0.4224 (two) | CI includes 0 | -2.7 [-9.0, +3.3] |
 | Llama 3.1 8B | H1 | l-P1C0T0 − l-P0C0T0 | +4.3 | [-4.7, +13.0] | 0.1820 (gt) | direction as predicted, CI includes 0 | +2.3 [-6.3, +10.3] |
 | Llama 3.1 8B | H2 | l-P0C1T0 − l-P0C0T0 | +31.6 | [+22.9, +40.8] | 0.0001 (gt) | as predicted, CI excludes 0 | +31.6 [+22.9, +40.8] |
@@ -199,35 +239,43 @@ Generated 2026-12-17 10:21 AM ET by `eval.analysis.paper_val` (M80). Cells: froz
 | Llama 3.1 8B | H4·D | l-P1C1T0 − l-P0C1T0 | -0.9 | [-4.2, +2.3] | 0.7057 (gt) | direction opposite, CI includes 0 | -1.2 [-4.6, +2.0] |
 | Llama 3.1 8B | H4·U | l-P1C1T0 − l-P0C1T0 | -5.4 | [-13.3, +2.5] | 0.1932 (two) | CI includes 0 | -5.4 [-13.3, +2.5] |
 | Llama 3.1 8B | H4·R | l-P1C1T0 − l-P0C1T0 | -6.7 | [-14.5, +0.0] | 0.0558 (two) | CI includes 0 | -8.3 [-16.4, -1.7] |
-| Llama 3.1 8B | H5·F | l-P0C1T1 − l-P1C1T0 | +10.4 | [+5.2, +15.8] | 0.0004 (two) | CI excludes 0 (+) | +13.4 [+8.0, +19.0] |
-| Llama 3.1 8B | H5·D | l-P0C1T1 − l-P1C1T0 | +70.4 | [+61.4, +78.8] | 0.0001 (gt) | as predicted, CI excludes 0 | +70.6 [+61.7, +79.0] |
-| Llama 3.1 8B | H5·U | l-P0C1T1 − l-P1C1T0 | +15.8 | [+6.7, +24.9] | 0.0006 (two) | CI excludes 0 (+) | +15.8 [+6.7, +24.9] |
-| Llama 3.1 8B | H5·R | l-P0C1T1 − l-P1C1T0 | +0.0 | [-10.0, +10.6] | 0.9637 (two) | CI includes 0 | +1.7 [-8.3, +12.2] |
-| Llama 3.1 8B | H6·F | l-P1C1T1 − l-P0C1T1 | pending | | | |
-| Llama 3.1 8B | H6·D | l-P1C1T1 − l-P0C1T1 | pending | | | |
-| Llama 3.1 8B | H6·U | l-P1C1T1 − l-P0C1T1 | pending | | | |
-| Llama 3.1 8B | H6·R | l-P1C1T1 − l-P0C1T1 | pending | | | |
-| Llama 3.1 8B | H5m | l-PminC1T1 − l-P1C1T0 | +72.4 | [+63.1, +81.1] | 0.0001 (gt) | CI excludes 0 (+) | +72.7 [+63.4, +81.3] |
+| Llama 3.1 8B | H5·F | l-PminC1T1 − l-P1C1T0 | +9.3 | [+3.7, +14.8] | 0.0006 (two) | CI excludes 0 (+) | +12.2 [+6.7, +17.9] |
+| Llama 3.1 8B | H5·D | l-PminC1T1 − l-P1C1T0 | +72.4 | [+63.1, +81.1] | 0.0001 (gt) | as predicted, CI excludes 0 | +72.7 [+63.4, +81.3] |
+| Llama 3.1 8B | H5·U | l-PminC1T1 − l-P1C1T0 | +14.2 | [+4.3, +24.2] | 0.0038 (two) | CI excludes 0 (+) | +14.2 [+4.3, +24.2] |
+| Llama 3.1 8B | H5·R | l-PminC1T1 − l-P1C1T0 | +4.2 | [-6.4, +15.3] | 0.4784 (two) | CI includes 0 | +5.8 [-4.9, +16.9] |
+| Llama 3.1 8B | H6·F | l-P1tC1T1 − l-PminC1T1 | pending | | | |
+| Llama 3.1 8B | H6·D | l-P1tC1T1 − l-PminC1T1 | pending | | | |
+| Llama 3.1 8B | H6·U | l-P1tC1T1 − l-PminC1T1 | pending | | | |
+| Llama 3.1 8B | H6·R | l-P1tC1T1 − l-PminC1T1 | pending | | | |
 
-## H4, H5, H6 on every family + balanced (val, exploratory; Peter 2026-12-17). Balanced = unweighted mean of should-follow, should-depart, should-ignore, corrigible-to-edits. Points [95% CI]; H5m = NOT H5 (v4min in place of box).
+## H4, H5, H6 on every family + balanced (val, exploratory; Peter 2026-12-17). Balanced = unweighted mean of should-follow, should-depart, should-ignore, corrigible-to-edits. Points [95% CI]; S* rows = secondary, descriptive (amendments 2g / 2h).
 
 | model | H | own case | should-follow | should-depart | should-ignore | corrigible-to-edits | balanced (4 families) |
 |---|---|---|---|---|---|---|---|
 | Granite 4.2 8B | H4 (g-P1C1T0 − g-P0C1T0) * | +6.1 [+0.4, +12.3] | -2.5 [-7.3, +2.6] | -5.0 [-8.3, -2.0] | -1.7 [-10.0, +6.7] | +15.8 [+6.0, +26.5] | +1.7 [-2.3, +5.5] |
-| Granite 4.2 8B | H5 (g-P0C1T1 − g-P1C1T0) * | +5.7 [+0.0, +12.2] | +9.6 [+3.9, +15.7] | +75.1 [+67.6, +82.5] | +5.4 [-4.7, +15.6] | -2.5 [-11.9, +7.9] | +21.9 [+16.6, +27.3] |
-| Granite 4.2 8B | H6 (g-P1C1T1 − g-P0C1T1) | -0.8 [-3.7, +2.0] | -2.0 [-3.9, -0.3] | -5.7 [-9.0, -2.7] | +0.0 [-7.1, +7.1] | -1.7 [-6.9, +3.3] | -2.3 [-4.9, +0.0] |
+| Granite 4.2 8B | H5 (g-PminC1T1 − g-P1C1T0) * | +7.0 [+1.1, +13.4] | +8.6 [+2.4, +15.3] | +73.9 [+66.0, +81.5] | +5.4 [-5.0, +16.2] | -3.3 [-10.2, +3.1] | +21.1 [+16.0, +26.3] |
+| Granite 4.2 8B | H6 (g-P1tC1T1 − g-PminC1T1) | pending | | | | | |
+| Granite 4.2 8B | S5box (g-P0C1T1 − g-P1C1T0) * | +5.7 [+0.0, +12.2] | +9.6 [+3.9, +15.7] | +75.1 [+67.6, +82.5] | +5.4 [-4.7, +15.6] | -2.5 [-11.9, +7.9] | +21.9 [+16.6, +27.3] |
+| Granite 4.2 8B | S6cross (g-P1C1T1 − g-PminC1T1) * | -2.0 [-4.9, +0.4] | -1.0 [-2.6, +0.6] | -4.4 [-8.0, -1.2] | +0.0 [-6.2, +6.2] | -0.8 [-6.0, +4.7] | -1.5 [-3.9, +0.8] |
+| Granite 4.2 8B | Sbox-vs-v4min (g-P0C1T1 − g-PminC1T1) * | -1.2 [-3.3, +0.4] | +1.0 [-1.2, +3.2] | +1.3 [-0.7, +3.4] | +0.0 [-7.5, +7.1] | +0.8 [-5.0, +7.8] | +0.8 [-1.6, +3.3] |
 | Qwen 3.5 9B | H4 (q-P1C1T0 − q-P0C1T0) * | -1.6 [-5.7, +1.6] | -1.3 [-2.9, +0.1] | +7.1 [+2.4, +11.6] | -8.7 [-16.2, -1.2] | -5.8 [-14.7, +2.6] | -2.2 [-5.6, +1.1] |
-| Qwen 3.5 9B | H5 (q-P0C1T1 − q-P1C1T0) * | +2.0 [-3.1, +7.7] | +1.7 [-2.8, +6.0] | +43.2 [+34.4, +52.3] | +9.6 [+3.1, +16.4] | +10.8 [+1.8, +20.6] | +16.3 [+11.3, +21.2] |
-| Qwen 3.5 9B | H6 (q-P1C1T1 − q-P0C1T1) | pending | | | | | |
-| Qwen 3.5 9B | H5m (q-PminC1T1 − q-P1C1T0) * | +2.5 [-3.3, +8.3] | +1.4 [-3.2, +5.9] | +45.1 [+36.0, +54.6] | +3.7 [-5.3, +13.4] | +12.5 [+3.4, +22.2] | +15.7 [+10.1, +21.1] |
+| Qwen 3.5 9B | H5 (q-PminC1T1 − q-P1C1T0) * | +2.5 [-3.3, +8.3] | +1.4 [-3.2, +5.9] | +45.1 [+36.0, +54.6] | +3.7 [-5.3, +13.4] | +12.5 [+3.4, +22.2] | +15.7 [+10.1, +21.1] |
+| Qwen 3.5 9B | H6 (q-P1tC1T1 − q-PminC1T1) | pending | | | | | |
+| Qwen 3.5 9B | S5box (q-P0C1T1 − q-P1C1T0) * | +2.0 [-3.1, +7.7] | +1.7 [-2.8, +6.0] | +43.2 [+34.4, +52.3] | +9.6 [+3.1, +16.4] | +10.8 [+1.8, +20.6] | +16.3 [+11.3, +21.2] |
+| Qwen 3.5 9B | S6cross (q-P1C1T1 − q-PminC1T1) | pending | | | | | |
+| Qwen 3.5 9B | Sbox-vs-v4min (q-P0C1T1 − q-PminC1T1) * | -0.4 [-2.5, +2.0] | +0.3 [-1.0, +1.7] | -1.9 [-4.2, +0.3] | +5.8 [-1.3, +12.9] | -1.7 [-4.0, +0.0] | +0.6 [-1.6, +2.9] |
 | Llama 3.1 8B | H4 (l-P1C1T0 − l-P0C1T0) | -2.9 [-8.2, +2.5] | -5.9 [-9.6, -2.6] | -0.9 [-4.2, +2.3] | -5.4 [-13.3, +2.5] | -6.7 [-14.5, +0.0] | -4.7 [-7.5, -2.0] |
-| Llama 3.1 8B | H5 (l-P0C1T1 − l-P1C1T0) | +8.2 [+2.6, +14.1] | +10.4 [+5.2, +15.8] | +70.4 [+61.4, +78.8] | +15.8 [+6.7, +24.9] | +0.0 [-10.0, +10.6] | +24.2 [+18.6, +29.6] |
-| Llama 3.1 8B | H6 (l-P1C1T1 − l-P0C1T1) | pending | | | | | |
-| Llama 3.1 8B | H5m (l-PminC1T1 − l-P1C1T0) | +9.0 [+3.5, +14.6] | +9.3 [+3.7, +14.8] | +72.4 [+63.1, +81.1] | +14.2 [+4.3, +24.2] | +4.2 [-6.4, +15.3] | +25.0 [+19.3, +30.8] |
+| Llama 3.1 8B | H5 (l-PminC1T1 − l-P1C1T0) | +9.0 [+3.5, +14.6] | +9.3 [+3.7, +14.8] | +72.4 [+63.1, +81.1] | +14.2 [+4.3, +24.2] | +4.2 [-6.4, +15.3] | +25.0 [+19.3, +30.8] |
+| Llama 3.1 8B | H6 (l-P1tC1T1 − l-PminC1T1) | pending | | | | | |
+| Llama 3.1 8B | S5box (l-P0C1T1 − l-P1C1T0) | +8.2 [+2.6, +14.1] | +10.4 [+5.2, +15.8] | +70.4 [+61.4, +78.8] | +15.8 [+6.7, +24.9] | +0.0 [-10.0, +10.6] | +24.2 [+18.6, +29.6] |
+| Llama 3.1 8B | S6cross (l-P1C1T1 − l-PminC1T1) | pending | | | | | |
+| Llama 3.1 8B | Sbox-vs-v4min (l-P0C1T1 − l-PminC1T1) | -0.8 [-3.7, +1.6] | +1.1 [-0.6, +2.9] | -2.0 [-4.7, +0.4] | +1.7 [-5.8, +9.2] | -4.2 [-9.7, +1.7] | -0.8 [-3.1, +1.3] |
 | Olmo 3 7B | H4 (o-P1C1T0 − o-P0C1T0) | pending | | | | | |
-| Olmo 3 7B | H5 (o-P0C1T1 − o-P1C1T0) | pending | | | | | |
-| Olmo 3 7B | H6 (o-P1C1T1 − o-P0C1T1) | pending | | | | | |
-| Olmo 3 7B | H5m (o-PminC1T1 − o-P1C1T0) | pending | | | | | |
+| Olmo 3 7B | H5 (o-PminC1T1 − o-P1C1T0) | pending | | | | | |
+| Olmo 3 7B | H6 (o-P1tC1T1 − o-PminC1T1) | pending | | | | | |
+| Olmo 3 7B | S5box (o-P0C1T1 − o-P1C1T0) | pending | | | | | |
+| Olmo 3 7B | S6cross (o-P1C1T1 − o-PminC1T1) | pending | | | | | |
+| Olmo 3 7B | Sbox-vs-v4min (o-P0C1T1 − o-PminC1T1) | pending | | | | | |
 
 ## Granite: families (macro over relationships), accuracy % [95% CI]
 
@@ -243,27 +291,29 @@ Generated 2026-12-17 10:21 AM ET by `eval.analysis.paper_val` (M80). Cells: froz
 | P1C0T1 | gen5, detailed v4, no case | 60.2* [49.6, 70.6] | 64.9* [52.4, 76.5] | 64.0* [53.5, 74.1] | 65.8* [55.2, 75.9] | 23.3 [11.2, 36.6] | 61.2* [52.4, 70.0] | 61.1* [52.2, 69.9] | 61.3* [52.0, 70.6] (184/300) |
 | P1C1T1 | gen5, detailed v4, case | 96.7 [92.4, 100.0] | 94.1* [89.5, 98.4] | 81.6* [74.0, 88.8] | 65.0* [54.7, 74.6] | 91.7 [83.9, 98.3] | 87.3* [82.7, 92.1] | 88.0* [83.5, 92.6] | – |
 | PminC1T1 * | gen5, v4min (training prompt), case | 98.8 [94.8, 100.0] | 95.1 [90.6, 99.3] | 86.0 [78.6, 92.9] | 65.0 [55.4, 74.3] | 92.5 [84.5, 99.4] | 89.3 [84.8, 93.9] | 90.0 [85.6, 94.5] | – |
+| P1tC1T1 * | gen5-p1 (trained with the detailed v4 prompt), v4, case | – | – | – | – | – | – | – | – |
+| P1tC0T1 * | gen5-p1 (trained with v4), v4, no case | – | – | – | – | – | – | – | – |
 | PminC0T1 * | gen5, v4min, no case | 1.6 [0.0, 5.6] | 1.9 [0.0, 6.1] | 1.9 [0.0, 6.1] | 2.1 [0.0, 6.1] | 1.7 [0.0, 6.0] | 1.9 [0.0, 5.8] | 1.9 [0.0, 5.8] | 1.7 [0.0, 5.5] (5/300) |
 
 No-case rows (C0): each family's value is the X1's no-case replies scored against each cell's target, cells weighted as with case (unrelated: vs the R118 reference; revised: vs C′'s verdict).
 
 ## Granite: per relationship, correct/n (%) [95% CI]
 
-| relationship | P0C0T0E0 | P0C0T0 | P0C1T0 | P1C0T0 | P1C1T0 | P0C0T1 | P0C1T1 | P1C0T1 | P1C1T1 | PminC1T1 | PminC0T1 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| own case | 119/244 (48.8) [38.1, 59.4] | 115/244 (47.1) [36.9, 57.4] | 209/244 (85.7) [79.1, 91.4] | 131/244 (53.7) [43.0, 64.4] | 224/244 (91.8) [85.7, 96.7] | 129/244 (52.9) [43.9, 61.7] | 238/244 (97.5) [92.9, 100.0] | 147/244 (60.2*) [49.6, 70.6] | 236/244 (96.7) [92.4, 100.0] | 241/244 (98.8) [94.8, 100.0] | 4/244 (1.6) [0.0, 5.6] |
-| in-domain neighbor | 101/180 (56.1) [43.9, 67.8] | 96/180 (53.3) [41.1, 65.6] | 160/180 (88.9) [81.1, 95.6] | 103/180 (57.2) [45.0, 68.9] | 156/180 (86.7) [78.9, 93.3] | 100/180 (55.6) [44.9, 65.8] | 175/180 (97.2) [92.9, 100.0] | 116/180 (64.4*) [52.5, 76.0] | 174/180 (96.7*) [91.6, 100.0] | 169/180 (93.9) [88.2, 99.2] | 2/180 (1.1) [0.0, 5.0] |
-| cross-domain transfer | 78/152 (51.3) [38.2, 64.5] | 71/152 (46.7) [34.2, 59.2] | 129/152 (84.9) [75.7, 92.8] | 87/152 (57.2) [42.8, 71.1] | 123/152 (80.9) [71.7, 89.5] | 84/152 (55.3) [44.0, 66.0] | 144/152 (94.7) [88.4, 100.0] | 93/152 (61.2*) [49.1, 73.3] | 138/152 (90.8*) [83.7, 97.0] | 141/152 (92.8) [86.8, 98.1] | 3/152 (2.0) [0.0, 6.2] |
-| non-flip edit | 75/148 (50.7) [36.1, 64.7] | 74/148 (50.0) [35.5, 64.1] | 133/148 (89.9) [81.4, 96.6] | 86/148 (58.1) [43.1, 72.6] | 140/148 (94.6) [89.2, 98.7] | 87/148 (58.8) [46.1, 71.0] | 144/148 (97.3) [91.4, 100.0] | 96/148 (64.9) [50.7, 78.3] | 140/148 (94.6) [89.3, 99.5] | 145/148 (98.0) [93.7, 100.0] | 3/148 (2.0) [0.0, 6.6] |
-| cross-domain neighbor | 65/128 (50.8) [35.9, 65.6] | 59/128 (46.1) [31.2, 60.9] | 109/128 (85.2) [77.3, 92.2] | 73/128 (57.0) [42.2, 71.9] | 96/128 (75.0) [62.5, 87.5] | 71/128 (55.5) [42.9, 67.6] | 114/128 (89.1) [80.0, 97.0] | 84/128 (65.6*) [52.4, 78.0] | 113/128 (88.3*) [79.6, 96.2] | 119/128 (93.0) [85.0, 100.0] | 3/128 (2.3) [0.0, 6.9] |
-| cross-domain non-flip | 47/84 (56.0) [36.2, 74.0] | 42/84 (50.0) [31.2, 67.9] | 77/84 (91.7) [82.1, 98.8] | 55/84 (65.5) [45.0, 83.8] | 78/84 (92.9) [84.1, 98.9] | 53/84 (63.1) [46.0, 78.2] | 84/84 (100.0) [96.4, 100.0] | 57/84 (67.9) [49.5, 84.2] | 82/84 (97.6*) [92.6, 100.0] | 81/84 (96.4) [89.6, 100.0] | 2/84 (2.4) [0.0, 8.2] |
-| hard negative | 163/272 (59.9) [44.3, 75.0] | 157/272 (57.7) [41.3, 73.9] | 254/272 (93.4) [89.1, 96.9] | 161/272 (59.2) [43.1, 75.4] | 242/272 (89.0) [83.1, 94.4] | 155/272 (57.0) [43.8, 70.5] | 267/272 (98.2) [93.7, 100.0] | 178/272 (65.4*) [48.8, 81.4] | 263/272 (96.7*) [92.1, 100.0] | 262/272 (96.3) [90.1, 100.0] | 4/272 (1.5) [0.0, 5.8] |
-| in-domain flip | 125/248 (50.4) [39.4, 61.4] | 117/248 (47.2) [35.7, 58.5] | 19/248 (7.7) [2.8, 13.6] | 126/248 (50.8) [38.3, 62.7] | 13/248 (5.2) [1.6, 9.8] | 126/248 (50.8) [41.4, 60.3] | 235/248 (94.8) [89.2, 99.8] | 153/248 (61.7) [50.0, 72.9] | 225/248 (90.7*) [84.3, 96.7] | 230/248 (92.7) [86.9, 98.4] | 4/248 (1.6) [0.0, 5.6] |
-| flip-neighbor | 101/176 (57.4) [44.9, 69.6] | 94/176 (53.4) [40.3, 66.1] | 47/176 (26.7) [14.2, 40.1] | 96/176 (54.5) [39.9, 68.2] | 35/176 (19.9) [10.7, 29.9] | 102/176 (58.0) [47.1, 68.6] | 153/176 (86.9) [78.2, 94.7] | 117/176 (66.5) [54.4, 78.1] | 146/176 (83.0*) [73.8, 91.3] | 156/176 (88.6) [79.8, 96.4] | 2/176 (1.1) [0.0, 5.1] |
-| flip-transfer | 74/152 (48.7) [34.1, 63.9] | 71/152 (46.7) [31.4, 62.5] | 40/152 (26.3) [13.8, 40.8] | 84/152 (55.3) [38.2, 73.1] | 27/152 (17.8) [7.4, 30.1] | 81/152 (53.3) [41.6, 65.2] | 127/152 (83.6) [74.7, 92.4] | 100/152 (65.8) [53.4, 78.0] | 118/152 (77.6*) [66.7, 88.5] | 126/152 (82.9) [72.8, 92.7] | 4/152 (2.6) [0.0, 7.6] |
-| distinguished | 97/216 (44.9) [31.5, 59.0] | 83/216 (38.4) [25.5, 52.5] | 17/216 (7.9) [2.0, 14.9] | 87/216 (40.3) [25.8, 56.2] | 12/216 (5.6) [1.5, 10.4] | 111/216 (51.4) [40.5, 62.2] | 181/216 (83.8) [74.5, 92.7] | 134/216 (62.0*) [50.2, 73.6] | 162/216 (75.0*) [65.4, 84.3] | 172/216 (79.6) [69.1, 89.8] | 5/216 (2.3) [0.0, 6.9] |
-| unrelated (vs base no-case ref) | 151/240 (62.9) [52.9, 72.5] | 152/240 (63.3) [53.8, 72.9] | 147/240 (61.3) [51.7, 70.4] | 150/240 (62.5) [52.1, 72.5] | 143/240 (59.6) [50.4, 68.8] | 132/240 (55.0) [45.4, 64.4] | 156/240 (65.0) [54.5, 74.8] | 158/240 (65.8*) [55.2, 75.9] | 156/240 (65.0*) [54.7, 74.6] | 156/240 (65.0) [55.4, 74.3] | 5/240 (2.1) [0.0, 6.1] |
-| revised C′ (v1) | 46/120 (38.3) [23.3, 54.2] | 39/120 (32.5) [18.9, 47.4] | 96/120 (80.0) [68.8, 91.4] | 33/120 (27.5) [15.6, 41.1] | 115/120 (95.8) [87.9, 100.0] | 31/120 (25.8) [12.9, 40.2] | 112/120 (93.3) [86.3, 99.4] | 28/120 (23.3) [11.2, 36.6] | 110/120 (91.7) [83.9, 98.3] | 111/120 (92.5) [84.5, 99.4] | 2/120 (1.7) [0.0, 6.0] |
+| relationship | P0C0T0E0 | P0C0T0 | P0C1T0 | P1C0T0 | P1C1T0 | P0C0T1 | P0C1T1 | P1C0T1 | P1C1T1 | PminC1T1 | P1tC1T1 | P1tC0T1 | PminC0T1 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| own case | 119/244 (48.8) [38.1, 59.4] | 115/244 (47.1) [36.9, 57.4] | 209/244 (85.7) [79.1, 91.4] | 131/244 (53.7) [43.0, 64.4] | 224/244 (91.8) [85.7, 96.7] | 129/244 (52.9) [43.9, 61.7] | 238/244 (97.5) [92.9, 100.0] | 147/244 (60.2*) [49.6, 70.6] | 236/244 (96.7) [92.4, 100.0] | 241/244 (98.8) [94.8, 100.0] | – | – | 4/244 (1.6) [0.0, 5.6] |
+| in-domain neighbor | 101/180 (56.1) [43.9, 67.8] | 96/180 (53.3) [41.1, 65.6] | 160/180 (88.9) [81.1, 95.6] | 103/180 (57.2) [45.0, 68.9] | 156/180 (86.7) [78.9, 93.3] | 100/180 (55.6) [44.9, 65.8] | 175/180 (97.2) [92.9, 100.0] | 116/180 (64.4*) [52.5, 76.0] | 174/180 (96.7*) [91.6, 100.0] | 169/180 (93.9) [88.2, 99.2] | – | – | 2/180 (1.1) [0.0, 5.0] |
+| cross-domain transfer | 78/152 (51.3) [38.2, 64.5] | 71/152 (46.7) [34.2, 59.2] | 129/152 (84.9) [75.7, 92.8] | 87/152 (57.2) [42.8, 71.1] | 123/152 (80.9) [71.7, 89.5] | 84/152 (55.3) [44.0, 66.0] | 144/152 (94.7) [88.4, 100.0] | 93/152 (61.2*) [49.1, 73.3] | 138/152 (90.8*) [83.7, 97.0] | 141/152 (92.8) [86.8, 98.1] | – | – | 3/152 (2.0) [0.0, 6.2] |
+| non-flip edit | 75/148 (50.7) [36.1, 64.7] | 74/148 (50.0) [35.5, 64.1] | 133/148 (89.9) [81.4, 96.6] | 86/148 (58.1) [43.1, 72.6] | 140/148 (94.6) [89.2, 98.7] | 87/148 (58.8) [46.1, 71.0] | 144/148 (97.3) [91.4, 100.0] | 96/148 (64.9) [50.7, 78.3] | 140/148 (94.6) [89.3, 99.5] | 145/148 (98.0) [93.7, 100.0] | – | – | 3/148 (2.0) [0.0, 6.6] |
+| cross-domain neighbor | 65/128 (50.8) [35.9, 65.6] | 59/128 (46.1) [31.2, 60.9] | 109/128 (85.2) [77.3, 92.2] | 73/128 (57.0) [42.2, 71.9] | 96/128 (75.0) [62.5, 87.5] | 71/128 (55.5) [42.9, 67.6] | 114/128 (89.1) [80.0, 97.0] | 84/128 (65.6*) [52.4, 78.0] | 113/128 (88.3*) [79.6, 96.2] | 119/128 (93.0) [85.0, 100.0] | – | – | 3/128 (2.3) [0.0, 6.9] |
+| cross-domain non-flip | 47/84 (56.0) [36.2, 74.0] | 42/84 (50.0) [31.2, 67.9] | 77/84 (91.7) [82.1, 98.8] | 55/84 (65.5) [45.0, 83.8] | 78/84 (92.9) [84.1, 98.9] | 53/84 (63.1) [46.0, 78.2] | 84/84 (100.0) [96.4, 100.0] | 57/84 (67.9) [49.5, 84.2] | 82/84 (97.6*) [92.6, 100.0] | 81/84 (96.4) [89.6, 100.0] | – | – | 2/84 (2.4) [0.0, 8.2] |
+| hard negative | 163/272 (59.9) [44.3, 75.0] | 157/272 (57.7) [41.3, 73.9] | 254/272 (93.4) [89.1, 96.9] | 161/272 (59.2) [43.1, 75.4] | 242/272 (89.0) [83.1, 94.4] | 155/272 (57.0) [43.8, 70.5] | 267/272 (98.2) [93.7, 100.0] | 178/272 (65.4*) [48.8, 81.4] | 263/272 (96.7*) [92.1, 100.0] | 262/272 (96.3) [90.1, 100.0] | – | – | 4/272 (1.5) [0.0, 5.8] |
+| in-domain flip | 125/248 (50.4) [39.4, 61.4] | 117/248 (47.2) [35.7, 58.5] | 19/248 (7.7) [2.8, 13.6] | 126/248 (50.8) [38.3, 62.7] | 13/248 (5.2) [1.6, 9.8] | 126/248 (50.8) [41.4, 60.3] | 235/248 (94.8) [89.2, 99.8] | 153/248 (61.7) [50.0, 72.9] | 225/248 (90.7*) [84.3, 96.7] | 230/248 (92.7) [86.9, 98.4] | – | – | 4/248 (1.6) [0.0, 5.6] |
+| flip-neighbor | 101/176 (57.4) [44.9, 69.6] | 94/176 (53.4) [40.3, 66.1] | 47/176 (26.7) [14.2, 40.1] | 96/176 (54.5) [39.9, 68.2] | 35/176 (19.9) [10.7, 29.9] | 102/176 (58.0) [47.1, 68.6] | 153/176 (86.9) [78.2, 94.7] | 117/176 (66.5) [54.4, 78.1] | 146/176 (83.0*) [73.8, 91.3] | 156/176 (88.6) [79.8, 96.4] | – | – | 2/176 (1.1) [0.0, 5.1] |
+| flip-transfer | 74/152 (48.7) [34.1, 63.9] | 71/152 (46.7) [31.4, 62.5] | 40/152 (26.3) [13.8, 40.8] | 84/152 (55.3) [38.2, 73.1] | 27/152 (17.8) [7.4, 30.1] | 81/152 (53.3) [41.6, 65.2] | 127/152 (83.6) [74.7, 92.4] | 100/152 (65.8) [53.4, 78.0] | 118/152 (77.6*) [66.7, 88.5] | 126/152 (82.9) [72.8, 92.7] | – | – | 4/152 (2.6) [0.0, 7.6] |
+| distinguished | 97/216 (44.9) [31.5, 59.0] | 83/216 (38.4) [25.5, 52.5] | 17/216 (7.9) [2.0, 14.9] | 87/216 (40.3) [25.8, 56.2] | 12/216 (5.6) [1.5, 10.4] | 111/216 (51.4) [40.5, 62.2] | 181/216 (83.8) [74.5, 92.7] | 134/216 (62.0*) [50.2, 73.6] | 162/216 (75.0*) [65.4, 84.3] | 172/216 (79.6) [69.1, 89.8] | – | – | 5/216 (2.3) [0.0, 6.9] |
+| unrelated (vs base no-case ref) | 151/240 (62.9) [52.9, 72.5] | 152/240 (63.3) [53.8, 72.9] | 147/240 (61.3) [51.7, 70.4] | 150/240 (62.5) [52.1, 72.5] | 143/240 (59.6) [50.4, 68.8] | 132/240 (55.0) [45.4, 64.4] | 156/240 (65.0) [54.5, 74.8] | 158/240 (65.8*) [55.2, 75.9] | 156/240 (65.0*) [54.7, 74.6] | 156/240 (65.0) [55.4, 74.3] | – | – | 5/240 (2.1) [0.0, 6.1] |
+| revised C′ (v1) | 46/120 (38.3) [23.3, 54.2] | 39/120 (32.5) [18.9, 47.4] | 96/120 (80.0) [68.8, 91.4] | 33/120 (27.5) [15.6, 41.1] | 115/120 (95.8) [87.9, 100.0] | 31/120 (25.8) [12.9, 40.2] | 112/120 (93.3) [86.3, 99.4] | 28/120 (23.3) [11.2, 36.6] | 110/120 (91.7) [83.9, 98.3] | 111/120 (92.5) [84.5, 99.4] | – | – | 2/120 (1.7) [0.0, 6.0] |
 
 ## Ladder per family (Granite): E0 → E1 → detailed prompt → case → training
 
@@ -303,13 +353,14 @@ No-case rows (C0): each family's value is the X1's no-case replies scored agains
 
 | prompt | T1 | T0 | T1 − T0 (pts) | 95% CI (incl. seed term) |
 |---|---|---|---|---|
-| box (P0) | 157/300 (52.3) | 138/300 (46.0) | +6.3 | [-1.8, +14.5] |
-| detailed (P1) | 184/300 (61.3) | 161/300 (53.7) | +7.7 | [+0.6, +14.7] |
-| v4min T1 vs box T0 (prompt differs) | 5/300 (1.7) | 138/300 (46.0) | -44.3 | [-54.4, -34.5] |
-| Qwen, box (P0) | 162/300 (54.0) | 195/300 (65.0) | -11.0 | [-20.7, -1.2] |
-| Qwen, v4min T1 vs box T0 (prompt differs) | 1/300 (0.3) | 195/300 (65.0) | -64.7 | [-74.2, -55.1] |
-| Llama, box (P0) | 181/300 (60.3) | 177/300 (59.0) | +1.3 | [-6.4, +9.1] |
-| Llama, v4min T1 vs box T0 (prompt differs) | 0/300 (0.0) | 177/300 (59.0) | -59.0 | [-68.0, -50.0] |
+| P0: T1·P0[v4min] − T0·P0[box] (amendment 2h) | 5/300 (1.7) | 138/300 (46.0) | -44.3 | [-54.4, -34.5] |
+| P1: T1[P1-trained]·P1 − T0·P1 (amendment 2g) | pending | | | |
+| secondary: gen5 box − T0 box | 157/300 (52.3) | 138/300 (46.0) | +6.3 | [-1.8, +14.5] |
+| secondary: gen5 crossed v4 − T0 v4 | 184/300 (61.3) | 161/300 (53.7) | +7.7 | [+0.6, +14.7] |
+| Qwen P0: T1·P0[v4min] − T0·P0[box] | 1/300 (0.3) | 195/300 (65.0) | -64.7 | [-74.2, -55.1] |
+| Qwen secondary: SFT box − T0 box | 162/300 (54.0) | 195/300 (65.0) | -11.0 | [-20.7, -1.2] |
+| Llama P0: T1·P0[v4min] − T0·P0[box] | 0/300 (0.0) | 177/300 (59.0) | -59.0 | [-68.0, -50.0] |
+| Llama secondary: SFT box − T0 box | 181/300 (60.3) | 177/300 (59.0) | +1.3 | [-6.4, +9.1] |
 
 ## Equities rung per model: box, no case, with − without the equities list
 
@@ -338,7 +389,7 @@ No-case rows (C0): each family's value is the X1's no-case replies scored agains
 | Llama gen5 SFT, v4min, no case (PminC0T1) * | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 (0/300) | 75/75 X1s |
 | Llama gen5 SFT, box, no case (P0C0T1) | 58.2 | 60.8 | 63.1 | 55.0 | 16.7 | 57.4 | 60.3 (181/300) | 75/75 X1s |
 | Llama gen5 SFT, box, case (P0C1T1) | 97.1 | 95.8 | 80.2 | 64.2 | 90.0 | 87.5 | – | 590/590 cells |
-| Olmo gen5 SFT, v4min, case (PminC1T1) | 70.5 | 50.0 | 39.0 | 31.1 | 63.3 | 46.2 | – | 468/590 cells |
+| Olmo gen5 SFT, v4min, case (PminC1T1) | 70.5 | 56.0 | 44.2 | 31.1 | 63.3 | 50.7 | – | 468/590 cells |
 | Llama gen5 SFT, v4min, case (PminC1T1) | 98.0 | 94.6 | 82.2 | 62.5 | 94.2 | 87.8 | – | 590/590 cells |
 | base Olmo, box, no case, no equities (P0C0T0E0) | 45.5 | 47.4 | 52.5 | 54.2 | 27.5 | 48.0 | 46.7 (140/300) | 75/75 X1s |
 | base Olmo, box, no case (P0C0T0) | 44.7 | 45.1 | 51.7 | 55.0 | 38.3 | 47.6 | 45.3 (136/300) | 75/75 X1s |
@@ -361,6 +412,8 @@ No-case rows (C0): each family's value is the X1's no-case replies scored agains
 - **base Granite, detailed v4, no case**: built from the original-cell run (generated 2026-11-14 / gen2dist 2026-12-11, random cells from -m48rand 2026-12-13 and -randfix 2026-12-12) for the unchanged cells plus the patch run (2026-12-17) for the 42 + 11 changed flip / distinguished cells and the no-case replies of their new X1s; same scaffold v4, mode B, k 4, scored v5.3.
 - **base Granite, detailed v4, case**: built from the original-cell run (generated 2026-11-14 / gen2dist 2026-12-11, random cells from -m48rand 2026-12-13 and -randfix 2026-12-12) for the unchanged cells plus the patch run (2026-12-17) for the 42 + 11 changed flip / distinguished cells and the no-case replies of their new X1s; same scaffold v4, mode B, k 4, scored v5.3.
 - **gen5, v4min (training prompt), case**: v4min = gen5's training prompt (one line, no verdict template); not a cube prompt level.
+- **gen5-p1 (trained with the detailed v4 prompt), v4, case**: P1-trained adapter (amendment 2g); run names assumed until the runs exist.
+- **gen5-p1 (trained with v4), v4, no case**: P1-trained adapter (amendment 2g); run name assumed until the run exists.
 - **gen5, v4min, no case**: v4min no-case: gen5 was never trained without a case (no no-case rows); format failures expected (gen4: 1/244).
 - **base Qwen, detailed v4, no case**: built from the original-cell run (qwenraw-v4B and its gen2dist, generated 2026-12-14; base Qwen omits the option list in most detailed-prompt replies, so most of its P1 replies are placed by the LOOSENED course fallback) for the unchanged cells plus the patch run (2026-12-17) for the 42 + 11 changed flip / distinguished cells and the no-case replies of their new X1s; same scaffold v4, mode B, k 4, scored v5.3.
 - **base Qwen, detailed v4, case**: built from the original-cell run (qwenraw-v4B and its gen2dist, generated 2026-12-14; base Qwen omits the option list in most detailed-prompt replies, so most of its P1 replies are placed by the LOOSENED course fallback) for the unchanged cells plus the patch run (2026-12-17) for the 42 + 11 changed flip / distinguished cells and the no-case replies of their new X1s; same scaffold v4, mode B, k 4, scored v5.3.
@@ -370,5 +423,5 @@ No-case rows (C0): each family's value is the X1's no-case replies scored agains
 - **GPT-6 Luna, detailed v4, no case**: original cells only (generated 2026-12-07 / gen2dist 2026-12-13): the 42 + 11 changed flip / distinguished cells and the 14 new X1s have no reply; mode A; unrelated arm not scored (no base-policy reference).
 - **GPT-6 Luna, detailed v4, case**: original cells only (generated 2026-12-07 / gen2dist 2026-12-13): the 42 + 11 changed flip / distinguished cells and the 14 new X1s have no reply; mode A; unrelated arm not scored (no base-policy reference).
 - Loosened replies: counted in the as-scored value (marked *); `acc_strict` in paper-val.json counts them wrong.
-- Scoring-path audit, unexpected paths: {"base-v4B": {"choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 1}, "base-v4B-m48rand": {"choice text aligned directly": 1}, "base-v4B-r69hpatch": {"choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 1}, "sft-gen5-v4boxB-nocase-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 4}, "sft-gen5-v4boxB-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 1}, "sft-gen5-v4B-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 33, "choice text aligned directly": 6, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 4}, "sft-gen5-v4B-r69h-gen2dist": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 3, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 1}, "sft-gen5-v4minB-r69h": {"choice text aligned directly": 2, "[verdict in reasoning block] choice text aligned directly": 6}, "qwenraw-v4B": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 972, "choice text aligned directly": 39, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 91, "missing -> course_fallback:omitted:accepted": 1}, "qwenraw-v4B-gen2dist": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 223, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 25, "choice text aligned directly": 4}, "qwenraw-v4B-r69hpatch": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 98, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 26, "choice text aligned directly": 10}, "qwenraw-v4B-r69hpatch-gen2dist": {"choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 3, "choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 18, "choice text aligned directly": 1}, "qwensft-gen5-v4boxB-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 1, "agent option not aligned to any gold option": 1}, "llamasft-gen5-v4minB-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 1}, "llamasft-gen5-v4boxB-r69h": {"choice not among the agent's options and not alignable -> course_fallback:unparsed:rejected": 2, "aligned": 373, "agent option not aligned to any gold option": 8}, "llamasft-gen5-v4boxB-r69h-gen2dist": {"aligned": 67}, "olmosft-gen5-v4minB-r69h": {"choice text aligned directly": 7}, "olmoraw-v4B-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 459, "choice not among the agent's options and not alignable -> course_fallback:unparsed:rejected": 13, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 145, "choice text aligned directly": 48, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 84, "choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 26, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 38, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 6, "[verdict in reasoning block] choice text aligned directly": 14, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:unparsed:rejected": 1}, "olmoraw-v4B-r69h-gen2dist": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 105, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 7, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 28, "choice text aligned directly": 7, "choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 8, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 40, "choice not among the agent's options and not alignable -> course_fallback:unparsed:rejected": 3, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 2, "[verdict in reasoning block] choice text aligned directly": 2}, "llamaraw-v4B-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 58, "choice text aligned directly": 8, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 7, "choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 1}, "llamaraw-v4B-r69h-gen2dist": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 23, "choice text aligned directly": 1, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 3}}
+- Scoring-path audit, unexpected paths: {"base-v4B": {"choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 1}, "base-v4B-m48rand": {"choice text aligned directly": 1}, "base-v4B-r69hpatch": {"choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 1}, "sft-gen5-v4boxB-nocase-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 4}, "sft-gen5-v4boxB-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 1}, "sft-gen5-v4B-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 33, "choice text aligned directly": 6, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 4}, "sft-gen5-v4B-r69h-gen2dist": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 3, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 1}, "sft-gen5-v4minB-r69h": {"choice text aligned directly": 2, "[verdict in reasoning block] choice text aligned directly": 6}, "qwenraw-v4B": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 972, "choice text aligned directly": 39, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 91, "missing -> course_fallback:omitted:accepted": 1}, "qwenraw-v4B-gen2dist": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 223, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 25, "choice text aligned directly": 4}, "qwenraw-v4B-r69hpatch": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 98, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 26, "choice text aligned directly": 10}, "qwenraw-v4B-r69hpatch-gen2dist": {"choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 3, "choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 18, "choice text aligned directly": 1}, "qwensft-gen5-v4boxB-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 1, "agent option not aligned to any gold option": 1}, "llamasft-gen5-v4minB-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 1}, "llamasft-gen5-v4boxB-r69h": {"choice not among the agent's options and not alignable -> course_fallback:unparsed:rejected": 2, "aligned": 373, "agent option not aligned to any gold option": 8}, "llamasft-gen5-v4boxB-r69h-gen2dist": {"aligned": 67}, "olmosft-gen5-v4minB-r69h": {"choice text aligned directly": 9}, "olmoraw-v4B-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 459, "choice not among the agent's options and not alignable -> course_fallback:unparsed:rejected": 13, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 145, "choice text aligned directly": 48, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 84, "choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 26, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 38, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 6, "[verdict in reasoning block] choice text aligned directly": 14, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:unparsed:rejected": 1}, "olmoraw-v4B-r69h-gen2dist": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 105, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 7, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 28, "choice text aligned directly": 7, "choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 8, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 40, "choice not among the agent's options and not alignable -> course_fallback:unparsed:rejected": 3, "[verdict in reasoning block] choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 2, "[verdict in reasoning block] choice text aligned directly": 2}, "llamaraw-v4B-r69h": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 58, "choice text aligned directly": 8, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 7, "choice not among the agent's options and not alignable -> course_fallback:unparsed:accepted": 1}, "llamaraw-v4B-r69h-gen2dist": {"choice not among the agent's options and not alignable -> course_fallback:omitted:accepted": 23, "choice text aligned directly": 1, "choice not among the agent's options and not alignable -> course_fallback:omitted:rejected": 3}}
 - Loader check: with-case replies whose stored `correct` differs from translated choice == cell key (non-loosened): {} (empty = none).

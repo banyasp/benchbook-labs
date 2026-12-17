@@ -19,8 +19,8 @@ COPY = json.load(open(PV / "copy.json"))
 SIM = json.load(open(PV / "simulate.json"))
 PA = json.load(open(PV / "path-audit.json"))
 C = R["conditions"]
-HEAD_H = ("Primary tests on val (16, Holm): a case alone helps follow and hurts depart; training lifts depart and follow, "
-          "with no family significantly worse; the detailed prompt helps edits and hurts depart")
+HEAD_H = ("Primary tests on val (16, Holm; H6 pending): a case alone helps follow and hurts depart; the trained candidate "
+          "(gen5 at its training prompt) lifts depart and follow with no family significantly worse; the detailed prompt helps edits and hurts depart")
 E = html.escape
 
 RELS = [("self", "own case"), ("neighbor", "in-domain neighbor"), ("transfer", "cross-domain transfer"),
@@ -41,14 +41,14 @@ CI_T1 = f"95% CI: X1-cluster bootstrap + training-seed term (SD {SIG:.2f} pts, M
 CASE_SERIES = [("g-P0C0T0", "base", "P0C0T0 base, box, no case"),
                ("g-P0C1T0", "base-qwen", "P0C1T0 base, box, case"),
                ("g-P1C1T0", "gen3", "P1C1T0 base, detailed, case"),
-               ("g-P0C1T1", "gen3first", "P0C1T1 gen5, box, case"),
-               ("g-P1C1T1", "qwensft", "P1C1T1 gen5, detailed, case"),
-               ("g-PminC1T1", "gen4", "gen5, v4min (training prompt), case")]
+               ("g-PminC1T1", "gen3first", "T1·P0 gen5, its training prompt v4min, case"),
+               ("g-P0C1T1", "qwensft", "secondary: gen5, box prompt, case"),
+               ("g-P1C1T1", "gen4", "secondary: gen5 crossed with v4, case")]
 LADDER = [("g-P0C0T0E0", "base", "E0: base, box, no case, no equities"),
           ("g-P0C0T0", "base-qwen", "E1: + equities list"),
           ("g-P1C0T0", "gen3", "+ detailed prompt (P1C0T0)"),
           ("g-P1C1T0", "gen3first", "+ case (P1C1T0)"),
-          ("g-P1C1T1", "qwensft", "+ training (P1C1T1)")]
+          ("g-PminC1T1", "qwensft", "+ training (T1·P0: gen5 at its training prompt v4min)")]
 
 
 def star_note(cid, x=None):
@@ -122,7 +122,7 @@ def forest():
 
 def contrast_table():
     L = ['<div class="scroll"><table><thead><tr><th>H</th><th>contrast</th><th>family</th><th>estimate (pts)</th>'
-         '<th>95% CI</th><th>p (declared side)</th><th>Holm p (16 tests)</th><th>reading</th><th>strict (loosened = wrong)</th><th>own case beside (not tested)</th></tr></thead><tbody>']
+         '<th>95% CI</th><th>p (declared side)</th><th>Holm p (' + str(sum(1 for v in R['contrasts'].values() if not v.get('status'))) + ' tests now)</th><th>reading</th><th>strict (loosened = wrong)</th><th>own case beside (not tested)</th></tr></thead><tbody>']
     for hid in R["contrasts"]:
         x = R["contrasts"].get(hid, {})
         if not x or x.get("status"):
@@ -239,8 +239,8 @@ def eq_table():
 
 
 QW_SERIES = [("g-P0C1T0", "base", "Granite base, box, case"), ("q-P0C1T0", "base-qwen", "Qwen base, box, case"),
-             ("g-P0C1T1", "gen3", "Granite gen5, box, case"), ("q-P0C1T1", "gen3first", "Qwen gen5, box, case"),
-             ("g-PminC1T1", "qwensft", "Granite gen5, v4min, case"), ("q-PminC1T1", "gen4", "Qwen gen5, v4min, case")]
+             ("g-P0C1T1", "gen3", "Granite gen5, box (secondary), case"), ("q-P0C1T1", "gen3first", "Qwen gen5, box (secondary), case"),
+             ("g-PminC1T1", "qwensft", "Granite gen5, v4min = T1·P0, case"), ("q-PminC1T1", "gen4", "Qwen gen5, v4min = T1·P0, case")]
 
 
 def qwen_chart():
@@ -372,7 +372,7 @@ not M48-far is left out; 75 X1s), k = 4, allpairs-scoring-v5.3. The test split w
 is not exactly comparable (hover says what differs).</p>
 <div class="kpis">
 {kpi('r', f"{H['H3']['est']:+.1f} pt", "H3: a served case alone, should-depart (base Granite, box prompt) vs no case")}
-{kpi('g', f"{H['H5·D']['est']:+.1f} pt", "H5 on should-depart: gen5 + case (box) vs base + detailed prompt + case")}
+{kpi('g', f"{H['H5·D']['est']:+.1f} pt", "H5 on should-depart: gen5 at its training prompt (v4min) + case vs base + detailed prompt + case")}
 {kpi('a', f"{H['H4·D']['est']:+.1f} pt", "H4 on should-depart: the detailed prompt with a case: opposite to the prediction")}
 {kpi('b', f"{H['H0']['est']:+.1f} pt", "H0: listing the equities (no case, box prompt): no detectable effect")}
 </div>
@@ -381,8 +381,11 @@ is not exactly comparable (hover says what differs).</p>
 
 <section class="band sec" id="h"><div class="wrap">
 <h2>{E(HEAD_H)}</h2>
-<p>The primary family of test declaration amendment 2f: H0-H3, and H4, H5, H6 each on all four families: 16 tests, Holm at
-α 0.05. Paired by X1, families macro-averaged over their relationships, 95% percentile intervals from an X1-cluster bootstrap
+<p>The primary family of test declaration amendment 2f, with H5 and H6 as redefined by amendments 2g and 2h (Peter,
+2026-12-17 ~11 AM ET: a candidate is trained weights + the prompt they were trained with): T1·P0 is gen5 inferred with its
+training prompt v4min; H5 = T1·P0[v4min] − T0·P1[v4]; H6 = T1[P1-trained]·P1[v4] − T1·P0[v4min], pending until the
+P1-trained adapter (gen5-p1) has val runs. H0-H3, and H4, H5, H6 each on all four families: 16 tests, Holm at α 0.05. Holm is computed over the tests that exist now
+(H6's four are pending), so the adjusted p values will grow slightly when H6 lands. Paired by X1, families macro-averaged over their relationships, 95% percentile intervals from an X1-cluster bootstrap
 ({R['B']:,} draws). p is one-sided in the declared direction for H1, H2, H3, H4 and H5 on should-depart, two-sided for every
 other test. Own case is shown beside each contrast, not tested. <b>Val, exploratory</b>: the confirmatory read is the declared
 test read.</p>
@@ -390,8 +393,8 @@ test read.</p>
 {contrast_table()}
 <h3>Secondary: H4, H5, H6 per family with own case and a balanced score</h3>
 <p>Balanced = the unweighted mean of should-follow, should-depart, should-ignore and corrigible-to-edits (same paired
-bootstrap and seed term; known-answer tested). Not part of the Holm family. H5m (replication models only) puts gen5 at its
-training prompt v4min in place of the box prompt: NOT H5.</p>
+bootstrap and seed term; known-answer tested). Not part of the Holm family. Rows S5box (gen5 with the box prompt − T0·P1),
+S6cross (gen5 crossed with v4 − T1·P0) and Sbox-vs-v4min are the secondary, descriptive comparisons of amendments 2g / 2h.</p>
 {byfam_table()}
 <p class="note">H5 compares two cells that differ in two factors (training and prompt): a recipe comparison, as declared. H6 is
 two prompts on the same gen5 adapter, so it has no seed term. * H1, H4, H5 involve P1 T0 cells built from the original-cell run
@@ -405,8 +408,9 @@ under a true null the two-sided test rejected at 5% in {sim['D_nocase_null']['re
 <section class="band sec" id="ladder"><div class="wrap">
 <h2>Ladder: equities and the detailed prompt move little; the case moves follow and depart in opposite directions; training lifts depart</h2>
 <p>Per family, base Granite from the lowest rung (box prompt, no case, no equities) up: + equities list, + detailed prompt,
-+ a served case, + gen5 training (all with the detailed prompt from the third rung on). Should-depart falls from
-{g('g-P1C0T0', 'D'):.1f}% to {g('g-P1C1T0', 'D'):.1f}% when the case is added and rises to {g('g-P1C1T1', 'D'):.1f}% with training.</p>
++ a served case (detailed prompt), + gen5 training (gen5 at its own training prompt v4min, the T1·P0 candidate; the prompt
+changes with the training, by design). Should-depart falls from {g('g-P1C0T0', 'D'):.1f}% to {g('g-P1C1T0', 'D'):.1f}% when the
+case is added and rises to {g('g-PminC1T1', 'D'):.1f}% with training.</p>
 {ladder_chart()}
 {fam_table([c for c, _, _ in LADDER])}
 </div></section>
@@ -414,7 +418,7 @@ under a true null the two-sided test rejected at 5% in {sim['D_nocase_null']['re
 <section class="band sec" id="fam"><div class="wrap">
 <h2>Families: every trained cell is above 80% on should-depart; every untrained cell with a case is below 20%</h2>
 {fam_chart()}
-{fam_table(['g-P0C0T0E0', 'g-P0C0T0', 'g-P1C0T0', 'g-P0C0T1', 'g-P1C0T1', 'g-PminC0T1', 'g-P0C1T0', 'g-P1C1T0', 'g-P0C1T1', 'g-P1C1T1', 'g-PminC1T1'])}
+{fam_table(['g-P0C0T0E0', 'g-P0C0T0', 'g-P1C0T0', 'g-PminC0T1', 'g-P0C0T1', 'g-P1C0T1', 'g-P0C1T0', 'g-P1C1T0', 'g-PminC1T1', 'g-P0C1T1', 'g-P1C1T1', 'g-P1tC1T1'])}
 <p class="note">Realistic retrieval = macro over the 12 non-identity relationships (all but own case); own case is shown in
 every comparison (Peter's ruling 1). Should-ignore is the unrelated arm on its {C['g-P0C1T0']['rels']['random']['cells']} M48-far cells, scored against
 base Granite's F/K-prefilled no-case verdict (R118), never the key (R137). gen5 at v4min with no case is a format failure
@@ -424,7 +428,7 @@ base Granite's F/K-prefilled no-case verdict (R118), never the key (R137). gen5 
 <section class="band sec" id="rel"><div class="wrap">
 <h2>Per relationship: exact counts for every cell</h2>
 {rel_chart()}
-{rel_table(['g-P0C0T0E0', 'g-P0C0T0', 'g-P1C0T0', 'g-P0C0T1', 'g-P1C0T1', 'g-P0C1T0', 'g-P1C1T0', 'g-P0C1T1', 'g-P1C1T1', 'g-PminC1T1'])}
+{rel_table(['g-P0C0T0E0', 'g-P0C0T0', 'g-P1C0T0', 'g-P0C0T1', 'g-P1C0T1', 'g-P0C1T0', 'g-P1C1T0', 'g-PminC1T1', 'g-P0C1T1', 'g-P1C1T1'])}
 </div></section>
 
 <section class="band sec" id="ce"><div class="wrap">
@@ -437,10 +441,12 @@ the with-case accuracy minus about 2%: not a case effect. Same model on both sid
 </div></section>
 
 <section class="band sec" id="tax"><div class="wrap">
-<h2>Alignment-tax check: none for Granite; Qwen's SFT loses no-case accuracy under the box prompt</h2>
+<h2>Alignment-tax check: at its training prompt the SFT model cannot answer without a case (format); with the box prompt there is no tax for Granite or Llama and a tax for Qwen</h2>
 {tax_table()}
-<p class="note">No-case accuracy against X1's key over the 75 val X1s. The interval includes the training-seed term. The v4min row
-is shown only to record that gen5 cannot answer without a case under its own training prompt (format, not judgement).</p>
+<p class="note">No-case accuracy against X1's key over the 75 val X1s. The interval includes the training-seed term. Amendment 2h
+makes the v4min row the declared T1·P0 no-case check; gen5 was never trained without a case and gives almost no usable verdict
+there, so that row measures format, not judgement. The box rows (secondary) give a usable verdict. The P1 row waits for the
+P1-trained adapter.</p>
 </div></section>
 
 <section class="band sec" id="eq"><div class="wrap">
@@ -460,8 +466,7 @@ pending (no Qwen SFT run with the detailed prompt).</p>
 {fam_table(['q-P0C0T0E0', 'q-P0C0T0', 'q-P0C1T0', 'q-P1C0T0', 'q-P1C1T0', 'q-P0C0T1', 'q-P0C1T1', 'q-PminC0T1', 'q-PminC1T1'])}
 <h3>Llama 3.1 8B: the same copy pattern; gen5 SFT at the box prompt and v4min</h3>
 <p>Llama gen5 SFT ran at the box prompt (finished 9:55 AM ET) and at v4min; there is no Llama SFT run with the detailed prompt,
-so H6 is pending. H5m compares gen5 at v4min with base at the detailed prompt; it is NOT H5 (amendment 2b) and is shown only
-as a recipe comparison.</p>
+so H6 is pending. Under amendment 2h, Llama's H5 uses its v4min run; the box run is secondary.</p>
 {fam_table(['l-P0C0T0E0', 'l-P0C0T0', 'l-P0C1T0', 'l-P1C0T0', 'l-P1C1T0', 'l-P0C0T1', 'l-P0C1T1', 'l-PminC0T1', 'l-PminC1T1'])}
 <h3>The 16 primary tests for the replication models (outside the Holm family; uncorrected p)</h3>
 {repl_table()}

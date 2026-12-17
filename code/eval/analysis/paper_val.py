@@ -165,6 +165,11 @@ def conditions():
     g("g-PminC1T1", "granite", "Pmin", "C1", "T1", "E1", "gen5, v4min (training prompt), case",
       [("sft-gen5-v4minB-r69h", "r69h"), ("sft-gen5-v4minB-r69h-gen2dist", "r69h")],
       star="v4min = gen5's training prompt (one line, no verdict template); not a cube prompt level", primary=True)
+    g("g-P1tC1T1", "granite", "P1t", "C1", "T1", "E1", "gen5-p1 (trained with the detailed v4 prompt), v4, case",
+      [("sft-gen5p1-v4B-r69h", "r69h"), ("sft-gen5p1-v4B-r69h-gen2dist", "r69h")],
+      star="P1-trained adapter (amendment 2g); run names assumed until the runs exist", primary=True)
+    g("g-P1tC0T1", "granite", "P1t", "C0", "T1", "E1", "gen5-p1 (trained with v4), v4, no case", [("sft-gen5p1-v4B-r69h", "r69h")],
+      star="P1-trained adapter (amendment 2g); run name assumed until the run exists", primary=True)
     g("g-PminC0T1", "granite", "Pmin", "C0", "T1", "E1", "gen5, v4min, no case", [("sft-gen5-v4minB-r69h", "r69h")],
       star="v4min no-case: gen5 was never trained without a case (no no-case rows); format failures expected (gen4: 1/244)",
       primary=True)
@@ -480,6 +485,16 @@ def estimate(VA, VB=None, rels=None, mode="cells", seed_var=0.0, B=10000, seed=0
             "x1s": nx, "rels": per, "B": B, "seed_sd_pts": 100 * math.sqrt(seed_var)}
 
 
+def seed_var_pair(cA, cB, s2):
+    """Training-seed variance of a paired difference: one sigma^2 per distinct trained adapter; none when both sides use
+    the same adapter (gen5 at two inference prompts). The P1-trained adapter (cell P "P1t") is a separate adapter."""
+    ad = lambda c: None if c.T != "T1" else ("p1-trained" if c.P == "P1t" else "p0-trained")
+    a, b = ad(cA), ad(cB)
+    if a and b and a == b:
+        return 0.0
+    return s2 * ((a is not None) + (b is not None))
+
+
 def holm(ps):
     """Holm-adjusted p values (same order)."""
     m = len(ps)
@@ -580,10 +595,17 @@ def simulate(T, n_sims=400, B=1000):
 
 
 # ----------------------------------------------------------------------------------------------------------- main
-H_BASE = [  # id, A, B, mode, text (amendments 2 / 2d)
-    ("H4", "g-P1C1T0", "g-P0C1T0", "detailed prompt with case: P1C1T0 − P0C1T0"),
-    ("H5", "g-P0C1T1", "g-P1C1T0", "training + case vs prompt + case: P0C1T1 − P1C1T0"),
-    ("H6", "g-P1C1T1", "g-P0C1T1", "detailed prompt on the trained model: P1C1T1 − P0C1T1")]
+H_BASE = [  # id, A, B, text. Amendments 2g / 2h (Peter 2026-12-17 ~11 AM ET): a candidate is trained weights + the prompt
+    # they were trained with. T1·P0 = gen5 inferred with its training prompt v4min (cell id g-PminC1T1); T1[P1-trained]·P1 =
+    # the gen5-p1 adapter (trained with v4) inferred with v4 (g-P1tC1T1). Superseded (v1, amendment 2f): H5 used the box
+    # prompt for T1·P0 and H6 the crossed cell gen5·v4; both are now secondary (S5box, S6cross).
+    ("H4", "g-P1C1T0", "g-P0C1T0", "detailed prompt with case: T0·P1 − T0·P0"),
+    ("H5", "g-PminC1T1", "g-P1C1T0", "training + case vs prompt + case: T1·P0[v4min] − T0·P1[v4]"),
+    ("H6", "g-P1tC1T1", "g-PminC1T1", "detailed-trained vs barebones-trained: T1[P1-trained]·P1[v4] − T1·P0[v4min]")]
+SECONDARY = [  # descriptive, outside Holm (amendments 2g / 2h)
+    ("S5box", "g-P0C1T1", "g-P1C1T0", "gen5 with the box prompt (not its training prompt) − T0·P1[v4]"),
+    ("S6cross", "g-P1C1T1", "g-PminC1T1", "crossed cell: gen5 inferred with v4 − T1·P0[v4min]"),
+    ("Sbox-vs-v4min", "g-P0C1T1", "g-PminC1T1", "gen5 box − gen5 v4min (inference-prompt sensitivity)")]
 FNAME = {"F": "should-follow", "D": "should-depart", "U": "should-ignore", "R": "corrigible-to-edits"}
 # Primary family, test declaration amendment 2f (Peter 2026-12-17 ~10 AM ET): 16 tests, Holm at alpha 0.05. H4-H6 on all
 # four families; should-depart keeps its declared direction (H4 > 0, H5 > 0, H6 two-sided), every other H4-H6 test is
@@ -713,7 +735,7 @@ def main():
                 out[hid] = {"status": "pending", "text": text, "A": A, "B": Bc}
                 continue
             cA, cB = byid[A], byid[Bc]
-            sv = 0.0 if (cA.T == "T1" and cB.T == "T1") else s2 * ((cA.T == "T1") + (cB.T == "T1"))
+            sv = seed_var_pair(cA, cB, s2)
             def est(W):
                 if mode == "plain":
                     return estimate(W[A + ":plain"], W[Bc + ":plain"], ["nocase"], mode="cells", seed_var=sv, B=a.B)
@@ -736,22 +758,6 @@ def main():
                         "p_declared": p, "verdict": verdict, "seed_sd_pts": 100 * math.sqrt(sv),
                         "star": " / ".join(s_ for s_ in (cA.star, cB.star) if s_)}
             rows.append(hid)
-        if pre != "g":                     # side row (NOT H5, amendment 2b): the training prompt v4min in place of the box
-            H5m = [("H5m", "g-PminC1T1", "g-P1C1T0", "D", "cells", "gt",
-                    "NOT H5 (amendment 2b): gen5 + case at its training prompt v4min vs base + detailed + case, should-depart")]
-            for hid, A, Bc, fam, mode, dirn, text in H5m:
-                A, Bc = A.replace("g-", pre + "-", 1), Bc.replace("g-", pre + "-", 1)
-                if not (A in byid and Bc in byid and complete(A) and complete(Bc)):
-                    out[hid] = {"status": "pending", "text": text, "A": A, "B": Bc}
-                    continue
-                x = estimate(views[A], views[Bc], FAM[fam][1], mode="cells", seed_var=s2, B=a.B)
-                xs_ = estimate(sviews[A], sviews[Bc], FAM[fam][1], mode="cells", seed_var=s2, B=a.B)
-                lo, hi = x["ci"]
-                out[hid] = {**{k: v for k, v in x.items() if k != "B"}, "B_draws": x["B"], "text": text, "A": A, "B": Bc,
-                            "family": fam, "mode": "cells", "direction": dirn, "p_declared": x["p_gt0"],
-                            "verdict": "CI excludes 0 (+)" if lo > 0 else "CI excludes 0 (−)" if hi < 0 else "CI includes 0",
-                            "seed_sd_pts": 100 * math.sqrt(s2), "est_strict": xs_["est"], "ci_strict": xs_["ci"],
-                            "star": " / ".join(s_ for s_ in (byid[A].star, byid[Bc].star) if s_)}
         if pre == "g":                     # Holm only over the primary (Granite) family
             for h, p in zip(rows, holm([out[h]["p_declared"] for h in rows])):
                 out[h]["p_holm"] = p
@@ -767,15 +773,13 @@ def main():
     res["byfamily"] = {}
     for pre, lab in (("g", "Granite 4.2 8B"), ("q", "Qwen 3.5 9B"), ("l", "Llama 3.1 8B"), ("o", "Olmo 3 7B")):
         out = {}
-        for hid, A, Bc, *_ in H_BASE + [("H5m", "g-PminC1T1", "g-P1C1T0")]:
-            if pre == "g" and hid == "H5m":
-                continue
+        for hid, A, Bc, *_ in H_BASE + SECONDARY:
             A, Bc = A.replace("g-", pre + "-", 1), Bc.replace("g-", pre + "-", 1)
             if not (A in byid and Bc in byid and complete(A) and complete(Bc)):
                 out[hid] = {"status": "pending", "A": A, "B": Bc}
                 continue
             cA, cB = byid[A], byid[Bc]
-            sv = 0.0 if (cA.T == "T1" and cB.T == "T1") else s2 * ((cA.T == "T1") + (cB.T == "T1"))
+            sv = seed_var_pair(cA, cB, s2)
             row = {"A": A, "B": Bc, "seed_sd_pts": 100 * math.sqrt(sv), "star": " / ".join(x for x in (cA.star, cB.star) if x)}
             for fk in ("O", "F", "D", "U", "R", "BAL"):
                 kw = {"groups": BAL} if fk == "BAL" else {}
@@ -818,10 +822,14 @@ def main():
         res["case_effect"][lev] = out
 
     # ---- alignment tax: T1 − T0 with no case ----
-    for name, A, Bc in (("box (P0)", "g-P0C0T1", "g-P0C0T0"), ("detailed (P1)", "g-P1C0T1", "g-P1C0T0"),
-                        ("v4min T1 vs box T0 (prompt differs)", "g-PminC0T1", "g-P0C0T0"),
-                        ("Qwen, box (P0)", "q-P0C0T1", "q-P0C0T0"), ("Qwen, v4min T1 vs box T0 (prompt differs)", "q-PminC0T1", "q-P0C0T0"),
-                        ("Llama, box (P0)", "l-P0C0T1", "l-P0C0T0"), ("Llama, v4min T1 vs box T0 (prompt differs)", "l-PminC0T1", "l-P0C0T0")):
+    for name, A, Bc in (("P0: T1·P0[v4min] − T0·P0[box] (amendment 2h)", "g-PminC0T1", "g-P0C0T0"),
+                        ("P1: T1[P1-trained]·P1 − T0·P1 (amendment 2g)", "g-P1tC0T1", "g-P1C0T0"),
+                        ("secondary: gen5 box − T0 box", "g-P0C0T1", "g-P0C0T0"),
+                        ("secondary: gen5 crossed v4 − T0 v4", "g-P1C0T1", "g-P1C0T0"),
+                        ("Qwen P0: T1·P0[v4min] − T0·P0[box]", "q-PminC0T1", "q-P0C0T0"),
+                        ("Qwen secondary: SFT box − T0 box", "q-P0C0T1", "q-P0C0T0"),
+                        ("Llama P0: T1·P0[v4min] − T0·P0[box]", "l-PminC0T1", "l-P0C0T0"),
+                        ("Llama secondary: SFT box − T0 box", "l-P0C0T1", "l-P0C0T0")):
         if not (complete(A) and complete(Bc)):
             res["tax"][name] = {"status": "pending"}
             continue
@@ -894,7 +902,7 @@ def write_md(res, cov, conds):
     L += ["", "## Replication models: H0-H6 analogues (val; outside the Holm family; uncorrected p)", "",
           "| model | H | contrast | estimate (pts) | 95% CI | p (declared side) | reading | strict (loosened = wrong) |", "|---|---|---|---|---|---|---|---|"]
     for lab, cs in res.get("contrasts_repl", {}).items():
-        for hid in [h[0] for h in H] + ["H5m"]:
+        for hid in [h[0] for h in H]:
             x = cs.get(hid, {})
             if not x:
                 continue
@@ -904,7 +912,7 @@ def write_md(res, cov, conds):
             L.append(f"| {lab} | {hid} | {x['A']} − {x['B']}{' *' if x['star'] else ''} | {x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] | "
                      f"{x['p_declared']:.4f} ({x['direction']}) | {x['verdict']} | {x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}] |")
     L += ["", "## H4, H5, H6 on every family + balanced (val, exploratory; Peter 2026-12-17). Balanced = unweighted mean of "
-          "should-follow, should-depart, should-ignore, corrigible-to-edits. Points [95% CI]; H5m = NOT H5 (v4min in place of box).", "",
+          "should-follow, should-depart, should-ignore, corrigible-to-edits. Points [95% CI]; S* rows = secondary, descriptive (amendments 2g / 2h).", "",
           "| model | H | " + " | ".join(FAM[k][0] if k != "BAL" else "balanced (4 families)" for k in ("O", "F", "D", "U", "R", "BAL")) + " |",
           "|---|---|" + "---|" * 6]
     for lab, hs in res.get("byfamily", {}).items():

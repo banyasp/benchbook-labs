@@ -136,3 +136,19 @@ H5m +72.4 [+63.1, +81.1]; Llama gen5 v4min should-depart 82.2%, no case 0/300. Q
   old `H4`/`H5`/`H6` should-depart entries are `H4·D`/`H5·D`/`H6·D`); new keys `byfamily`, `contrasts_repl`,
   `families.BAL` per condition, per-contrast `own_case`, `est_strict`/`ci_strict`, `B_draws` (the old `B` key held the draw
   count and overwrote the B-side id; `B` is now the B condition id).
+
+## Update 2026-12-17, 11:03-11:15 AM ET (amendments 2g / 2h: T1·P0 = gen5 at its training prompt v4min; H6 redefined, pending)
+- `eval.analysis.paper_val` v2 (v1 kept: `code/eval/analysis/versions/paper_val.v1-2f-T1P0-box.py`; page builder v1:
+  `docs/site/versions/build_results_val.v1-2f-T1P0-box.py`). H5 = g-PminC1T1 − g-P1C1T0 (gen5 v4min − base v4);
+  H6 = g-P1tC1T1 − g-PminC1T1 with new pending cells `g-P1tC1T1` / `g-P1tC0T1` (gen5-p1 adapter, trained with v4; run
+  names assumed `sft-gen5p1-v4B-r69h` (+`-gen2dist`) until the runs exist). Secondary (outside Holm): S5box (gen5 box −
+  T0·P1), S6cross (gen5 crossed v4 − T1·P0), Sbox-vs-v4min. Seed term now one sigma^2 per distinct adapter
+  (`seed_var_pair`): 0 for gen5 vs gen5 at two prompts, 2 sigma^2 for gen5-p1 vs gen5. Tax rows: T1·P0[v4min] − T0·P0[box]
+  (declared) and box / crossed as secondary. Holm is over the 12 tests that exist (H6 pending).
+- VERIFIED (`paper-val/paper-val.md`, 11:04 AM ET): H5·F +8.6 [+2.4, +15.3] (Holm 0.042), H5·D +73.9 [+66.0, +81.5]
+  (0.0012), H5·U +5.4 [−5.0, +16.2], H5·R −3.3 [−10.2, +3.1], balanced +21.1 [+16.0, +26.3]; Qwen H5 F +1.4, D +45.1,
+  U +3.7, R +12.5, balanced +15.7; Llama H5 F +9.3, D +72.4, U +14.2, R +4.2, balanced +25.0. T1·P0 no-case (v4min):
+  Granite 5/300, Qwen 1/300, Llama 0/300 (format). Other Holm p values moved (m 16 -> 12 existing): H1 0.104, H4·R 0.0072.
+- Schema diff in `paper-val.json` (told main): new condition ids `g-P1tC1T1`, `g-P1tC0T1`; `contrasts` H5·* now A =
+  `g-PminC1T1`, H6·* carry `status: pending`; `byfamily` and `contrasts_repl` drop `H5m` and add `S5box`, `S6cross`,
+  `Sbox-vs-v4min` (byfamily); `tax` keys renamed (P0 / P1 / secondary rows).
