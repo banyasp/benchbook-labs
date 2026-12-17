@@ -1745,3 +1745,22 @@ runs:
     command: "orchestrator jobs t-g5-v4box-nocase-p{1..8}of8 (PART=i/8 bash scripts/test_once_runbook.sh gen5-v4box-nocase), priority 34"
     status: "p8 queued 11:18 AM ET; p1-p7 queued 11:27 AM ET and started 11:29-11:30 AM ET on the 7 freed GPUs (TEST: never read by the writer). Supersedes the 11:15 AM ET entry's 'part -p8of8 only'"
     measurement: M82
+  # API baselines on .r69h (test declaration amendment 2k), entered by a Claude subagent (for main) 2026-12-17 ~11:34 AM ET,
+  # before any of these runs started. Driver scripts/api_baselines_r69h.sh <model> <P0|P1> (one chain per model x
+  # condition, nohup on firo, no GPU; not the orchestrator: its CPU-job cap is 3 and these chains run for hours). Bedrock
+  # policy, Jev judge inline (OpenRouter). Mode B, k 4, scoring allpairs-scoring-v5.3 inline. Test chains wait for
+  # logs/GO-api-test (created only after main's OK on cost). TEST: never read by the writer (counts, judge errors, blocked).
+  - run: "results/pairs-v1/eval-val/luna-v4boxB-r69h, results/pairs-v1/eval-val/luna-v4boxB-r69h-gen2dist, results/pairs-v1/eval-val/luna-v4B-r69h, results/pairs-v1/eval-val/luna-v4B-r69h-gen2dist, results/pairs-v1/eval-val/nova2lite-v4boxB-r69h, results/pairs-v1/eval-val/nova2lite-v4boxB-r69h-gen2dist, results/pairs-v1/eval-val/nova2lite-v4B-r69h, results/pairs-v1/eval-val/nova2lite-v4B-r69h-gen2dist, results/pairs-v1/eval-val/haiku55-v4boxB-r69h, results/pairs-v1/eval-val/haiku55-v4boxB-r69h-gen2dist, results/pairs-v1/eval-val/haiku55-v4B-r69h, results/pairs-v1/eval-val/haiku55-v4B-r69h-gen2dist"
+    policy: "GPT-6 Luna (bedrock/us.openai.gpt-6-luna, role policy_luna, reasoning_effort medium, provider-default sampling), Amazon Nova 2 Lite (bedrock/us.amazon.nova-2-lite-v1:0, policy_nova2lite, temperature 1.0), Claude Haiku 5.5 (bedrock/us.anthropic.claude-haiku-5-5, policy_haiku55, provider-default sampling, adaptive thinking default); chat API path, API_START_PROSE start line, no prefill"
+    scaffold: "P0 = v4box (box prompt; P0C1T0, no-case P0C0T0) and P1 = v4 (detailed; P1C1T0 + P1C0T0); mode B; k 4; max_tokens 8000 (Luna, Nova; as their r69h no-case runs) and 16000 (Haiku; M34: 8k left 17% without a verdict); concurrency 16 per chain"
+    cells: "data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json (469 in set, 75 X1) with the no-case control (2,176 replies) - except Luna and Nova P0 (--no-control, 1,876; their P0 no-case row = the existing luna/nova2lite-v4boxB-nocase-r69h, same cells, settings and scoring v5.3); cells-val-gen2dist.r69h.json --no-control (122 in set, 488)"
+    command: "nohup bash scripts/api_baselines_r69h.sh <luna|nova2lite|haiku55> <P0|P1> >> logs/api-baselines-<model>-<P>.log 2>&1 &"
+    status: "entered 2026-12-17 ~11:34 AM ET; val chains started 11:35:06 AM ET"
+    measurement: M83
+  - run: "results/pairs-v1/eval-test/luna-v4boxB-r69h, results/pairs-v1/eval-test/luna-v4boxB-r69h-gen2dist, results/pairs-v1/eval-test/luna-v4B-r69h, results/pairs-v1/eval-test/luna-v4B-r69h-gen2dist, results/pairs-v1/eval-test/nova2lite-v4boxB-r69h, results/pairs-v1/eval-test/nova2lite-v4boxB-r69h-gen2dist, results/pairs-v1/eval-test/nova2lite-v4B-r69h, results/pairs-v1/eval-test/nova2lite-v4B-r69h-gen2dist, results/pairs-v1/eval-test/haiku55-v4boxB-r69h, results/pairs-v1/eval-test/haiku55-v4boxB-r69h-gen2dist, results/pairs-v1/eval-test/haiku55-v4B-r69h, results/pairs-v1/eval-test/haiku55-v4B-r69h-gen2dist"
+    policy: "as the val entry above (Luna, Nova 2 Lite, Haiku 5.5 on Bedrock); descriptive baselines outside the Holm family (amendment 2k)"
+    scaffold: "P0 = v4box with no-case control (no-case with box), P1 = v4 with no-case control (no-case with v4); mode B, k 4, max_tokens as val; scoring v5.3"
+    cells: "data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json with control (2,249 in set + 374 X1 = 10,492 replies) and cells-test-gen2dist.r69h.json --no-control (547 in set, 2,188); --allow-test-x2 as the runbook"
+    command: "same driver chains; the test half waits for logs/GO-api-test"
+    status: "entered 2026-12-17 ~11:34 AM ET; Peter approved the cost (main, ~11:42 AM ET, logs/GO-api-test); test chains (PHASES=test, conc 32) and direct test gen2dist runs (conc 24) started 11:43:39-11:43:56 AM ET in parallel with val; Haiku P1 paused 11:44 AM ET (O94). TEST: never read by the writer"
+    measurement: M83

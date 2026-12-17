@@ -10,6 +10,30 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O94 · 2026-12-17 · Claude Haiku 5.5 on Bedrock blocks every detailed-prompt (v4) no-case request; with a case, or with the box prompt, it answers
+- What was observed (VERIFIED, saved errors file): in round 0 of `results/pairs-v1/eval-val/haiku55-v4B-r69h`, all 75
+  no-case (`control`) requests were refused with `RefusalError: refusal (stop_reason:content_filtered)`. The run started
+  11:35 AM ET on 2026-12-17. In the same minutes, the same model answered that run's v4 case cells. It also answered the
+  box-prompt no-case requests in `haiku55-v4boxB-r69h`: 0 errors in its first 140 samples.
+- Earlier record (RECORD, M34): on 2026-12-08, Haiku's v4 run blocked 238 of 2,184 requests (10.9%), on 15 of 61 X1s.
+  That run used the original cells and mode A, so the two counts are not like for like.
+- Cause: not established. The v4 no-case prompt (format noref) is the variable that separates blocked from answered,
+  but nothing was isolated.
+- Effect: Haiku's P1 no-case row will be mostly or wholly missing. The blocks are kept in `errors.jsonl` and counted
+  per run (M83), never dropped silently.
+- Sources: `results/pairs-v1/eval-val/haiku55-v4B-r69h/errors.jsonl`; `results/provenance.jsonl` records with model
+  `bedrock/us.anthropic.claude-haiku-5-5` and `refusal: true` (first 200 characters of each reply); M83.
+- *Update 2026-12-17 11:45 AM ET (same subagent):*
+  - The P1 val no-case row is final: **300/300 blocked** (0 answered, all 4 rounds; `eval.analysis.api_run_counts`).
+  - From 11:40 AM ET the block spread to Haiku's v4 **case cells**. Per minute (timestamps in samples.jsonl and
+    errors.jsonl): 11:36-11:39 ET, 88 answered and 2 blocked; 11:41-11:44 ET, 27 answered and 1,279 blocked.
+  - At 11:39:47 ET the chain was restarted at concurrency 32. The prompts were unchanged. Whether the restart matters
+    is not isolated.
+  - Haiku's box-prompt run kept answering in the same minutes: ~60 per minute, 3 blocked in total.
+  - Haiku P1 (val and test) was paused at 11:44 AM ET pending main's decision. Each blocked call bills input tokens
+    only (~7.9k tokens, ~$0.0008).
+
+
 ### O91 · 2026-12-17 · Repairing the val flip cells lifts every model, including ones never trained on repaired rows; gen5's own training adds nothing measurable
 - M72. On the 53 changed in-set .r69h val cells (m48 flip 42, gen2dist distinguished 11), each model scored on the
   original cell and on the repaired cell (same model, k 4): flip-neighbor gen3-first 40 → 44 of 48, gen4 31 → 40,

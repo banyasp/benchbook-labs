@@ -1,0 +1,138 @@
+# M83 · API baselines on .r69h: GPT-6 Luna, Nova 2 Lite, Claude Haiku 5.5 × P0 (box) / P1 (v4), val and test
+
+**Status:** PARTIAL. Val chains started Thu 2026-12-17 11:35:06 AM ET. Peter approved the test cost (relayed by main,
+~11:42 AM ET; `logs/GO-api-test`). Test chains (`PHASES=test`, concurrency 32) and direct test gen2dist runs
+(concurrency 24) started 11:43:39-11:43:56 AM ET, in parallel with val. `logs/STOP-api-test` keeps the v1 val chains
+from starting test a second time. **Haiku P1 is paused** (11:44 AM ET; see the blocking timeline below). Written
+~11:37 AM ET and updated 11:45 AM ET (clock 11:45:54) by a Claude subagent (for main). Update this entry when the runs finish.
+Labels: VERIFIED = command + saved output named; RECORD = read in a named record; INFERRED = estimate.
+
+## Why
+Test declaration amendment 2k (RECORD, `docs/TEST-DECLARATION-2026-12-15.md`): Haiku 5.5 is restored as an API
+baseline. The API baselines on val and test are Luna, Nova 2 Lite and Haiku 5.5. Each is untrained and is read at P0
+(`v4box`, no-case with box) and P1 (`v4`, no-case with v4), with case cells and the no-case row, on `.r69h` cells,
+scoring v5.3. The results are descriptive and outside the Holm family.
+
+## Inventory before running (VERIFIED: `ls results/pairs-v1/eval-{val,test}`, each run's `config.json`)
+- **Val, reused:** `luna-v4boxB-nocase-r69h` and `nova2lite-v4boxB-nocase-r69h`. Each has 300 samples, all
+  `allpairs-scoring-v5.3`, 0 `score_error`, and no `errors.jsonl`. Their cells file, scaffold v4box, mode B, k 4,
+  max_tokens 8000 and equities pilot2 match the new runs. They are the P0 no-case row, so the val P0 case runs for these
+  two models use `--no-control`.
+- **Val, not reusable:** `luna-v4` (+ `-gen2dist`, `-m48rand`, `-randfix`) and `haiku55-v4-16k`.
+  - Both use the original (pre-`.r69h`) cells and mode A.
+  - For an API v4 prompt, mode A and mode B give different messages: 14/14 sampled val items differ, with a one-line
+    difference (A: "Think through the decision freely first ..."; B: "Write the YAML documents directly as your reply").
+  - For v4box the messages are identical (14/14).
+  - Script: `code/eval/analysis/api_mode_check.py`; it builds the episodes and makes no API call.
+- **Test:** no Luna, Nova or Haiku run existed.
+
+## Runs (entries in `measurements/runs.yaml`, written before the start)
+| split | run | cells | replies |
+|---|---|---|---|
+| val | `<m>-v4boxB-r69h` | cells-val-m48.r69h (469 in set) with the no-case control; Luna/Nova `--no-control` | 2,176 (Luna, Nova: 1,876) |
+| val | `<m>-v4boxB-r69h-gen2dist`, `<m>-v4B-r69h-gen2dist` | cells-val-gen2dist.r69h, `--no-control` | 488 each |
+| val | `<m>-v4B-r69h` | cells-val-m48.r69h with control | 2,176 |
+| test | `<m>-v4boxB-r69h`, `<m>-v4B-r69h` | cells-test-m49.r69h-rf4 with control, `--allow-test-x2` | 10,492 each |
+| test | `<m>-v4boxB-r69h-gen2dist`, `<m>-v4B-r69h-gen2dist` | cells-test-gen2dist.r69h, `--no-control` | 2,188 each |
+
+`<m>` = `luna` | `nova2lite` | `haiku55`.
+
+## Code and command
+`scripts/api_baselines_r69h.sh <model> <P0|P1>` runs one chain per model × condition:
+- order: val main, val gen2dist, wait for `logs/GO-api-test`, test m49, test gen2dist;
+- each run: `eval.allpairs run --mode B -k 4 --concurrency 16`;
+- a run left with unanswered non-refusal errors is resumed once.
+
+```
+nohup setsid bash scripts/api_baselines_r69h.sh <luna|nova2lite|haiku55> <P0|P1> >> logs/api-baselines-<m>-<P>.log 2>&1 &
+```
+
+Settings:
+- max_tokens 8000 for Luna and Nova, the same as their r69h no-case runs.
+- max_tokens 16000 for Haiku. RECORD M34: at 8k, Haiku's thinking used up the budget and 17% of replies had no verdict.
+- Sampling: Luna and Haiku run at the provider default, because Bedrock rejects sampling params for GPT-6 and Claude 5.x
+  (`llm.NO_TEMPERATURE`). Nova runs at temperature 1.0 (`config/models.yaml`).
+
+LLMs in the loop:
+- policies: Luna `bedrock/us.openai.gpt-6-luna`, Nova `bedrock/us.amazon.nova-2-lite-v1:0`, Haiku
+  `bedrock/us.anthropic.claude-haiku-5-5`;
+- judge: Jev Choice (OpenRouter), inline.
+
+Provider blocks are counted, not dropped:
+- `bench.models` raises `RefusalError` on a content-filter stop.
+- `eval.allpairs.run_one` writes the sample id to `<run>/errors.jsonl` with no sample.
+- `results/provenance.jsonl` keeps `refusal: true` and the first 200 characters of the reply.
+
+## Cost
+**Prices (per 1M tokens):**
+- Nova 2 Lite: $0.33 input / $2.75 output. VERIFIED: AWS Pricing API, `aws pricing get-products --service-code
+  AmazonBedrock`, us-east-1, usagetypes `USE1-Nova2.0Lite-input-tokens` / `-output-tokens`.
+  `config/prices.yaml` has a placeholder ($0.30 / $2.50, marked UNVERIFIED).
+- Haiku 5.5: $0.10 / $0.50. RECORD: the Anthropic first-party list price in the claude-api skill table, cached
+  2026-11-03. Bedrock is partner-priced and may differ.
+- Luna: $0.10 / $0.50, cache read $0.01. RECORD: `config/prices.yaml`, the OpenRouter list price; Bedrock price
+  unconfirmed.
+- Luna and Haiku 5.5 are not in the AWS Pricing API (they are billed through Marketplace).
+
+**Estimate before the run (INFERRED; sent to main shortly before 11:37:15 AM ET):**
+- Basis, per-call cost from earlier runs (provenance, `stage: allpairs-policy`): Luna v4+case $0.0020 (2026-12-07);
+  Haiku v4 at 16k $0.0039 (2026-12-08).
+- Basis, the first ~500 calls today: Nova $0.0036, Luna $0.0011, Haiku $0.0012. These are biased toward fast replies,
+  and Haiku's includes blocked calls.
+- Val, 15,384 calls: ≈ $37-62.
+- Test, 76,080 calls: ≈ $180-305 (Nova $91-152, Haiku $51-99, Luna $38-53).
+- Jev: $0.0000269 per call (mean of the last 200,126 rows of `results/costs/judge-calls.jsonl`) × 1.86 calls per
+  sample (`base-v4boxB-r69h` rescore manifest: 4,048 label hits / 2,176 samples) ≈ $0.00005 per sample. That is ≈ $1
+  for val and ≈ $4 for test.
+- Bedrock spend logged today (ET) before these runs: $0. Source: every `results/**/provenance*.jsonl` bedrock record
+  with `ts` ≥ 2026-12-17T05:00Z.
+
+## Observations during the run
+- **Haiku 5.5, P1 (v4) no-case: 75/75 blocked** (`content_filtered`) in round 0 (VERIFIED,
+  `results/pairs-v1/eval-val/haiku55-v4B-r69h/errors.jsonl`). In the same minutes, Haiku's v4 case cells were answered
+  and its v4box no-case was not blocked. Logged as O94.
+
+### Haiku 5.5 blocking timeline (sent to main at ~11:45 AM ET)
+
+**VERIFIED counts** (`PYTHONPATH=code .venv/bin/python -m eval.analysis.api_run_counts results/pairs-v1/eval-*/haiku55-v4*B-r69h*`,
+at ~11:45 AM ET):
+- Val `haiku55-v4B-r69h`: 120 answered, 1,635 blocked. Of the blocked, 300 are no-case and 1,335 are case cells.
+- **P1 no-case is final at 300/300 blocked** (rounds 0-3; 0 answered).
+- Val `haiku55-v4boxB-r69h`: 586 answered, 3 blocked.
+- Test `haiku55-v4B-r69h-gen2dist`: 28 blocked, 0 answered before the pause.
+
+**VERIFIED timeline:** v4 case cells per minute, from the `ts` fields of `samples.jsonl` and `errors.jsonl`. Minutes
+are UTC 16:36-16:44, i.e. 11:36-11:44 AM ET.
+
+| ET minute | answered | blocked (case cells) |
+|---|---|---|
+| 11:36 | 23 | 0 |
+| 11:37 | 27 | 2 |
+| 11:38 | 21 | 0 |
+| 11:39 | 17 | 0 |
+| 11:40 | 5 | 23 |
+| 11:41 | 23 | 328 |
+| 11:42 | 2 | 468 |
+| 11:43 | 2 | 455 |
+| 11:44 | 0 | 28 |
+
+In the same minutes, Haiku's box run answered ~57-67 per minute with 0-1 blocked per minute.
+
+**Cost of blocked calls (VERIFIED, provenance):** 1,660 refusal records since 16:34Z: 13,142,698 input tokens, 25,447
+output tokens, $1.33 at the price table.
+
+**INFERRED, not isolated:**
+- At 11:39:47 AM ET the Haiku P1 chain was restarted at concurrency 32 (from 16). The prompts were unchanged.
+- Whether the block shift is linked to that restart, to the volume of filtered no-case requests, or to a provider-side
+  change is unknown.
+
+**Actions:**
+- Haiku P1 paused at 11:44 AM ET (val chain, test chain, direct test gen2dist run). Main confirmed (message received before 11:45 AM ET): stay
+  paused until Peter decides. Resume = relaunch the chains; eval.allpairs resumes.
+- Haiku P0 guard `scripts/haiku_p0_guard.py` (log `logs/haiku-p0-guard.log`), started 11:45:32 AM ET.
+  - Every 60 s it counts answered and blocked attempts over all `haiku55-v4boxB-r69h*` runs in the last 5 minutes.
+  - If blocked > 2% of at least 20 attempts, it stops all Haiku P0 processes (main's rule).
+  - First reading: 372 answered, 4 blocked.
+
+## Results
+(pending)
