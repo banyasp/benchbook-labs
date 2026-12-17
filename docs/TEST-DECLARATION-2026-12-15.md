@@ -113,3 +113,12 @@ Peter (2026-12-17 ~8:45 AM ET) adds replication test reads, all OUTSIDE the Holm
   replication with the already-declared Qwen SFT read).
 - Same scoring (v5.3), sampling (T 1.0 / top_p 0.95), cells and statistics as amendment 2. Results reported per model,
   never pooled into the primary contrasts.
+
+## Amendment 2e note (written Thu 2026-12-17 9:04 AM ET, before any Olmo SFT test reply is generated)
+
+Peter (2026-12-17; main relayed it as "~9:05 AM ET", received by the executor before 9:03 AM ET by its clock): **Olmo SFT = the retrained `results/sft/run-gen5-olmo3b`**, not
+`run-gen5-olmo3`. The first Olmo adapter was trained on 2,043 of 2,183 gen5 rows because 140 not_governed targets were
+missing (O92); the targets are re-extracted from the saved base-Olmo no-case generations with the v5.3 reasoning-block
+verdict rule (M77) and Olmo is retrained on the same config. Checked at the time of writing (executor): no
+`results/pairs-v1/eval-test/olmosft*` folder exists and no Olmo SFT test job has started (orchestrator events); the
+queued Olmo SFT test parts were put on hold at 9:03 AM ET and will serve the new adapter only.

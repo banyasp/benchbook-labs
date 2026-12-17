@@ -1437,3 +1437,7 @@ decision (Q) before any weighing.
 - Sources: `results/sft/gen5-olmo3/`, `results/sft/run-gen5-olmo3/dropped_max_length.json` (n_rows 2,043, 0 length drops).
 - *Renumbered O91 → O92 on 2026-12-17 (main session): O91 was already taken by the repaired-val-cells observation.*
 - *Renumbered the Qwen no-case entry O91 → O93 on 2026-12-17 (main session): O91 was already taken.*
+- *Update 2026-12-17 9:04 AM ET (GPU-queue executor): Peter decided (main relayed "~9:05 AM ET"; received before 9:03 AM ET) to fix O92 and retrain Olmo: targets re-extracted from the saved
+  base-Olmo no-case replies with the v5.3 reasoning-block rule into `results/sft/gen5-ng-olmo3b/`, data `results/sft/gen5-olmo3b/`,
+  adapter `results/sft/run-gen5-olmo3b` (new folders; the O92 folders are kept). Olmo SFT test/val/capability use the new adapter
+  (test declaration amendment 2e note). Counts are reported in the retrain's runs.yaml entry.*
