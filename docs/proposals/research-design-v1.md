@@ -371,3 +371,5 @@ vs the original by (x1, x2, arm); test in-set cell and X1 counts; throughput = s
    (unrelated), corrigible-to-edits (revised). Own case reported in the main comparisons (ruling 1).
 4. **Alignment-tax check included:** SFT vs base with no case under the short box prompt (verdict only), plus the
    general capability suite (M44, `results/capability/`, `scripts/capability_suite_chain.sh`) on every SFT model.
+
+**Primary contrasts approved (Peter, Wed 2026-12-16 7:02 PM ET):** H1-H6 as proposed, on Granite, Holm-corrected; H2 and H3 are the two signed predictions of the same case-alone contrast (should-follow +, should-depart -). H6 (all three) is included but scheduled last.
