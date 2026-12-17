@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU queue · Benchbook notebook</title>
+<meta name="claude:search" content="A live staged plan for every GPU of a research project's job queue: one lane per GPU with the running job, its estimated end and the next jobs it will run, an on-deck list, training chains, per-model finish estimates with what-if extra GPUs, an idle-time audit for today and box health. The page loads a small data file that is rebuilt every minute or two.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lab{font-size:11.5px;font-weight:800;border-radius:4px;padding:0 5px;white-space:nowrap}
+.lab.v{background:color-mix(in srgb,var(--green) 25%,var(--bg))}.lab.r{background:color-mix(in srgb,var(--blue) 20%,var(--bg))}
+.lab.i{background:color-mix(in srgb,var(--amber) 28%,var(--bg))}.lab.u{background:color-mix(in srgb,var(--red) 22%,var(--bg))}
+.stale{display:none;border:2px solid var(--red);border-radius:8px;padding:8px 12px;margin:10px 0;font-weight:700}
+.stale.on{display:block}
+.kpi{display:flex;flex-wrap:wrap;gap:10px 28px;margin:14px 0}
+.kpi div{border-top:3px solid var(--blue);padding-top:4px;min-width:130px}
+.kpi b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}.kpi span{font-size:13px;color:var(--mute)}
+.zb{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.zb button{font:600 14px Figtree,system-ui,sans-serif;min-height:40px;padding:4px 14px;border-radius:20px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.zb button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.zb span{font-size:13px;color:var(--mute)}
+#gt{width:100%;user-select:none}#gt svg{display:block;width:100%;font-family:Figtree,system-ui,sans-serif}
+#gt .blk{cursor:pointer;stroke:var(--bg);stroke-width:.8}#gt .blk.dim{opacity:.15}#gt .blk.sel{stroke:var(--ink);stroke-width:2.5}
+#gt .tk{font-size:11px;fill:var(--mute)}#gt .gn{font-size:11.5px;font-weight:700;fill:currentColor}#gt .gl{stroke:var(--rule)}
+#gt .bl{font-size:10px;font-weight:700;fill:#111;pointer-events:none}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;margin:4px 0}.lg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;font-size:13px;line-height:1.35;max-width:400px;box-shadow:0 4px 14px #0003;display:none}
+#panel{border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:12px 0;background:var(--panel)}
+#panel[hidden]{display:none}#panel h3{margin:0 0 6px}
+#panel dl{display:grid;grid-template-columns:minmax(7em,auto) minmax(0,1fr);gap:4px 14px;margin:0}
+#panel dt{color:var(--mute);font-size:13.5px}#panel dd{margin:0;font-size:14.5px;overflow-wrap:anywhere}
+#panel .x{float:right;min-height:36px;font:600 14px Figtree,system-ui,sans-serif;border:1px solid var(--rule);border-radius:18px;background:var(--bg);color:var(--ink);padding:0 12px;cursor:pointer}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--rule);padding:5px 8px;text-align:left;vertical-align:top;font-size:14px}
+th{font-size:13px;color:var(--mute);font-weight:700}
+td small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3}
+.jl{color:var(--blue);cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--blue) 40%,transparent);background:none;border:0;padding:0;font:inherit;text-align:left}
+.spark{width:90px;height:22px;vertical-align:middle}
+.bar{height:12px;border-radius:3px;background:var(--red);display:inline-block;vertical-align:middle}
+.ch{margin:10px 0 18px}.ch h3{margin:0 0 4px;font-size:16px}
+.track{position:relative;height:22px;background:var(--panel);border-radius:4px;margin:3px 0}
+.track span{position:absolute;top:2px;bottom:2px;border-radius:3px;font-size:10.5px;font-weight:700;color:#111;overflow:hidden;white-space:nowrap;padding-left:3px;cursor:pointer}
+.scroll{overflow-x:auto}
+details{margin:8px 0}summary{cursor:pointer;font-weight:700}
+.two{display:grid;}.two:has(>[hidden]){grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="paper-pack.html">Paper pack</a><a href="system.html">System &amp; arms</a><a href="explorer.html">Data</a><a href="results.html">Results</a><a href="paper.html" aria-current="true">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in Plans &amp; decisions"><div class="in"><span class="lbl">Plans &amp; decisions:</span><a href="paper.html">Path to paper</a><a href="research-design.html">Research design: P × C × T</a><a href="gpu-queue.html" aria-current="page">GPU queue</a><a href="plan.html">Plan</a><a href="experiments.html">Experiments</a><a href="rl-choices.html">RL choices</a><a href="rl-design.html">RL design v1</a><a href="distinguished.html">Distinguished</a><a href="revised-compositions.html">Revised compositions</a><a href="gen4-mixture.html">gen4 mixture</a><a href="equities-perturbation.html">Equity perturbation</a><a href="seeds.html">Seeds</a></div></nav><main>
+<section class="band"><div class="wrap">
+<p class="meta">Plans &amp; decisions · GPU queue · <b id="asof">loading data…</b> · <span id="tele"></span></p>
+<h1 id="h1">GPU queue: what every GPU runs now and next</h1>
+<p class="lede" id="lede">A staged plan built from the orchestrator's own queue, state and scheduling code. When a GPU frees up, or a new box comes online, the next job for it is already known.</p>
+<div class="stale" id="stale"></div>
+<div class="kpi" id="kpi"></div>
+<div class="callout amber"><b>How to read the times.</b> Past and current blocks are records (orchestrator events, rc files, logs). Every future time is <b>INFERRED</b>: the daemon's own tick code (<code>scripts/orchestrator/orchestrator.py</code>) run on a virtual clock, each job lasting its <code>est_hours</code> from <code>jobs.yaml</code>. <span id="estnote"></span></div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+<h2 id="eta">When each model is done</h2>
+<p>Granite = all Granite work (base, gen5, the gen5-p1 chain, E0). P1 adapters = the Qwen and Llama P1 chains. Each model's headline is its main results; its capability runs (queued last, priority 95+) are a separate line. Finish time of the last queued job per group, on the GPUs that exist now, and with N extra eval-only GPUs (1-GPU boxes like gpubox-3..8, available from now). Training never runs on eval-only boxes, so extra GPUs shorten only the eval and test reads.</p>
+<div class="scroll"><table id="etat"></table></div>
+<p class="meta" id="heldnote"></p>
+</div></section>
+
+<section class="sec"><div class="wrap">
+<h2 id="tl">GPU timeline: today so far, and the plan</h2>
+<div class="zb" id="zb"></div>
+<div class="lg" id="lg"></div>
+<div id="gt"></div>
+<div id="panel" hidden></div>
+</div></section>
+
+<section class="sec alt"><div class="wrap">
+<h2 id="lanes">Every GPU: now and next</h2>
+<p>Utilisation and replies per minute come from the telemetry collector (<code>docs/ops/telemetry/latest.json</code>, every 60 s). "Bound" says whether the eval client or the model server is the bottleneck.</p>
+<div class="scroll"><table id="lanet"></table></div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+<div class="two">
+<div><h2 id="deck">On deck: the next 15 starts</h2><div class="scroll"><table id="deckt"></table></div></div>
+<div id="objbox"><h2 id="obj">Objectives</h2><p class="meta">Each hypothesis's last queued job (INFERRED).</p><div class="scroll"><table id="objt"></table></div></div>
+</div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+<h2 id="crit">Training chains: the critical path</h2>
+<p>Each unfinished training job and everything that waits on it (val, smoke, test reads, capability). "Waiting for GPUs" is the chain's planned end minus its end with unlimited GPUs: the time its jobs sit in the queue behind higher-priority work.</p>
+<div id="chains"></div>
+</div></section>
+
+<section class="sec alt"><div class="wrap">
+<h2 id="idle">Idle audit: today, midnight to now</h2>
+<p>A GPU counts as busy while an orchestrator job, another agent's tracked job, a manual vLLM serve on firo, or a new box's smoke test used it. Boxes count from their EC2 launch. Idle intervals are red on the timeline.</p>
+<div class="kpi" id="idlekpi"></div>
+<div class="scroll"><table id="causet"></table></div>
+<div class="two">
+<div><h3>Per GPU</h3><div class="scroll"><table id="idlelane"></table></div></div>
+<div><h3>Not idle, but worth knowing</h3><ul id="idleother"></ul></div>
+</div>
+<details><summary>Every idle interval</summary><div class="scroll"><table id="idleall"></table></div></details>
+<p class="src" id="idlesrc"></p>
+</div></section>
+
+<section class="sec"><div class="wrap">
+<h2 id="health">Box health</h2>
+<div class="scroll"><table id="healtht"></table></div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+<h2 id="method">Method and limits</h2>
+<ul id="meth"></ul>
+<p class="src">Data: <code>docs/site/gpu-queue-data.json</code>, built by <code>python3 docs/site/build_gpuq_data.py</code> (known-answer tests: <code>--selftest</code>). This page only renders that file; it changes only when the design changes.</p>
+</div></section>
+</main>
+<div id="tip"></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const F=(t,o)=>t?new Date(t*1000).toLocaleString('en-US',Object.assign({timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'},o||{})):'–';
+const HM=t=>t?new Date(t*1000).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}):'–';
+const H=h=>h==null?'–':(+h).toFixed(h<10?2:1);
+const KC={train:'var(--amber)',eval:'var(--blue)',test:'var(--green)',smoke:'var(--grey)',cpu:'var(--grey)','gpu-cmd':'var(--grey)'};
+let D=null,zoom='plan',sel=null,timer=null;
+const job=id=>D.jobs[id]||{};
+const S=i=>D.strs?.[i]??'';
+const jb=id=>`<button type="button" class="jl" data-j="${E(id)}">${E(id)}</button>`;
+
+function staleCheck(){
+  if(!D)return;const age=(Date.now()/1000-D.generated_at)/60;
+  $('asof').textContent=`data as of ${HM(D.generated_at)} ET (${age<1?'under a minute':Math.round(age)+' min'} ago)`;
+  const s=$('stale');
+  if(age>5){s.className='stale on';s.textContent=`Stale: this data is ${Math.round(age)} minutes old. The refresh (build_gpuq_data.py + publish) has not run since ${HM(D.generated_at)} ET; the plan below may be out of date.`}else s.className='stale';
+  const T=D.telemetry||{};if(T.t){const ta=(Date.now()/1000-T.t)/60;$('tele').textContent=`telemetry ${HM(T.t)} ET`+(ta>5?` (stale, ${Math.round(ta)} min)`:'')}
+}
+
+function render(){
+  staleCheck();
+  const L=D.lanes,T=D.telemetry?.boxes||{};
+  const busy=L.filter(l=>l.current).length,util=L.map(l=>T[l.box]?.gpus?.find(g=>String(g.i)===l.gpu)?.u).filter(x=>x!=null);
+  const hot=util.filter(u=>u>=50).length;
+  $('lede').textContent=`A staged plan for all ${L.length} GPUs on ${new Set(L.map(l=>l.box)).size} boxes, built from the orchestrator's own queue, state and scheduling code. When a GPU frees up, or a new box comes online, the next job for it is already known.`;
+  $('kpi').innerHTML=[[L.length,'GPUs in boxes.json'],[busy,'running a job now'],[util.length?hot:'–','at ≥ 50% util (telemetry)'],[H(D.audit?.total_idle_h),'idle GPU-hours today'],[F(D.eta.Everything?.eta),'everything done (INFERRED)']].map(([b,s])=>`<div><b>${E(b)}</b><span>${E(s)}</span></div>`).join('');
+  const ec=D.est_check||{};
+  $('estnote').textContent='Check on today\'s finished jobs (actual ÷ est_hours, median): '+Object.entries(ec).filter(([k,v])=>v.n>=3).map(([k,v])=>`${k} ${v.median} (n ${v.n})`).join(', ')+'. Below 1 means est_hours run long, so these ETAs lean late.';
+  // ETA table
+  const M=['Granite','Qwen','Llama','Olmo','P1 adapters','Everything except capability','Capability suite','Everything'];
+  $('etat').innerHTML=`<tr><th>group</th><th class="n">jobs left</th><th class="n">now (${L.length} GPUs)</th>${D.whatif.map(w=>`<th class="n">+${w.n} GPUs</th>`).join('')}</tr>`+
+    (D.eta_rows||M.map(m=>[m,m])).map(([m,lab])=>{const e=D.eta[m]||{};if(/capability$/.test(m)&&!e.jobs_left&&!e.stuck)return'';return `<tr><td>${/capability|Everything/.test(m)?E(lab):'<b>'+E(lab)+'</b>'}${e.stuck?`<small>${e.stuck} blocked: ${E(e.stuck_ids.join(', '))}</small>`:''}${e.held?`<small>${e.held} held (not counted)</small>`:''}</td><td class="n">${e.jobs_left??0}</td><td class="n"><b>${e.eta?F(e.eta):(e.done_already?'nothing left':'–')}</b></td>${D.whatif.map(w=>`<td class="n">${w.eta[m]?F(w.eta[m]):'–'}</td>`).join('')}</tr>`}).join('');
+  $('heldnote').textContent=(D.held.length?`Held (parked, never scheduled): ${D.held.join(', ')}. `:'')+(D.stuck.length?`Blocked for good in the plan: ${D.stuck.join(', ')}.`:'No job is blocked for good.');
+  lanes();deck();objs();chains();idle();health();meth();gantt();
+}
+
+function spark(su){if(!su||!su.length)return'';const w=90,h=22,n=su.length;const pts=su.map((v,i)=>v==null?null:`${(i/(Math.max(n-1,1))*w).toFixed(1)},${(h-1-(v/100)*(h-2)).toFixed(1)}`).filter(Boolean).join(' ');return `<svg class="spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="GPU utilisation, last ${n} minutes"><polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="1.5"/></svg>`}
+
+function lanes(){
+  const T=D.telemetry?.boxes||{};
+  $('lanet').innerHTML='<tr><th>GPU</th><th>util</th><th>now</th><th class="n">ends (est.)</th><th class="n">replies/min</th><th>next</th></tr>'+D.lanes.map(l=>{
+    const tb=T[l.box]||{},g=tb.gpus?.find(x=>String(x.i)===l.gpu),c=l.current,tj=c&&tb.jobs?.find(x=>x.id===c.id);
+    const st=l.ec2!=='running'?`<small>EC2 ${E(l.ec2)}</small>`:(!l.ready?'<small>not ready</small>':'');
+    return `<tr><td><b>${E(l.lane)}</b><small>${E(l.type||'')}${l.eval_only?' · eval-only':''}${l.stop?' · stops '+F(l.stop):''}</small>${st}</td>
+<td class="n">${g?.u!=null?g.u+'%':'–'} ${spark(g?.su)}</td>
+<td>${c?jb(c.id)+(c.preempting?' <span class="lab u">preempting</span>':'')+(c.overrun?' <span class="lab i">past est.</span>':'')+`<small>since ${HM(c.s)}</small>`:'<i>nothing running</i>'}</td>
+<td class="n">${c?HM(c.sim_end||c.est_end):'–'}</td>
+<td class="n">${tj?.rpm5!=null?tj.rpm5:'–'}${tj?.bound?`<small>${E(tj.bound)}-bound</small>`:''}</td>
+<td>${l.next.slice(0,3).map(x=>`${jb(x.id)} <small style="display:inline">${HM(x.s)}–${HM(x.e)}</small>`).join('<br>')||'<i>nothing planned</i>'}${l.n_planned>3?`<small>+${l.n_planned-3} more</small>`:''}</td></tr>`}).join('');
+}
+function deck(){$('deckt').innerHTML='<tr><th class="n">starts</th><th>job</th><th>GPU</th><th class="n">pri</th></tr>'+D.ondeck.map(x=>`<tr><td class="n">${F(x.s)}</td><td>${jb(x.id)}<small>${E(x.model)} · ${E(x.kind)}${x.preempts?' · preempts '+E(x.preempts):''}</small></td><td>${E(x.lane)}</td><td class="n">${E(x.pri)}</td></tr>`).join('')}
+function objs(){$('objbox').hidden=!(D.objectives||[]).length;$('objt').innerHTML='<tr><th>objective</th><th class="n">jobs left</th><th class="n">done (est.)</th></tr>'+(D.objectives||[]).map(o=>`<tr><td>${E(o.title)}<small>${E(o.con)}</small>${o.held?.length?`<small>held: ${E(o.held.join(', '))}</small>`:''}</td><td class="n">${o.n}</td><td class="n">${o.eta?F(o.eta):'nothing queued'}</td></tr>`).join('')}
+
+function chains(){
+  const C=D.chains||[];if(!C.length){$('chains').innerHTML='<p>No unfinished training job.</p>';return}
+  const t0=Math.min(...C.map(c=>c.ts||D.generated_at),D.generated_at),t1=Math.max(...C.map(c=>c.de));
+  const x=t=>((t-t0)/(t1-t0)*100).toFixed(2);
+  $('chains').innerHTML=C.map((c,i)=>`<div class="ch"><h3>${i===0?'<span class="lab u">critical</span> ':''}${E(c.train)} <small style="display:inline;color:var(--mute)">${E(c.model)} · priority ${E(c.pri)} · ${c.n} jobs after it, ${c.gpu_h} GPU-h</small></h3>
+<div class="track"><span style="left:${x(Math.max(c.ts||t0,t0))}%;width:${x(c.te)-x(Math.max(c.ts||t0,t0))}%;background:var(--amber)" data-j="${E(c.train)}" title="training">train</span></div>
+${c.stages.map(s=>`<div class="track"><span style="left:${x(s.s)}%;width:${Math.max(x(s.e)-x(s.s),.6)}%;background:${KC[s.k]||'var(--blue)'}" title="${E(s.stem)}: ${s.n} job(s), ${HM(s.s)}–${F(s.e)}">${E(s.stem)} (${s.n})</span></div>`).join('')}
+<p class="meta">Training ends ${F(c.te)} · chain done ${F(c.de)} · with unlimited GPUs ${F(c.dep_only)} · <b>waiting for GPUs ${c.gpu_wait_h} h</b> (INFERRED)</p></div>`).join('')+
+  `<p class="meta">Axis: ${F(t0)} to ${F(t1)}. The first chain is the one that ends last, so it sets "everything done" unless a non-training job ends later.</p>`;
+}
+
+function idle(){
+  const A=D.audit;if(!A){$('idlekpi').innerHTML='<p>No audit yet.</p>';return}
+  const top=A.causes[0];
+  $('idlekpi').innerHTML=[[H(A.total_idle_h),'idle GPU-hours since midnight'],[A.idle.length,'idle intervals'],[top?H(top.gpu_h):'–','largest cause (GPU-h)']].map(([b,s])=>`<div><b>${E(b)}</b><span>${E(s)}</span></div>`).join('')+`<p class="meta" style="flex-basis:100%">Audit computed ${E(A.computed_et)} (recomputed every 15 min).</p>`;
+  const mx=Math.max(...A.causes.map(c=>c.gpu_h),0.01);
+  const lc=l=>l.startsWith('VERIFIED')?'v':l.startsWith('INFERRED')?'i':l.startsWith('RECORD')?'r':'u';
+  $('causet').innerHTML='<tr><th>cause</th><th class="n">GPU-h</th><th class="n">intervals</th><th></th><th>evidence</th></tr>'+A.causes.map(c=>`<tr><td>${E(c.cause)}</td><td class="n"><b>${H(c.gpu_h)}</b></td><td class="n">${c.n}</td><td style="width:22%"><span class="bar" style="width:${(c.gpu_h/mx*100).toFixed(1)}%"></span></td><td><span class="lab ${lc(c.label)}">${E(c.label)}</span></td></tr>`).join('');
+  $('idlelane').innerHTML='<tr><th>GPU</th><th class="n">counted from</th><th class="n">window h</th><th class="n">idle h</th></tr>'+Object.entries(A.per_lane).map(([k,v])=>`<tr><td>${E(k)}</td><td class="n">${HM(v.from_t)}</td><td class="n">${H(v.window_h)}</td><td class="n"><b>${H(v.idle_h)}</b></td></tr>`).join('');
+  const o=A.openrouter||{},li=[];
+  if(o.n)li.push(`<li><b>OpenRouter HTTP 402 (out of credits), ${HM(o.s)}–${HM(o.e)} ET:</b> ${o.n} replies got a judge error in ${E(o.runs.join(', '))}. Generation kept running (sample timestamps span the window), so no GPU sat idle; the judge scores were redone later by the judge-error sweep. <span class="lab v">VERIFIED (samples.jsonl ts)</span></li>`);
+  (A.hung||[]).forEach(h=>li.push(`<li><b>${E(h.job)}</b> on ${E(h.box)} GPU ${E((h.gpus||[]).join(','))} held its GPU with no progress ${HM(h.s)}–${HM(h.e)} (${H((h.e-h.s)/3600)} h): counted busy, but the GPU did no useful work. <span class="lab v">${E(h.label)}</span></li>`));
+  $('idleother').innerHTML=li.join('')||'<li>Nothing.</li>';
+  $('idleall').innerHTML='<tr><th>GPU</th><th class="n">from</th><th class="n">to</th><th class="n">min</th><th>cause</th></tr>'+A.idle.slice().sort((a,b)=>b.h-a.h).map(x=>`<tr><td>${E(x.lane)}</td><td class="n">${HM(x.s)}</td><td class="n">${HM(x.e)}</td><td class="n">${Math.round(x.h*60)}</td><td>${E(x.cause)}</td></tr>`).join('');
+  $('idlesrc').innerHTML='Sources: '+A.sources.map(E).join('; ')+'.';
+}
+function health(){
+  const T=D.telemetry?.boxes||{};
+  $('healtht').innerHTML='<tr><th>box</th><th>state</th><th class="n">CPU %</th><th class="n">load / cores</th><th class="n">RAM free %</th><th class="n">disk used %</th><th>GPU util</th></tr>'+Object.entries(T).map(([b,v])=>`<tr><td><b>${E(b)}</b></td><td>${E(v.state)}${v.err?`<small>${E(v.err)}</small>`:''}</td><td class="n">${v.cpu??'–'}</td><td class="n">${v.load??'–'}</td><td class="n">${v.mem??'–'}</td><td class="n">${v.disk??'–'}</td><td>${(v.gpus||[]).map(g=>`${g.i}: ${g.u??'–'}%`).join(' · ')}</td></tr>`).join('')||'<tr><td>No telemetry in this data file.</td></tr>';
+}
+function meth(){
+  const c=D.constants||{},p=D.preempt||{};
+  $('meth').innerHTML=[
+   `Lanes come from <code>docs/ops/boxes.json</code>: every GPU of every box, Spot boxes included once they are registered there. A box the daemon has not seen yet (it reads boxes.json only at start) gets a lane but no plan until a daemon restart.`,
+   `Selection is the daemon's own code: priority order with backfill, <code>box: any</code> tries firo first, eval-only boxes take only <code>serve_and_run.sh</code> evals, tracked reservations, idle stop after 20 min (no stop for firo), held jobs parked.`,
+   `Preemption ${p.enabled?'on':'off'}: a ready job with priority below ${E(p.max_priority)} stops one running eval of priority ≥ ${E(p.max_priority)} that is more than ${E(p.min_remaining_min)} min from its end; the victim ends ${c.preempt_end_s/60} min later and resumes with its remaining time + ${c.restart_s/60} min restart (INFERRED).`,
+   `A freed GPU is reused at the next tick (${c.turnover_s} s). Running jobs end at their state <code>est_end</code>; a job already past it is given 10 more minutes. GPU memory held at the snapshot by no known job is assumed freed after ${c.foreign_hold_s/60} min.`,
+   `Dependencies: job deps; files a queued job will write (a training job's OUT folder) are met when that job is done; run_complete is met when the job that writes the run is done. Periodic CPU jobs (every_min) are left out.`,
+   `Every future time is an estimate. Today's finished jobs ran shorter than est_hours (see the note at the top), so the plan leans late. Failures, retries and new jobs added to jobs.yaml are not foreseen; the next refresh picks them up.`,
+   `Labels: VERIFIED = checked against a saved record by the command named; RECORD = read from a record; INFERRED = derived (all plan times); UNVERIFIED = not checked.`].map(x=>`<li>${x}</li>`).join('');
+}
+
+// ---------- Gantt
+function gantt(){
+  const box=$('gt'),W=Math.max(box.clientWidth,320),L=D.lanes.map(l=>l.lane).concat(['local']);
+  const A=D.audit||{},now=D.generated_at,mid=A.midnight||now-12*3600;
+  const endAll=Math.max(now+3600,...D.plan.map(p=>p[3]));
+  const R={today:[mid,now+1800],next12:[now-1800,now+12*3600],plan:[now-1800,endAll+1800],all:[mid,endAll+1800]}[zoom];
+  const lw=Math.min(118,W*.28),rh=20,top=24,Hh=top+L.length*rh+8;
+  const X=t=>lw+(Math.min(Math.max(t,R[0]),R[1])-R[0])/(R[1]-R[0])*(W-lw-6);
+  let s=`<svg viewBox="0 0 ${W} ${Hh}" height="${Hh}" role="img" aria-label="Per-GPU timeline">`;
+  const step=(R[1]-R[0])>86400?6*3600:(R[1]-R[0])>12*3600?3*3600:3600;
+  for(let t=Math.ceil(R[0]/step)*step;t<R[1];t+=step){const x=X(t);s+=`<line class="gl" x1="${x}" x2="${x}" y1="${top-4}" y2="${Hh}"/><text class="tk" x="${x+2}" y="12">${E(F(t))}</text>`}
+  L.forEach((l,i)=>{const y=top+i*rh;s+=`<text class="gn" x="2" y="${y+14}">${E(l==='local'?'firo CPU':l)}</text><line class="gl" x1="${lw}" x2="${W}" y1="${y+rh}" y2="${y+rh}"/>`});
+  const row=l=>L.indexOf(l);
+  const blk=(l,a,b,fill,op,id,lab,extra)=>{const i=row(l);if(i<0||b<R[0]||a>R[1])return'';const x=X(a),w=Math.max(X(b)-x,1.5),y=top+i*rh+2;
+    return `<rect class="blk${sel&&id&&sel!==id?' dim':''}${sel===id?' sel':''}" x="${x}" y="${y}" width="${w}" height="${rh-4}" rx="2" fill="${fill}" fill-opacity="${op}" ${extra||''} data-j="${E(id||'')}" data-tip="${E(lab)}"/>`+(w>60&&id?`<text class="bl" x="${x+3}" y="${y+12}">${E(id.slice(0,Math.floor(w/6)))}</text>`:'')};
+  // past (today) from the audit
+  (A.past||[]).forEach(p=>{const k=job(p[3]).k;s+=blk(p[0],p[1],p[2],'var(--grey)',.55,D.jobs[p[3]]?p[3]:'',`${p[3]} · ${HM(p[1])}–${HM(p[2])} · ${p[4]} (record)`)});
+  (A.idle||[]).forEach(x=>{s+=blk(x.lane,x.s,x.e,'var(--red)',.85,'',`IDLE ${HM(x.s)}–${HM(x.e)} (${Math.round(x.h*60)} min): ${x.cause} [${x.label}]`)});
+  // current + plan
+  D.plan.forEach(p=>{const [id,ln,a,b,how]=p,j=job(id),l=ln.includes(',')?ln.split(':')[0]+':'+ln.split(':')[1].split(',')[0]:ln;
+    const cur=a<now;const fill=KC[j.k]||'var(--blue)';
+    s+=blk(l,Math.max(a,cur?a:a),b,fill,cur?1:.6,id,`${id} · ${j.t||''} · ${cur?'running since '+HM(a):'planned '+F(a)} → ${F(b)}${how==='preempted'?' · preempted here, resumes later':''} (INFERRED end)`,how==='preempted'?'stroke-dasharray="3 2"':'')});
+  const xn=X(now);s+=`<line x1="${xn}" x2="${xn}" y1="${top-6}" y2="${Hh}" stroke="var(--red)" stroke-width="1.6" stroke-dasharray="4 3"/><text x="${xn+3}" y="${top-8}" font-size="11" font-weight="700" fill="var(--red)">now</text></svg>`;
+  box.innerHTML=s;
+}
+function zbar(){const Z=[['plan','Now → done'],['next12','Next 12 h'],['today','Today so far'],['all','Midnight → done']];$('zb').innerHTML=Z.map(([k,t])=>`<button type="button" data-z="${k}" aria-pressed="${zoom===k}">${t}</button>`).join('')+'<span>Hover a block; click for details.</span>';
+  $('lg').innerHTML=[['var(--amber)','training'],['var(--blue)','val / eval'],['var(--green)','test read'],['var(--grey)','smoke, CPU, other; grey-transparent = today\'s record'],['var(--red)','idle (today)']].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')}
+
+function panel(id){
+  const j=D.jobs[id];sel=id;const p=$('panel');if(!j){p.hidden=true;return}
+  const segs=D.plan.filter(x=>x[0]===id).map(x=>`${x[1]} ${F(x[2])} → ${F(x[3])}${x[4]==='preempted'?' (preempted)':''}`);
+  const d=j.d||[];
+  p.innerHTML=`<button type="button" class="x" id="px">Close</button><h3>${E(j.t||id)}</h3><dl>
+<dt>job id</dt><dd><code>${E(id)}</code> · priority ${E(j.p)} · ${E(j.k)} · ${E(j.g)} GPU · est ${E(j.h)} h${j.np?' · no_preempt':''}${j.pre?` · preempted ${j.pre}×`:''}</dd>
+<dt>status now</dt><dd>${E(j.st)}${j.why?' · '+E(j.why):''}${j.simwhy?` <small>in the plan: ${E(j.simwhy)}</small>`:''}</dd>
+<dt>plan (INFERRED)</dt><dd>${segs.map(E).join('<br>')||'not scheduled in the plan'}</dd>
+${d.length?`<dt>model</dt><dd>${E(S(d[0]))}</dd><dt>prompt</dt><dd>${E(S(d[1]))}</dd><dt>case</dt><dd>${E(S(d[2]))}</dd><dt>data</dt><dd>${E(S(d[3]))}</dd>${S(d[4])?`<dt>cube cell</dt><dd>${E(S(d[4]))}</dd>`:''}`:''}
+${(j.pu||[]).length?`<dt>feeds</dt><dd>${E(j.pu.join(', '))}</dd>`:''}
+<dt>waits for</dt><dd>${(j.deps||[]).map(jb).join(', ')||'–'}</dd>
+<dt>where</dt><dd>box ${E(j.box)}${j.eo?' · eval-only boxes allowed':' · not on eval-only boxes'}</dd>
+${j.note?`<dt>note</dt><dd>${E(j.note)}</dd>`:''}</dl>`;
+  p.hidden=false;$('px').onclick=()=>{p.hidden=true;sel=null;gantt()};gantt();
+}
+
+document.addEventListener('click',e=>{const z=e.target.closest('[data-z]');if(z){zoom=z.dataset.z;zbar();gantt();return}
+  const j=e.target.closest('[data-j]');if(j&&j.dataset.j){panel(j.dataset.j);$('panel').scrollIntoView({block:'nearest',behavior:'smooth'})}});
+const tip=$('tip');
+document.addEventListener('mousemove',e=>{const t=e.target.closest('[data-tip]');if(!t){tip.style.display='none';return}tip.textContent=t.dataset.tip;tip.style.display='block';tip.style.left=Math.min(e.clientX+14,innerWidth-410)+'px';tip.style.top=(e.clientY+14)+'px'});
+const ro=new ResizeObserver(()=>D&&gantt());ro.observe($('gt'));
+
+async function load(){
+  try{const r=await fetch('./gpu-queue-data.json',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);D=await r.json();zbar();render()}
+  catch(err){$('asof').textContent='data file could not be loaded';const s=$('stale');s.className='stale on';s.textContent='Could not load gpu-queue-data.json: '+err.message}
+}
+load();setInterval(load,90000);setInterval(staleCheck,30000);
+}
+</script>
+</body>
+</html>

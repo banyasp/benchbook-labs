@@ -788,41 +788,36 @@ def build(force_audit=False):
                          simwhy=(sim_s.get("why") or "")[:120] if (sim_s.get("why") or "") != (s.get("why") or "") else "", deps=((j.get("deps") or {}).get("jobs") or [])[:8],
                          box=j.get("box", "any"), np=bool(j.get("no_preempt")), note=(j.get("note") or "")[:140],
                          eo=O.eval_ok(j), pre=s.get("preempted_n", 0))
-    # plain-English job descriptions and objectives, reused from the earlier page builder (string table keeps it small)
-    try:
-        import functools
-        sys.path.insert(0, str(ROOT / "docs/site"))
-        import build_gpuq_page as P
-        if not hasattr(P.cells_of, "cache_info"):
-            P.cells_of = functools.lru_cache(None)(P.cells_of)
-    except Exception:                                                     # noqa: BLE001
-        P = None
+    # structured, definition-derived job descriptions (docs/site/gpuq_describe.py; never a default: None = unknown)
+    sys.path.insert(0, str(ROOT / "docs/site"))
+    import gpuq_describe as GD
     strs, sidx = [], {}
 
     def S(x):
+        if x is None:
+            return None
         x = x if isinstance(x, str) else json.dumps(x)
         if x not in sidx:
             sidx[x] = len(strs); strs.append(x)
         return sidx[x]
-    objectives = []   # 12:45 PM ET: the objectives panel is dropped (HYP definitions predate amendments 2f-2m)
-    if P:
-        for jid in jobs:
-            try:
-                inf = P.info(J[jid])
-                jobs[jid].update(t=P.TITLE(dict(id=jid)), d=[S(inf["model"]), S(inf["prompt"]), S(inf["case"]), S(inf["data"]), S(inf["cube"] or "")],
-                                 pu=inf["purpose"])
-            except Exception:                                             # noqa: BLE001
-                pass
-        for hid, title, con in P.HYP:
-            ids = [k for k, v in jobs.items() if hid in (v.get("pu") or []) and k in endt and endt[k] > now]
-            objectives.append(dict(id=hid, title=title, con=con, n=len(ids), eta=max([endt[k] for k in ids], default=None),
-                                   held=[h for h in held if hid in (P.info(J[h])["purpose"] if h in J else [])]))
+    FIELDS = ["kind", "family", "weights", "candidate", "grid", "prompt", "equities", "case", "split", "cells", "items",
+              "purpose", "progress"]
+    for jid in jobs:
+        try:
+            dd = GD.describe(J[jid], J)
+        except Exception as e:                                            # noqa: BLE001
+            dd = dict(title=jid, unk=["all"], src=[f"describe failed: {type(e).__name__}: {e}"[:200]], runs=[])
+        jobs[jid].update(t=dd.get("title"), f=[S(dd.get(k)) for k in FIELDS], unk=dd.get("unk"),
+                         src=[S(x) for x in dd.get("src") or []],
+                         runs=[[S(r["run"]), S(r["candidate"]), S(r["case"]), S(r["cells"]), r["part"], r["n_cells"], r["n_x1"],
+                                r["expected"], r["done"]] for r in dd.get("runs") or []] if len(dd.get("runs") or []) > 1 else [])
+    objectives = []
     tele = telemetry()
     plan = [[x["id"], f"{x['box']}:{','.join(x['gpus'])}" if x["box"] != "local" else "local", round(x["s"]), round(x["e"]), x["how"]]
             for x in base.segs if x["box"] != "local" or True]
     data = dict(generated_at=now, generated_et=ets(now, "%a %Y-%m-%d %-I:%M %p ET"), state_updated=state.get("updated"),
                 build_s=None, lanes=lanes, ondeck=ondeck, critical=crit, eta=eta, whatif=whatif, jobs=jobs, plan=plan,
-                stuck=stuck, held=held, chains=chains, strs=strs, objectives=[], eta_rows=ETA_ROWS, telemetry=tele, audit=aud, est_check=est_check(jobs_yaml, E, now - 86400),
+                stuck=stuck, held=held, chains=chains, strs=strs, objectives=[], eta_rows=ETA_ROWS, telemetry=tele, fields=FIELDS, audit=aud, est_check=est_check(jobs_yaml, E, now - 86400),
                 preempt=jobs_yaml.get("preempt"), local_client=jobs_yaml.get("local_client"),
                 constants=dict(turnover_s=TURNOVER, preempt_end_s=PREEMPT_END, restart_s=RESTART, foreign_hold_s=FOREIGN_HOLD),
                 sim_events=[[round(e["t"]), e["event"], e.get("job"), e.get("for_job") or e.get("box")] for e in base.events

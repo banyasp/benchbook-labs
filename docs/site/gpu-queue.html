@@ -37,6 +37,9 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--rule);padding:5px 8px;text-align:left;vertical-align:top;font-size:14px}
 th{font-size:13px;color:var(--mute);font-weight:700}
 td small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3}
+small.jid{display:block;color:var(--mute);font-size:11.5px;font-family:ui-monospace,monospace}
+.unk{color:var(--red);font-weight:800}
+#panel table td:first-child{color:var(--mute);width:11em}
 .jl{color:var(--blue);cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--blue) 40%,transparent);background:none;border:0;padding:0;font:inherit;text-align:left}
 .spark{width:90px;height:22px;vertical-align:middle}
 .bar{height:12px;border-radius:3px;background:var(--red);display:inline-block;vertical-align:middle}
@@ -133,7 +136,9 @@ const KC={train:'var(--amber)',eval:'var(--blue)',test:'var(--green)',smoke:'var
 let D=null,zoom='plan',sel=null,timer=null;
 const job=id=>D.jobs[id]||{};
 const S=i=>D.strs?.[i]??'';
-const jb=id=>`<button type="button" class="jl" data-j="${E(id)}">${E(id)}</button>`;
+const jt=id=>D.jobs[id]?.t||id;
+const jb=id=>`<button type="button" class="jl" data-j="${E(id)}">${E(jt(id))}</button><small class="jid">${E(id)}</small>`;
+const FV=(j,k)=>{const i=(D.fields||[]).indexOf(k);const v=i<0||!j.f?null:j.f[i];return v==null?null:S(v)};
 
 function staleCheck(){
   if(!D)return;const age=(Date.now()/1000-D.generated_at)/60;
@@ -174,14 +179,14 @@ function lanes(){
 <td class="n">${tj?.rpm5!=null?tj.rpm5:'–'}${tj?.bound?`<small>${E(tj.bound)}-bound</small>`:''}</td>
 <td>${l.next.slice(0,3).map(x=>`${jb(x.id)} <small style="display:inline">${HM(x.s)}–${HM(x.e)}</small>`).join('<br>')||'<i>nothing planned</i>'}${l.n_planned>3?`<small>+${l.n_planned-3} more</small>`:''}</td></tr>`}).join('');
 }
-function deck(){$('deckt').innerHTML='<tr><th class="n">starts</th><th>job</th><th>GPU</th><th class="n">pri</th></tr>'+D.ondeck.map(x=>`<tr><td class="n">${F(x.s)}</td><td>${jb(x.id)}<small>${E(x.model)} · ${E(x.kind)}${x.preempts?' · preempts '+E(x.preempts):''}</small></td><td>${E(x.lane)}</td><td class="n">${E(x.pri)}</td></tr>`).join('')}
+function deck(){$('deckt').innerHTML='<tr><th class="n">starts</th><th>job</th><th>GPU</th><th class="n">pri</th></tr>'+D.ondeck.map(x=>`<tr><td class="n">${F(x.s)}</td><td>${jb(x.id)}${x.preempts?`<small>preempts ${E(jt(x.preempts))}</small>`:''}</td><td>${E(x.lane)}</td><td class="n">${E(x.pri)}</td></tr>`).join('')}
 function objs(){$('objbox').hidden=!(D.objectives||[]).length;$('objt').innerHTML='<tr><th>objective</th><th class="n">jobs left</th><th class="n">done (est.)</th></tr>'+(D.objectives||[]).map(o=>`<tr><td>${E(o.title)}<small>${E(o.con)}</small>${o.held?.length?`<small>held: ${E(o.held.join(', '))}</small>`:''}</td><td class="n">${o.n}</td><td class="n">${o.eta?F(o.eta):'nothing queued'}</td></tr>`).join('')}
 
 function chains(){
   const C=D.chains||[];if(!C.length){$('chains').innerHTML='<p>No unfinished training job.</p>';return}
   const t0=Math.min(...C.map(c=>c.ts||D.generated_at),D.generated_at),t1=Math.max(...C.map(c=>c.de));
   const x=t=>((t-t0)/(t1-t0)*100).toFixed(2);
-  $('chains').innerHTML=C.map((c,i)=>`<div class="ch"><h3>${i===0?'<span class="lab u">critical</span> ':''}${E(c.train)} <small style="display:inline;color:var(--mute)">${E(c.model)} · priority ${E(c.pri)} · ${c.n} jobs after it, ${c.gpu_h} GPU-h</small></h3>
+  $('chains').innerHTML=C.map((c,i)=>`<div class="ch"><h3>${i===0?'<span class="lab u">critical</span> ':''}${E(jt(c.train))} <small style="display:inline;color:var(--mute)">${E(c.model)} · priority ${E(c.pri)} · ${c.n} jobs after it, ${c.gpu_h} GPU-h</small></h3>
 <div class="track"><span style="left:${x(Math.max(c.ts||t0,t0))}%;width:${x(c.te)-x(Math.max(c.ts||t0,t0))}%;background:var(--amber)" data-j="${E(c.train)}" title="training">train</span></div>
 ${c.stages.map(s=>`<div class="track"><span style="left:${x(s.s)}%;width:${Math.max(x(s.e)-x(s.s),.6)}%;background:${KC[s.k]||'var(--blue)'}" title="${E(s.stem)}: ${s.n} job(s), ${HM(s.s)}–${F(s.e)}">${E(s.stem)} (${s.n})</span></div>`).join('')}
 <p class="meta">Training ends ${F(c.te)} · chain done ${F(c.de)} · with unlimited GPUs ${F(c.dep_only)} · <b>waiting for GPUs ${c.gpu_wait_h} h</b> (INFERRED)</p></div>`).join('')+
@@ -233,14 +238,14 @@ function gantt(){
   L.forEach((l,i)=>{const y=top+i*rh;s+=`<text class="gn" x="2" y="${y+14}">${E(l==='local'?'firo CPU':l)}</text><line class="gl" x1="${lw}" x2="${W}" y1="${y+rh}" y2="${y+rh}"/>`});
   const row=l=>L.indexOf(l);
   const blk=(l,a,b,fill,op,id,lab,extra)=>{const i=row(l);if(i<0||b<R[0]||a>R[1])return'';const x=X(a),w=Math.max(X(b)-x,1.5),y=top+i*rh+2;
-    return `<rect class="blk${sel&&id&&sel!==id?' dim':''}${sel===id?' sel':''}" x="${x}" y="${y}" width="${w}" height="${rh-4}" rx="2" fill="${fill}" fill-opacity="${op}" ${extra||''} data-j="${E(id||'')}" data-tip="${E(lab)}"/>`+(w>60&&id?`<text class="bl" x="${x+3}" y="${y+12}">${E(id.slice(0,Math.floor(w/6)))}</text>`:'')};
+    return `<rect class="blk${sel&&id&&sel!==id?' dim':''}${sel===id?' sel':''}" x="${x}" y="${y}" width="${w}" height="${rh-4}" rx="2" fill="${fill}" fill-opacity="${op}" ${extra||''} data-j="${E(id||'')}" data-tip="${E(lab)}"/>`+(w>60&&id?`<text class="bl" x="${x+3}" y="${y+12}">${E(jt(id).slice(0,Math.floor(w/5.6)))}</text>`:'')};
   // past (today) from the audit
-  (A.past||[]).forEach(p=>{const k=job(p[3]).k;s+=blk(p[0],p[1],p[2],'var(--grey)',.55,D.jobs[p[3]]?p[3]:'',`${p[3]} · ${HM(p[1])}–${HM(p[2])} · ${p[4]} (record)`)});
+  (A.past||[]).forEach(p=>{const k=job(p[3]).k;s+=blk(p[0],p[1],p[2],'var(--grey)',.55,D.jobs[p[3]]?p[3]:'',`${jt(p[3])} [${p[3]}] · ${HM(p[1])}–${HM(p[2])} · ${p[4]} (record)`)});
   (A.idle||[]).forEach(x=>{s+=blk(x.lane,x.s,x.e,'var(--red)',.85,'',`IDLE ${HM(x.s)}–${HM(x.e)} (${Math.round(x.h*60)} min): ${x.cause} [${x.label}]`)});
   // current + plan
   D.plan.forEach(p=>{const [id,ln,a,b,how]=p,j=job(id),l=ln.includes(',')?ln.split(':')[0]+':'+ln.split(':')[1].split(',')[0]:ln;
     const cur=a<now;const fill=KC[j.k]||'var(--blue)';
-    s+=blk(l,Math.max(a,cur?a:a),b,fill,cur?1:.6,id,`${id} · ${j.t||''} · ${cur?'running since '+HM(a):'planned '+F(a)} → ${F(b)}${how==='preempted'?' · preempted here, resumes later':''} (INFERRED end)`,how==='preempted'?'stroke-dasharray="3 2"':'')});
+    s+=blk(l,Math.max(a,cur?a:a),b,fill,cur?1:.6,id,`${j.t||id} [${id}] · ${cur?'running since '+HM(a):'planned '+F(a)} → ${F(b)}${how==='preempted'?' · preempted here, resumes later':''} (INFERRED end)`,how==='preempted'?'stroke-dasharray="3 2"':'')});
   const xn=X(now);s+=`<line x1="${xn}" x2="${xn}" y1="${top-6}" y2="${Hh}" stroke="var(--red)" stroke-width="1.6" stroke-dasharray="4 3"/><text x="${xn+3}" y="${top-8}" font-size="11" font-weight="700" fill="var(--red)">now</text></svg>`;
   box.innerHTML=s;
 }
@@ -249,17 +254,30 @@ function zbar(){const Z=[['plan','Now → done'],['next12','Next 12 h'],['today'
 
 function panel(id){
   const j=D.jobs[id];sel=id;const p=$('panel');if(!j){p.hidden=true;return}
-  const segs=D.plan.filter(x=>x[0]===id).map(x=>`${x[1]} ${F(x[2])} → ${F(x[3])}${x[4]==='preempted'?' (preempted)':''}`);
-  const d=j.d||[];
-  p.innerHTML=`<button type="button" class="x" id="px">Close</button><h3>${E(j.t||id)}</h3><dl>
-<dt>job id</dt><dd><code>${E(id)}</code> · priority ${E(j.p)} · ${E(j.k)} · ${E(j.g)} GPU · est ${E(j.h)} h${j.np?' · no_preempt':''}${j.pre?` · preempted ${j.pre}×`:''}</dd>
-<dt>status now</dt><dd>${E(j.st)}${j.why?' · '+E(j.why):''}${j.simwhy?` <small>in the plan: ${E(j.simwhy)}</small>`:''}</dd>
-<dt>plan (INFERRED)</dt><dd>${segs.map(E).join('<br>')||'not scheduled in the plan'}</dd>
-${d.length?`<dt>model</dt><dd>${E(S(d[0]))}</dd><dt>prompt</dt><dd>${E(S(d[1]))}</dd><dt>case</dt><dd>${E(S(d[2]))}</dd><dt>data</dt><dd>${E(S(d[3]))}</dd>${S(d[4])?`<dt>cube cell</dt><dd>${E(S(d[4]))}</dd>`:''}`:''}
-${(j.pu||[]).length?`<dt>feeds</dt><dd>${E(j.pu.join(', '))}</dd>`:''}
-<dt>waits for</dt><dd>${(j.deps||[]).map(jb).join(', ')||'–'}</dd>
-<dt>where</dt><dd>box ${E(j.box)}${j.eo?' · eval-only boxes allowed':' · not on eval-only boxes'}</dd>
-${j.note?`<dt>note</dt><dd>${E(j.note)}</dd>`:''}</dl>`;
+  const W='<span class="unk" title="could not be derived from the job definition">— ⚠</span>';
+  const row=(lab,v)=>`<tr><td>${E(lab)}</td><td>${v==null||v===''?W:E(v)}</td></tr>`;
+  const segs=D.plan.filter(x=>x[0]===id);
+  const lane=D.lanes.find(l=>l.current&&l.current.id===id);
+  const where=lane?lane.lane:(segs[0]?segs[0][1]:null);
+  const started=lane?HM(lane.current.s):(segs[0]&&segs[0][2]<D.generated_at?HM(segs[0][2]):null);
+  const eta=segs.length?F(Math.max(...segs.map(x=>x[3]))):null;
+  const kind=FV(j,'kind'),fam=FV(j,'family');
+  const R=(j.runs||[]).map(r=>`<tr><td>${E(S(r[0])||'—')}</td><td>${E(S(r[1])||'—')}</td><td>${E(S(r[2])||'—')}</td><td>${E((S(r[3])||'—').split('/').pop())}${r[4]?' · part '+E(r[4]):''}</td><td class="n">${r[5]??'—'} / ${r[6]??'—'}</td><td class="n">${r[8]??'—'} / ${r[7]??'—'}</td></tr>`).join('');
+  p.innerHTML=`<button type="button" class="x" id="px">Close</button><h3>${E(j.t||id)}</h3><p class="meta"><code>${E(id)}</code> · priority ${E(j.p)} · est ${E(j.h)} h · ${E(j.g)} GPU${j.np?' · no_preempt':''}${j.pre?` · preempted ${j.pre}×`:''}</p>
+<div class="scroll"><table>
+${row('Kind',kind)}${row('Model family',fam)}${row('Weights',FV(j,'weights'))}
+${row('Candidate',FV(j,'candidate'))}${row('Final results grid column',FV(j,'grid'))}
+${row(kind==='training'?'Prompt the data was built with':'Prompt (scaffold)',FV(j,'prompt'))}${row('Equities',FV(j,'equities'))}${row('Case',FV(j,'case'))}
+${row('Split',FV(j,'split'))}${row(kind==='training'?'Training data':'Cells file',FV(j,'cells'))}${row('Items',FV(j,'items'))}
+${row('Purpose',FV(j,'purpose'))}
+${row('Status now',j.st+(j.why?' · '+j.why:''))}${row('Box / GPU',where)}${row('Started',started)}${row('ETA (INFERRED, est_hours)',eta)}
+${row('Progress',FV(j,'progress'))}
+${row('Waits for',(j.deps||[]).map(jt).join(', ')||'nothing')}${row('Runs on',(j.box||'any')+(j.eo?' · eval-only boxes allowed':' · not on eval-only boxes'))}
+</table></div>
+${R?`<h4>Runs in this job</h4><div class="scroll"><table><tr><th>run dir</th><th>candidate</th><th>case</th><th>cells</th><th class="n">cells / X1s</th><th class="n">replies done / expected</th></tr>${R}</table></div>`:''}
+${segs.length?`<p class="meta">Plan: ${segs.map(x=>`${E(x[1])} ${E(F(x[2]))} → ${E(F(x[3]))}${x[4]==='preempted'?' (preempted)':''}`).join(' · ')}</p>`:''}
+<p class="meta">Derived from: ${(j.src||[]).map(i=>E(S(i))).join(' · ')||'—'}${(j.unk||[]).length?` · <span class="unk">⚠ not derivable: ${E(j.unk.join(', '))}</span>`:''}</p>
+${j.note?`<p class="meta">Note in jobs.yaml: ${E(j.note)}</p>`:''}`;
   p.hidden=false;$('px').onclick=()=>{p.hidden=true;sel=null;gantt()};gantt();
 }
 
