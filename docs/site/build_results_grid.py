@@ -20,6 +20,12 @@ grid (it stays in the hypotheses tab, the Big figure's case-effect heatmap and p
 paper_val's output was not yet updated to amendment 2h when this was built (generated 10:21 AM ET); the v4min
 conditions are read from it as saved. Old v2: versions/build_results_grid.v2-candidates-v4box-main.py.
 
+v4 (main, ~11:20 AM ET; amendments 2i/2j, paper_val output of 11:14 AM ET): the trained models' "No case served" row is
+the BOX no-case (P0C0T1), with an asterisk: scored with the box prompt, limitation L1 (docs/paper/LIMITATIONS.md); the
+v4min no-case is records only. Trained + box case cells (P0C1T1, paper_val records_only) leave "Other runs" for a
+records-only footnote (named, not shown). The crossed cell stays in "Other runs" (paper_val: secondary). T1·P1→P1 maps to
+paper_val's P1tC1T1 / P1tC0T1 (no runs yet: "not trained yet"). Old v3: versions/build_results_grid.v3-v4min-nocase.py.
+
 Every number is copied from eval.analysis.paper_val's saved output (results/pairs-v1/eval-val/paper-val/
 {paper-val.json, coverage.json, path-audit.json}), except: the Haiku 5.5 and Gemini 3.5 Flash-Lite columns, which
 paper_val does not cover: those are computed here WITH paper_val's own functions (load_cond, case_view, nocase_view,
@@ -69,6 +75,9 @@ COLS = [  # cube code, plain label
     ("PminC1T1", "SFT · equities · training prompt v4min · case"),
 ]
 # v2: candidates = trained weights + inference harness. case / nocase / e0 / sens_* are cube codes of saved conditions.
+L1_NOTE = ("No case served, trained model: scored with the box prompt (v4box), not its training prompt v4min; see limitation "
+           "L1 (docs/paper/LIMITATIONS.md; amendment 2j). Under v4min with no case the trained model writes a layout the "
+           "scorer cannot read (records only).")
 TRAIN_LINE = ("Reason analogically from the case to your decision. Write your structured analogical record as your reply.")
 CANDS = [
     {"key": "T0P0", "code": "T0·P0", "label": "base · short box prompt", "harness": "v4box",
@@ -76,16 +85,15 @@ CANDS = [
     {"key": "T0P1", "code": "T0·P1", "label": "base · detailed prompt", "harness": "v4",
      "case": "P1C1T0", "nocase": "P1C0T0"},
     {"key": "T1P0", "code": "T1·P0→P0", "label": "gen5 SFT · inferred with its training prompt", "harness": "v4min",
-     "case": "PminC1T1", "nocase": "PminC0T1"},
+     "case": "PminC1T1", "nocase": "P0C0T1", "nocase_harness": "v4box", "nocase_note": L1_NOTE},
     {"key": "T1P1", "code": "T1·P1→P1", "label": "SFT trained on the detailed prompt · detailed prompt", "harness": "v4",
-     "missing": "not trained yet"},
+     "case": "P1tC1T1", "nocase": "P1tC0T1", "missing": "not trained yet"},
 ]
 API_CANDS = [{"key": "P0", "code": "P0", "label": "short box prompt", "harness": "v4box", "case": "P0C1T0", "nocase": "P0C0T0", "e0": "P0C0T0E0"},
              {"key": "P1", "code": "P1", "label": "detailed prompt", "harness": "v4", "case": "P1C1T0", "nocase": "P1C0T0"}]
-OTHER = [{"key": "XB", "code": "T1·P0→box", "label": "gen5 SFT · short box prompt (secondary, amendment 2h)", "harness": "v4box",
-          "case": "P0C1T1", "nocase": "P0C0T1"},
-         {"key": "X", "code": "T1·P0→P1", "label": "crossed cell: gen5 SFT · detailed prompt", "harness": "v4",
+OTHER = [{"key": "X", "code": "T1·P0→P1", "label": "crossed cell: gen5 SFT · detailed prompt", "harness": "v4",
           "case": "P1C1T1", "nocase": "P1C0T1"}]
+RECORDS_ONLY_EXTRA = {"o-P0C1T1"}   # Olmo SFT + box + case (big-figure.json): the same kind as paper_val's records_only box cells
 BF_EXTRA = {"o-P0C1T1", "o-P0C0T1", "q-P1C1T1", "q-P1C0T1"}   # copied from big-figure.json as saved
 OPEN = [("g", "Granite 4.2 8B", "primary model; SFT = gen5"), ("q", "Qwen 3.5 9B", "replication; SFT = Qwen gen5"),
         ("l", "Llama 3.1 8B", "replication; SFT = Llama gen5"), ("o", "Olmo 3 7B", "replication; SFT = Olmo gen5 (O92 adapter)")]
@@ -283,7 +291,9 @@ def build(test_flag: bool, B: int):
                 api_cols.append(col)
     blocks.append({"id": "api", "label": "API models (untrained)", "sub": "candidates = model × prompt (short box P0 / detailed P1); no SFT",
                    "api": True, "cols": api_cols, "other": []})
-    used = {col[k] for b in blocks for col in b["cols"] for k in ("case", "nocase", "e0", "sens_case", "sens_nocase") if col.get(k)}
+    records_only = sorted(k for k, c in conds.items() if c.get("records_only")) + sorted(k for k in RECORDS_ONLY_EXTRA if k in C)
+    used = set(records_only)
+    used |= {col[k] for b in blocks for col in b["cols"] for k in ("case", "nocase", "e0", "sens_case", "sens_nocase") if col.get(k)}
     used |= {o[k] for b in blocks for o in b["other"] for k in ("case", "nocase") if o.get(k)}
     unplaced = sorted(set(C) - used)
     print("conditions not placed on the page:", unplaced or "none")
@@ -320,7 +330,7 @@ def build(test_flag: bool, B: int):
            "sources": ["results/pairs-v1/eval-val/paper-val/paper-val.json", "results/pairs-v1/eval-val/paper-val/coverage.json",
                        "results/pairs-v1/eval-val/paper-val/path-audit.json",
                        "results/pairs-v1/eval-val/paper-val/big-figure.json (Olmo SFT box, Qwen SFT detailed)"],
-           "cands": CANDS, "train_line": TRAIN_LINE, "bf_generated_et": bf.get("generated_et"), "bf_extra": sorted(bfx),
+           "cands": CANDS, "records_only": [{"cid": k, "label": C[k]["label"]} for k in records_only], "train_line": TRAIN_LINE, "bf_generated_et": bf.get("generated_et"), "bf_extra": sorted(bfx),
            "unplaced": unplaced, "rels": [{"id": a, "label": l, "fam": f} for a, l, f in RELS],
            "fams": [{"id": a, "label": l} for a, l in FAMS], "blocks": blocks, "conds": C, "notes": notes, "hyp": hyp}
     OUT.mkdir(parents=True, exist_ok=True)
@@ -481,9 +491,10 @@ BODY = r"""<main>
 <div class="seg" role="group" aria-label="Candidates" id="f-conds"><span class="lbl">Candidates</span></div>
 <div class="legend"><span>0%</span><span class="bar" id="lg"></span><span>100%</span><span>· 50% = yellow; 75–100 is stretched so 93 and 98 differ visibly; the number is always printed. Hatched = no val run.</span></div>
 <div id="grid"></div>
-<details class="other" id="other-wrap"><summary><b>Other runs</b> (not candidates): gen5 SFT inferred with the short box prompt (<code>v4box</code>) and with the detailed prompt (<code>v4</code>, the crossed cell)</summary>
-<p class="note">Peter (2026-12-17): the trained model is evaluated with its training prompt <code>v4min</code> (amendment 2h); SFT + box is secondary and the crossed cell (trained on one prompt, inferred with another) is not a candidate. Both are kept here for the record; H5 and H6 in the hypotheses tab still use the conditions paper_val tested (paper_val had not been re-run to amendment 2h when this page was built).</p>
+<details class="other" id="other-wrap"><summary><b>Other runs</b> (not a candidate): the crossed cell, gen5 SFT inferred with the detailed prompt (<code>v4</code>)</summary>
+<p class="note">Peter (2026-12-17): the trained model is evaluated with its training prompt <code>v4min</code> (amendment 2h); the crossed cell (trained on one prompt, inferred with another) is not a candidate. paper_val keeps it as secondary; it is shown here for the record. Its no-case row is gen5 with <code>v4</code> and no case.</p>
 <div id="other"></div></details>
+<p class="note" id="recs"></p>
 </div>
 <div id="v-hyp" role="tabpanel" aria-labelledby="t-hyp" hidden>
 <p class="note">Amendment 2f (Peter, 2026-12-17 10:14 AM ET): the primary family is <b>16 tests, Holm at α 0.05, on Granite</b>: H0, H1 (no-case accuracy), H2 (should-follow), H3 (should-depart), and H4, H5, H6 each on all four families. Directional: H1 &gt; 0, H2 &gt; 0, H3 &lt; 0, H4 and H5 &gt; 0 on should-depart; everything else two-sided. Own case and the balanced overall are shown beside, never tested. Qwen, Llama and Olmo are replications <b>outside</b> the Holm family: their colours use the uncorrected p. VAL, exploratory.</p>
@@ -499,7 +510,7 @@ BODY = r"""<main>
 <h2>How the numbers are made</h2>
 <ul>
 <li><b>Cells:</b> the frozen .r69h val cells (590 in-set cells, 75 X1s), k = 4 replies per cell. Relationship accuracy = share of replies whose translated choice matches the target (the answer key; C′'s verdict for revised; for <b>unrelated</b>, the same model family's BASE no-case verdict with facts and considerations prefilled, R118, on the M48-far cells only). API models have no base reference, so their unrelated row is not scored.</li>
-<li><b>No case served (row):</b> the candidate's no-case replies on all the X1s in the val set, against each X1's key (<code>nocase_plain</code> in paper_val). <b>Diagnostic row (E0):</b> the same for base with the short box prompt and no equities list (P0C0T0E0); it exists only for base · box candidates. The per-relationship no-case baseline on the same X1s is not shown here: see the hypotheses tab and the case-effect heatmap on the Big figure page.</li>
+<li><b>No case served (row):</b> the candidate's no-case replies on all the X1s in the val set, against each X1's key (<code>nocase_plain</code> in paper_val). For the trained candidate T1·P0→P0 this row is scored with the box prompt (<code>v4box</code>, asterisk; limitation L1, amendment 2j). <b>Diagnostic row (E0):</b> the same for base with the short box prompt and no equities list (P0C0T0E0); it exists only for base · box candidates. The per-relationship no-case baseline on the same X1s is not shown here: see the hypotheses tab and the case-effect heatmap on the Big figure page.</li>
 <li><b>Candidates:</b> T0·P0 = base + <code>v4box</code>; T0·P1 = base + <code>v4</code>; T1·P0→P0 = gen5 SFT inferred with <code>v4min</code>, its exact training prompt (every gen5 training row carries only the barebones line “<span id="tline"></span>”, RECORD: verified by main 2026-12-17; amendment 2h). T1·P1→P1 (trained on the detailed prompt) does not exist yet. gen5 + <code>v4box</code> (secondary) and the crossed cell (gen5 + <code>v4</code>) are under “Other runs”.</li>
 <li><b>Family rows:</b> macro mean over the family's relationships; balanced = mean of should-follow, should-depart, should-ignore and corrigible-to-edits.</li>
 <li><b>Intervals:</b> 95% X1-cluster bootstrap (10,000 draws); SFT columns add the training-seed term (M63 upper bound, <span id="sig"></span> pts SD).</li>
@@ -557,6 +568,11 @@ BODY = r"""<main>
     if (rowKind === 'fam' && rowId === 'BAL' && ['F', 'D', 'U', 'R'].some(f => !c.families[f])) ns.push('bal3');
     return ns;
   }
+  function notesFor(col, c, e, kind, id) {
+    const ns = cellNotes(c, e, kind, id);
+    if (kind === 'nc' && col.nocase_note) ns.unshift('l1');
+    return ns;
+  }
   function cellBtn(uid, kind, id) {
     const {col} = COLS.get(uid);
     if (col.missing) return `<td class="na miss" title="${esc(col.code + ': ' + col.missing)}">${esc(col.missing)}</td>`;
@@ -572,7 +588,7 @@ BODY = r"""<main>
       const ns = ((kind === 'rel' && id === 'random') || (kind === 'fam' && id === 'U')) && api;
       return `<td class="na" title="${esc(ns ? 'API model: no base-policy no-case reference, so the unrelated arm is not scored' : 'no data')}">${ns ? 'not scored' : 'no data'}</td>`;
     }
-    const v = val(e), ns = cellNotes(c, e, kind, id);
+    const v = val(e), ns = notesFor(col, c, e, kind, id);
     const nf = ['F', 'D', 'U', 'R'].filter(f => c.families[f]).length;
     const n = e.N != null ? `${Math.round(e.S)}/${e.N}` : kind === 'fam' && id === 'BAL' ? `${nf} families` : (e.rels ? `${e.rels.length} rel.` : '');
     return `<td class="c${useSens(col) ? ' sens' : ''}"><button style="--cbg:${BBScale.bg(v)};--cfg:${BBScale.fg(v)}" data-k="${esc(uid + '|' + kind + '|' + id)}" aria-expanded="false" aria-describedby="tip">` +
@@ -635,6 +651,7 @@ BODY = r"""<main>
     if (id === 'loose') return `${e.L} replies in this cell were placed by the LOOSENED course fallback (v5.1: options not listed). Strict value (loosened = wrong): ${e.acc_strict != null ? f1(e.acc_strict) + '%' : 'not saved for this entry'}.`;
     if (id === 'bal3') return 'Balanced over the families this candidate has: ' + ['F', 'D', 'U', 'R'].filter(f => c.families[f]).map(f => FAMLAB[f]).join(', ') + ' (missing: ' + ['F', 'D', 'U', 'R'].filter(f => !c.families[f]).map(f => FAMLAB[f]).join(', ') + '), so it is not comparable with a 4-family balanced value.';
     if (id === 'nostrict') return 'No strict value is saved for this entry; the as-scored value is shown.';
+    if (id === 'l1') return (D.cands.find(x => x.nocase_note) || {}).nocase_note;
     return D.notes[id];
   }
   const RLAB = {nc: 'No case served (all X1s, vs X1\'s key)', e0: 'Diagnostic: base, no equities, no case (E0)'};
@@ -649,14 +666,14 @@ BODY = r"""<main>
     const cid = cidFor(col, SRC[kind]), c = D.conds[cid], e = entryOf(cid, kind, id);
     const rlab = kind === 'rel' ? D.rels.find(r => r.id === id).label : kind === 'fam' ? D.fams.find(f => f.id === id).label : RLAB[kind];
     const who = b.api ? col.model : b.label;
-    let h = `<h4>${esc(who)} · ${esc(col.code)} ${esc(col.label)}</h4><div class="mu">served: ${esc(rlab)} · inference harness <code>${esc(kind === 'e0' ? 'v4box, no equities' : harnessOf(col))}</code> · condition <code>${esc(cid)}</code>${c.partial ? ' · <b>partial</b>' : ''}</div>`;
+    let h = `<h4>${esc(who)} · ${esc(col.code)} ${esc(col.label)}</h4><div class="mu">served: ${esc(rlab)} · inference harness <code>${esc(kind === 'e0' ? 'v4box, no equities' : kind === 'nc' && col.nocase_harness ? col.nocase_harness : harnessOf(col))}</code> · condition <code>${esc(cid)}</code>${c.partial ? ' · <b>partial</b>' : ''}</div>`;
     h += `<div class="big">${f1(val(e))}%${strict ? ' (strict)' : ''} <span class="mu">95% CI ${ci(e.ci)}${c.T === 'T1' ? ' incl. seed term' : ''}</span></div>`;
     if (e.N != null) h += `<div><b>${Math.round(e.S)} / ${e.N}</b> replies counted right · ${e.cells != null ? e.cells + ' cells, ' : ''}${e.x1s} X1s</div>`;
     if (e.rels) h += `<div class="mu">Relationships in the mean: ${esc(e.rels.join(', '))}${e.missing_rels && e.missing_rels.length ? ' · <b>missing: ' + esc(e.missing_rels.join(', ')) + '</b>' : ''}</div>`;
     if (e.acc_strict != null && Math.abs(e.acc_strict - e.acc) > 1e-9) h += `<div class="mu">As scored ${f1(e.acc)}% · strict ${f1(e.acc_strict)}%</div>`;
     h += sensLine(col, kind, id);
     h += `<div class="mu">Runs: ${esc(c.runs.join(', ') || '–')}${c.missing_runs.length ? ' · missing: ' + esc(c.missing_runs.join(', ')) : ''}</div>`;
-    const ns = cellNotes(c, e, kind, id);
+    const ns = notesFor(col, c, e, kind, id);
     if (ns.length) h += '<ul>' + ns.map(n => `<li><span class="ast">*</span> ${esc(noteText(n, c, e))}</li>`).join('') + '</ul>';
     return h + '<div class="mu">Click for the run details.</div>';
   }
@@ -679,7 +696,7 @@ BODY = r"""<main>
   function renderHyp() {
     const COLS = [['NC', 'No-case accuracy'], ['F', 'Should-follow'], ['D', 'Should-depart'], ['U', 'Should-ignore'], ['R', 'Corrigible-to-edits'], ['O', 'Own case (beside)'], ['BAL', 'Balanced (beside)']];
     const ROWS = [['H0', 'H0 equities list (E1 − E0), base, box, no case'], ['H1', 'H1 detailed prompt, no case (P1 − P0)'], ['H2', 'H2 case alone, should-follow'], ['H3', 'H3 case alone, should-depart'],
-      ['H4', 'H4 detailed prompt with case (P1C1T0 − P0C1T0)'], ['H5', 'H5 training + case vs prompt + case (P0C1T1 − P1C1T0)'], ['H6', 'H6 detailed prompt on the trained model (P1C1T1 − P0C1T1; P1C1T1 = the crossed cell, not a candidate)'], ['H5m', 'H5m (NOT H5): v4min SFT vs P1C1T0, should-depart']];
+      ['H4', 'H4 detailed prompt with case (P1C1T0 − P0C1T0)'], ['H5', 'H5 training + case vs prompt + case (T1·P0[v4min] − T0·P1[v4])'], ['H6', 'H6 detailed-trained vs barebones-trained (T1[P1]·P1 − T1·P0[v4min]; pending)'], ['H5m', 'H5m (NOT H5): v4min SFT vs P1C1T0, should-depart']];
     $('hkey').innerHTML = [['st-yes', '✓ as predicted (significant)'], ['st-no', '✗ opposite to prediction'], ['st-ns', '– / = not significant'], ['st-up', '↑ two-sided, higher'], ['st-dn', '↓ two-sided, lower'], ['st-info', 'shown beside, not tested'], ['st-pend', 'pending']].map(([c, l]) => `<span class="${c}">${esc(l)}</span>`).join('');
     let h = '';
     for (const m of D.hyp) {
@@ -826,6 +843,7 @@ BODY = r"""<main>
     $('f-fam').value = famF;
     $('f-models').insertAdjacentHTML('beforeend', v.blocks.map(b => `<button class="chip" data-m="${esc(b.id)}" aria-pressed="${!hidM.has(b.id)}">${esc(b.id === 'api' ? 'API models' : b.label)}</button>`).join(''));
     $('tline').textContent = v.train_line;
+    $('recs').innerHTML = '<b>Records only (not shown; amendments 2i/2j):</b> ' + v.records_only.map(r => '<code>' + esc(r.cid) + '</code> (' + esc(r.label) + ')').join('; ') + '. Trained + box with a case is withdrawn to the records-only appendix; the trained no-case under <code>v4min</code> is limitation L1 (<code>docs/paper/LIMITATIONS.md</code>). Values: <code>results/pairs-v1/eval-val/paper-val/paper-val.json</code> (records_only flag) and <code>paper-val.md</code>; Olmo\'s box cell from <code>big-figure.json</code>.';
     $('f-conds').insertAdjacentHTML('beforeend', v.cands.map(c => `<button class="chip" data-c="${esc(c.key)}" aria-pressed="${!hidC.has(c.key)}" title="${esc(c.label)}">${esc(c.code)}<small>${esc(c.missing ? c.missing : c.harness)}</small></button>`).join('') + `<span class="lbl" style="font-weight:500">API: P0 = T0·P0, P1 = T0·P1</span>`);
     $('f-models').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; hidM.has(m) ? hidM.delete(m) : hidM.add(m); b.setAttribute('aria-pressed', String(!hidM.has(m))); save(); render(); };
     $('f-conds').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; hidC.has(c) ? hidC.delete(c) : hidC.add(c); b.setAttribute('aria-pressed', String(!hidC.has(c))); save(); render(); };

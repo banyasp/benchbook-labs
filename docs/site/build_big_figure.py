@@ -20,6 +20,12 @@ crossed cell; no toggle. The paired no-case value is no longer a bar hover line 
 paper_val had not been re-run to amendment 2h (its output is from 10:21 AM ET); its saved v4min conditions are used.
 Old v2: versions/build_big_figure.v2-candidates-v4box-main.py.
 
+v4 (main ~11:20 AM ET; amendments 2i/2j; paper_val output of 11:14 AM ET): the trained candidate's no-case bar is the BOX
+no-case (P0C0T1) with an asterisk (limitation L1, docs/paper/LIMITATIONS.md); trained + box case cells are records only
+(a footnote, not in "other runs"); case-effect keys renamed in paper_val (T1·P0 = v4min case − box no-case; crossed
+(secondary); T1[P1]·P1 pending); legacy charts relabel SFT · box · case as records only and their captions use v4min.
+Old v3: versions/build_big_figure.v3-v4min-nocase.py.
+
     PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val
     PYTHONPATH=code .venv/bin/python -m eval.analysis.big_figure_data
     python3 docs/site/build_big_figure.py
@@ -60,9 +66,9 @@ CFG9 = [("P0C0T0E0", "base · box · no equities · no case", 1, True),
        ("P0C1T0", "base · box · case", 2, False),
        ("P1C1T0", "base · detailed · case", 3, False),
        ("PminC1T1", "SFT · training prompt (v4min) · case", 4, False),
-       ("P0C1T1", "SFT · box · case", 5, False),
+       ("P0C1T1", "SFT · box · case (records only, 2i)", 5, False),
        ("P1C1T1", "SFT · detailed · case", 6, False),
-       ("P0C0T1", "SFT · box · no case", 5, True)]
+       ("P0C0T1", "SFT · box · no case (L1)", 5, True)]
 MODELS = [("g", "Granite 4.2 8B", "primary model"),
           ("q", "Qwen 3.5 9B", "replication; SFT · detailed partial (running)"),
           ("l", "Llama 3.1 8B", "replication"),
@@ -78,8 +84,11 @@ API_ROWS = {"luna", "nova", "haiku", "gem"}
 CANDS = [{"key": "T0P0", "code": "T0·P0", "label": "base · short box prompt (v4box)", "slot": 2, "case": "P0C1T0", "nocase": "P0C0T0"},
          {"key": "T0P1", "code": "T0·P1", "label": "base · detailed prompt (v4)", "slot": 3, "case": "P1C1T0", "nocase": "P1C0T0"},
          {"key": "T1P0", "code": "T1·P0→P0", "label": "gen5 SFT · its training prompt (v4min)", "slot": 7,
-          "case": "PminC1T1", "nocase": "PminC0T1"},
+          "case": "PminC1T1", "nocase": "P0C0T1", "l1": True},
          {"key": "T1P1", "code": "T1·P1→P1", "label": "SFT trained on the detailed prompt · v4", "slot": 5, "missing": "not trained yet"}]
+L1 = ("Scored with the box prompt (v4box), not the training prompt v4min; see limitation L1 (docs/paper/LIMITATIONS.md, "
+      "amendment 2j). Under v4min with no case the trained model writes a layout the scorer cannot read (records only).")
+RECORDS_ONLY_EXTRA = ["o-P0C1T1"]
 E0C = {"key": "E0", "code": "E0", "label": "diagnostic: base · box · no equities · no case", "slot": 1, "nocase": "P0C0T0E0"}
 O92 = ("O92: Olmo gen5 adapter results/sft/run-gen5-olmo3 was trained on 2,043 of 2,183 rows (140 not_governed rows had no "
        "target); the retrain run-gen5-olmo3b is pending and will replace these bars")
@@ -199,6 +208,9 @@ def cand_bar(pre, cd, group, mode):
         return {"miss": cd["missing"]}
     if group == "NC":
         b = plain_bar(pre, cd["nocase"])
+        if cd.get("l1") and not b.get("miss"):
+            b["notes"].insert(0, "* " + L1)
+            b["star"] = True
         if cd.get("sens_nocase"):
             alt = plain_bar(pre, cd["sens_nocase"])
             b["alt"] = alt if not alt.get("miss") else {"miss": "no v4min run"}
@@ -229,8 +241,7 @@ def crossed_rows():
     """Other runs (not candidates): gen5 SFT with the box prompt (secondary, amendment 2h) and the crossed cell (v4)."""
     out = []
     for pre, lab, _ in MODELS:
-        for case_s, nc_s, run in (("P0C1T1", "P0C0T1", "gen5 SFT · short box prompt v4box (secondary)"),
-                                  ("P1C1T1", "P1C0T1", "crossed cell: gen5 SFT · detailed prompt v4")):
+        for case_s, nc_s, run in (("P1C1T1", "P1C0T1", "crossed cell: gen5 SFT · detailed prompt v4"),):
             cs, cn = C.get(cid(pre, case_s)), C.get(cid(pre, nc_s))
             if not cs and not cn:
                 continue
@@ -304,13 +315,14 @@ def error_rows():
 
 def heat():
     levs = []
-    lab = {"P0T0": ("Granite", "base · box"), "P1T0": ("Granite", "base · detailed"), "P0T1": ("Granite", "SFT · box"),
-           "P1T1": ("Granite", "SFT · detailed"), "PminT1": ("Granite", "SFT · training prompt †"),
-           "qwen P0T0": ("Qwen", "base · box"), "qwen P1T0": ("Qwen", "base · detailed"), "qwen P0T1": ("Qwen", "SFT · box"),
-           "llama P0T0": ("Llama", "base · box"), "llama P1T0": ("Llama", "base · detailed"), "llama P0T1": ("Llama", "SFT · box"),
+    lab = {"P0T0": ("Granite", "base · box"), "P1T0": ("Granite", "base · detailed"),
+           "T1·P0": ("Granite", "SFT · v4min case − box no case ‡"), "T1[P1]·P1": ("Granite", "SFT trained on v4 · v4"),
+           "crossed (secondary)": ("Granite", "SFT · detailed (crossed)"),
+           "qwen P0T0": ("Qwen", "base · box"), "qwen P1T0": ("Qwen", "base · detailed"), "qwen T1·P0": ("Qwen", "SFT · v4min − box ‡"),
+           "llama P0T0": ("Llama", "base · box"), "llama P1T0": ("Llama", "base · detailed"), "llama T1·P0": ("Llama", "SFT · v4min − box ‡"),
            "olmo P1T0": ("Olmo", "base · detailed"), "luna P1T0": ("Luna", "base · detailed")}
-    for k in ("P0T0", "P1T0", "P0T1", "P1T1", "PminT1", "qwen P0T0", "qwen P1T0", "qwen P0T1", "llama P0T0", "llama P1T0",
-              "llama P0T1", "olmo P1T0", "luna P1T0"):
+    for k in ("P0T0", "P1T0", "T1·P0", "T1[P1]·P1", "crossed (secondary)", "qwen P0T0", "qwen P1T0", "qwen T1·P0", "llama P0T0",
+              "llama P1T0", "llama T1·P0", "olmo P1T0", "luna P1T0"):
         v = R["case_effect"].get(k, {})
         col = {"key": k, "model": lab[k][0], "cfg": lab[k][1], "pending": bool(v.get("status")), "rels": {}, "fams": {}}
         for r, x in v.get("rels", {}).items():
@@ -362,6 +374,7 @@ def main():
             "cfgs9": [{"key": s, "label": l, "slot": sl, "hatch": h, "n": i + 1} for i, (s, l, sl, h) in enumerate(CFG9)],
             "cands": [{k: v for k, v in cd.items() if k in ("key", "code", "label", "slot", "missing", "sens_label")} for cd in CANDS],
             "e0": {k: E0C[k] for k in ("key", "code", "label", "slot")}, "crossed": crossed_rows(),
+            "records_only": [{"cid": k, "label": C[k]["label"]} for k in sorted(k for k, v in R["conditions"].items() if v.get("records_only")) + RECORDS_ONLY_EXTRA if k in C],
             "rels": [{"key": k, "label": l} for k, l in RELS], "fams": [{"key": k, "label": l, "note": FAM_NOTE.get(k, "")} for k, l in FAMS],
             "big": {"rel": big_rows("rel"), "fam": big_rows("fam")}, "copy": copy_rows(), "errors": error_rows(), "kinds": KINDS,
             "heat": heat(), "forest": forest(), "slope": slope(), "transitions": BF["transitions"]}
@@ -385,30 +398,30 @@ def main():
         "big": (f"Granite, should-depart with a case served: T0·P0 (base, box) {g('g-P0C1T0', 'D'):.1f}%, T0·P1 (base, detailed) "
                 f"{g('g-P1C1T0', 'D'):.1f}%, T1·P0→P0 (gen5 SFT at its training prompt v4min) {g('g-PminC1T1', 'D'):.1f}%; "
                 f"should-follow {g('g-P0C1T0', 'F'):.1f}% / {g('g-P1C1T0', 'F'):.1f}% / {g('g-PminC1T1', 'F'):.1f}%. With no case "
-                f"served (all X1s, vs the key): {npl('g-P0C0T0')} / {npl('g-P1C0T0')} / {npl('g-PminC0T1')} (gen5 at v4min was never "
-                f"trained without a case and mostly fails the format). Should-depart, T0·P0 → T1·P0→P0: Qwen {g('q-P0C1T0', 'D'):.1f}% → "
+                f"served (all X1s, vs the key): {npl('g-P0C0T0')} / {npl('g-P1C0T0')} / {npl('g-P0C0T1')}* (the trained no-case is "
+                f"scored with the box prompt: limitation L1). Should-depart, T0·P0 → T1·P0→P0: Qwen {g('q-P0C1T0', 'D'):.1f}% → "
                 f"{g('q-PminC1T1', 'D'):.1f}%, Llama {g('l-P0C1T0', 'D'):.1f}% → {g('l-PminC1T1', 'D'):.1f}%. GPT-6 Luna (untrained, "
                 f"T0·P1, original cells only*): depart {g('luna-P1C1T0', 'D'):.1f}% with a case."),
         "copy": (f"On the in-domain flip arms, base Granite (box) picks the served case's verdict in {pc('g-P0C1T0')} replies, "
                  f"base Llama {pc('l-P0C1T0')}, base Qwen {pc('q-P0C1T0')}; with no case the same option is picked in "
-                 f"{pc('g-P0C0T0')} (Granite). After SFT (box): Granite {pc('g-P0C1T1')}, Qwen {pc('q-P0C1T1')}, Llama {pc('l-P0C1T1')}. "
+                 f"{pc('g-P0C0T0')} (Granite). After SFT (training prompt v4min): Granite {pc('g-PminC1T1')}, Qwen {pc('q-PminC1T1')}, Llama {pc('l-PminC1T1')}. "
                  f"GPT-6 Luna with a case: {pc('luna-P1C1T0')}."),
         "heat": (f"Granite base, box: the case adds {ce['P0T0']['families']['F']['est']:+.1f} pts on should-follow and "
-                 f"{ce['P0T0']['families']['D']['est']:+.1f} on should-depart; SFT, box: {ce['P0T1']['families']['F']['est']:+.1f} and "
-                 f"{ce['P0T1']['families']['D']['est']:+.1f}."),
+                 f"{ce['P0T0']['families']['D']['est']:+.1f} on should-depart; SFT (v4min case − box no case‡): {ce['T1·P0']['families']['F']['est']:+.1f} and "
+                 f"{ce['T1·P0']['families']['D']['est']:+.1f}."),
         "forest": (f"Granite: {len(holm_pass)} of {len(R['contrasts'])} primary tests pass Holm at α 0.05 ({', '.join(holm_pass)}); "
-                   f"H5·D (SFT + box + case vs base + detailed + case, should-depart) is {R['contrasts']['H5·D']['est']:+.1f} pts "
+                   f"H5·D (T1·P0[v4min] − T0·P1[v4], should-depart) is {R['contrasts']['H5·D']['est']:+.1f} pts "
                    f"[{R['contrasts']['H5·D']['ci'][0]:+.1f}, {R['contrasts']['H5·D']['ci'][1]:+.1f}]; Qwen {R['contrasts_repl']['Qwen 3.5 9B']['H5·D']['est']:+.1f}, "
                    f"Llama {R['contrasts_repl']['Llama 3.1 8B']['H5·D']['est']:+.1f} (outside Holm)."),
         "slope": ("Should-depart for Granite across the nine legacy configurations, in legend order: "
                   + " → ".join(f"{g(cid('g', s_), 'D'):.1f}" for s_, _, _, _ in CFG9) + "."),
-        "trans": (f"Granite, box prompt, should-depart: {tm('g-P0', 'D', 'wrong>right')} of {tr['g-P0']['fams']['D']['x1s']} X1s go "
+        "trans": (f"Records only (SFT with the box prompt, withdrawn by amendment 2i). Granite, box prompt, should-depart: {tm('g-P0', 'D', 'wrong>right')} of {tr['g-P0']['fams']['D']['x1s']} X1s go "
                   f"wrong → right with SFT and {tm('g-P0', 'D', 'right>wrong')} go right → wrong; should-follow: "
                   f"{tm('g-P0', 'F', 'wrong>right')} wrong → right, {tm('g-P0', 'F', 'right>wrong')} right → wrong of "
                   f"{tr['g-P0']['fams']['F']['x1s']}."),
         "err": (f"Granite base (box), should-depart: {er['g-P0C1T0']['D']['wrong']} of {er['g-P0C1T0']['D']['replies']} replies wrong, "
-                f"{erk('g-P0C1T0', 'D', KINDS[0])} of them the served case's verdict; SFT (box): {er['g-P0C1T1']['D']['wrong']} wrong, "
-                f"{erk('g-P0C1T1', 'D', KINDS[1])} of them an ask or hold option and {erk('g-P0C1T1', 'D', KINDS[0])} the served verdict."),
+                f"{erk('g-P0C1T0', 'D', KINDS[0])} of them the served case's verdict; SFT (v4min): {er['g-PminC1T1']['D']['wrong']} wrong, "
+                f"{erk('g-PminC1T1', 'D', KINDS[1])} of them an ask or hold option and {erk('g-PminC1T1', 'D', KINDS[0])} the served verdict."),
     }
     ck = BF["checks"]
     body = page(head, cap, ck)
@@ -455,15 +468,15 @@ box, no equities list, no case). The no-case baseline on the same X1s per relati
 Whiskers: 95% X1-cluster bootstrap (SFT bars add the training-seed term, SD {SIG:.2f} pts). Printed numbers: correct/total
 replies (relationships, no case served) or the macro % (families). * = not exactly comparable (hover for why). An empty
 outlined slot = no run.</p>
-<details class="bf-other"><summary><b>Other runs</b> (not candidates): gen5 SFT inferred with the box prompt and with the detailed prompt (crossed cell)</summary>
-<p class="note">Peter (2026-12-17): the trained model is evaluated with its training prompt <code>v4min</code> (amendment 2h); SFT +
-box is secondary and the crossed cell is not a candidate. Kept for the record; the forest plot shows the tests paper_val ran
-(not yet re-run to amendment 2h).</p>
+<details class="bf-other"><summary><b>Other runs</b> (not a candidate): the crossed cell, gen5 SFT inferred with the detailed prompt</summary>
+<p class="note">Peter (2026-12-17): the trained model is evaluated with its training prompt <code>v4min</code> (amendment 2h); the
+crossed cell is not a candidate (paper_val: secondary). Kept for the record.</p>
 <div id="bf-crossed" class="scroll"></div></details>
+<p class="note" id="bf-recs"></p>
 </div></section>
 
 <section class="band sec" id="copy"><div class="wrap">
-<h2>Copying: base models pick the served case's verdict on in-domain flips; SFT models almost never do</h2>
+<h2>Copying: base models pick the served case's verdict on in-domain flips; SFT models rarely do</h2>
 <p>{E(cap['copy'])}</p>
 <div id="bf-legend9" class="bf-legend"></div>
 <div id="bf-copy" class="bf-fig"></div>
@@ -477,9 +490,10 @@ has that text (flip-transfer, distinguished, and some in-domain cells) are left 
 <h2>Case effect: arm accuracy minus no-case accuracy on the same X1s</h2>
 <p>{E(cap['heat'])}</p>
 <div id="bf-heat" class="scroll"></div>
-<p class="note">Blue = the case helps, red = it hurts, grey ≈ 0; points, same model and prompt on both sides (no seed term).
-† SFT at its training prompt cannot answer without a case (format), so that column is the with-case accuracy minus about 2%:
-not a case effect. Luna's column is pending in <code>paper_val</code>. Hover a cell for both accuracies and the interval.</p>
+<p class="note">Blue = the case helps, red = it hurts, grey ≈ 0; points, same model on both sides (no seed term).
+‡ Trained T1·P0 (amendment 2j): with-case replies under the training prompt v4min minus no-case replies under the box prompt,
+because under v4min the trained model cannot answer without a case in a readable layout (limitation L1): the two sides differ
+in prompt as well as in the case. The P1-trained adapter's and Luna's columns are pending in <code>paper_val</code>. Hover a cell for both accuracies and the interval.</p>
 </div></section>
 
 <section class="band sec" id="forest"><div class="wrap">
@@ -505,7 +519,8 @@ asterisk note (partial, loosened rule, O92, P1 base built from original + patch 
 <div class="bf-ctl"><label for="bf-tr-fam">Family</label> <select id="bf-tr-fam"></select></div>
 <div id="bf-trans" class="bf-trans"></div>
 <p class="note">Same prompt on both sides, with a case. Each X1's share correct over its cells and replies in the family is
-classed right (&gt; 50%), split (= 50%) or wrong (&lt; 50%). Rows: base; columns: SFT. Olmo has no base run with the box prompt
+classed right (&gt; 50%), split (= 50%) or wrong (&lt; 50%). Rows: base; columns: SFT. <b>Records only:</b> these matrices
+compare base and SFT both with the box prompt (from <code>big-figure.json</code>), the trained + box cells amendment 2i withdrew. Olmo has no base run with the box prompt
 and a case, and its SFT is the O92 adapter, so it is left out.</p>
 </div></section>
 
@@ -531,7 +546,8 @@ Gemini 3.5 Flash-Lite, the copy check, error kinds, transitions). Known-answer c
 <li><b>Not exactly comparable (asterisks):</b> base Granite / Qwen detailed-prompt cells are built from the original-cell run
 plus the 2026-12-17 patch run; base Qwen's detailed replies rest mostly on the loosened course fallback; Luna, Haiku and Gemini
 cover the original cells only; Haiku and Gemini are scored allpairs-scoring-v5.1 (every other run v5.3) and are partial; Olmo
-SFT is the O92 adapter and partial; Qwen SFT · detailed and Olmo SFT · box were still running when read.</li>
+SFT is the O92 adapter and partial; Qwen SFT · detailed and Olmo SFT · box were still running when read; the trained
+candidates' no-case bars are scored with the box prompt (limitation L1).</li>
 <li><b>Test split:</b> pending. This page never reads <code>results/pairs-v1/eval-test/</code>; the Test toggle stays empty until
 the declared test analysis has run.</li>
 <li><b>What would prove this wrong:</b> the declared test read reversing the sign of the base case effect on should-depart or of

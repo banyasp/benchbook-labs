@@ -185,7 +185,7 @@
     const s = h("span", null, null, host);
     const i_ = h("i", null, null, s); i_.style.background = swatchCss(D.e0.slot, true);
     h("b", null, "E0", s); s.append(D.e0.label);
-    const n = h("span", null, "Hatched = no case served (last group of every row). T1·P0→P0 = gen5 SFT at its training prompt v4min (amendment 2h); gen5 + box is under Other runs. API models: P0 and P1 in slots 1 and 2.", host);
+    const n = h("span", null, "Hatched = no case served (last group of every row). T1·P0→P0 = gen5 SFT at its training prompt v4min (amendment 2h); its no-case bar is scored with the box prompt (*, limitation L1). API models: P0 and P1 in slots 1 and 2.", host);
     n.style.whiteSpace = "normal";
   }
   function legend9(host) {
@@ -469,6 +469,8 @@
     legend(document.getElementById("bf-legend"));
     legend9(document.getElementById("bf-legend9"));
     drawBig(); drawCopy(); drawHeat(); drawSlopes(); drawTable(); drawCrossed();
+    const rc = document.getElementById("bf-recs");
+    if (rc && D.records_only) { rc.textContent = ""; h("b", null, "Records only (not shown; amendments 2i/2j): ", rc); rc.append(D.records_only.map(r => `${r.cid} (${r.label})`).join("; ") + ". Trained + box with a case is withdrawn to the records-only appendix; the trained no-case under v4min is limitation L1 (docs/paper/LIMITATIONS.md). Values: paper-val.json (records_only flag) and paper-val.md; Olmo's box cell from big-figure.json."); }
     fillSel("bf-tr-fam", drawTrans); fillSel("bf-er-fam", drawErr);
     drawTrans(); drawErr();
     const fo = document.getElementById("bf-forest");
