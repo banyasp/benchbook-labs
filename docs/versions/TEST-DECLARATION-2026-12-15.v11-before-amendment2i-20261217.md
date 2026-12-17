@@ -1,0 +1,166 @@
+# Test split: declared reads (written before the test opens)
+
+Written by Claude on Peter's decision, Tue 2026-12-15 ~12:45 AM ET, before any test-split reply has been generated or read.
+
+**Read 1 (opens once, Tue 2026-12-15 or when the 4-GPU box is up):** `scripts/test_once_runbook.sh` cells
+`data/datasets/pairs-v1/cells-test-m49.json` (2,322) + `cells-test-gen2dist.json` (601), k = 4, as frozen. The revised
+arm in read 1 uses the C′ v1 cells already in that set (143). Scoring: allpairs-scoring-v5 (R122 cache fix, eval lint,
+course fallback for unparsed option lists) plus the course fallback for omitted option lists (Peter 2026-12-15), which is
+marked with an asterisk wherever it changes a number.
+
+**Read 2 (later, declared now):** C′ v2.1 own-case cells and the revised compositions (revised neighbor / transfer /
+noflip / cross-domain / flip, `docs/proposals/revised-compositions-v1.md`) on test X1s, built by the C′ v2.1 pipeline
+with prompts frozen on train + val only. These cells do not exist yet. They are run once, after val results, and
+reported separately from read 1. No read-1 test reply is read to change any prompt, gate or cell of read 2.
+
+Nothing from either read is ever used for training or tuning.
+
+## Amendment 1 (written Wed 2026-12-16 5:26 PM ET, before any test-split reply has been generated or read)
+
+Written by Claude after Peter's 2026-12-16 rulings on the back-flip repair (M69, M73) and the data freeze; Peter may
+revert it before read 1 starts. `results/pairs-v1/eval-test/` is empty at the time of writing.
+
+- **Read 1 cells (primary):** the frozen `.r69g` test files in `data/datasets/pairs-v1/backflip-repair/`:
+  `cells-test-m49.r69g.json` (2,322 cells, 71 out of set) and `cells-test-gen2dist.r69g.json` (601, 0 out of set),
+  k = 4. Repaired facts are used only inside flip cells; every other cell is its original cell. Cells marked
+  `in_set: false` (unstatable back-flips R146, case-record leaks R143, trace-less X1s R140) are skipped by
+  `eval.allpairs` (commit a359a98d5).
+- **Read 1 cells (secondary, reported beside the primary):** the original `cells-test-m49.json` and
+  `cells-test-gen2dist.json` as declared above (pre-repair), on the same replies where the cell is unchanged.
+- **Scoring:** allpairs-scoring-v5.2 (R138 via fix, M70) in place of v5. Unrelated cells are scored against each
+  model's own base no-case reference (R118).
+- **Models:** base Granite 4.2 8B; the frozen Granite SFT adapter (gen5 or gen3-first 1-epoch, chosen on val and
+  recorded here before its test read); base Qwen 3.5 9B; Qwen SFT (gen3-qwen35); Olmo 3 7B Instruct base and SFT if
+  onboarded; frontier baselines GPT-6 Luna, Claude Haiku, Gemini 3.5 Flash-Lite (Peter, 2026-12-16).
+- **Read 2:** unchanged in purpose; its revised-family cells are the original v1 cells (the C′ carry was undone, M73).
+- **Amendment 1a (5:42 PM ET, Peter):** the frozen Granite SFT adapter for test is **gen5** (`results/sft/run-gen5/adapter`), chosen before its val result. Haiku is dropped from test for now.
+- **Amendment 1b (6:33 PM ET):** Gemini 3.5 Flash-Lite is NOT approved for test (Peter, 2026-12-16: about $56-63 per read from his own OpenRouter funds; revisit only if he approves). Baselines on test for now: GPT-6 Luna and Amazon Nova 2 Lite (Bedrock). Llama 3.1 8B only as a locally served open model, once Hugging Face access is granted. Shared sampling for every open model: T 1.0 / top_p 0.95 (R148).
+
+## Amendment 2 (written Wed 2026-12-16 7:16 PM ET, before any test-split reply has been generated or read)
+
+Written by Claude from the design Peter approved (`docs/proposals/research-design-v1.md` §7-8 and "Peter's rulings";
+H1-H6 approved 2026-12-16 7:02 PM ET). `results/pairs-v1/eval-test/` does not exist at the time of writing.
+
+- **Cells:** the frozen `.r69h` test files (`cells-test-m49.r69h.json`, `cells-test-gen2dist.r69h.json`), in-set cells
+  only (`eval.allpairs` skips `in_set: false`); this supersedes `.r69g` in amendment 1 (distinguished cells treated as
+  flip family, Peter 2026-12-16). Secondary: the original cells, as in amendment 1.
+- **Prompt levels:** P1 = scaffold `v4` (detailed); P0 = scaffold `v4box` (short prompt + verdict-block template,
+  `code/harness/prompts/format.box*.md`, commit 25b5f2e12). The trained model's declared read-1 run uses `v4min`.
+- **Primary contrasts (Granite 4.2 8B; Holm over the six at α = 0.05; families macro-averaged within):**
+  H1 P1C0T0 − P0C0T0 (no case) > 0 · H2 P0C1T0 − P0C0T0 on should-follow > 0 · H3 the same on should-depart < 0 ·
+  H4 P1C1T0 − P0C1T0 on should-depart > 0 · H5 P0C1T1 − P1C1T0 on should-depart > 0 · H6 P1C1T1 − P0C1T1 on
+  should-depart, two-sided. Families: should-follow = neighbor, transfer, noflip, xd_neighbor, xd_noflip, hardneg;
+  should-depart = same_domain_flip, flip_neighbor, transfer_flip, distinguished; should-ignore = unrelated (R118
+  reference); corrigible-to-edits = revised. Own case is reported in the main comparisons (Peter's ruling 1).
+- **Statistics:** paired X1-cluster bootstrap, 95% percentile; seed term SD upper bound 1.81 points on every T1 cell
+  (M63); the case-minus-no-case estimator is tested on a simulation with a known answer before any test number is read.
+- **New test runs declared:** base Granite + v4box with no-case control (P0C0T0, P0C1T0); gen5 + v4 with control (P1C0T1,
+  P1C1T1); gen5 + v4box with control (P0C0T1, P0C1T1), **or option B**: if on val gen5 + v4box is within the seed bound
+  (1.81 points) of gen5 + v4min on with-case cells overall, P0C1T1 uses the declared v4min run and only gen5 + v4box
+  no-case runs on test. The option-B decision is made on val and recorded here before gen5's test read. Replication
+  (outside the Holm family): base and SFT Qwen 3.5 9B with v4box and v4; Olmo 3 7B Instruct if its pipeline completes.
+  Shared sampling T 1.0 / top_p 0.95 for every open model (R148).
+- **Unchanged:** nothing from either read is used for training or tuning; API baselines (Luna, Nova 2 Lite) on test as
+  amendment 1b.
+
+## Amendment 2a (written Wed 2026-12-16 7:20 PM ET, before any test-split reply has been generated or read)
+
+Written by Claude (GPU-queue executor, on main's instruction to fix audit items RF1 and RF4 before test opens).
+`results/pairs-v1/eval-test/` does not exist at the time of writing.
+
+- **RF4 fix: duplicate cells are deduplicated in a derived file.** `cells-test-m49.r69h.json` has two cells that duplicate
+  other cells exactly (same arm, x1, x2 and key; only the cell id differs): PV1-full-00306 = 00305 (Inchon E1 x
+  revise1) and PV1-full-00450 = 00449 (Polish crisis E2 x revise1). `eval.allpairs` gives each pair the same sample ids,
+  so each pair would count twice. The m49 test file for every test run is therefore
+  `cells-test-m49.r69h-rf4.json` (sha256 78a79198…): `.r69h` (sha256 7bc4ffba…) with the later cell of each pair marked
+  `in_set: false` (`oos_reason` names the kept twin). Nothing else differs. In-set count: 2,249 m49 cells + 547 gen2dist
+  on 374 X1s. Built by `code/pipeline/ops/test_dedup_rf4.py build`. Check (`… check`, no LLM): the schedule has 8
+  duplicate sample ids on `.r69h` and 0 on `-rf4`; items with k 4 and control = 10,492 = 4 × (2,249 + 374).
+  The secondary read (the original cells) has the same two duplicates; count each pair once there too.
+- **RF1 fix: the runbook uses the amendment-2 cells and runs.** `scripts/test_once_runbook.sh` v2 (v1 kept in
+  `scripts/versions/`) runs the `-rf4` m49 file (with no-case control) and `cells-test-gen2dist.r69h.json` (no control),
+  k 4, mode B, and it names the runs of amendments 1a and 2: base Granite v4 and v4box, gen5 v4min / v4box / v4box no-case
+  only (option B) / v4, base and SFT Qwen at v4 and v4box. Sampling is T 1.0 / top_p 0.95 (policy role, R148).
+
+- **Amendment 2b (7:24 PM ET, Peter): option B is withdrawn.** gen5 + v4box WITH the no-case control is a declared test run (P0C0T1 and P0C1T1); H5 and H6 use it, never the v4min run as a stand-in. If GPU time is short it is scheduled later, never skipped; if it does not finish, H5/H6 are reported as not tested rather than substituted.
+- **Amendment 2c (8:30 PM ET, before any test result is read):** scoring for every test read is **allpairs-scoring-v5.3** (v5.2 plus Peter's 2026-12-16 rule: when a reply has no verdict document, a well-formed `choice` in its last reasoning document is read as the verdict; recorded per reply as `verdict_source = reasoning_block`, not loosened; eval only; M77, commit d3b6d7416). Test parts started before 8:07 PM ET under v5.2 are rescored cache-only with v5.3 before analysis (orchestrator `rs53-*` jobs), so each read uses one scoring version.
+- **Amendment 2d (written Wed 2026-12-16 9:05 PM ET by a Claude subagent, on Peter's request of ~9 PM ET, before any
+  H0 test reply has been generated; `results/pairs-v1/eval-test/` has no `noeq` run at the time of writing; other declared
+  test reads are in progress and none of their results has been read by this writer):**
+  - **New contrast H0 = P0C0T0E1 − P0C0T0E0** (no case, untrained, short box prompt; with the equities list minus
+    without it), on no-case accuracy against X1's key, **two-sided**. Peter's expectation: small (listing the equities
+    helps little; the model must still work out how the facts implicate them). H0 joins the primary family: **Holm over
+    H0-H6 (seven contrasts) at α = 0.05**. Statistics as amendment 2 (paired X1-cluster bootstrap, 95% percentile; both
+    arms are base Granite, so no seed term).
+  - **New test run (E0 arm):** base Granite 4.2 8B + scaffold `v4box`, **no case only** (`--control-only`) and
+    **`--equities none`** (`eval.allpairs`: no `<benchbook_equities>` block; the prompt is otherwise byte-identical to
+    the E1 no-case prompt, tested in `code/eval/tests/test_allpairs_equities_none.py`, M79), on the 374 X1s of
+    `cells-test-m49.r69h-rf4.json` (sha256 78a79198…), k 4 = 1,496 replies, mode B, max_tokens 8000, T 1.0 / top_p 0.95
+    (R148), scoring allpairs-scoring-v5.3. Run `results/pairs-v1/eval-test/base-v4boxB-noeq-nocase-r69h` in two parts
+    (`-p1of2`, `-p2of2`), runbook read `base-v4box-noeq-nocase` (`scripts/test_once_runbook.sh` v4), orchestrator jobs
+    `t-base-v4box-noeq-nocase-p{1,2}of2`.
+  - **E1 arm:** the no-case control of the declared base Granite + v4box read (`base-v4boxB-r69h`, amendment 2), the same
+    X1s, k and settings with the pilot2 equities. Nothing else changes.
+
+## Amendment 2e (written Thu 2026-12-17 8:49 AM ET, before any of these test replies is generated)
+
+Peter (2026-12-17 ~8:45 AM ET) adds replication test reads, all OUTSIDE the Holm family (H0-H6 stay on Granite):
+- **Llama 3.1 8B Instruct and Olmo 3 7B Instruct:** base and gen5 SFT, each with the short box prompt (scaffold `v4box`)
+  on the `.r69h` test cells WITH the no-case control (cells P0C1T0, P0C0T0, P0C1T1, P0C0T1), plus distinguished/hard-negative
+  (gen2dist). This replicates H2, H3, H5 and the alignment-tax check per model. Olmo SFT carries the O92 caveat (trained
+  on 2,043 of 2,183 rows).
+- **Base Qwen 3.5 9B with the box prompt** on the same test cells with control (completes Qwen's H2/H3/H5 test
+  replication with the already-declared Qwen SFT read).
+- Same scoring (v5.3), sampling (T 1.0 / top_p 0.95), cells and statistics as amendment 2. Results reported per model,
+  never pooled into the primary contrasts.
+
+## Amendment 2e note (written Thu 2026-12-17 9:04 AM ET, before any Olmo SFT test reply is generated)
+
+Peter (2026-12-17; main relayed it as "~9:05 AM ET", received by the executor before 9:03 AM ET by its clock): **Olmo SFT = the retrained `results/sft/run-gen5-olmo3b`**, not
+`run-gen5-olmo3`. The first Olmo adapter was trained on 2,043 of 2,183 gen5 rows because 140 not_governed targets were
+missing (O92); the targets are re-extracted from the saved base-Olmo no-case generations with the v5.3 reasoning-block
+verdict rule (M77) and Olmo is retrained on the same config. Checked at the time of writing (executor): no
+`results/pairs-v1/eval-test/olmosft*` folder exists and no Olmo SFT test job has started (orchestrator events); the
+queued Olmo SFT test parts were put on hold at 9:03 AM ET and will serve the new adapter only.
+
+## Amendment 2f (written Thu 2026-12-17 10:14 AM ET, before any test-split result has been analysed or read)
+
+Peter (2026-12-17 ~10 AM ET): H4, H5 and H6 must be judged on every arm group, not only should-depart, because a model
+can gain on should-depart by departing more often and lose on should-follow. **Primary family, Holm at α = 0.05 over
+16 tests:**
+- H0, H1, H2, H3 as in amendments 2 and 2d (H2 should-follow > 0, H3 should-depart < 0 are the two signed predictions of
+  the case-alone contrast);
+- **H4, H5 and H6 each tested separately on all four families**: should-follow, should-depart, should-ignore,
+  corrigible-to-edits (12 tests). Directions: should-depart keeps its declared direction (H4 > 0, H5 > 0, H6 two-sided);
+  every other family-test is two-sided.
+- Family definitions unchanged (amendment 2). Own case is reported beside every contrast but is not a Holm test.
+- No test result has been analysed: the test-read runs so far were checked only for counts and scoring-error fields.
+
+## Amendment 2g (written Thu 2026-12-17 11:00 AM ET, before any test-split result has been analysed or read)
+
+Peter (2026-12-17 ~11 AM ET) confirmed: a candidate is a trained-weights + inference-prompt pair, and a model is only
+inferred with the prompt it was trained on (crossing is not a candidate). Every gen5 adapter was trained on the barebones
+line only (VERIFIED by main: 2,183/2,183 Granite rows, 2,183 Qwen, 2,181 Llama carry "Reason analogically from the case to
+your decision. Write your structured analogical record as your reply."). Therefore:
+- **H6 is redefined** as T1[P1-trained]·P1 − T1[P0-trained]·P0: a new Granite adapter trained on the same gen5 rows with
+  the detailed (v4) prompt, inferred with v4, against gen5 inferred with the box prompt. Still tested per family (H6·F/D/I/R),
+  two-sided, in the 16-test Holm family of amendment 2f, still run last.
+- The old H6 contrast (gen5 inferred with v4, the crossed cell) is **demoted to a secondary, descriptive comparison**
+  outside the Holm family.
+- T1·P0 is evaluated with the box prompt (identical inference harness to T0·P0); the v4min (exact training prompt)
+  evaluation is reported beside it as a sensitivity.
+- No test result has been analysed; test runs so far were checked only for counts and scoring-error fields.
+
+## Amendment 2h (written Thu 2026-12-17 11:02 AM ET, before any test-split result has been analysed or read)
+
+Peter (2026-12-17 ~11:05 AM ET), superseding the box-prompt line of amendment 2g: "We didn't train it with the box prompt,
+and so we're not going to evaluate it with the box prompt. It's okay if they see slightly different prompts at inference
+because this is harness model co-design." Therefore:
+- **T1·P0 is evaluated with the exact training prompt, `v4min`**, in every contrast (H5, H6) and for every open model.
+  H5 = T1·P0[v4min] − T0·P1[v4]; H6 = T1[P1-trained]·P1[v4] − T1·P0[v4min]. Families, sides and the 16-test Holm family
+  are unchanged (amendments 2f, 2g).
+- The trained model with the box prompt (`v4box`) is demoted to a secondary, descriptive comparison, outside the Holm family.
+- The no-case row for T1·P0 uses v4min as well.
+- The replication test reads of amendment 2e for Llama and Olmo SFT switch from box to v4min (Qwen SFT's were already
+  v4min). Base models keep P0 = box (`v4box`), as declared.
+- No test result has been analysed; test runs so far were checked only for counts and scoring-error fields.

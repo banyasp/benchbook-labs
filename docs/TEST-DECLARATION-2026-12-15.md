@@ -164,3 +164,15 @@ because this is harness model co-design." Therefore:
 - The replication test reads of amendment 2e for Llama and Olmo SFT switch from box to v4min (Qwen SFT's were already
   v4min). Base models keep P0 = box (`v4box`), as declared.
 - No test result has been analysed; test runs so far were checked only for counts and scoring-error fields.
+
+## Amendment 2i (written Thu 2026-12-17 11:11 AM ET, before any test-split result has been analysed or read)
+
+Peter (2026-12-17 ~11:20 AM ET): "the point of the box prompt is just for untrained models that are too unreliable to put
+their answer in a readable place ... we're not going to test on a box prompt for trained models because they don't need
+it." Therefore trained models are **never** evaluated with the box prompt: the SFT + box comparison listed as secondary in
+amendment 2h is withdrawn (not reported in the paper); its unstarted test parts are cancelled; parts already run are kept
+on disk as records only. Untrained models (base open models, API models) keep P0 = box.
+Detailed-prompt adapters for Qwen and Llama (T1·P1→P1 replication) are approved at low priority; their test reads, if run,
+are replication outside the Holm family.
+Open (asked of Peter): how to score the trained models' no-case row, where v4min replies use a free-form layout the scorer
+cannot read (Granite val 5/300 scored).
