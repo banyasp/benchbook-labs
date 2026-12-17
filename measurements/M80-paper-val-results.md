@@ -137,7 +137,7 @@ H5m +72.4 [+63.1, +81.1]; Llama gen5 v4min should-depart 82.2%, no case 0/300. Q
   `families.BAL` per condition, per-contrast `own_case`, `est_strict`/`ci_strict`, `B_draws` (the old `B` key held the draw
   count and overwrote the B-side id; `B` is now the B condition id).
 
-## Update 2026-12-17, 11:03-11:15 AM ET (amendments 2g / 2h: T1·P0 = gen5 at its training prompt v4min; H6 redefined, pending)
+## Update 2026-12-17, 11:03-11:09 AM ET (amendments 2g / 2h: T1·P0 = gen5 at its training prompt v4min; H6 redefined, pending)
 - `eval.analysis.paper_val` v2 (v1 kept: `code/eval/analysis/versions/paper_val.v1-2f-T1P0-box.py`; page builder v1:
   `docs/site/versions/build_results_val.v1-2f-T1P0-box.py`). H5 = g-PminC1T1 − g-P1C1T0 (gen5 v4min − base v4);
   H6 = g-P1tC1T1 − g-PminC1T1 with new pending cells `g-P1tC1T1` / `g-P1tC0T1` (gen5-p1 adapter, trained with v4; run
