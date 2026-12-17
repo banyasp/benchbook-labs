@@ -1,6 +1,6 @@
 # M83 · API baselines on .r69h: GPT-6 Luna, Nova 2 Lite, Claude Haiku 5.5 × P0 (box) / P1 (v4), val and test
 
-**Status:** PARTIAL. Val chains started Thu 2026-12-17 11:35:06 AM ET. Peter approved the test cost (relayed by main,
+**Status:** COMPLETE for Luna and Nova 2 Lite; Haiku 5.5 PARTIAL (paused by Peter; final counts below). Val chains started Thu 2026-12-17 11:35:06 AM ET. Peter approved the test cost (relayed by main,
 ~11:42 AM ET; `logs/GO-api-test`). Test chains (`PHASES=test`, concurrency 32) and direct test gen2dist runs
 (concurrency 24) started 11:43:39-11:43:56 AM ET, in parallel with val. `logs/STOP-api-test` keeps the v1 val chains
 from starting test a second time. **Haiku P1 is stopped for good** (paused 11:44 AM ET; Peter ~11:49 AM ET: Haiku reported with P0 only). Written
@@ -83,7 +83,7 @@ Provider blocks are counted, not dropped:
 - Test, 76,080 calls: ≈ $180-305 (Nova $91-152, Haiku $51-99, Luna $38-53).
 - Jev: $0.0000269 per call (mean of the last 200,126 rows of `results/costs/judge-calls.jsonl`) × 1.86 calls per
   sample (`base-v4boxB-r69h` rescore manifest: 4,048 label hits / 2,176 samples) ≈ $0.00005 per sample. That is ≈ $1
-  for val and ≈ $4 for test.
+  for val and ≈ $4 for test. **Wrong, about 9× too low: see the Correction under Spend (3:56 PM ET).**
 - Bedrock spend logged today (ET) before these runs: $0. Source: every `results/**/provenance*.jsonl` bedrock record
   with `ts` ≥ 2026-12-17T05:00Z.
 
@@ -197,6 +197,79 @@ users). Peter asked for the move (via main, 12:04 PM ET).
   - test `v4B-r69h`, `v4boxB-r69h`, `v4B-r69h-gen2dist`, `v4boxB-r69h-gen2dist`.
 - Concurrency: test m49 64; val m48 32; gen2dist 24.
 - Nova val was complete on firo before the move.
+- **12:50 PM ET: Nova 2 Lite complete.** All runs were synced to firo, with 0 duplicates and 0 score errors (VERIFIED,
+  `api_run_counts`). Test P0 has 4 content_filtered items (7 block events).
+- **Luna is throttled by Bedrock** (VERIFIED, `results/provenance-api-ip-172-31-28-232.jsonl` on gpubox-1): 542
+  throttle retries in 1,318 calls since 17:40Z.
+  - The quota list has "[bedrock-mantle endpoint] Output tokens per minute for GPT-6 Luna = 200,000"
+    (`aws service-quotas`).
+  - At ~2,780 output tokens per call, that allows ~72 calls per minute. INFERRED: this is the binding limit.
+  - ETA ~5:15 PM ET (INFERRED).
 
-## Results
-(pending)
+## Results (counts only; no correctness field read. Test results were never read.)
+**Status: COMPLETE for Luna and Nova 2 Lite. Haiku 5.5 is PARTIAL** (stopped by Peter's decisions; see the operations
+log). Luna finished at 3:52:37 PM ET and its final pull to firo was at 3:54:36 PM ET (`logs/api-box-sync-gpubox-1.log`).
+Nova's final pull was at 12:50:23 PM ET.
+
+Counts (VERIFIED: `PYTHONPATH=code .venv/bin/python -m eval.analysis.api_run_counts <runs> --json
+results/pairs-v1/api-baselines-r69h-counts-20261217T2055.json`, 3:55 PM ET). Column meanings:
+- "blocked, unanswered": provider content filter, never answered.
+- "block events": every RefusalError row, including items blocked once and answered when the run was resumed.
+- "score_error": judge or scoring failures.
+
+| split | run | scheduled | answered | blocked, unanswered | block events | score_error | duplicate rows | missing |
+|---|---|---|---|---|---|---|---|---|
+| test | `luna-v4B-r69h` | 10492 | 10492 | 0 (0 no-case) | 4 | 0 | 0 | 0 |
+| test | `luna-v4B-r69h-gen2dist` | 2188 | 2187 | 1 (0 no-case) | 2 | 0 | 0 | 0 |
+| test | `luna-v4boxB-r69h` | 10492 | 10490 | 2 (0 no-case) | 3 | 0 | 0 | 0 |
+| test | `luna-v4boxB-r69h-gen2dist` | 2188 | 2188 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| val | `luna-v4B-r69h` | 2176 | 2176 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| val | `luna-v4B-r69h-gen2dist` | 488 | 488 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| val | `luna-v4boxB-r69h` | 1876 | 1876 | 0 (0 no-case) | 1 | 0 | 0 | 0 |
+| val | `luna-v4boxB-r69h-gen2dist` | 488 | 488 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| test | `nova2lite-v4B-r69h` | 10492 | 10492 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| test | `nova2lite-v4B-r69h-gen2dist` | 2188 | 2188 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| test | `nova2lite-v4boxB-r69h` | 10492 | 10488 | 4 (1 no-case) | 7 | 0 | 0 | 0 |
+| test | `nova2lite-v4boxB-r69h-gen2dist` | 2188 | 2188 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| val | `nova2lite-v4B-r69h` | 2176 | 2176 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| val | `nova2lite-v4B-r69h-gen2dist` | 488 | 488 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| val | `nova2lite-v4boxB-r69h` | 1876 | 1876 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| val | `nova2lite-v4boxB-r69h-gen2dist` | 488 | 488 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| test | `haiku55-v4B-r69h` | 10492 | 0 | 0 (0 no-case) | 0 | 0 | 0 | 10492 |
+| test | `haiku55-v4B-r69h-gen2dist` | 2188 | 0 | 28 (0 no-case) | 28 | 0 | 0 | 2160 |
+| test | `haiku55-v4boxB-r69h` | 10492 | 1075 | 6 (0 no-case) | 6 | 0 | 0 | 9411 |
+| test | `haiku55-v4boxB-r69h-gen2dist` | 2188 | 1090 | 23 (0 no-case) | 23 | 0 | 0 | 1075 |
+| val | `haiku55-v4B-r69h` | 2176 | 120 | 1635 (300 no-case) | 1712 | 0 | 0 | 421 |
+| val | `haiku55-v4boxB-r69h` | 2176 | 1681 | 29 (0 no-case) | 29 | 0 | 0 | 466 |
+| val | `luna-v4boxB-nocase-r69h` | 300 | 300 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+| val | `nova2lite-v4boxB-nocase-r69h` | 300 | 300 | 0 (0 no-case) | 0 | 0 | 0 | 0 |
+
+The P0 no-case rows of Luna and Nova on val are the reused `*-v4boxB-nocase-r69h` runs (last two rows).
+
+## Spend
+**Bedrock: $189.95 in total** (VERIFIED token counts × the prices above). Token usage is summed from `results/provenance.jsonl` and
+the two pulled box files `results/provenance-api-ip-172-31-{28-232,22-111}.jsonl`, over every `allpairs-policy` record
+of the three models since 16:34Z.
+
+| model | calls | refusals | input tokens | output tokens | USD |
+|---|---|---|---|---|---|
+| Nova 2 Lite | 30,444 | 7 | 139,016,008 | 31,677,565 | 132.99 |
+| GPT-6 Luna | 30,615 | 10 | 140,743,968 | 76,527,555 | 48.41 |
+| Haiku 5.5 | 5,807 | 1,798 | 37,505,889 | 9,595,662 | 8.55 |
+
+- Nova is priced from the AWS Pricing API. Luna and Haiku are priced at list prices; Bedrock's Marketplace bill may
+  differ (ESTIMATE).
+- Throttled attempts and the in-flight calls killed at restarts have no record. Throttled requests are not billed;
+  the killed calls are a few hundred at most (INFERRED).
+
+**Jev (OpenRouter): ≈ $25.**
+- Exact on the boxes: gpubox-1 392,095 calls, $10.958; gpubox-2 207,399 calls, $5.320. Source: the box files
+  `/home/ubuntu/benchbook-api/results/costs/judge-calls.jsonl`, whose `usage.cost` is OpenRouter's own.
+- The firo part (all samples before the move) is ≈ $9.17 (INFERRED). It is estimated as samples × the box rate per
+  sample: Luna $0.000451, Nova $0.000335, Haiku their mean. The 6,101 Luna, 14,507 Nova and 3,966 Haiku samples were
+  scored on firo, where judge calls from other agents share one log.
+- **Correction (2026-12-17 3:56 PM ET):** the start-of-run estimate (≈ $0.00005 per sample, ≈ $1 val + $4 test) was
+  wrong by about 9×.
+  - The 1.86 "calls per sample" came from a cache-only rescore manifest (label hits), not from fresh inline scoring.
+  - Fresh inline scoring makes ≈ 13-20 Jev calls per sample.
+  - Main was told in the final report.
