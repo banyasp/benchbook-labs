@@ -2,7 +2,7 @@
 
 *Built 2026-12-16 by `docs/site/build_references.py` (Claude). Source: `context/Benchbook-Research-Plan-v0.4.pdf` (33 pages; no reference list, works are cited by hyperlink and inline name). Notebook page: Paper pack → References (v0.4 PDF). BibTeX: `docs/paper/references-v04.bib`.*
 
-**Counts (this build):** 36 works cited or named in the PDF; 33 with bibliographic data VERIFIED against the named source, 3 PARTLY VERIFIED, 0 not found; 20 not in the project's notes; 17 citations need fixing; 0 suggested additions.
+**Counts (this build):** 36 works cited or named in the PDF; 33 with bibliographic data VERIFIED against the named source, 3 PARTLY VERIFIED, 0 not found; 20 not in the project's notes; 17 citations need fixing; 23 suggested additions.
 
 Labels: VERIFIED = matched against the source named under each entry this session; PARTLY VERIFIED = a date or field from a secondary source; IN REPO / NEW = string match of ids and title words against `docs/site/src/paper-pack-relwork.json`, `context/research/*.md`, `reports/*.md`. Summaries paraphrase abstracts or pages, not full papers.
 
@@ -469,7 +469,7 @@ Labels: VERIFIED = matched against the source named under each entry this sessio
 - **Role in the paper:** p. 8: the second work the exemplar structure is 'especially inspired by' (factor-based cases, distinctions and their significance).
 - **Discrepancy / note:** Wrong first author in the PDF: 'Li' is the first author's given name. Cite as Zhang et al. (arXiv 2025; CSLAW 2026).
 - **Check:** VERIFIED. arXiv API (title, 4 authors; comment CSLAW '26) and Crossref for the DOI (pages 71-85, 2026-03-03). Task ranges copied from the arXiv abstract.
-- **Repo:** IN REPO (catalogue entries from the notes 5, notes/reports 14 lines; first `context/research/06-ai-law-and-data.md:102`)
+- **Repo:** IN REPO (catalogue entries from the notes 5, notes/reports 13 lines; first `context/research/06-ai-law-and-data.md:102`)
 
 ```bibtex
 @inproceedings{zhang2026thinking,
@@ -868,4 +868,516 @@ Labels: VERIFIED = matched against the source named under each entry this sessio
 
 ## Suggested additions (not in the PDF)
 
-PENDING (second pass).
+### hu2022lora
+
+**Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, Weizhu Chen. LoRA: Low-Rank Adaptation of Large Language Models. ICLR 2022. arXiv:2106.09685.**  
+<https://arxiv.org/abs/2106.09685>
+
+- **Theme:** LoRA and parameter-efficient fine-tuning
+- **PDF pages:** not in the PDF
+- **Summary:** Freezes the pretrained weights and trains low-rank update matrices injected into each layer, cutting trainable parameters by orders of magnitude with no added inference latency, while matching or beating full fine-tuning on the tasks tested.
+- **Role in the paper:** Method: the PDF trains 'a LoRA adapter' (pp. 19, 32) with no citation.
+- **Check:** VERIFIED. arXiv API (title, 8 authors). Venue: Semantic Scholar lists ICLR (its year field shows 2021, the arXiv year); the conference was ICLR 2022 (Claude's knowledge, INFERRED).
+- **Repo:** NEW (not in context/research or reports)
+
+```bibtex
+@inproceedings{hu2022lora,
+  author = {Hu, Edward J. and Shen, Yelong and Wallis, Phillip and Allen-Zhu, Zeyuan and Li, Yuanzhi and Wang, Shean and Wang, Lu and Chen, Weizhu},
+  title = {{LoRA}: Low-Rank Adaptation of Large Language Models},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year = {2022},
+  url = {https://arxiv.org/abs/2106.09685}
+}
+```
+
+### shao2024deepseekmath
+
+**Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, Y. K. Li, Y. Wu, Daya Guo. DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models. arXiv:2402.03300, 2024.**  
+<https://arxiv.org/abs/2402.03300>
+
+- **Theme:** SFT then RL (RLVR, GRPO, Dr. GRPO)
+- **PDF pages:** not in the PDF
+- **Summary:** Continues pre-training a 7B model on 120B math tokens and introduces Group Relative Policy Optimization (GRPO), a PPO variant that drops the value network and uses the mean reward of a group of sampled answers as the baseline, saving memory while improving math reasoning.
+- **Role in the paper:** Method: the source of GRPO, which the PDF names (p. 20) without a citation.
+- **Check:** VERIFIED. arXiv API (title, 11 authors). GRPO's introduction here: abstract (the 650 characters printed this session end before it; Claude's knowledge, INFERRED).
+- **Repo:** NEW (not in context/research or reports)
+
+```bibtex
+@article{shao2024deepseekmath,
+  author = {Shao, Zhihong and Wang, Peiyi and Zhu, Qihao and Xu, Runxin and Song, Junxiao and Bi, Xiao and Zhang, Haowei and Zhang, Mingchuan and Li, Y. K. and Wu, Y. and Guo, Daya},
+  title = {{DeepSeekMath}: Pushing the Limits of Mathematical Reasoning in Open Language Models},
+  journal = {arXiv preprint arXiv:2402.03300},
+  year = {2024}
+}
+```
+
+### liu2025drgrpo
+
+**Zichen Liu, Changyu Chen, Wenjun Li, Penghui Qi, Tianyu Pang, Chao Du, Wee Sun Lee, Min Lin. Understanding R1-Zero-Like Training: A Critical Perspective. arXiv:2503.20783, 2025.**  
+<https://arxiv.org/abs/2503.20783>
+
+- **Theme:** SFT then RL (RLVR, GRPO, Dr. GRPO)
+- **PDF pages:** not in the PDF
+- **Summary:** Examines R1-Zero-style RL: base models (DeepSeek-V3-Base, Qwen2.5) already show reasoning behaviours before RL, and GRPO's length and standard-deviation normalizations bias optimization (e.g. toward longer wrong answers). Proposes Dr. GRPO, an unbiased variant that improves token efficiency while keeping reasoning performance.
+- **Role in the paper:** Method: the source of Dr. GRPO, the normalization the PDF chooses (p. 20: no division by the group standard deviation or by response length).
+- **Check:** VERIFIED. arXiv API (title, 8 authors). Semantic Scholar shows arXiv only; a COLM 2025 version is reported elsewhere but was not checked (cite arXiv unless confirmed).
+- **Repo:** IN REPO (catalogue entries from the notes 1, notes/reports 6 lines; first `context/research/21b-models-other-and-rlvr.md:240`)
+
+```bibtex
+@article{liu2025drgrpo,
+  author = {Liu, Zichen and Chen, Changyu and Li, Wenjun and Qi, Penghui and Pang, Tianyu and Du, Chao and Lee, Wee Sun and Lin, Min},
+  title = {Understanding {R1-Zero}-Like Training: A Critical Perspective},
+  journal = {arXiv preprint arXiv:2503.20783},
+  year = {2025}
+}
+```
+
+### lambert2024tulu3
+
+**Nathan Lambert, Jacob Morrison, Valentina Pyatkin, Shengyi Huang, Hamish Ivison, Faeze Brahman, et al. Tulu 3: Pushing Frontiers in Open Language Model Post-Training. arXiv:2411.15124, 2024.**  
+<https://arxiv.org/abs/2411.15124>
+
+- **Theme:** SFT then RL (RLVR, GRPO, Dr. GRPO)
+- **PDF pages:** not in the PDF
+- **Summary:** Releases fully open post-trained models on Llama 3.1 with data, code and recipes: supervised fine-tuning, preference tuning (DPO), and a new stage of Reinforcement Learning with Verifiable Rewards, which rewards only answers a checker verifies as correct.
+- **Role in the paper:** Method: the usual citation for 'RL with verifiable rewards' (RLVR), the PDF's RL stage (pp. 10, 19-21), and an open SFT-then-RL recipe.
+- **Check:** VERIFIED. arXiv API (title and authors). RLVR naming: Claude's knowledge of the paper, INFERRED (not in the 650 characters printed). Venue beyond arXiv not checked.
+- **Repo:** IN REPO (catalogue entries from the notes 1, notes/reports 43 lines; first `context/research/19-late-finetuning-effects.md:550`)
+
+```bibtex
+@article{lambert2024tulu3,
+  author = {Lambert, Nathan and Morrison, Jacob and Pyatkin, Valentina and Huang, Shengyi and Ivison, Hamish and Brahman, Faeze and others},
+  title = {{Tulu 3}: Pushing Frontiers in Open Language Model Post-Training},
+  journal = {arXiv preprint arXiv:2411.15124},
+  year = {2024}
+}
+```
+
+### deepseek2025r1
+
+**DeepSeek-AI (Daya Guo, Dejian Yang, Haowei Zhang, et al.). DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning. Nature 645:633-638, 2025. doi:10.1038/s41586-025-09422-z. arXiv:2501.12948.**  
+<https://doi.org/10.1038/s41586-025-09422-z>
+
+- **Theme:** SFT then RL (RLVR, GRPO, Dr. GRPO)
+- **PDF pages:** not in the PDF
+- **Summary:** Shows that large-scale RL with GRPO on rule-checkable rewards, with no supervised reasoning traces (R1-Zero), produces long chain-of-thought reasoning, and that a short cold-start SFT stage before RL (R1) improves readability and performance.
+- **Role in the paper:** Method and motivation: the best-known demonstration that GRPO on verifiable rewards builds reasoning; context for choosing GRPO and RLVR.
+- **Check:** VERIFIED. arXiv API (journal_ref Nature 645:633-638 (2025) and DOI) and Crossref for the DOI (Nature title, 2025-09-17). The arXiv title differs: 'DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning'.
+- **Repo:** IN REPO (catalogue entries from the notes 1, notes/reports 35 lines; first `context/research/19-late-finetuning-effects.md:469`)
+
+```bibtex
+@article{deepseek2025r1,
+  author = {{DeepSeek-AI}},
+  title = {{DeepSeek-R1} Incentivizes Reasoning in {LLMs} through Reinforcement Learning},
+  journal = {Nature},
+  volume = {645},
+  pages = {633--638},
+  year = {2025},
+  doi = {10.1038/s41586-025-09422-z}
+}
+```
+
+### ouyang2022instructgpt
+
+**Long Ouyang, Jeff Wu, Xu Jiang, Diogo Almeida, Carroll L. Wainwright, Pamela Mishkin, et al. Training language models to follow instructions with human feedback. NeurIPS 2022. arXiv:2203.02155.**  
+<https://arxiv.org/abs/2203.02155>
+
+- **Theme:** SFT then RL (RLVR, GRPO, Dr. GRPO)
+- **PDF pages:** not in the PDF
+- **Summary:** InstructGPT: supervised fine-tuning on demonstrations, a reward model trained on human rankings, then PPO against it with a KL penalty to the SFT model. Labelers preferred a 1.3B InstructGPT over the 175B GPT-3.
+- **Role in the paper:** Background: the SFT-then-RLHF pipeline the PDF contrasts with (RLHF/preference model, p. 29; KL penalty to the SFT policy, p. 20).
+- **Check:** VERIFIED. arXiv API (title, authors). Venue: Semantic Scholar (NeurIPS 2022).
+- **Repo:** NEW (not in context/research or reports)
+
+```bibtex
+@inproceedings{ouyang2022instructgpt,
+  author = {Ouyang, Long and Wu, Jeff and Jiang, Xu and Almeida, Diogo and Wainwright, Carroll L. and Mishkin, Pamela and others},
+  title = {Training Language Models to Follow Instructions with Human Feedback},
+  booktitle = {Advances in Neural Information Processing Systems 35},
+  year = {2022}
+}
+```
+
+### lewis2020rag
+
+**Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Heinrich Küttler, Mike Lewis, Wen-tau Yih, Tim Rocktäschel, Sebastian Riedel, Douwe Kiela. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. NeurIPS 2020. arXiv:2005.11401.**  
+<https://arxiv.org/abs/2005.11401>
+
+- **Theme:** In-context exemplars and retrieval-augmented generation
+- **PDF pages:** not in the PDF
+- **Summary:** Combines a pretrained seq2seq generator with a dense retriever over Wikipedia, conditioning generation on retrieved passages, and sets the state of the art on open-domain QA while producing more specific and factual text.
+- **Role in the paper:** Background: retrieval-augmented generation, the family the harness belongs to (the PDF's alternative 6, p. 7, cites only RAG-Pref).
+- **Check:** VERIFIED. arXiv API (title, 12 authors; comment 'Accepted at NeurIPS 2020').
+- **Repo:** NEW (not in context/research or reports)
+
+```bibtex
+@inproceedings{lewis2020rag,
+  author = {Lewis, Patrick and Perez, Ethan and Piktus, Aleksandra and Petroni, Fabio and Karpukhin, Vladimir and Goyal, Naman and K{\"u}ttler, Heinrich and Lewis, Mike and Yih, Wen-tau and Rockt{\"a}schel, Tim and Riedel, Sebastian and Kiela, Douwe},
+  title = {Retrieval-Augmented Generation for Knowledge-Intensive {NLP} Tasks},
+  booktitle = {Advances in Neural Information Processing Systems 33},
+  year = {2020}
+}
+```
+
+### brown2020gpt3
+
+**Tom B. Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared Kaplan, Prafulla Dhariwal, et al. Language Models are Few-Shot Learners. NeurIPS 2020. arXiv:2005.14165.**  
+<https://arxiv.org/abs/2005.14165>
+
+- **Theme:** In-context exemplars and retrieval-augmented generation
+- **PDF pages:** not in the PDF
+- **Summary:** GPT-3 (175B) performs many tasks from a few demonstrations given in the prompt, with no gradient updates, often competitive with fine-tuned models.
+- **Role in the paper:** Background: in-context learning from exemplars, the mechanism the harness relies on when it serves a case.
+- **Check:** VERIFIED. arXiv API (title, authors). Venue: Semantic Scholar (NeurIPS 2020).
+- **Repo:** NEW (not in context/research or reports)
+
+```bibtex
+@inproceedings{brown2020gpt3,
+  author = {Brown, Tom B. and Mann, Benjamin and Ryder, Nick and Subbiah, Melanie and Kaplan, Jared and Dhariwal, Prafulla and others},
+  title = {Language Models are Few-Shot Learners},
+  booktitle = {Advances in Neural Information Processing Systems 33},
+  year = {2020}
+}
+```
+
+### liu2022goodexamples
+
+**Jiachang Liu, Dinghan Shen, Yizhe Zhang, Bill Dolan, Lawrence Carin, Weizhu Chen. What Makes Good In-Context Examples for GPT-3? Proceedings of Deep Learning Inside Out (DeeLIO 2022). arXiv:2101.06804.**  
+<https://arxiv.org/abs/2101.06804>
+
+- **Theme:** In-context exemplars and retrieval-augmented generation
+- **PDF pages:** not in the PDF
+- **Summary:** Shows GPT-3's few-shot results depend heavily on which examples are in the prompt, and that retrieving examples semantically similar to the test input (k-NN in a sentence-embedding space) beats random selection across tasks.
+- **Role in the paper:** Background for the 'relevant case' arm: retrieving semantically similar exemplars beats random ones; the harness's case search is the same idea.
+- **Check:** VERIFIED. arXiv API (title, 6 authors). Venue: Semantic Scholar lists the DeeLIO workshop; the 2022 workshop year is Claude's knowledge, INFERRED.
+- **Repo:** NEW (not in context/research or reports)
+
+```bibtex
+@inproceedings{liu2022goodexamples,
+  author = {Liu, Jiachang and Shen, Dinghan and Zhang, Yizhe and Dolan, Bill and Carin, Lawrence and Chen, Weizhu},
+  title = {What Makes Good In-Context Examples for {GPT-3}?},
+  booktitle = {Proceedings of Deep Learning Inside Out (DeeLIO 2022): The 3rd Workshop on Knowledge Extraction and Integration for Deep Learning Architectures},
+  year = {2022},
+  url = {https://arxiv.org/abs/2101.06804}
+}
+```
+
+### wei2022cot
+
+**Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, Brian Ichter, Fei Xia, Ed Chi, Quoc Le, Denny Zhou. Chain-of-Thought Prompting Elicits Reasoning in Large Language Models. NeurIPS 2022. arXiv:2201.11903.**  
+<https://arxiv.org/abs/2201.11903>
+
+- **Theme:** In-context exemplars and retrieval-augmented generation
+- **PDF pages:** not in the PDF
+- **Summary:** Prompting large models with a few exemplars that include intermediate reasoning steps markedly improves arithmetic, commonsense and symbolic reasoning, an ability that emerges with scale.
+- **Role in the paper:** Background for the stepwise reply format ('inspired by the demonstrated benefits of step by step thinking', p. 8).
+- **Check:** VERIFIED. arXiv API (title, 9 authors). Venue: Semantic Scholar (NeurIPS 2022).
+- **Repo:** NEW (not in context/research or reports)
+
+```bibtex
+@inproceedings{wei2022cot,
+  author = {Wei, Jason and Wang, Xuezhi and Schuurmans, Dale and Bosma, Maarten and Ichter, Brian and Xia, Fei and Chi, Ed and Le, Quoc and Zhou, Denny},
+  title = {Chain-of-Thought Prompting Elicits Reasoning in Large Language Models},
+  booktitle = {Advances in Neural Information Processing Systems 35},
+  year = {2022}
+}
+```
+
+### zheng2023judge
+
+**Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan Zhuang, Zhanghao Wu, Yonghao Zhuang, Zi Lin, Zhuohan Li, Dacheng Li, Eric P. Xing, Hao Zhang, Joseph E. Gonzalez, Ion Stoica. Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena. NeurIPS 2023 Datasets and Benchmarks Track. arXiv:2306.05685.**  
+<https://arxiv.org/abs/2306.05685>
+
+- **Theme:** LLM-as-judge
+- **PDF pages:** not in the PDF
+- **Summary:** Studies strong LLMs as judges of open-ended answers, documenting position, verbosity and self-enhancement biases and limited reasoning, with mitigations. Introduces MT-Bench and Chatbot Arena and finds GPT-4 judgments agree with human preferences over 80% of the time, about the rate humans agree with each other.
+- **Role in the paper:** Method: the PDF scores free-text fields with narrow judge calls (Jev_Noul, Jev Choice; pp. 21-24) and avoids open-ended LLM-as-judge (p. 10); cite for judge biases and agreement with humans.
+- **Check:** VERIFIED. arXiv API (title, 13 authors; comment 'NeurIPS 2023 Datasets and Benchmarks Track'). The 80% figure is Claude's knowledge of the abstract, INFERRED (not in the characters printed).
+- **Repo:** IN REPO (catalogue entries from the notes 2, notes/reports 5 lines; first `context/research/19-late-finetuning-effects.md:620`)
+
+```bibtex
+@inproceedings{zheng2023judge,
+  author = {Zheng, Lianmin and Chiang, Wei-Lin and Sheng, Ying and Zhuang, Siyuan and Wu, Zhanghao and Zhuang, Yonghao and Lin, Zi and Li, Zhuohan and Li, Dacheng and Xing, Eric P. and Zhang, Hao and Gonzalez, Joseph E. and Stoica, Ion},
+  title = {Judging {LLM}-as-a-Judge with {MT-Bench} and {Chatbot Arena}},
+  booktitle = {Advances in Neural Information Processing Systems 36, Datasets and Benchmarks Track},
+  year = {2023}
+}
+```
+
+### lee2024rlaif
+
+**Harrison Lee, Samrat Phatale, Hassan Mansoor, Thomas Mesnard, Johan Ferret, Kellie Lu, Colton Bishop, Ethan Hall, Victor Carbune, Abhinav Rastogi, Sushant Prakash. RLAIF vs. RLHF: Scaling Reinforcement Learning from Human Feedback with AI Feedback. ICML 2024, PMLR 235:26874-26901. arXiv:2309.00267.**  
+<https://arxiv.org/abs/2309.00267>
+
+- **Theme:** LLM-as-judge
+- **PDF pages:** not in the PDF
+- **Summary:** Trains reward models on preferences labelled by an off-the-shelf LLM instead of humans and finds RLAIF performs comparably to RLHF on summarization and helpful and harmless dialogue, and can improve a policy using a labeller the same size as the policy.
+- **Role in the paper:** Background: the PDF rejects RLAIF for the reward (p. 20, reward hacking of prose graders); cite for what RLAIF is.
+- **Check:** VERIFIED. arXiv API (journal_ref: ICML 2024, PMLR 235:26874-26901).
+- **Repo:** NEW (not in context/research or reports)
+
+```bibtex
+@inproceedings{lee2024rlaif,
+  author = {Lee, Harrison and Phatale, Samrat and Mansoor, Hassan and Mesnard, Thomas and Ferret, Johan and Lu, Kellie and Bishop, Colton and Hall, Ethan and Carbune, Victor and Rastogi, Abhinav and Prakash, Sushant},
+  title = {{RLAIF} vs. {RLHF}: Scaling Reinforcement Learning from Human Feedback with {AI} Feedback},
+  booktitle = {Proceedings of the 41st International Conference on Machine Learning},
+  series = {Proceedings of Machine Learning Research},
+  volume = {235},
+  pages = {26874--26901},
+  year = {2024}
+}
+```
+
+### sorensen2024roadmap
+
+**Taylor Sorensen, Jared Moore, Jillian Fisher, Mitchell Gordon, Niloofar Mireshghallah, Christopher Michael Rytting, Andre Ye, Liwei Jiang, Ximing Lu, Nouha Dziri, Tim Althoff, Yejin Choi. A Roadmap to Pluralistic Alignment. ICML 2024. arXiv:2402.05070.**  
+<https://arxiv.org/abs/2402.05070>
+
+- **Theme:** Pluralistic alignment
+- **PDF pages:** not in the PDF
+- **Summary:** Defines three kinds of pluralistic model (Overton: show the range of reasonable answers; steerable: reflect a given perspective; distributional: match a population's distribution) and three kinds of pluralistic benchmark, and argues current alignment may reduce distributional pluralism.
+- **Role in the paper:** Framing: 'pluralism' is the plan's first selling point (p. 1); this is the standard ICML reference. The harness is a case of what it calls steerable pluralism (each deployer steers with its own cases).
+- **Check:** VERIFIED. arXiv API (title, 12 authors; comment 'ICML 2024').
+- **Repo:** NEW (not in context/research or reports)
+
+```bibtex
+@inproceedings{sorensen2024roadmap,
+  author = {Sorensen, Taylor and Moore, Jared and Fisher, Jillian and Gordon, Mitchell and Mireshghallah, Niloofar and Rytting, Christopher Michael and Ye, Andre and Jiang, Liwei and Lu, Ximing and Dziri, Nouha and Althoff, Tim and Choi, Yejin},
+  title = {A Roadmap to Pluralistic Alignment},
+  booktitle = {Proceedings of the 41st International Conference on Machine Learning},
+  year = {2024}
+}
+```
+
+### huang2024collective
+
+**Saffron Huang, Divya Siddarth, Liane Lovitt, Thomas I. Liao, Esin Durmus, Alex Tamkin, Deep Ganguli. Collective Constitutional AI: Aligning a Language Model with Public Input. FAccT 2024, pp. 1395-1417. doi:10.1145/3630106.3658979. arXiv:2406.07814.**  
+<https://doi.org/10.1145/3630106.3658979>
+
+- **Theme:** Pluralistic alignment
+- **PDF pages:** not in the PDF
+- **Summary:** A multi-stage process for sourcing principles from a target public and training a model on them; the authors fine-tune a model on a collectively sourced constitution and find it less biased on some measures with similar capability.
+- **Role in the paper:** Contrast for pluralism: steering by a publicly sourced constitution (rules, trained in) versus a deployer's private cases served at inference.
+- **Check:** VERIFIED. arXiv API (title, 7 authors, journal_ref FAccT 2024 pp. 1395-1417, DOI). The finding in the last clause is Claude's knowledge, INFERRED (abstract printed only to 650 characters).
+- **Repo:** NEW (not in context/research or reports)
+
+```bibtex
+@inproceedings{huang2024collective,
+  author = {Huang, Saffron and Siddarth, Divya and Lovitt, Liane and Liao, Thomas I. and Durmus, Esin and Tamkin, Alex and Ganguli, Deep},
+  title = {Collective Constitutional {AI}: Aligning a Language Model with Public Input},
+  booktitle = {Proceedings of the 2024 ACM Conference on Fairness, Accountability, and Transparency (FAccT '24)},
+  pages = {1395--1417},
+  year = {2024},
+  doi = {10.1145/3630106.3658979}
+}
+```
+
+### turpin2023unfaithful
+
+**Miles Turpin, Julian Michael, Ethan Perez, Samuel R. Bowman. Language Models Don't Always Say What They Think: Unfaithful Explanations in Chain-of-Thought Prompting. NeurIPS 2023. arXiv:2305.04388.**  
+<https://arxiv.org/abs/2305.04388>
+
+- **Theme:** Reasoning faithfulness and structured output
+- **PDF pages:** not in the PDF
+- **Summary:** Shows chain-of-thought explanations can systematically misrepresent why a model answered: biasing features added to the input (e.g. always making the answer '(A)') change answers while the explanations never mention them.
+- **Role in the paper:** Risk 'manipulation of analogical reasoning' (p. 29): the stated reasoning may not be why the model chose. Standard citation in place of, or beside, the GPT-6 Astra post.
+- **Check:** VERIFIED. arXiv API (title, 4 authors; comment 'NeurIPS 2023').
+- **Repo:** IN REPO (catalogue entries from the notes 1, notes/reports 1 lines; first `context/research/26-building-distinguished-cases-2026-12-07.md:546`)
+
+```bibtex
+@inproceedings{turpin2023unfaithful,
+  author = {Turpin, Miles and Michael, Julian and Perez, Ethan and Bowman, Samuel R.},
+  title = {Language Models Don't Always Say What They Think: Unfaithful Explanations in Chain-of-Thought Prompting},
+  booktitle = {Advances in Neural Information Processing Systems 36},
+  year = {2023}
+}
+```
+
+### lanham2023faithfulness
+
+**Tamera Lanham, Anna Chen, Ansh Radhakrishnan, Benoit Steiner, Carson Denison, Danny Hernandez, et al. Measuring Faithfulness in Chain-of-Thought Reasoning. arXiv:2307.13702, 2023.**  
+<https://arxiv.org/abs/2307.13702>
+
+- **Theme:** Reasoning faithfulness and structured output
+- **PDF pages:** not in the PDF
+- **Summary:** Tests CoT faithfulness by intervening on the reasoning (truncating it, adding mistakes, paraphrasing) and measuring whether the answer changes. Reliance on the CoT varies widely across tasks, and larger models often rely on it less.
+- **Role in the paper:** Method precedent for the PDF's test on p. 29 (edit the mapping tokens and see whether the decision changes): Lanham et al. intervene on the CoT the same way.
+- **Check:** VERIFIED. arXiv API (title, authors). Last clause: Claude's knowledge, INFERRED.
+- **Repo:** IN REPO (catalogue entries from the notes 1, notes/reports 2 lines; first `context/research/07-moral-exemplar-corpora.md:226`)
+
+```bibtex
+@article{lanham2023faithfulness,
+  author = {Lanham, Tamera and Chen, Anna and Radhakrishnan, Ansh and Steiner, Benoit and Denison, Carson and Hernandez, Danny and others},
+  title = {Measuring Faithfulness in Chain-of-Thought Reasoning},
+  journal = {arXiv preprint arXiv:2307.13702},
+  year = {2023}
+}
+```
+
+### horty2011rules
+
+**John F. Horty. Rules and Reasons in the Theory of Precedent. Legal Theory 17(1):1-33, 2011. doi:10.1017/S1352325211000036.**  
+<https://doi.org/10.1017/S1352325211000036>
+
+- **Theme:** Precedent and Horty-style reasoning
+- **PDF pages:** not in the PDF
+- **Summary:** Proposes the reason model of precedent: a decided case establishes a priority between the reasons favouring its outcome and those against, and a later court is constrained to decide consistently with all such priorities, which allows distinguishing without overruling.
+- **Role in the paper:** The origin of the reason model the PDF cites through 'Horty 2021' (p. 8). Cite this for the model itself.
+- **Check:** VERIFIED. Crossref (journal, vol. 17(1), pp. 1-33, 2011). Summary: Claude's knowledge and note 06, INFERRED (paper not opened).
+- **Repo:** IN REPO (catalogue entries from the notes 1, notes/reports 1 lines; first `context/research/06-ai-law-and-data.md:41`)
+
+```bibtex
+@article{horty2011rules,
+  author = {Horty, John F.},
+  title = {Rules and Reasons in the Theory of Precedent},
+  journal = {Legal Theory},
+  volume = {17},
+  number = {1},
+  pages = {1--33},
+  year = {2011},
+  doi = {10.1017/S1352325211000036}
+}
+```
+
+### horty2019dimensions
+
+**John Horty. Reasoning with dimensions and magnitudes. Artificial Intelligence and Law 27(3):309-345, 2019. doi:10.1007/s10506-019-09245-0.**  
+<https://doi.org/10.1007/s10506-019-09245-0>
+
+- **Theme:** Precedent and Horty-style reasoning
+- **PDF pages:** not in the PDF
+- **Summary:** Generalizes the factor-based reason and result models of precedential constraint to dimensions (factors with magnitudes) and examines how the two models relate in that setting, the problem that Horty (2021) later modifies.
+- **Role in the paper:** Extends the reason model from binary factors to dimensions; relevant because the plan's considerations carry weights and its flip conditions are thresholds on facts.
+- **Check:** VERIFIED. Crossref (journal, vol. 27(3), pp. 309-345, 2019). Summary: Claude's knowledge and FACTCHECK row 26.11, INFERRED.
+- **Repo:** IN REPO (catalogue entries from the notes 1, notes/reports 1 lines; first `context/research/16-precedent-formalisms.md:66`)
+
+```bibtex
+@article{horty2019dimensions,
+  author = {Horty, John},
+  title = {Reasoning with Dimensions and Magnitudes},
+  journal = {Artificial Intelligence and Law},
+  volume = {27},
+  number = {3},
+  pages = {309--345},
+  year = {2019},
+  doi = {10.1007/s10506-019-09245-0}
+}
+```
+
+### gentner1983structure
+
+**Dedre Gentner. Structure-mapping: A theoretical framework for analogy. Cognitive Science 7(2):155-170, 1983. doi:10.1016/S0364-0213(83)80009-3.**  
+<https://doi.org/10.1016/S0364-0213(83)80009-3>
+
+- **Theme:** Case-based and analogical reasoning (AI, law, LLMs)
+- **PDF pages:** not in the PDF
+- **Summary:** Structure-mapping theory: an analogy maps the relational structure of a base domain onto a target while discarding object attributes, and prefers systems of connected relations (systematicity) over isolated matches.
+- **Role in the paper:** The cognitive-science basis for the fact and consideration mappings: analogy maps relations, not surface attributes, which is the plan's claim that cases transfer across domains through considerations (pp. 3, 11).
+- **Check:** VERIFIED. Crossref (journal, vol. 7(2), pp. 155-170, 1983). Summary: Claude's knowledge, INFERRED.
+- **Repo:** IN REPO (catalogue entries from the notes 1, notes/reports 5 lines; first `context/research/05-legal-analogy-theory.md:54`)
+
+```bibtex
+@article{gentner1983structure,
+  author = {Gentner, Dedre},
+  title = {Structure-Mapping: A Theoretical Framework for Analogy},
+  journal = {Cognitive Science},
+  volume = {7},
+  number = {2},
+  pages = {155--170},
+  year = {1983},
+  doi = {10.1016/S0364-0213(83)80009-3}
+}
+```
+
+### aleven2003cato
+
+**Vincent Aleven. Using background knowledge in case-based legal reasoning: A computational model and an intelligent learning environment. Artificial Intelligence 150(1-2):183-237, 2003. doi:10.1016/S0004-3702(03)00105-X.**  
+<https://doi.org/10.1016/S0004-3702(03)00105-X>
+
+- **Theme:** Case-based and analogical reasoning (AI, law, LLMs)
+- **PDF pages:** not in the PDF
+- **Summary:** Presents CATO, which represents legal cases by factors organized in a factor hierarchy and uses that background knowledge to argue about the significance of similarities and differences between cases, together with an evaluation as a learning environment for law students.
+- **Role in the paper:** Classic AI-and-law precedent for factor-based case comparison and for teaching people to distinguish and analogize cases (CATO); the lineage Zhang et al. (2026) build on.
+- **Check:** VERIFIED. Crossref (journal, vol. 150(1-2), pp. 183-237, 2003). Summary: Claude's knowledge, INFERRED.
+- **Repo:** IN REPO (catalogue entries from the notes 2, notes/reports 27 lines; first `context/research/06-ai-law-and-data.md:26`)
+
+```bibtex
+@article{aleven2003cato,
+  author = {Aleven, Vincent},
+  title = {Using Background Knowledge in Case-Based Legal Reasoning: A Computational Model and an Intelligent Learning Environment},
+  journal = {Artificial Intelligence},
+  volume = {150},
+  number = {1-2},
+  pages = {183--237},
+  year = {2003},
+  doi = {10.1016/S0004-3702(03)00105-X}
+}
+```
+
+### aamodt1994cbr
+
+**Agnar Aamodt and Enric Plaza. Case-Based Reasoning: Foundational Issues, Methodological Variations, and System Approaches. AI Communications 7(1):39-59, 1994. doi:10.3233/AIC-1994-7104.**  
+<https://doi.org/10.3233/AIC-1994-7104>
+
+- **Theme:** Case-based and analogical reasoning (AI, law, LLMs)
+- **PDF pages:** not in the PDF
+- **Summary:** The standard survey of case-based reasoning, introducing the four-step cycle retrieve, reuse, revise and retain, and classifying CBR methods and systems.
+- **Role in the paper:** Background: the harness is a case-based reasoning system (retrieve a case, reuse its solution, revise it, retain the result in the library), which a reviewer will expect to see named.
+- **Check:** VERIFIED. Crossref (journal, vol. 7(1), pp. 39-59, 1994). Summary: Claude's knowledge, INFERRED.
+- **Repo:** IN REPO (catalogue entries from the notes 1, notes/reports 4 lines; first `context/research/17-decision-case-schemas.md:85`)
+
+```bibtex
+@article{aamodt1994cbr,
+  author = {Aamodt, Agnar and Plaza, Enric},
+  title = {Case-Based Reasoning: Foundational Issues, Methodological Variations, and System Approaches},
+  journal = {AI Communications},
+  volume = {7},
+  number = {1},
+  pages = {39--59},
+  year = {1994},
+  doi = {10.3233/AIC-1994-7104}
+}
+```
+
+### wang2023selfinstruct
+
+**Yizhong Wang, Yeganeh Kordi, Swaroop Mishra, Alisa Liu, Noah A. Smith, Daniel Khashabi, Hannaneh Hajishirzi. Self-Instruct: Aligning Language Models with Self-Generated Instructions. ACL 2023. arXiv:2212.10560.**  
+<https://arxiv.org/abs/2212.10560>
+
+- **Theme:** Synthetic data and datasets
+- **PDF pages:** not in the PDF
+- **Summary:** Bootstraps instruction-tuning data from a model's own generations (instructions, inputs and outputs), filters low-quality and near-duplicate samples, and fine-tunes the model on the result, approaching InstructGPT-001 on held-out instructions.
+- **Role in the paper:** Background for the LLM-generated training data (p. 24 data generation; SFT targets written by models and filtered).
+- **Check:** VERIFIED. arXiv API (title, 7 authors; comment 'ACL 2023 camera ready'). Summary: Claude's knowledge of the abstract, INFERRED.
+- **Repo:** IN REPO (catalogue entries from the notes 1, notes/reports 3 lines; first `reports/Diverse synthetic data generation best practices.md:69`)
+
+```bibtex
+@inproceedings{wang2023selfinstruct,
+  author = {Wang, Yizhong and Kordi, Yeganeh and Mishra, Swaroop and Liu, Alisa and Smith, Noah A. and Khashabi, Daniel and Hajishirzi, Hannaneh},
+  title = {Self-Instruct: Aligning Language Models with Self-Generated Instructions},
+  booktitle = {Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year = {2023}
+}
+```
+
+### yang2025qwen3
+
+**An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, et al. (Qwen Team). Qwen3 Technical Report. arXiv:2505.09388, 2025.**  
+<https://arxiv.org/abs/2505.09388>
+
+- **Theme:** Models
+- **PDF pages:** not in the PDF
+- **Summary:** Describes the Qwen3 family of dense and mixture-of-experts models with a unified thinking and non-thinking mode and a thinking budget, and their pre- and post-training.
+- **Role in the paper:** The closest technical report for the comparison model's family, if no Qwen3.5 report exists (p. 19).
+- **Check:** VERIFIED. arXiv API (title, authors). Summary: Claude's knowledge, INFERRED.
+- **Repo:** IN REPO (catalogue entries from the notes 1, notes/reports 7 lines; first `context/research/19-late-finetuning-effects.md:513`)
+
+```bibtex
+@article{yang2025qwen3,
+  author = {Yang, An and Li, Anfeng and Yang, Baosong and Zhang, Beichen and Hui, Binyuan and Zheng, Bo and others},
+  title = {{Qwen3} Technical Report},
+  journal = {arXiv preprint arXiv:2505.09388},
+  year = {2025}
+}
+```
+
