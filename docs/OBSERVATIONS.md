@@ -21,7 +21,7 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
   reads), not in what the model learned from repaired training rows. Before/after differ in the cells only; models
   were held fixed.
 
-### O91 · 2026-12-17 · Qwen 3.5 9B gen5 SFT loses no-case accuracy under the box prompt (Granite gen5 does not)
+### O93 · 2026-12-17 · Qwen 3.5 9B gen5 SFT loses no-case accuracy under the box prompt (Granite gen5 does not)
 - No case, box prompt, 75 val X1s x 4: Qwen gen5 162/300 (54.0%) vs base Qwen 195/300 (65.0%), −11.0 pts [−20.7, −1.2]
   (X1-cluster bootstrap + Granite's seed term, assumed). Granite gen5 vs base: +6.3 [−1.8, +14.5]. VERIFIED
   (`eval.analysis.paper_val`, `results/pairs-v1/eval-val/paper-val/paper-val.json` `tax`; runs
@@ -1436,3 +1436,4 @@ decision (Q) before any weighing.
   Possible fix (not run): extract the targets with the v5.3 reasoning-block rule and retrain (~3.3 GPU-h).
 - Sources: `results/sft/gen5-olmo3/`, `results/sft/run-gen5-olmo3/dropped_max_length.json` (n_rows 2,043, 0 length drops).
 - *Renumbered O91 → O92 on 2026-12-17 (main session): O91 was already taken by the repaired-val-cells observation.*
+- *Renumbered the Qwen no-case entry O91 → O93 on 2026-12-17 (main session): O91 was already taken.*

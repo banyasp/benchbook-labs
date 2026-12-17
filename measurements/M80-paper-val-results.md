@@ -105,4 +105,4 @@ model (outside Holm, uncorrected p) with a strict column (loosened = wrong); Gra
 `B_draws`). VERIFIED (`paper-val/paper-val.md`, 5:58 AM ET):
 Qwen H0 −1.7 [−7.0, +4.0]; H1 −2.3 [−9.3, +4.3] (strict −44.0); H2 +26.4 [+17.5, +36.4]; H3 −30.6 [−39.7, −21.3];
 H4 +7.1 [+2.4, +11.6] (strict −12.9); H5 +43.2 [+34.4, +52.3] (strict +63.1); H6 pending. Qwen tax (box, no case)
-−11.0 [−20.7, −1.2] (O91). Granite H6 strict −7.8 [−11.6, −4.6]. Llama / Olmo SFT: running, pending.
+−11.0 [−20.7, −1.2] (O93). Granite H6 strict −7.8 [−11.6, −4.6]. Llama / Olmo SFT: running, pending.

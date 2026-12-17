@@ -70,7 +70,7 @@ course fallback in any Qwen SFT or base-box run). Numbers regenerated 5:58 AM ET
   scored vs −12.9 strict. **H6:** pending (no Qwen SFT detailed-prompt run).
 - **Alignment tax, Qwen, box:** Qwen gen5 54.0% (162/300) vs base Qwen 65.0% (195/300) with no case: −11.0
   [−20.7, −1.2] (incl. Granite's seed term, assumed). Unlike Granite (+6.3), Qwen's SFT costs no-case accuracy here.
-  Under v4min Qwen gen5 answers 1/300 without a case (format). O91.
+  Under v4min Qwen gen5 answers 1/300 without a case (format). O93.
 - **Llama / Olmo:** base runs complete (Llama all four T0 cells; Olmo P1 and box no-case); their gen5 SFT val runs
   were still running and are shown as pending. Llama H3 −52.4 [−61.4, −43.3]; Olmo base detailed + case should-depart 5.2%*.
 
