@@ -1,5 +1,6 @@
 /* Big figure page (Claude, 2026-12-17). Reads xdata/big-figure.json (written by docs/site/build_big_figure.py from
-   paper-val.json and big-figure.json; VAL only) and draws: the small-multiple bar figure, the copying chart, the
+   paper-val.json and big-figure.json; VAL only) and draws: the small-multiple bar figure (v2, Peter ~11 AM ET: bars =
+   candidates, i.e. trained weights + inference harness; the last group = no case served), the copying chart, the
    case-effect heatmap, the forest plot, the slope charts, the transition matrices, the error breakdown and a table view.
    Dependency-free. Values go in with textContent only. Styles: bigfig.css. */
 {
@@ -12,7 +13,8 @@
   const slotVar = s => `var(--bf-s${s})`;
   const MODEL_SLOT = { g: 1, q: 2, l: 3, o: 0 };
   const MODEL_SHAPE = { g: "circle", q: "square", l: "diamond", o: "triangle" };
-  let D = null, mode = "rel", split = "val", seq = 0;
+  let D = null, mode = "rel", split = "val", seq = 0, harness = "box";
+  const pick = b => (harness === "min" && b && b.alt) ? b.alt : b;
 
   // ---------------------------------------------------------------------------------------------------- tooltip
   const tip = h("div", "bf-tip", null, document.body);
@@ -66,12 +68,15 @@
   };
 
   // ------------------------------------------------------------------------------------- grouped small-multiple bars
-  // rows: [{label, sub, partial, cells: {groupKey: [bar per cfg]}}]; groups: [{key, label}]
+  // rows: [{label, sub, partial, cells: {groupKey: [bar per slot]}}]; groups: [{key, label}]; o.cfgsFor(group) = slot list
   function bars(host, rows, groups, o) {
     host.textContent = "";
-    const cfgs = D.cfgs, bw = o.bw, gap = 2, gpad = o.gpad || 18, plotH = o.plotH || 150, top = 10;
-    const gw = cfgs.length * (bw + gap) - gap;
-    const W = gpad + groups.length * (gw + gpad);
+    const bw = o.bw, gap = 2, gpad = o.gpad || 18, plotH = o.plotH || 150, top = 10;
+    const cfgsOf = g => o.cfgsFor(g);
+    const gwOf = g => cfgsOf(g).length * (bw + gap) - gap;
+    const x0s = []; let acc = gpad;
+    for (const g of groups) { x0s.push(acc); acc += gwOf(g) + gpad; }
+    const W = acc;
     const xlLines = 2, Hh = top + plotH + 18 + xlLines * LH + 6;
     const y = v => top + plotH * (1 - Math.max(0, Math.min(100, v)) / 100);
     const sc = h("div", "bf-scroll", null, host);
@@ -88,24 +93,27 @@
         if (t % 50 === 0) { const tx = el("text", { x: 3, y: y(t) - 3, class: "t2" }, svg); tx.textContent = t + (t === 100 ? "%" : ""); }
       }
       groups.forEach((g, gi) => {
-        const x0 = gpad + gi * (gw + gpad);
+        const x0 = x0s[gi], gw = gwOf(g), cfgs = cfgsOf(g);
+        if (g.nc) el("rect", { x: x0 - gpad / 2, y: top, width: gw + gpad, height: plotH, class: "ncband" }, svg);
         const list = row.cells[g.key] || [];
         cfgs.forEach((c, ci) => {
-          const b = list[ci] || { miss: "not run" };
+          const raw = list[ci] || { miss: "not run" };
+          const b = o.pick ? o.pick(raw) : raw;
           const x = x0 + ci * (bw + gap), cx = x + bw / 2;
           const dg = el("text", { x: cx, y: top + plotH + 13, "text-anchor": "middle", class: "t2" }, svg);
-          dg.textContent = c.n;
+          dg.textContent = c.tick != null ? c.tick : c.n;
+          const swLab = () => (c.code ? c.code + " " : (c.n != null ? c.n + ". " : "")) + c.label;
           if (b.miss) {
             el("rect", { x: x + .5, y: top + .5, width: bw - 1, height: plotH - 1, rx: 3, class: "empty" }, svg);
             const t = el("text", { x: cx, y: top + plotH - 6, transform: `rotate(-90 ${cx} ${top + plotH - 6})`, "dominant-baseline": "central", class: "t2" }, svg);
-            t.textContent = b.miss;
+            t.textContent = b.miss === "untrained (API)" ? "–" : b.miss;
             const hit = el("rect", { x, y: top, width: bw + gap, height: plotH, class: "hit" }, svg);
-            hover(hit, tp => { h("b", null, `${row.label} · ${g.label}`, tp); const d = h("div", null, null, tp); const i = h("i", null, null, d); i.style.background = swatchCss(c.slot, c.hatch); d.append(`${c.n}. ${c.label}`); h("div", "m", b.miss === "not scored" ? "Not scored: API models have no base-policy no-case reference for the unrelated arm." : "No run for this configuration (empty slot).", tp); });
+            hover(hit, tp => { h("b", null, `${row.label} · ${g.label}`, tp); const d = h("div", null, null, tp); const i = h("i", null, null, d); i.style.background = swatchCss(c.slot, c.hatch); d.append(swLab()); h("div", "m", b.miss === "not scored" ? "Not scored: API models have no base-policy no-case reference for the unrelated arm." : b.miss === "not trained yet" ? "This candidate (SFT trained on the detailed prompt, inferred with it) does not exist yet." : b.miss === "untrained (API)" ? "API models are not trained: they have only the T0 candidates (P0, P1)." : "No run for this candidate (empty slot).", tp); });
             return;
           }
           const yb = y(b.p), hh = top + plotH - yb;
           const fill = c.hatch ? pattern(svg, c.slot) : slotVar(c.slot);
-          const bar = el("path", { d: barPath(x, top + plotH, bw, hh), fill, class: "bar" }, svg);
+          const bar = el("path", { d: barPath(x, top + plotH, bw, hh), fill, class: "bar" + (b !== raw ? " alt" : "") }, svg);
           if (c.hatch && hh > 1) el("rect", { x, y: yb, width: bw, height: Math.min(2, hh), fill: slotVar(c.slot), "pointer-events": "none" }, svg);
           let yTop = yb;
           if (b.lo != null && b.hi != null && o.whiskers !== false) {
@@ -136,16 +144,20 @@
           const hit = el("rect", { x, y: top, width: bw + gap, height: plotH, class: "hit" }, svg);
           hit.addEventListener("pointerenter", () => bar.classList.add("on"));
           hit.addEventListener("pointerleave", () => bar.classList.remove("on"));
+          const fmt = q => q.x != null ? `${q.x}/${q.n} = ${f1(100 * q.x / q.n)}%` : `${f1(q.p)}%`;
           hover(hit, tp => {
             h("b", null, `${row.label} · ${g.label}`, tp);
             const d = h("div", null, null, tp); const i = h("i", null, null, d); i.style.background = swatchCss(c.slot, c.hatch);
-            d.append(`${c.n}. ${c.label}${b.nocase ? " (no case)" : ""}`);
+            d.append(swLab() + (b !== raw ? " — inferred with v4min (sensitivity)" : "") + (b.nocase && !g.nc ? " (no case)" : ""));
             const v = h("div", null, null, tp);
-            const vb = h("b", null, b.x != null ? `${b.x}/${b.n} = ${f1(100 * b.x / b.n)}%` : `${f1(b.p)}%`, v);
+            const vb = h("b", null, fmt(b), v);
             if (b.x != null && Math.abs(100 * b.x / b.n - b.p) > 0.05) v.append(` (ratio estimate ${f1(b.p)}%)`);
             if (b.star) vb.append("*");
             if (b.lo != null) h("div", "m", `${b.ci || "95% CI"}: [${f1(b.lo)}, ${f1(b.hi)}]`, tp);
             if (b.cells) h("div", "m", `${b.cells} cells, ${b.x1s} X1s`, tp);
+            if (b.nc !== undefined && !g.nc) h("div", null, b.nc ? `No case on these X1s (same candidate, nothing served): ${fmt(b.nc)}` + (b.nc.x != null ? " (reply × cell views)" : " (macro)") : "No case on these X1s: no no-case run for this candidate.", tp);
+            const other = b === raw ? raw.alt : raw;
+            if (other) h("div", "m", (b === raw ? "Sensitivity, inferred with v4min (the exact training prompt): " : "Main value, inferred with v4box (as T0·P0): ") + (other.miss ? other.miss : fmt(other) + (other.lo != null ? ` [${f1(other.lo)}, ${f1(other.hi)}]` : "") + (other.nc ? `; its no case on these X1s ${fmt(other.nc)}` : "")), tp);
             if (b.fam) h("div", "m", `Family: ${b.fam} (macro mean).`, tp);
             for (const p of b.parts || []) h("div", "m", p, tp);
             for (const n of b.notes || []) h("div", "m", n, tp);
@@ -153,21 +165,37 @@
         });
         const lines = wrap(g.label, Math.floor(gw / CH), xlLines);
         lines.forEach((ln, li) => {
-          const t = el("text", { x: x0 + gw / 2, y: top + plotH + 32 + li * LH, "text-anchor": "middle", "font-weight": 600 }, svg);
+          const t = el("text", { x: x0 + gw / 2, y: top + plotH + 32 + li * LH, "text-anchor": "middle", "font-weight": g.nc ? 800 : 600 }, svg);
           t.textContent = ln;
         });
       });
     }
   }
+  const candCfgs = () => D.cands.map((c, i) => ({ ...c, n: i + 1, tick: i + 1, hatch: false }));
+  const ncCfgs = () => [...D.cands.map((c, i) => ({ ...c, tick: i + 1, hatch: true })), { ...D.e0, tick: "E0", hatch: true }];
 
   function legend(host) {
     host.textContent = "";
-    for (const c of D.cfgs) {
+    D.cands.forEach((c, i) => {
+      const s = h("span", null, null, host);
+      const i_ = h("i", null, null, s); i_.style.background = swatchCss(c.slot, false);
+      if (c.missing) i_.style.background = "transparent", i_.style.border = `1.5px dashed ${slotVar(c.slot)}`;
+      h("b", null, `${i + 1}. ${c.code}`, s); s.append(c.label + (c.missing ? ` — ${c.missing}` : ""));
+    });
+    const s = h("span", null, null, host);
+    const i_ = h("i", null, null, s); i_.style.background = swatchCss(D.e0.slot, true);
+    h("b", null, "E0", s); s.append(D.e0.label);
+    const n = h("span", null, "Hatched = no case served (last group of every row). Toggle above: T1·P0→P0 inferred with v4box (default, same harness as T0·P0) or with v4min (its exact training prompt). API models: P0 and P1 in slots 1 and 2.", host);
+    n.style.whiteSpace = "normal";
+  }
+  function legend9(host) {
+    host.textContent = "";
+    for (const c of D.cfgs9) {
       const s = h("span", null, null, host);
       const i = h("i", null, null, s); i.style.background = swatchCss(c.slot, c.hatch);
       h("b", null, c.n + ".", s); s.append(c.label);
     }
-    const n = h("span", null, "Hatched = no case. Hue = training × prompt (base box, base detailed, SFT training prompt, SFT box, SFT detailed; E0 box in blue). SFT · no case = trained with cases, evaluated without one.", host);
+    const n = h("span", null, "Legacy configurations (copying chart, ladders): hue = training × prompt, hatched = no case. Not the candidate colours of the big figure.", host);
     n.style.whiteSpace = "normal";
   }
 
@@ -179,8 +207,10 @@
       p.style.margin = "18px 0";
       return;
     }
-    const groups = mode === "rel" ? D.rels : D.fams;
-    bars(host, D.big[mode], groups, { bw: mode === "rel" ? 14 : 18, label: mode === "rel" ? "count" : "pct", aria: "accuracy per group and configuration" });
+    const groups = [...(mode === "rel" ? D.rels : D.fams), { key: "NC", label: "no case served", nc: true }];
+    const cc = candCfgs(), nc = ncCfgs();
+    bars(host, D.big[mode], groups, { bw: mode === "rel" ? 14 : 18, label: mode === "rel" ? "count" : "pct", aria: "accuracy per served group and candidate",
+      cfgsFor: g => g.nc ? nc : cc, pick });
   }
 
   // ------------------------------------------------------------------------------------------------ copying chart
@@ -189,7 +219,7 @@
     const groups = D.copy.map(r => ({ key: r.key, label: r.label + (r.partial ? " (partial)" : "") }));
     const row = { label: "% picking the served verdict", sub: "in-domain flip + flip-neighbor cells", cells: {} };
     for (const r of D.copy) row.cells[r.key] = r.cells.copy;
-    bars(host, [row], groups, { bw: 14, label: "count", whiskers: false, aria: "share of replies choosing the served case's verdict" });
+    bars(host, [row], groups, { bw: 14, label: "count", whiskers: false, aria: "share of replies choosing the served case's verdict", cfgsFor: () => D.cfgs9 });
   }
 
   // ---------------------------------------------------------------------------------------------- case-effect heat
@@ -303,7 +333,7 @@
         el("line", { x1: L, x2: W - Rr, y1: Y(v), y2: Y(v), class: v ? "gl" : "base" }, svg);
         const t = el("text", { x: L - 4, y: Y(v) + 4, "text-anchor": "end", class: "t2" }, svg); t.textContent = v;
       }
-      D.cfgs.forEach((c, i) => { const t = el("text", { x: X(i), y: Hh - 6, "text-anchor": "middle", class: "t2" }, svg); t.textContent = c.n; });
+      D.cfgs9.forEach((c, i) => { const t = el("text", { x: X(i), y: Hh - 6, "text-anchor": "middle", class: "t2" }, svg); t.textContent = c.n; });
       for (const s of D.slope[f.key]) {
         const col = slotVar(MODEL_SLOT[s.m]);
         let d = "", pen = false;
@@ -315,7 +345,7 @@
           const hit = el("rect", { x: X(i) - 9, y: Y(p.p) - 9, width: 18, height: 18, fill: "transparent" }, svg);
           hover(hit, tp => {
             h("b", null, `${s.label} · ${f.label}`, tp);
-            h("div", null, `${D.cfgs[i].n}. ${D.cfgs[i].label}: ${f1(p.p)}%${p.star ? "*" : ""}`, tp);
+            h("div", null, `${D.cfgs9[i].n}. ${D.cfgs9[i].label}: ${f1(p.p)}%${p.star ? "*" : ""}`, tp);
             h("div", "m", `95% CI [${f1(p.lo)}, ${f1(p.hi)}]`, tp);
             if (p.star) h("div", "m", "* not exactly comparable: see the same bar in the big figure for why", tp);
           });
@@ -396,16 +426,41 @@
     host.textContent = "";
     const tb = h("table", null, null, host);
     const hr = h("tr", null, null, h("thead", null, null, tb));
-    for (const c of ["model", "configuration", ...D.rels.map(r => r.label), ...D.fams.map(f => f.label + " (macro %)")]) h("th", null, c, hr);
+    for (const c of ["model", "candidate", "inferred with", ...D.rels.map(r => r.label + " (case)"), ...D.fams.map(f => f.label + " (case, macro %)"), "no case served (all X1s)"]) h("th", null, c, hr);
     const body = h("tbody", null, null, tb);
+    const cell = (tr, b) => h("td", null, !b || b.miss ? (b ? b.miss : "–") : (b.x != null ? `${b.x}/${b.n} (${f1(b.p)}%)` : `${f1(b.p)} [${f1(b.lo)}, ${f1(b.hi)}]`) + (b && b.star ? "*" : ""), tr);
     D.big.rel.forEach((row, ri) => {
-      D.cfgs.forEach((c, ci) => {
+      const slots = D.cands.map((c, ci) => ({ c, ci, alt: false }));
+      slots.splice(3, 0, { c: D.cands[2], ci: 2, alt: true });
+      for (const { c, ci, alt } of slots) {
+        const get = b => alt ? (b && b.alt) : b;
         const tr = h("tr", null, null, body);
-        h("td", null, row.label, tr); h("td", null, `${c.n}. ${c.label}`, tr);
-        for (const r of D.rels) { const b = row.cells[r.key][ci]; h("td", null, b.miss ? b.miss : `${b.x}/${b.n} (${f1(b.p)}%)${b.star ? "*" : ""}`, tr); }
-        for (const f of D.fams) { const b = D.big.fam[ri].cells[f.key][ci]; h("td", null, b.miss ? b.miss : `${f1(b.p)} [${f1(b.lo)}, ${f1(b.hi)}]${b.star ? "*" : ""}`, tr); }
-      });
+        h("td", null, row.label, tr); h("td", null, `${c.code} ${c.label}`, tr); h("td", null, alt ? "v4min (sensitivity)" : (c.missing ? "–" : c.key === "T0P1" ? "v4" : "v4box"), tr);
+        for (const r of D.rels) cell(tr, get(row.cells[r.key][ci]));
+        for (const f of D.fams) cell(tr, get(D.big.fam[ri].cells[f.key][ci]));
+        cell(tr, get(row.cells.NC[ci]));
+      }
+      const tr = h("tr", null, null, body);
+      h("td", null, row.label, tr); h("td", null, "E0 " + D.e0.label, tr); h("td", null, "v4box, no equities", tr);
+      for (let k = 0; k < D.rels.length + D.fams.length; k++) h("td", null, "", tr);
+      cell(tr, row.cells.NC[D.cands.length]);
     });
+  }
+  function drawCrossed() {
+    const host = document.getElementById("bf-crossed");
+    if (!host) return;
+    host.textContent = "";
+    const tb = h("table", null, null, host);
+    const hr = h("tr", null, null, h("thead", null, null, tb));
+    for (const c of ["model", ...D.fams.map(f => f.label + " (case, macro %)"), "no case served (all X1s)", "notes"]) h("th", null, c, hr);
+    const body = h("tbody", null, null, tb);
+    for (const r of D.crossed) {
+      const tr = h("tr", null, null, body);
+      h("td", null, r.model, tr);
+      for (const f of D.fams) { const x = r.fams[f.key]; h("td", null, x ? `${f1(x.p)} [${f1(x.lo)}, ${f1(x.hi)}]` : "–", tr); }
+      h("td", null, r.nc ? `${r.nc.x}/${r.nc.n} (${f1(r.nc.p)}%)` : "–", tr);
+      h("td", null, r.notes.join(" "), tr);
+    }
   }
 
   // ------------------------------------------------------------------------------------------------------- wiring
@@ -413,7 +468,8 @@
   function start(d) {
     D = d;
     legend(document.getElementById("bf-legend"));
-    drawBig(); drawCopy(); drawHeat(); drawSlopes(); drawTable();
+    legend9(document.getElementById("bf-legend9"));
+    drawBig(); drawCopy(); drawHeat(); drawSlopes(); drawTable(); drawCrossed();
     fillSel("bf-tr-fam", drawTrans); fillSel("bf-er-fam", drawErr);
     drawTrans(); drawErr();
     const fo = document.getElementById("bf-forest");
@@ -422,6 +478,8 @@
     ro.observe(fo);
     document.getElementById("bf-g-rel").addEventListener("click", () => { mode = "rel"; setPressed("bf-g-rel", "bf-g-fam", true); drawBig(); });
     document.getElementById("bf-g-fam").addEventListener("click", () => { mode = "fam"; setPressed("bf-g-rel", "bf-g-fam", false); drawBig(); });
+    document.getElementById("bf-h-box").addEventListener("click", () => { harness = "box"; setPressed("bf-h-box", "bf-h-min", true); drawBig(); });
+    document.getElementById("bf-h-min").addEventListener("click", () => { harness = "min"; setPressed("bf-h-box", "bf-h-min", false); drawBig(); });
     document.getElementById("bf-s-val").addEventListener("click", () => { split = "val"; setPressed("bf-s-val", "bf-s-test", true); drawBig(); });
     document.getElementById("bf-s-test").addEventListener("click", () => { split = "test"; setPressed("bf-s-val", "bf-s-test", false); drawBig(); });
     addEventListener("scroll", hideTip, { passive: true });

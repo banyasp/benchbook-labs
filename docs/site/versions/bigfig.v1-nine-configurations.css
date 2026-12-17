@@ -1,0 +1,69 @@
+/* Big figure page (docs/site/bigfig.js; Claude, 2026-12-17). Colours: the dataviz skill's reference palette
+   (references/palette.md), light and dark steps as given; chrome and inks from the same file. Validated with
+   scripts/validate_palette.py: the nine configuration slots in drawn order (slots 1,2,3,2,3,4,5,6,5) pass the adjacent
+   checks on #ffffff and on #0e1116; the error kinds use slots 8..4 (consecutive, pass); model lines use slots 1-3 plus a
+   recessive grey for Olmo (partial), because no fourth slot passes the all-pairs floors (palette.md series cap). */
+:root{--bf-s1:light-dark(#257de0,#338ced);--bf-s2:light-dark(#f47230,#e76624);--bf-s3:light-dark(#00b894,#00a888);
+  --bf-s4:light-dark(#f2a600,#d28e05);--bf-s5:light-dark(#ee7fac,#e24d8b);--bf-s6:light-dark(#008a17,#0aac23);
+  --bf-s7:light-dark(#6a4ce2,#9887ef);--bf-s8:light-dark(#ec4647,#eb6263);--bf-s0:light-dark(#8a8f98,#7c838f);
+  --bf-ink:light-dark(#191919,#efefef);--bf-ink2:light-dark(#666666,#9c9c9c);--bf-grid:light-dark(#e7e7e7,#2a2f39);
+  --bf-axis:light-dark(#c2c2c2,#474747);--bf-surf:light-dark(#ffffff,#0e1116);--bf-on4:light-dark(#0b0b0b,#ffffff);
+  --bf-pos:light-dark(#257de0,#338ced);--bf-neg:light-dark(#ec4647,#eb6263);--bf-mid:light-dark(#efefef,#383838)}
+.bf-ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:14px 0 8px;font-size:15px}
+.bf-seg{display:inline-flex;border:1px solid var(--bf-axis);border-radius:10px;overflow:hidden}
+.bf-seg button{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.bf-seg button+button{border-left:1px solid var(--bf-axis)}
+.bf-seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bf-seg button:focus-visible,.bf-ctl select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.bf-ctl select{font:16px Figtree,system-ui,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--bf-axis);border-radius:8px;background:var(--bg);color:var(--ink)}
+.bf-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 10px;font-size:13.5px;color:var(--bf-ink2)}
+.bf-legend span{display:inline-flex;align-items:center;gap:6px}
+.bf-legend b{color:var(--bf-ink);font-weight:700}
+.bf-legend i{display:inline-block;width:14px;height:14px;border-radius:3px;flex:none}
+.bf-fig{position:relative;margin:6px 0}
+.bf-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;border-top:1px solid var(--rule)}
+.bf-row{display:flex;align-items:flex-start;border-bottom:1px solid var(--rule);width:max-content;min-width:100%}
+.bf-lab{position:sticky;left:0;z-index:2;flex:none;width:150px;align-self:stretch;background:var(--bg);padding:8px 10px 6px 0;
+  font-size:14px;line-height:1.25;border-right:1px solid var(--rule)}
+.bf-lab b{display:block;font-size:15px}
+.bf-lab small{display:block;color:var(--bf-ink2);font-size:13px;margin-top:2px}
+.bf-lab .bf-part{display:inline-block;margin-top:4px;font-size:13px;font-weight:700;border:1px solid var(--bf-axis);border-radius:6px;padding:0 5px}
+.bf-row svg{display:block;flex:none;font:12px Figtree,system-ui,sans-serif;overflow:visible}
+.bf-row svg text{fill:var(--bf-ink)}
+.bf-row svg .t2,.bf-svg .t2{fill:var(--bf-ink2)}
+.bf-row svg .gl,.bf-svg .gl{stroke:var(--bf-grid);stroke-width:1;shape-rendering:crispEdges}
+.bf-row svg .base,.bf-svg .base{stroke:var(--bf-axis);stroke-width:1;shape-rendering:crispEdges}
+.bf-row svg .wh{stroke:var(--bf-ink2);stroke-width:1.5;stroke-linecap:round;fill:none;pointer-events:none}
+.bf-row svg .empty{fill:none;stroke:var(--bf-axis);stroke-width:1}
+.bf-row svg .halo,.bf-svg .halo{paint-order:stroke;stroke:var(--bf-surf);stroke-width:3px;stroke-linejoin:round}
+.bf-row svg .hit{fill:transparent}
+.bf-row svg .hit:hover+.bar,.bf-row svg .on{filter:brightness(1.15) saturate(1.1)}
+.bf-tip{position:fixed;z-index:50;pointer-events:none;display:none;max-width:340px;background:var(--bf-surf);color:var(--bf-ink);
+  border:1px solid var(--bf-axis);border-radius:8px;padding:8px 10px;font:13px/1.4 Figtree,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.16)}
+.bf-tip b{font-size:14px}
+.bf-tip .m{color:var(--bf-ink2);margin-top:3px}
+.bf-tip i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+table.bf-heat{border-collapse:separate;border-spacing:2px;font-size:13.5px}
+table.bf-heat th{font-weight:600;text-align:left;padding:4px 6px;vertical-align:bottom;white-space:nowrap}
+table.bf-heat th small{display:block;color:var(--bf-ink2);font-weight:500}
+table.bf-heat td{min-width:62px;text-align:center;padding:6px 4px;border-radius:4px;font-variant-numeric:tabular-nums;font-weight:600}
+table.bf-heat tr.fam th,table.bf-heat tr.fam td{border-top:2px solid var(--bf-axis)}
+table.bf-heat td.na{color:var(--bf-ink2);font-weight:400;background:transparent}
+.bf-svg{display:block;font:12px Figtree,system-ui,sans-serif}
+.bf-svg text{fill:var(--bf-ink)}
+.bf-slopes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px 22px}
+.bf-slopes figure{margin:0}
+.bf-slopes figcaption{font-weight:700;font-size:15px;margin-bottom:2px}
+.bf-trans{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:16px 22px}
+.bf-trans table{border-collapse:separate;border-spacing:2px;font-size:13.5px}
+.bf-trans th{font-weight:600;color:var(--bf-ink2);padding:2px 4px;text-align:center}
+.bf-trans td{width:56px;height:40px;text-align:center;border-radius:4px;font-weight:700;font-variant-numeric:tabular-nums}
+.bf-trans h3{font-size:15px;margin:0 0 4px}
+.bf-trans p{font-size:13px;color:var(--bf-ink2);margin:4px 0 0}
+.bf-err{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 6.5em;gap:4px 10px;align-items:center;font-size:13.5px}
+.bf-err .h{grid-column:1/-1;font-weight:700;font-size:15px;margin-top:10px;border-bottom:1px solid var(--rule);padding-bottom:2px}
+.bf-err .seg{display:flex;gap:2px;height:16px}
+.bf-err .seg i{display:block;height:100%;border-radius:2px;min-width:0}
+.bf-err .v{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:640px){.bf-lab{width:104px}.bf-lab small{display:none}.bf-err{grid-template-columns:minmax(0,1fr) 5.5em}.bf-err .seg{grid-column:1/-1;order:2}}
+@media (forced-colors:active){.bf-row svg .bar{forced-color-adjust:none}}

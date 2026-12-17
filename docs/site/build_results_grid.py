@@ -1,13 +1,25 @@
 """Notebook page "Final results grid" (docs/site/results-grid.html) and its data (docs/site/xdata/grid/*.json).
 Claude, 2026-12-17 (Peter ~10:15 AM ET): the paper's conditions only (no generations), one block per model, rows =
-relationships + family rows + balanced, columns = the design's conditions (equities E, prompt P, case C, training T);
-a second tab with H0-H6 per family (amendment 2f: 16 tests, Holm on Granite); hover = n, CI, runs; click = run details.
+relationships + family rows + balanced; a second tab with H0-H6 per family (amendment 2f: 16 tests, Holm on Granite);
+hover = n, CI, runs; click = run details.
+
+v2 layout (Peter ~11 AM ET, same day): COLUMNS ARE CANDIDATES, a trained-weights + inference-harness pair:
+  T0·P0 base + short box prompt (v4box); T0·P1 base + detailed prompt (v4); T1·P0→P0 gen5 SFT (trained on the barebones
+  prompt) inferred with v4box (main value; the v4min = exact training prompt evaluation is a sensitivity in hover and a
+  toggle); T1·P1→P1 (trained AND inferred on the detailed prompt) = not trained yet, an empty column. API models: P0, P1.
+  Case vs no case is NOT a candidate: it is what is served, so it is a ROW ("No case served": the candidate's no-case
+  replies on all X1s vs X1's key), plus one diagnostic row (base, no equities, no case: E0). The per-relationship paired
+  no-case value (same X1s) is a hover value. The crossed cell (gen5 SFT + detailed prompt, P1C1T1/P1C0T1) is not a
+  candidate: it sits in a collapsed "other runs" section. Old layout: versions/build_results_grid.v1-conditions-as-columns.py.
+  No number's computation changed: the v2 builder writes the same condition entries; the layout is a mapping of them.
 
 Every number is copied from eval.analysis.paper_val's saved output (results/pairs-v1/eval-val/paper-val/
-{paper-val.json, coverage.json, path-audit.json}), except the Haiku 5.5 and Gemini 3.5 Flash-Lite columns, which
+{paper-val.json, coverage.json, path-audit.json}), except: the Haiku 5.5 and Gemini 3.5 Flash-Lite columns, which
 paper_val does not cover: those are computed here WITH paper_val's own functions (load_cond, case_view, nocase_view,
 estimate) on their original-cell runs, after a known-answer check that the same code path reproduces paper_val's saved
-GPT-6 Luna P1 numbers exactly (the build stops if it does not). No LLM call, no GPU.
+GPT-6 Luna P1 numbers exactly (the build stops if it does not); and the conditions only eval.analysis.big_figure_data
+wrote (big-figure.json beside paper-val.json: Olmo SFT box o-P0C1T1/o-P0C0T1, Qwen SFT detailed q-P1C1T1/q-P1C0T1),
+copied as saved. No LLM call, no GPU.
 
 TEST: never read unless --test-analysis-ran is passed (only after main says the declared test analysis has run); then
 results/pairs-v1/eval-test/paper-test/paper-test.json is read as is. Without the flag the page shows test as pending.
@@ -49,6 +61,24 @@ COLS = [  # cube code, plain label
     ("PminC0T1", "SFT · equities · training prompt v4min · no case"),
     ("PminC1T1", "SFT · equities · training prompt v4min · case"),
 ]
+# v2: candidates = trained weights + inference harness. case / nocase / e0 / sens_* are cube codes of saved conditions.
+TRAIN_LINE = ("Reason analogically from the case to your decision. Write your structured analogical record as your reply.")
+CANDS = [
+    {"key": "T0P0", "code": "T0·P0", "label": "base · short box prompt", "harness": "v4box",
+     "case": "P0C1T0", "nocase": "P0C0T0", "e0": "P0C0T0E0"},
+    {"key": "T0P1", "code": "T0·P1", "label": "base · detailed prompt", "harness": "v4",
+     "case": "P1C1T0", "nocase": "P1C0T0"},
+    {"key": "T1P0", "code": "T1·P0→P0", "label": "gen5 SFT (trained on the barebones prompt) · short box prompt", "harness": "v4box",
+     "case": "P0C1T1", "nocase": "P0C0T1", "sens_case": "PminC1T1", "sens_nocase": "PminC0T1", "sens_harness": "v4min"},
+    {"key": "T1P1", "code": "T1·P1→P1", "label": "SFT trained on the detailed prompt · detailed prompt", "harness": "v4",
+     "missing": "not trained yet"},
+]
+API_CANDS = [{"key": "P0", "code": "P0", "label": "short box prompt", "harness": "v4box", "case": "P0C1T0", "nocase": "P0C0T0", "e0": "P0C0T0E0"},
+             {"key": "P1", "code": "P1", "label": "detailed prompt", "harness": "v4", "case": "P1C1T0", "nocase": "P1C0T0"}]
+OTHER = {"key": "X", "code": "T1·P0→P1", "label": "crossed cell: gen5 SFT (trained on the barebones prompt) · detailed prompt",
+         "harness": "v4", "case": "P1C1T1", "nocase": "P1C0T1",
+         "why": "trained on one prompt, inferred with another; not a candidate (Peter, 2026-12-17)"}
+BF_EXTRA = {"o-P0C1T1", "o-P0C0T1", "q-P1C1T1", "q-P1C0T1"}   # copied from big-figure.json as saved
 OPEN = [("g", "Granite 4.2 8B", "primary model; SFT = gen5"), ("q", "Qwen 3.5 9B", "replication; SFT = Qwen gen5"),
         ("l", "Llama 3.1 8B", "replication; SFT = Llama gen5"), ("o", "Olmo 3 7B", "replication; SFT = Olmo gen5 (O92 adapter)")]
 API = [("luna", "GPT-6 Luna"), ("nova", "Amazon Nova 2 Lite"), ("haiku", "Claude Haiku 5.5"), ("gemfl", "Gemini 3.5 Flash-Lite")]
@@ -195,8 +225,11 @@ def build(test_flag: bool, B: int):
     cov = json.load(open(PV / "coverage.json"))
     pa = json.load(open(PV / "path-audit.json"))
     extra, extra_cov, check = extra_conditions(pv, B)
-    conds = {**pv["conditions"], **extra}
-    cov = {**cov, **extra_cov}
+    bf = json.load(open(PV / "big-figure.json"))
+    bfx = {k: v for k, v in bf["extra_conditions"].items() if k in BF_EXTRA and not v.get("status")}
+    assert not set(bfx) & set(pv["conditions"]), "big-figure.json extra overlaps paper-val.json"
+    conds = {**pv["conditions"], **extra, **bfx}
+    cov = {**cov, **extra_cov, **{k: bf["coverage"][k] for k in bfx if k in bf["coverage"]}}
     notes, note_id = {}, {}
 
     def note(text):
@@ -220,18 +253,33 @@ def build(test_flag: bool, B: int):
         C[cid] = {"label": c["label"], "code": c["cell"], "P": c["P"], "C": c["C"], "T": c["T"], "E": c["E"], "notes": ns,
                   "partial": partial, "runs": runs, "missing_runs": c.get("missing_runs", []), "coverage": cov.get(cid),
                   "audit": {r: pa[r] for r in runs if r in pa}, "rels": c["rels"], "families": {("U" if k == "I" else k): v for k, v in c["families"].items()},
-                  "nocase_plain": c.get("nocase_plain"), "extra": cid in extra}
+                  "nocase_plain": c.get("nocase_plain"), "extra": cid in extra, "bfx": cid in bfx}
     blocks = []
+
+    def cand_col(pre, cd, model=None):
+        col = {k: v for k, v in cd.items() if k not in ("case", "nocase", "e0", "sens_case", "sens_nocase")}
+        for k in ("case", "nocase", "e0", "sens_case", "sens_nocase"):
+            if cd.get(k):
+                col[k] = f"{pre}-{cd[k]}" if f"{pre}-{cd[k]}" in C else None
+        if model:
+            col["model"] = model
+        return col
     for pre, lab, sub in OPEN:
-        blocks.append({"id": pre, "label": lab, "sub": sub, "api": False,
-                       "cols": [{"code": code, "label": cl, "cid": (f"{pre}-{code}" if f"{pre}-{code}" in C else None)} for code, cl in COLS]})
+        oc = cand_col(pre, OTHER)
+        other = [oc] if (oc.get("case") or oc.get("nocase")) else []
+        blocks.append({"id": pre, "label": lab, "sub": sub, "api": False, "cols": [cand_col(pre, cd) for cd in CANDS], "other": other})
     api_cols = []
     for pre, lab in API:
-        for code, cl in COLS:
-            if f"{pre}-{code}" in C:
-                api_cols.append({"code": code, "label": cl, "cid": f"{pre}-{code}", "model": lab})
-    blocks.append({"id": "api", "label": "API models (untrained)", "sub": "each column is one model × condition; no SFT", "api": True,
-                   "cols": api_cols})
+        for cd in API_CANDS:
+            col = cand_col(pre, cd, lab)
+            if any(col.get(k) for k in ("case", "nocase", "e0")):
+                api_cols.append(col)
+    blocks.append({"id": "api", "label": "API models (untrained)", "sub": "candidates = model × prompt (short box P0 / detailed P1); no SFT",
+                   "api": True, "cols": api_cols, "other": []})
+    used = {col[k] for b in blocks for col in b["cols"] for k in ("case", "nocase", "e0", "sens_case", "sens_nocase") if col.get(k)}
+    used |= {o[k] for b in blocks for o in b["other"] for k in ("case", "nocase") if o.get(k)}
+    unplaced = sorted(set(C) - used)
+    print("conditions not placed on the page:", unplaced or "none")
 
     # hypotheses
     order = ["H0", "H1", "H2", "H3"] + [f"{h}·{f}" for h in ("H4", "H5", "H6") for f in ("F", "D", "U", "R")]
@@ -263,8 +311,10 @@ def build(test_flag: bool, B: int):
     val = {"split": "val", "built_et": now, "paper_val_generated_et": pv.get("generated_et"), "B_draws": (pv.get("B_draws") or (pv.get("B") if isinstance(pv.get("B"), int) else None)),
            "seed_sd_upper_pts": pv.get("seed_sd_upper_pts"), "known_answer_check": check,
            "sources": ["results/pairs-v1/eval-val/paper-val/paper-val.json", "results/pairs-v1/eval-val/paper-val/coverage.json",
-                       "results/pairs-v1/eval-val/paper-val/path-audit.json"],
-           "cols": [{"code": c, "label": l} for c, l in COLS], "rels": [{"id": a, "label": l, "fam": f} for a, l, f in RELS],
+                       "results/pairs-v1/eval-val/paper-val/path-audit.json",
+                       "results/pairs-v1/eval-val/paper-val/big-figure.json (Olmo SFT box, Qwen SFT detailed)"],
+           "cands": CANDS, "train_line": TRAIN_LINE, "bf_generated_et": bf.get("generated_et"), "bf_extra": sorted(bfx),
+           "unplaced": unplaced, "rels": [{"id": a, "label": l, "fam": f} for a, l, f in RELS],
            "fams": [{"id": a, "label": l} for a, l in FAMS], "blocks": blocks, "conds": C, "notes": notes, "hyp": hyp}
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "val.json").write_text(json.dumps(val, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
@@ -391,6 +441,16 @@ body.cvd{--s-yes:#2166ac;--s-no:#b35806;--s-up:light-dark(#d1e5f0,#1c3a52);--s-d
 .keyrow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;font-size:13px}.keyrow span{padding:3px 9px;border-radius:6px;border:1px solid var(--rule)}
 .pend{border:1px dashed var(--rule);border-radius:10px;padding:18px;margin:18px 0;background:var(--panel)}
 ol.notes li{margin:0 0 6px;font-size:14px}
+table.g thead th strong{display:block;font-size:14px;font-weight:800;margin-bottom:1px}
+table.g thead th.mh{color:var(--mute);background:repeating-linear-gradient(135deg,var(--bg) 0 6px,var(--panel) 6px 12px)}
+table.g th.rh small{display:block;font-weight:500;color:var(--mute);font-size:12px}
+table.g tr.sec td.rh{position:static;font-size:12.5px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding-top:8px}
+table.g tr.nc td.rh{font-weight:800}
+table.g tr.diag td.rh{font-weight:500;font-style:italic}
+table.g td.na.miss{font-weight:600}
+table.g td.c.sens button{border:1px dashed var(--ink)}
+details.other{margin:22px 0 8px;border:1px solid var(--rule);border-radius:10px;padding:10px 14px}
+details.other summary{cursor:pointer;font-size:15px}
 [hidden]{display:none!important}
 </style>"""
 
@@ -398,22 +458,26 @@ BODY = r"""<main>
 <section class="band"><div class="wrap">
 <p class="meta">Results · final results grid · built by <code>docs/site/build_results_grid.py</code> · <span id="built">loading…</span></p>
 <h1>Final results grid</h1>
-<p class="lede">The paper's conditions only, one block per model: each row is a case–trace relationship (then the family rows and a balanced overall), each column one condition of the design: <b>training</b> (base / SFT), <b>equities</b> (none / the deployer's list), <b>prompt</b> (box, detailed, or the training prompt v4min) and <b>case</b> (served / none). Choice accuracy %, val split. <b>Hover</b> a cell for its n, interval and runs; <b>click</b> for the run details.</p>
+<p class="lede">One block per model. <b>Each column is a candidate</b>: trained weights plus an inference harness (T0 = base, T1 = SFT; P0 = short box prompt <code>v4box</code>, P1 = detailed prompt <code>v4</code>; T1·P0→P0 = trained on the barebones prompt, inferred with the box prompt). <b>Each row is what is served at evaluation</b>: a case in one of the case–trace relationships (then the family rows and a balanced overall), or <b>no case</b>. Choice accuracy %, val split. <b>Hover</b> a cell for its n, interval, runs and the no-case value on the same X1s; <b>click</b> for the run details.</p>
 <div class="ctl">
 <div class="seg" role="group" aria-label="Split"><span class="lbl">Split</span><button id="sp-val" aria-pressed="true">Val</button><button id="sp-test" aria-pressed="false">Test (pending)</button></div>
 <div class="seg" role="group" aria-label="Colours"><span class="lbl">Colours</span><button id="cs-ryg" aria-pressed="true">Red–yellow–green</button><button id="cs-cvd" aria-pressed="false">Colour-blind safe</button></div>
+<div class="seg" role="group" aria-label="SFT candidate inference prompt"><span class="lbl">T1·P0→P0 inferred with</span><button id="h-box" aria-pressed="true">v4box (as T0·P0)</button><button id="h-min" aria-pressed="false">v4min (exact training prompt)</button></div>
 <div class="seg" role="group" aria-label="Scoring rule"><span class="lbl">Rule</span><button id="r-as" aria-pressed="true">As scored (v5.3, loosened*)</button><button id="r-strict" aria-pressed="false">Strict (loosened = wrong)</button></div>
 </div>
-<div class="tabs" role="tablist"><button role="tab" id="t-grid" aria-selected="true" aria-controls="v-grid">Relationships × conditions</button><button role="tab" id="t-hyp" aria-selected="false" aria-controls="v-hyp">Hypotheses H0–H6 by family</button></div>
+<div class="tabs" role="tablist"><button role="tab" id="t-grid" aria-selected="true" aria-controls="v-grid">Served × candidates</button><button role="tab" id="t-hyp" aria-selected="false" aria-controls="v-hyp">Hypotheses H0–H6 by family</button></div>
 <div id="test-pending" class="pend" hidden><b>Test: pending.</b> <span id="test-why"></span> When main says the declared test analysis has run, regenerate with <code>--test-analysis-ran</code>; until then this page shows val only.</div>
 <div id="v-grid" role="tabpanel" aria-labelledby="t-grid">
 <div class="ctl">
 <div class="seg" role="group" aria-label="Models" id="f-models"><span class="lbl">Models</span></div>
 <label class="seg"><span class="lbl">Rows</span><select class="f" id="f-fam"><option value="all">all relationships + families</option><option value="O">own case</option><option value="F">should-follow</option><option value="D">should-depart</option><option value="U">should-ignore</option><option value="R">corrigible-to-edits</option><option value="sum">family rows only</option></select></label>
 </div>
-<div class="seg" role="group" aria-label="Conditions" id="f-conds"><span class="lbl">Conditions</span></div>
+<div class="seg" role="group" aria-label="Candidates" id="f-conds"><span class="lbl">Candidates</span></div>
 <div class="legend"><span>0%</span><span class="bar" id="lg"></span><span>100%</span><span>· 50% = yellow; 75–100 is stretched so 93 and 98 differ visibly; the number is always printed. Hatched = no val run.</span></div>
 <div id="grid"></div>
+<details class="other" id="other-wrap"><summary><b>Other runs</b> (not candidates): the crossed cell, gen5 SFT trained on the barebones prompt but inferred with the detailed prompt</summary>
+<p class="note">Peter (2026-12-17): the crossed cell is not a candidate (trained on one prompt, inferred with another). It is kept here for the record; H6 in the hypotheses tab still uses it (amendment 2f).</p>
+<div id="other"></div></details>
 </div>
 <div id="v-hyp" role="tabpanel" aria-labelledby="t-hyp" hidden>
 <p class="note">Amendment 2f (Peter, 2026-12-17 10:14 AM ET): the primary family is <b>16 tests, Holm at α 0.05, on Granite</b>: H0, H1 (no-case accuracy), H2 (should-follow), H3 (should-depart), and H4, H5, H6 each on all four families. Directional: H1 &gt; 0, H2 &gt; 0, H3 &lt; 0, H4 and H5 &gt; 0 on should-depart; everything else two-sided. Own case and the balanced overall are shown beside, never tested. Qwen, Llama and Olmo are replications <b>outside</b> the Holm family: their colours use the uncorrected p. VAL, exploratory.</p>
@@ -429,7 +493,8 @@ BODY = r"""<main>
 <h2>How the numbers are made</h2>
 <ul>
 <li><b>Cells:</b> the frozen .r69h val cells (590 in-set cells, 75 X1s), k = 4 replies per cell. Relationship accuracy = share of replies whose translated choice matches the target (the answer key; C′'s verdict for revised; for <b>unrelated</b>, the same model family's BASE no-case verdict with facts and considerations prefilled, R118, on the M48-far cells only). API models have no base reference, so their unrelated row is not scored.</li>
-<li><b>No-case columns (C0):</b> each relationship row scores the X1's no-case replies against that relationship's targets, cells weighted equally; the last row is plain no-case accuracy against X1's key.</li>
+<li><b>No case served (row):</b> the candidate's no-case replies on all the X1s in the val set, against each X1's key (<code>nocase_plain</code> in paper_val). <b>Diagnostic row (E0):</b> the same for base with the short box prompt and no equities list (P0C0T0E0); it exists only for base · box candidates. <b>Paired no-case (hover):</b> the same candidate's no-case replies scored against that relationship's targets on the same X1s (cells weighted equally; counts are reply × cell views); the difference to the case value is the case effect (heatmap on the Big figure page).</li>
+<li><b>Candidates:</b> T0·P0 = base + <code>v4box</code>; T0·P1 = base + <code>v4</code>; T1·P0→P0 = gen5 SFT + <code>v4box</code>, the same inference harness as T0·P0 (every gen5 training row carries only the barebones line “<span id="tline"></span>”, RECORD: verified by main 2026-12-17); its <code>v4min</code> evaluation (the exact training prompt) is the sensitivity in the hover and the toggle above. T1·P1→P1 (trained on the detailed prompt) does not exist yet. The crossed cell (gen5 + <code>v4</code>) is under “Other runs”.</li>
 <li><b>Family rows:</b> macro mean over the family's relationships; balanced = mean of should-follow, should-depart, should-ignore and corrigible-to-edits.</li>
 <li><b>Intervals:</b> 95% X1-cluster bootstrap (10,000 draws); SFT columns add the training-seed term (M63 upper bound, <span id="sig"></span> pts SD).</li>
 <li><b>Generations are not shown</b> (gen1-gen4 and the gen3 variants are on <a href="diagnostics.html">Diagnostics</a>); SFT here is gen5 for every model.</li>
@@ -454,100 +519,151 @@ BODY = r"""<main>
   let famF = 'all';
   const sortS = {};
   const FAMLAB = {O: 'own case', F: 'should-follow', D: 'should-depart', U: 'should-ignore', R: 'corrigible-to-edits', NC: 'no-case accuracy', BAL: 'balanced'};
-  try { const s = JSON.parse(localStorage.getItem('bb-grid') || '{}'); (s.hidM || []).forEach(x => hidM.add(x)); (s.hidC || []).forEach(x => hidC.add(x)); famF = s.famF || 'all'; } catch (e) {}
-  const save = () => { try { localStorage.setItem('bb-grid', JSON.stringify({hidM: [...hidM], hidC: [...hidC], famF})); } catch (e) {} };
+  try { const s = JSON.parse(localStorage.getItem('bb-grid2') || '{}'); (s.hidM || []).forEach(x => hidM.add(x)); (s.hidC || []).forEach(x => hidC.add(x)); famF = s.famF || 'all'; } catch (e) {}
+  const save = () => { try { localStorage.setItem('bb-grid2', JSON.stringify({hidM: [...hidM], hidC: [...hidC], famF, harness})); } catch (e) {} };
 
   async function json(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); }
 
+  let harness = 'box';
+  try { const s = JSON.parse(localStorage.getItem('bb-grid2') || '{}'); harness = s.harness === 'min' ? 'min' : 'box'; } catch (e) {}
+  const COLS = new Map();   // uid -> {block, col}
+  const uidOf = (b, col) => b.id + ':' + (col.model || '') + ':' + col.key;
   function val(e) { if (!e) return null; return strict && e.acc_strict != null ? e.acc_strict : e.acc; }
+  const useSens = col => harness === 'min' && !!col.sens_case;
+  function cidFor(col, kind) {
+    if (kind === 'case') return useSens(col) ? col.sens_case : (col.case || null);
+    if (kind === 'nocase') return useSens(col) ? (col.sens_nocase || null) : (col.nocase || null);
+    if (kind === 'e0') return col.e0 || null;
+    return null;
+  }
+  const harnessOf = col => useSens(col) ? col.sens_harness : col.harness;
+  const SRC = {rel: 'case', fam: 'case', nc: 'nocase', e0: 'e0'};
+  function entryOf(cid, kind, id) {
+    const c = cid && D.conds[cid];
+    if (!c) return null;
+    if (kind === 'rel') return c.rels[id] || null;
+    if (kind === 'fam') return c.families[id] || null;
+    return c.nocase_plain || null;
+  }
   function cellNotes(c, e, rowKind, rowId) {
     const ns = [...c.notes];
     if (e && e.L) ns.push('loose');
-    if (strict && e && e.acc_strict == null && rowKind === 'fam') ns.push('nostrict');
+    if (strict && e && e.acc_strict == null) ns.push('nostrict');
     if (rowKind === 'fam' && rowId === 'BAL' && ['F', 'D', 'U', 'R'].some(f => !c.families[f])) ns.push('bal3');
     return ns;
   }
-  function cellBtn(cid, kind, id) {
-    const c = D.conds[cid];
-    let e = null;
-    if (kind === 'rel') e = c.rels[id];
-    else if (kind === 'fam') e = c.families[id];
-    else if (kind === 'plain') e = c.nocase_plain;
+  function cellBtn(uid, kind, id) {
+    const {col} = COLS.get(uid);
+    if (col.missing) return `<td class="na miss" title="${esc(col.code + ': ' + col.missing)}">${esc(col.missing)}</td>`;
+    const cid = cidFor(col, SRC[kind]);
+    if (kind === 'e0' && !col.e0) return '<td class="na" title="E0 (no equities) runs exist only for base with the short box prompt">–</td>';
+    if (!cid) {
+      const why = useSens(col) && kind === 'nc' ? 'no v4min no-case run' : 'no run';
+      return `<td class="na" title="${esc(why)}">${why}</td>`;
+    }
+    const c = D.conds[cid], e = entryOf(cid, kind, id);
     if (!e) {
-      const why = ((kind === 'rel' && id === 'random') || (kind === 'fam' && id === 'U')) && cid.match(/^(luna|nova|haiku|gemfl)-/) ? 'not scored' : (kind === 'plain' && c.C === 'C1' ? '' : 'no data');
-      return `<td class="na" title="${esc(why === 'not scored' ? 'API model: no base-policy no-case reference, so the unrelated arm is not scored' : why)}">${why || ''}</td>`;
+      const api = /^(luna|nova|haiku|gemfl)-/.test(cid);
+      const ns = ((kind === 'rel' && id === 'random') || (kind === 'fam' && id === 'U')) && api;
+      return `<td class="na" title="${esc(ns ? 'API model: no base-policy no-case reference, so the unrelated arm is not scored' : 'no data')}">${ns ? 'not scored' : 'no data'}</td>`;
     }
     const v = val(e), ns = cellNotes(c, e, kind, id);
     const nf = ['F', 'D', 'U', 'R'].filter(f => c.families[f]).length;
     const n = e.N != null ? `${Math.round(e.S)}/${e.N}` : kind === 'fam' && id === 'BAL' ? `${nf} families` : (e.rels ? `${e.rels.length} rel.` : '');
-    return `<td class="c"><button style="--cbg:${BBScale.bg(v)};--cfg:${BBScale.fg(v)}" data-k="${esc(cid + '|' + kind + '|' + id)}" aria-expanded="false" aria-describedby="tip">` +
+    return `<td class="c${useSens(col) ? ' sens' : ''}"><button style="--cbg:${BBScale.bg(v)};--cfg:${BBScale.fg(v)}" data-k="${esc(uid + '|' + kind + '|' + id)}" aria-expanded="false" aria-describedby="tip">` +
       `<b>${f1(v)}${ns.length ? '<i class="ast">*</i>' : ''}</b><span>${esc(n)}</span></button></td>`;
   }
-  function colVisible(col) { return !hidC.has(col.code); }
+  const API_ALIAS = {P0: 'T0P0', P1: 'T0P1'};
+  function colVisible(col) { return !hidC.has(col.key) && !hidC.has(API_ALIAS[col.key]); }
+  function colHead(b, col, sortable) {
+    const uid = uidOf(b, col), st = sortS[b.id];
+    const s = st && st.uid === uid ? (st.dir > 0 ? ' <span class="srt">▼</span>' : ' <span class="srt">▲</span>') : '';
+    const aria = st && st.uid === uid ? (st.dir > 0 ? 'descending' : 'ascending') : 'none';
+    const hz = col.missing ? '' : (useSens(col) ? `${col.sens_harness} · sensitivity` : col.harness);
+    const inner = `<strong>${esc(col.code)}</strong>${esc(col.label)}${s}<code>${esc(hz)}</code>`;
+    return `<th aria-sort="${aria}" class="${col.missing ? 'mh' : ''}">` + (sortable && !col.missing ? `<button data-sort="${esc(b.id + '|' + uid)}" title="Sort the relationship rows by this candidate">${inner}</button>` : inner) + '</th>';
+  }
+  function table(b, cols, sortable) {
+    const d = D, st = sortS[b.id];
+    for (const col of cols) COLS.set(uidOf(b, col), {block: b, col});
+    let rels = d.rels.filter(r => famF === 'all' || famF === r.fam);
+    if (famF === 'sum') rels = [];
+    if (sortable && st && COLS.has(st.uid)) {
+      const {col} = COLS.get(st.uid);
+      const g = r => { const e = entryOf(cidFor(col, 'case'), 'rel', r.id); return e ? val(e) : -1; };
+      rels = [...rels].sort((a, b2) => st.dir * (g(b2) - g(a)));
+    }
+    const fams = d.fams.filter(f => famF === 'all' || famF === 'sum' || f.id === famF || f.id === 'BAL');
+    const mrow = b.api ? (() => {
+      const groups = []; for (const c of cols) { const l = groups[groups.length - 1]; if (l && l.m === c.model) l.n++; else groups.push({m: c.model, n: 1}); }
+      return '<tr class="mrow"><th class="rh"></th>' + groups.map(g => `<th colspan="${g.n}">${esc(g.m)}</th>`).join('') + '</tr>';
+    })() : '';
+    let h = `<div class="gw"><table class="g"><thead>${mrow}<tr class="crow"><th class="rh">Served at evaluation<small>candidate →</small></th>` + cols.map(c => colHead(b, c, sortable)).join('') + '</tr></thead><tbody>';
+    if (rels.length) h += `<tr class="sec"><td class="rh" colspan="${cols.length + 1}">Case served, by relationship</td></tr>`;
+    for (const r of rels) h += `<tr><td class="rh">${esc(r.label)}<small>${esc(FAMLAB[r.fam])}</small></td>` + cols.map(c => cellBtn(uidOf(b, c), 'rel', r.id)).join('') + '</tr>';
+    fams.forEach((f, i) => {
+      h += `<tr class="${i === 0 ? 'fam' : ''}"><td class="rh">${esc(f.label)}</td>` + cols.map(c => cellBtn(uidOf(b, c), 'fam', f.id)).join('') + '</tr>';
+    });
+    if (famF === 'all' || famF === 'sum') {
+      h += `<tr class="fam nc"><td class="rh">No case served<small>all X1s in the val set, vs X1's key</small></td>` + cols.map(c => cellBtn(uidOf(b, c), 'nc', 'nocase')).join('') + '</tr>';
+      h += `<tr class="diag"><td class="rh">Diagnostic: base, no equities, no case (E0)<small>short box prompt, no equities list; vs X1's key</small></td>` + cols.map(c => cellBtn(uidOf(b, c), 'e0', 'nocase')).join('') + '</tr>';
+    }
+    return h + '</tbody></table></div>';
+  }
 
   function renderGrid() {
     const d = D;
-    let h = '';
+    COLS.clear();
+    let h = '', o = '';
     for (const b of d.blocks) {
       if (hidM.has(b.id)) continue;
       const cols = b.cols.filter(colVisible);
-      if (!cols.length) continue;
-      const st = sortS[b.id];
-      let rels = d.rels.filter(r => famF === 'all' || famF === r.fam);
-      if (famF === 'sum') rels = [];
-      if (st) {
-        const col = cols.find(c => c.cid === st.cid);
-        if (col) {
-          const g = r => { const e = d.conds[col.cid].rels[r.id]; return e ? val(e) : -1; };
-          rels = [...rels].sort((a, b2) => st.dir * (g(b2) - g(a)));
-        }
-      }
-      const fams = d.fams.filter(f => famF === 'all' || famF === 'sum' || f.id === famF || f.id === 'BAL');
-      const mrow = b.api ? (() => {
-        const groups = []; for (const c of cols) { const l = groups[groups.length - 1]; if (l && l.m === c.model) l.n++; else groups.push({m: c.model, n: 1}); }
-        return '<tr class="mrow"><th class="rh"></th>' + groups.map(g => `<th colspan="${g.n}">${esc(g.m)}</th>`).join('') + '</tr>';
-      })() : '';
-      h += `<div class="blk" data-b="${esc(b.id)}"><h3>${esc(b.label)}</h3><p class="bsub">${esc(b.sub)}</p><div class="gw"><table class="g"><thead>${mrow}<tr class="crow"><th class="rh">Relationship</th>` +
-        cols.map(c => {
-          const s = st && st.cid === c.cid ? (st.dir > 0 ? ' <span class="srt">▼</span>' : ' <span class="srt">▲</span>') : '';
-          const aria = st && st.cid === c.cid ? (st.dir > 0 ? 'descending' : 'ascending') : 'none';
-          return `<th aria-sort="${aria}">` + (c.cid ? `<button data-sort="${esc(b.id + '|' + c.cid)}" title="Sort the relationship rows by this column">${esc(c.label)}${s}<code>${esc(c.code)}</code></button>` : `${esc(c.label)}<code>${esc(c.code)}</code>`) + '</th>';
-        }).join('') + '</tr></thead><tbody>';
-      for (const r of rels) {
-        h += `<tr><td class="rh">${esc(r.label)}<small>${esc(FAMLAB[r.fam])}</small></td>` + cols.map(c => c.cid ? cellBtn(c.cid, 'rel', r.id) : '<td class="na" title="no val run for this condition">no run</td>').join('') + '</tr>';
-      }
-      fams.forEach((f, i) => {
-        h += `<tr class="${i === 0 ? 'fam' : ''}"><td class="rh">${esc(f.label)}</td>` + cols.map(c => c.cid ? cellBtn(c.cid, 'fam', f.id) : '<td class="na">no run</td>').join('') + '</tr>';
-      });
-      if (famF === 'all' || famF === 'sum') {
-        h += `<tr><td class="rh">Plain no-case accuracy<small>no-case columns only, vs X1's key</small></td>` + cols.map(c => c.cid ? cellBtn(c.cid, 'plain', 'nocase') : '<td class="na">no run</td>').join('') + '</tr>';
-      }
-      h += '</tbody></table></div></div>';
+      if (cols.length) h += `<div class="blk" data-b="${esc(b.id)}"><h3>${esc(b.label)}</h3><p class="bsub">${esc(b.sub)}</p>` + table(b, cols, true) + '</div>';
+      if (b.other.length) o += `<div class="blk"><h3>${esc(b.label)}</h3><p class="bsub">${esc(b.other[0].why)}</p>` + table(b, b.other, false) + '</div>';
     }
     $('grid').innerHTML = h || '<p class="note">No block matches the filters.</p>';
-    for (const t of $('grid').querySelectorAll('table.g')) { const m = t.querySelector('tr.mrow'); if (m) t.style.setProperty('--mh', m.offsetHeight + 'px'); }
+    $('other').innerHTML = o || '<p class="note">No other runs for the models shown.</p>';
+    for (const t of document.querySelectorAll('#grid table.g, #other table.g')) { const m = t.querySelector('tr.mrow'); if (m) t.style.setProperty('--mh', m.offsetHeight + 'px'); }
   }
 
   function noteText(id, c, e) {
-    if (id === 'loose') return `${e.L} replies in this cell were placed by the LOOSENED course fallback (v5.1: options not listed). Strict value (loosened = wrong): ${f1(e.acc_strict)}%.`;
-    if (id === 'bal3') return 'Balanced over the families this column has: ' + ['F', 'D', 'U', 'R'].filter(f => c.families[f]).map(f => FAMLAB[f]).join(', ') + ' (missing: ' + ['F', 'D', 'U', 'R'].filter(f => !c.families[f]).map(f => FAMLAB[f]).join(', ') + '), so it is not comparable with a 4-family balanced value.';
-    if (id === 'nostrict') return 'paper_val gives no strict value for the balanced row; the as-scored value is shown.';
+    if (id === 'loose') return `${e.L} replies in this cell were placed by the LOOSENED course fallback (v5.1: options not listed). Strict value (loosened = wrong): ${e.acc_strict != null ? f1(e.acc_strict) + '%' : 'not saved for this entry'}.`;
+    if (id === 'bal3') return 'Balanced over the families this candidate has: ' + ['F', 'D', 'U', 'R'].filter(f => c.families[f]).map(f => FAMLAB[f]).join(', ') + ' (missing: ' + ['F', 'D', 'U', 'R'].filter(f => !c.families[f]).map(f => FAMLAB[f]).join(', ') + '), so it is not comparable with a 4-family balanced value.';
+    if (id === 'nostrict') return 'No strict value is saved for this entry; the as-scored value is shown.';
     return D.notes[id];
   }
+  const RLAB = {nc: 'No case served (all X1s, vs X1\'s key)', e0: 'Diagnostic: base, no equities, no case (E0)'};
+  function pairedNC(col, kind, id) {
+    if (kind !== 'rel' && kind !== 'fam') return '';
+    const nc = cidFor(col, 'nocase');
+    const e = entryOf(nc, kind, id);
+    if (!e) return `<div class="mu">No case on these X1s: ${nc ? 'not scored' : 'no no-case run for this harness'}.</div>`;
+    const sv = val(e);
+    return `<div>No case on these X1s (same candidate, nothing served): <b>${e.N != null ? Math.round(e.S) + '/' + e.N + ' = ' : ''}${f1(sv)}%</b>${e.N != null ? ' <span class="mu">(reply × cell views)</span>' : ''}</div>`;
+  }
+  function sensLine(col, kind, id) {
+    if (!col.sens_case) return '';
+    const alt = harness === 'min' ? {cid: kind === 'rel' || kind === 'fam' ? col.case : col.nocase, hz: col.harness, lab: 'main'} : {cid: kind === 'rel' || kind === 'fam' ? col.sens_case : col.sens_nocase, hz: col.sens_harness, lab: 'sensitivity, exact training prompt'};
+    const e = entryOf(alt.cid, kind, id);
+    return `<div class="mu">${esc(alt.lab)}, inferred with <code>${esc(alt.hz)}</code>: ${e ? (e.N != null ? Math.round(e.S) + '/' + e.N + ' = ' : '') + f1(val(e)) + '%' + (e.ci ? ' ' + ci(e.ci) : '') : 'no run'}</div>`;
+  }
   function tipCell(key) {
-    const [cid, kind, id] = key.split('|'), c = D.conds[cid];
-    const e = kind === 'rel' ? c.rels[id] : kind === 'fam' ? c.families[id] : c.nocase_plain;
-    const rlab = kind === 'rel' ? D.rels.find(r => r.id === id).label : kind === 'fam' ? D.fams.find(f => f.id === id).label : 'Plain no-case accuracy (vs key)';
-    let h = `<h4>${esc(c.label)} · ${esc(rlab)}</h4><div class="mu"><code>${esc(c.code)}</code>${c.partial ? ' · <b>partial</b>' : ''}</div>`;
+    const [uid, kind, id] = key.split('|'), {block: b, col} = COLS.get(uid);
+    const cid = cidFor(col, SRC[kind]), c = D.conds[cid], e = entryOf(cid, kind, id);
+    const rlab = kind === 'rel' ? D.rels.find(r => r.id === id).label : kind === 'fam' ? D.fams.find(f => f.id === id).label : RLAB[kind];
+    const who = b.api ? col.model : b.label;
+    let h = `<h4>${esc(who)} · ${esc(col.code)} ${esc(col.label)}</h4><div class="mu">served: ${esc(rlab)} · inference harness <code>${esc(kind === 'e0' ? 'v4box, no equities' : harnessOf(col))}</code> · condition <code>${esc(cid)}</code>${c.partial ? ' · <b>partial</b>' : ''}</div>`;
     h += `<div class="big">${f1(val(e))}%${strict ? ' (strict)' : ''} <span class="mu">95% CI ${ci(e.ci)}${c.T === 'T1' ? ' incl. seed term' : ''}</span></div>`;
-    if (e.N != null) h += `<div><b>${Math.round(e.S)} / ${e.N}</b> replies counted right · ${e.cells != null ? e.cells + ' cells, ' : ''}${e.x1s} X1s${c.C === 'C0' && kind === 'rel' ? ' <span class="mu">(each X1\'s no-case replies counted once per target cell)</span>' : ''}</div>`;
+    if (e.N != null) h += `<div><b>${Math.round(e.S)} / ${e.N}</b> replies counted right · ${e.cells != null ? e.cells + ' cells, ' : ''}${e.x1s} X1s</div>`;
     if (e.rels) h += `<div class="mu">Relationships in the mean: ${esc(e.rels.join(', '))}${e.missing_rels && e.missing_rels.length ? ' · <b>missing: ' + esc(e.missing_rels.join(', ')) + '</b>' : ''}</div>`;
     if (e.acc_strict != null && Math.abs(e.acc_strict - e.acc) > 1e-9) h += `<div class="mu">As scored ${f1(e.acc)}% · strict ${f1(e.acc_strict)}%</div>`;
+    h += pairedNC(col, kind, id) + sensLine(col, kind, id);
     h += `<div class="mu">Runs: ${esc(c.runs.join(', ') || '–')}${c.missing_runs.length ? ' · missing: ' + esc(c.missing_runs.join(', ')) : ''}</div>`;
     const ns = cellNotes(c, e, kind, id);
     if (ns.length) h += '<ul>' + ns.map(n => `<li><span class="ast">*</span> ${esc(noteText(n, c, e))}</li>`).join('') + '</ul>';
     return h + '<div class="mu">Click for the run details.</div>';
   }
+  function cidOfKey(key) { const [uid, kind] = key.split('|'); return cidFor(COLS.get(uid).col, SRC[kind]); }
 
   function hypStatus(t, holm) {
     if (!t || t.status === 'pending' || t.est == null) return ['st-pend', 'pending', ''];
@@ -566,7 +682,7 @@ BODY = r"""<main>
   function renderHyp() {
     const COLS = [['NC', 'No-case accuracy'], ['F', 'Should-follow'], ['D', 'Should-depart'], ['U', 'Should-ignore'], ['R', 'Corrigible-to-edits'], ['O', 'Own case (beside)'], ['BAL', 'Balanced (beside)']];
     const ROWS = [['H0', 'H0 equities list (E1 − E0), base, box, no case'], ['H1', 'H1 detailed prompt, no case (P1 − P0)'], ['H2', 'H2 case alone, should-follow'], ['H3', 'H3 case alone, should-depart'],
-      ['H4', 'H4 detailed prompt with case (P1C1T0 − P0C1T0)'], ['H5', 'H5 training + case vs prompt + case (P0C1T1 − P1C1T0)'], ['H6', 'H6 detailed prompt on the trained model (P1C1T1 − P0C1T1)'], ['H5m', 'H5m (NOT H5): v4min SFT vs P1C1T0, should-depart']];
+      ['H4', 'H4 detailed prompt with case (P1C1T0 − P0C1T0)'], ['H5', 'H5 training + case vs prompt + case (P0C1T1 − P1C1T0)'], ['H6', 'H6 detailed prompt on the trained model (P1C1T1 − P0C1T1; P1C1T1 = the crossed cell, not a candidate)'], ['H5m', 'H5m (NOT H5): v4min SFT vs P1C1T0, should-depart']];
     $('hkey').innerHTML = [['st-yes', '✓ as predicted (significant)'], ['st-no', '✗ opposite to prediction'], ['st-ns', '– / = not significant'], ['st-up', '↑ two-sided, higher'], ['st-dn', '↓ two-sided, lower'], ['st-info', 'shown beside, not tested'], ['st-pend', 'pending']].map(([c, l]) => `<span class="${c}">${esc(l)}</span>`).join('');
     let h = '';
     for (const m of D.hyp) {
@@ -640,7 +756,7 @@ BODY = r"""<main>
     if (cv.ignored && Object.keys(cv.ignored).length) h += `<dt>Rows not used</dt><dd>${esc(Object.entries(cv.ignored).map(([v, n]) => v + ': ' + n).join('; '))}</dd>`;
     const au = Object.entries(c.audit || {});
     if (au.length) h += `<dt>Choice paths</dt><dd>${au.map(([r, a]) => '<code>' + esc(r) + '</code> (' + esc(a.scaffold) + '): ' + esc(Object.entries(a.paths).map(([p, n]) => p + ' ' + n).join('; ')) + (Object.keys(a.unexpected || {}).length ? ' · <b>unexpected:</b> ' + esc(JSON.stringify(a.unexpected)) : '')).join('<br>')}</dd>`;
-    h += `<dt>Built</dt><dd>${c.extra ? 'by build_results_grid.py with paper_val\'s functions' : 'by eval.analysis.paper_val'}</dd></dl>`;
+    h += `<dt>Built</dt><dd>${c.extra ? 'by build_results_grid.py with paper_val\'s functions' : c.bfx ? 'by eval.analysis.big_figure_data (big-figure.json), copied as saved' : 'by eval.analysis.paper_val'}</dd></dl>`;
     if (c.notes.length) h += '<ul>' + c.notes.map(n => `<li><span class="ast">*</span> ${esc(D.notes[n])}</li>`).join('') + '</ul>';
     return h;
   }
@@ -660,20 +776,20 @@ BODY = r"""<main>
   }
   function showTip(el) { tip.innerHTML = el.dataset.k ? tipCell(el.dataset.k) : tipHyp(el.dataset.h); tip.hidden = false; place(el); }
   const hide = () => { tip.hidden = true; };
-  for (const root of [$('grid'), $('hyp')]) {
+  for (const root of [$('grid'), $('other'), $('hyp')]) {
     root.addEventListener('mouseover', e => { const b = e.target.closest('button[data-k],button[data-h]'); if (b) showTip(b); });
     root.addEventListener('mouseout', e => { const b = e.target.closest('button[data-k],button[data-h]'); if (b && !b.contains(e.relatedTarget)) hide(); });
     root.addEventListener('focusin', e => { const b = e.target.closest('button[data-k],button[data-h]'); if (b) showTip(b); });
     root.addEventListener('focusout', hide);
     root.addEventListener('click', e => {
       const s = e.target.closest('button[data-sort]');
-      if (s) { const [bid, cid] = s.dataset.sort.split('|'); const cur = sortS[bid]; sortS[bid] = !cur || cur.cid !== cid ? {cid, dir: 1} : cur.dir > 0 ? {cid, dir: -1} : null; renderGrid(); return; }
+      if (s) { const [bid, uid] = s.dataset.sort.split('|'); const cur = sortS[bid]; sortS[bid] = !cur || cur.uid !== uid ? {uid, dir: 1} : cur.dir > 0 ? {uid, dir: -1} : null; renderGrid(); return; }
       const b = e.target.closest('button[data-k],button[data-h]');
       if (!b) return;
       hide();
       for (const x of document.querySelectorAll('[aria-expanded=true]')) x.setAttribute('aria-expanded', 'false');
       b.setAttribute('aria-expanded', 'true');
-      if (b.dataset.k) { const [cid] = b.dataset.k.split('|'); openPanel(`<h3>Run details</h3>` + tipCell(b.dataset.k).replace('Click for the run details.', '') + condDetails(cid)); }
+      if (b.dataset.k) { const cid = cidOfKey(b.dataset.k); openPanel(`<h3>Run details</h3>` + tipCell(b.dataset.k).replace('Click for the run details.', '') + condDetails(cid)); }
       else { const {m, t, fk, hid} = findHyp(b.dataset.h); openPanel(`<h3>${esc(m.model)} · ${esc(hid)}</h3>` + tipHyp(b.dataset.h).replace("Click for both conditions' runs.", '') + (t && t.A ? condDetails(t.A) + condDetails(t.B) : '')); }
     });
   }
@@ -697,6 +813,8 @@ BODY = r"""<main>
   $('cs-cvd').onclick = () => { BBScale.setMode('cvd'); pressed(['cs-ryg', 'cs-cvd'], 'cs-cvd'); render(); };
   $('r-as').onclick = () => { strict = false; pressed(['r-as', 'r-strict'], 'r-as'); render(); };
   $('r-strict').onclick = () => { strict = true; pressed(['r-as', 'r-strict'], 'r-strict'); render(); };
+  $('h-box').onclick = () => { harness = 'box'; pressed(['h-box', 'h-min'], 'h-box'); save(); render(); };
+  $('h-min').onclick = () => { harness = 'min'; pressed(['h-box', 'h-min'], 'h-min'); save(); render(); };
   function setTab(t) { tab = t; $('t-grid').setAttribute('aria-selected', String(t === 'grid')); $('t-hyp').setAttribute('aria-selected', String(t === 'hyp')); panel.hidden = true; }
   for (const [id, t] of [['t-grid', 'grid'], ['t-hyp', 'hyp']]) $(id).onclick = () => { setTab(t); try { history.replaceState(null, '', t === 'hyp' ? '#hypotheses' : '#grid'); } catch (e) {} render(); };
   if (location.hash === '#hypotheses') setTab('hyp');
@@ -711,9 +829,12 @@ BODY = r"""<main>
     $('sig').textContent = (v.seed_sd_upper_pts || 0).toFixed(2);
     $('f-fam').value = famF;
     $('f-models').insertAdjacentHTML('beforeend', v.blocks.map(b => `<button class="chip" data-m="${esc(b.id)}" aria-pressed="${!hidM.has(b.id)}">${esc(b.id === 'api' ? 'API models' : b.label)}</button>`).join(''));
-    $('f-conds').insertAdjacentHTML('beforeend', v.cols.map(c => `<button class="chip" data-c="${esc(c.code)}" aria-pressed="${!hidC.has(c.code)}" title="${esc(c.code)}">${esc(c.label)}</button>`).join(''));
+    pressed(['h-box', 'h-min'], harness === 'min' ? 'h-min' : 'h-box');
+    $('tline').textContent = v.train_line;
+    $('f-conds').insertAdjacentHTML('beforeend', v.cands.map(c => `<button class="chip" data-c="${esc(c.key)}" aria-pressed="${!hidC.has(c.key)}" title="${esc(c.label)}">${esc(c.code)}<small>${esc(c.missing ? c.missing : c.harness)}</small></button>`).join('') + `<span class="lbl" style="font-weight:500">API: P0 = T0·P0, P1 = T0·P1</span>`);
     $('f-models').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; hidM.has(m) ? hidM.delete(m) : hidM.add(m); b.setAttribute('aria-pressed', String(!hidM.has(m))); save(); render(); };
     $('f-conds').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; hidC.has(c) ? hidC.delete(c) : hidC.add(c); b.setAttribute('aria-pressed', String(!hidC.has(c))); save(); render(); };
+
     $('notelist').innerHTML = Object.values(v.notes).map(n => `<li>${esc(n)}</li>`).join('') + '<li>Loosened replies: a cell counting replies placed by the v5.1 omitted-option-list course fallback; the hover gives how many and the strict value.</li>';
     $('src').innerHTML = '<b>Sources:</b> ' + v.sources.map(s => '<code>' + esc(s) + '</code>').join(', ') + ' (written by <code>code/eval/analysis/paper_val.py</code>; M80, <code>docs/paper/results-val-20261217.md</code>); Haiku 5.5 and Gemini 3.5 Flash-Lite columns computed by the builder with paper_val\'s functions after a known-answer check (Luna P1 reproduced exactly: ' + esc(Object.entries(v.known_answer_check).map(([k, x]) => k + ' ' + x.compared_rels + ' relationships, ' + x.compared_families + ' families, ' + x.differences.length + ' differences').join('; ')) + '). Test declaration amendment 2f: <code>docs/TEST-DECLARATION-2026-12-15.md</code>. No test-split result is read.';
     render();
@@ -721,9 +842,17 @@ BODY = r"""<main>
   addEventListener('claude:export', e => {
     if (!D) return;
     const rows = [];
-    for (const b of D.blocks) for (const r of D.rels) for (const c of b.cols) if (c.cid && D.conds[c.cid].rels[r.id]) {
-      const x = D.conds[c.cid].rels[r.id];
-      rows.push({model: b.id === 'api' ? c.model : b.label, condition: c.label, code: c.code, relationship: r.label, accuracy: f1(x.acc), n: Math.round(x.S) + '/' + x.N, ci: ci(x.ci)});
+    for (const b of D.blocks) for (const col of b.cols) {
+      if (col.missing) continue;
+      const who = b.api ? col.model : b.label;
+      const put = (served, kind, id) => {
+        const cid = cidFor(col, SRC[kind]), x = entryOf(cid, kind, id);
+        if (x) rows.push({model: who, candidate: col.code + ' ' + col.label, harness: kind === 'e0' ? 'v4box, no equities' : harnessOf(col), served, condition: cid, accuracy: f1(val(x)), n: x.N != null ? Math.round(x.S) + '/' + x.N : '', ci: ci(x.ci)});
+      };
+      for (const r of D.rels) put(r.label, 'rel', r.id);
+      for (const f of D.fams) put(f.label, 'fam', f.id);
+      put('No case served', 'nc', 'nocase');
+      put('Diagnostic E0', 'e0', 'nocase');
     }
     e.detail.setRows('#grid', rows);
   });

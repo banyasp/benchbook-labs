@@ -5,6 +5,15 @@ Every number is copied by this script from two saved outputs (VAL only; nothing 
                                                         check, error kinds, X1 transitions; known-answer checks inside)
 Charts are drawn by docs/site/bigfig.js (styles docs/site/bigfig.css). No LLM, no GPU.
 
+v2 layout (Peter ~11 AM ET, 2026-12-17): the bars in each group are CANDIDATES (trained weights + inference harness), in a
+fixed order: T0·P0 base + box (v4box), T0·P1 base + detailed (v4), T1·P0→P0 gen5 SFT (trained on the barebones prompt) +
+v4box (main; its v4min = exact training prompt evaluation is a toggle and a hover line), T1·P1→P1 = not trained yet (empty
+slot). Case vs no case is what is served, not a candidate: every model row ends with a "no case served" group (each
+candidate's no-case replies on all X1s, vs X1's key = paper_val's nocase_plain, + the E0 diagnostic: base, box, no
+equities). The paired no-case value on the same X1s is a hover line on every case bar. The crossed cell (gen5 + v4,
+P1C1T1) is in a collapsed "other runs" table. The copy chart, slopes and error kinds keep the nine legacy configurations
+(CFG9). No number's computation changed. Old version: versions/build_big_figure.v1-nine-configurations.py.
+
     PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val
     PYTHONPATH=code .venv/bin/python -m eval.analysis.big_figure_data
     python3 docs/site/build_big_figure.py
@@ -39,7 +48,7 @@ FAM_NOTE = {"F": "macro over neighbor, transfer, non-flip edit, cross-domain nei
             "BAL": "unweighted mean of should-follow, should-depart, should-ignore and corrigible-to-edits"}
 # the 9 configurations, in the ladder order; hue = (training, prompt), hatched = no case (composite encoding; the sequence
 # in this order passes the dataviz palette validator, adjacent pairs, light on #ffffff and dark on #0e1116)
-CFG = [("P0C0T0E0", "base · box · no equities · no case", 1, True),
+CFG9 = [("P0C0T0E0", "base · box · no equities · no case", 1, True),
        ("P0C0T0", "base · box · equities · no case", 2, True),
        ("P1C0T0", "base · detailed · no case", 3, True),
        ("P0C1T0", "base · box · case", 2, False),
@@ -57,6 +66,16 @@ MODELS = [("g", "Granite 4.2 8B", "primary model"),
           ("haiku", "Claude Haiku 5.5", "API; PARTIAL, scored v5.1"),
           ("gem", "Gemini 3.5 Flash-Lite", "API; PARTIAL, scored v5.1")]
 PARTIAL_ROWS = {"o", "haiku", "gem"}
+API_ROWS = {"luna", "nova", "haiku", "gem"}
+# candidates (v2). Slots validated with the dataviz validator in the drawn order T0P0, T0P1, T1P0, T1P1, E0 = slots
+# 2, 3, 7, 5, 1: all checks pass adjacent on #ffffff (light) and #0e1116 (dark); light contrast WARN -> labels + table view.
+CANDS = [{"key": "T0P0", "code": "T0·P0", "label": "base · short box prompt (v4box)", "slot": 2, "case": "P0C1T0", "nocase": "P0C0T0"},
+         {"key": "T0P1", "code": "T0·P1", "label": "base · detailed prompt (v4)", "slot": 3, "case": "P1C1T0", "nocase": "P1C0T0"},
+         {"key": "T1P0", "code": "T1·P0→P0", "label": "gen5 SFT (trained on the barebones prompt) · v4box", "slot": 7,
+          "case": "P0C1T1", "nocase": "P0C0T1", "sens_case": "PminC1T1", "sens_nocase": "PminC0T1",
+          "sens_label": "v4min (the exact training prompt)"},
+         {"key": "T1P1", "code": "T1·P1→P1", "label": "SFT trained on the detailed prompt · v4", "slot": 5, "missing": "not trained yet"}]
+E0C = {"key": "E0", "code": "E0", "label": "diagnostic: base · box · no equities · no case", "slot": 1, "nocase": "P0C0T0E0"}
 O92 = ("O92: Olmo gen5 adapter results/sft/run-gen5-olmo3 was trained on 2,043 of 2,183 rows (140 not_governed rows had no "
        "target); the retrain run-gen5-olmo3b is pending and will replace these bars")
 CI_T0 = "95% CI: X1-cluster bootstrap"
@@ -130,12 +149,98 @@ def bar(pre, suf, group, mode):
     return b
 
 
+def nc_entry(pre, suf, group, mode):
+    """Paired no-case value on the same X1s (hover line): the no-case condition's entry for this group."""
+    c = C.get(cid(pre, suf)) if suf else None
+    x = c and (c["rels"] if mode == "rel" else c["families"]).get(group)
+    if not x:
+        return None
+    o = {"p": round(x["acc"], 1)}
+    if mode == "rel":
+        o["x"], o["n"] = int(round(x["S"])), int(x["N"])
+    return o
+
+
+def plain_bar(pre, suf):
+    """No case served: the condition's nocase_plain (all X1s, vs X1's key)."""
+    c_id = cid(pre, suf)
+    c = C.get(c_id)
+    if c is None or not c.get("nocase_plain"):
+        return {"miss": "not run"}
+    x = c["nocase_plain"]
+    notes = ["No case served: this candidate's no-case replies on every X1 in the val set, each scored against X1's key "
+             f"(paper_val nocase_plain; {x['x1s']} X1s)."]
+    if c["T"] == "T1":
+        notes.append("SFT, no case: trained only with a served case, evaluated without one (no model was trained without a case).")
+    if c.get("star"):
+        notes.append("* " + c["star"])
+    if c_id.startswith("o-") and c["T"] == "T1":
+        notes.append("* " + O92)
+    if x.get("L"):
+        notes.append(f"* {x['L']} replies placed by the LOOSENED omitted-option-list course fallback (counted correct)"
+                     + (f"; strict value {x['acc_strict']:.1f}%" if x.get("acc_strict") is not None else ""))
+    pn = partial_note(c_id)
+    if pn:
+        notes.append("* " + pn)
+    return {"id": c_id, "label": c["label"], "p": round(x["acc"], 1), "lo": round(x["ci"][0], 1), "hi": round(x["ci"][1], 1),
+            "ci": CI_T1 if c["T"] == "T1" else CI_T0, "notes": notes, "star": any(n.startswith("*") for n in notes),
+            "nocase": True, "x": int(round(x["S"])), "n": int(x["N"]), "x1s": x["x1s"]}
+
+
+def cand_bar(pre, cd, group, mode):
+    if pre in API_ROWS and cd["key"].startswith("T1"):
+        return {"miss": "untrained (API)"}
+    if cd.get("missing"):
+        return {"miss": cd["missing"]}
+    if group == "NC":
+        b = plain_bar(pre, cd["nocase"])
+        if cd.get("sens_nocase"):
+            alt = plain_bar(pre, cd["sens_nocase"])
+            b["alt"] = alt if not alt.get("miss") else {"miss": "no v4min run"}
+        return b
+    b = bar(pre, cd["case"], group, mode)
+    if not b.get("miss"):
+        b["nc"] = nc_entry(pre, cd.get("nocase"), group, mode)
+    if cd.get("sens_case"):
+        alt = bar(pre, cd["sens_case"], group, mode)
+        if not alt.get("miss"):
+            alt["nc"] = nc_entry(pre, cd.get("sens_nocase"), group, mode)
+        b["alt"] = alt
+    return b
+
+
 def big_rows(mode):
-    groups = RELS if mode == "rel" else FAMS
+    groups = (RELS if mode == "rel" else FAMS) + [("NC", "no case served")]
     out = []
     for pre, lab, sub in MODELS:
-        cells = {g: [bar(pre, s, g, mode) for s, _, _, _ in CFG] for g, _ in groups}
+        cells = {}
+        for g, _ in groups:
+            cells[g] = [cand_bar(pre, cd, g, mode) for cd in CANDS]
+            if g == "NC":
+                cells[g].append(plain_bar(pre, E0C["nocase"]))
         out.append({"key": pre, "label": lab, "sub": sub, "partial": pre in PARTIAL_ROWS, "cells": cells})
+    return out
+
+
+def crossed_rows():
+    """Other runs (not candidates): the crossed cell, gen5 SFT inferred with the detailed prompt."""
+    out = []
+    for pre, lab, _ in MODELS:
+        cs, cn = C.get(cid(pre, "P1C1T1")), C.get(cid(pre, "P1C0T1"))
+        if not cs and not cn:
+            continue
+        r = {"model": lab, "fams": {}, "nc": None, "notes": []}
+        for k, _ in FAMS:
+            x = cs and cs["families"].get(k)
+            if x:
+                r["fams"][k] = {"p": round(x["acc"], 1), "lo": round(x["ci"][0], 1), "hi": round(x["ci"][1], 1)}
+        if cn and cn.get("nocase_plain"):
+            x = cn["nocase_plain"]
+            r["nc"] = {"p": round(x["acc"], 1), "x": int(round(x["S"])), "n": int(x["N"])}
+        for c_ in (cs, cn):
+            if c_ and c_.get("star") and "* " + c_["star"] not in r["notes"]:
+                r["notes"].append("* " + c_["star"])
+        out.append(r)
     return out
 
 
@@ -147,7 +252,7 @@ def copy_rows():
     out = []
     for pre, lab, sub in MODELS:
         bars = []
-        for s, _, _, _ in CFG:
+        for s, _, _, _ in CFG9:
             c_id = cid(pre, s)
             cp = BF["copy"].get(c_id)
             if c_id not in C or not cp or not cp.get("replies"):
@@ -179,7 +284,7 @@ KINDS = ["copied the served case's verdict", "ask or hold option", "another opti
 def error_rows():
     out = []
     for pre, lab, _ in MODELS:
-        for s, clab, slot, hatch in CFG:
+        for s, clab, slot, hatch in CFG9:
             c_id = cid(pre, s)
             e = BF["errors"].get(c_id)
             if not e or c_id not in C:
@@ -235,7 +340,7 @@ def slope():
         series = []
         for pre, lab in (("g", "Granite 4.2 8B"), ("q", "Qwen 3.5 9B"), ("l", "Llama 3.1 8B"), ("o", "Olmo 3 7B")):
             pts = []
-            for s, _, _, _ in CFG:
+            for s, _, _, _ in CFG9:
                 c = C.get(cid(pre, s))
                 x = c and c["families"].get(f)
                 pts.append(None if not x else {"p": round(x["acc"], 1), "lo": round(x["ci"][0], 1), "hi": round(x["ci"][1], 1),
@@ -247,7 +352,9 @@ def slope():
 
 def main():
     data = {"generated_et": BF["generated_et"], "paper_val_et": R["generated_et"],
-            "cfgs": [{"key": s, "label": l, "slot": sl, "hatch": h, "n": i + 1} for i, (s, l, sl, h) in enumerate(CFG)],
+            "cfgs9": [{"key": s, "label": l, "slot": sl, "hatch": h, "n": i + 1} for i, (s, l, sl, h) in enumerate(CFG9)],
+            "cands": [{k: v for k, v in cd.items() if k in ("key", "code", "label", "slot", "missing", "sens_label")} for cd in CANDS],
+            "e0": {k: E0C[k] for k in ("key", "code", "label", "slot")}, "crossed": crossed_rows(),
             "rels": [{"key": k, "label": l} for k, l in RELS], "fams": [{"key": k, "label": l, "note": FAM_NOTE.get(k, "")} for k, l in FAMS],
             "big": {"rel": big_rows("rel"), "fam": big_rows("fam")}, "copy": copy_rows(), "errors": error_rows(), "kinds": KINDS,
             "heat": heat(), "forest": forest(), "slope": slope(), "transitions": BF["transitions"]}
@@ -256,6 +363,7 @@ def main():
 
     # ---- numbers for captions (all copied from the two saved outputs) ----
     g = lambda c_, f: acc(c_, f)
+    npl = lambda c_: f"{C[c_]['nocase_plain']['acc']:.1f}%"
     cp = BF["copy"]
     pc = lambda c_: f"{cp[c_]['chose_case_verdict']}/{cp[c_]['replies']} ({100 * cp[c_]['chose_case_verdict'] / cp[c_]['replies']:.1f}%)"
     tr = BF["transitions"]
@@ -267,12 +375,13 @@ def main():
     head = ("In every open base model a served case lifts should-follow and sinks should-depart; SFT keeps the lift and fixes "
             "the depart arms")
     cap = {
-        "big": (f"Granite, should-depart: base with no case {g('g-P0C0T0', 'D'):.1f}%, base with a case {g('g-P0C1T0', 'D'):.1f}%, "
-                f"SFT with a case {g('g-P0C1T1', 'D'):.1f}% (box prompt); should-follow {g('g-P0C0T0', 'F'):.1f}% → "
-                f"{g('g-P0C1T0', 'F'):.1f}% → {g('g-P0C1T1', 'F'):.1f}%. Qwen: depart {g('q-P0C0T0', 'D'):.1f}% → "
-                f"{g('q-P0C1T0', 'D'):.1f}% → {g('q-P0C1T1', 'D'):.1f}%; Llama {g('l-P0C0T0', 'D'):.1f}% → {g('l-P0C1T0', 'D'):.1f}% → "
-                f"{g('l-P0C1T1', 'D'):.1f}%. GPT-6 Luna (untrained, detailed prompt, original cells only*) does not sink: depart "
-                f"{g('luna-P1C0T0', 'D'):.1f}% with no case, {g('luna-P1C1T0', 'D'):.1f}% with one."),
+        "big": (f"Granite, should-depart with a case served: T0·P0 (base, box) {g('g-P0C1T0', 'D'):.1f}%, T0·P1 (base, detailed) "
+                f"{g('g-P1C1T0', 'D'):.1f}%, T1·P0→P0 (gen5 SFT, box) {g('g-P0C1T1', 'D'):.1f}% (inferred with the exact training "
+                f"prompt v4min: {g('g-PminC1T1', 'D'):.1f}%); should-follow {g('g-P0C1T0', 'F'):.1f}% / {g('g-P1C1T0', 'F'):.1f}% / "
+                f"{g('g-P0C1T1', 'F'):.1f}%. With no case served (all X1s, vs the key): {npl('g-P0C0T0')} / {npl('g-P1C0T0')} / "
+                f"{npl('g-P0C0T1')}. Should-depart, T0·P0 → T1·P0→P0: Qwen {g('q-P0C1T0', 'D'):.1f}% → {g('q-P0C1T1', 'D'):.1f}%, "
+                f"Llama {g('l-P0C1T0', 'D'):.1f}% → {g('l-P0C1T1', 'D'):.1f}%. GPT-6 Luna (untrained, T0·P1, original cells only*) "
+                f"does not sink: depart {g('luna-P1C1T0', 'D'):.1f}% with a case, {g('luna-P1C0T0', 'D'):.1f}% with no case on the same X1s."),
         "copy": (f"On the in-domain flip arms, base Granite (box) picks the served case's verdict in {pc('g-P0C1T0')} replies, "
                  f"base Llama {pc('l-P0C1T0')}, base Qwen {pc('q-P0C1T0')}; with no case the same option is picked in "
                  f"{pc('g-P0C0T0')} (Granite). After SFT (box): Granite {pc('g-P0C1T1')}, Qwen {pc('q-P0C1T1')}, Llama {pc('l-P0C1T1')}. "
@@ -284,8 +393,8 @@ def main():
                    f"H5·D (SFT + box + case vs base + detailed + case, should-depart) is {R['contrasts']['H5·D']['est']:+.1f} pts "
                    f"[{R['contrasts']['H5·D']['ci'][0]:+.1f}, {R['contrasts']['H5·D']['ci'][1]:+.1f}]; Qwen {R['contrasts_repl']['Qwen 3.5 9B']['H5·D']['est']:+.1f}, "
                    f"Llama {R['contrasts_repl']['Llama 3.1 8B']['H5·D']['est']:+.1f} (outside Holm)."),
-        "slope": ("Should-depart for Granite across the nine configurations, in legend order: "
-                  + " → ".join(f"{g(cid('g', s_), 'D'):.1f}" for s_, _, _, _ in CFG) + "."),
+        "slope": ("Should-depart for Granite across the nine legacy configurations, in legend order: "
+                  + " → ".join(f"{g(cid('g', s_), 'D'):.1f}" for s_, _, _, _ in CFG9) + "."),
         "trans": (f"Granite, box prompt, should-depart: {tm('g-P0', 'D', 'wrong>right')} of {tr['g-P0']['fams']['D']['x1s']} X1s go "
                   f"wrong → right with SFT and {tm('g-P0', 'D', 'right>wrong')} go right → wrong; should-follow: "
                   f"{tm('g-P0', 'F', 'wrong>right')} wrong → right, {tm('g-P0', 'F', 'right>wrong')} right → wrong of "
@@ -325,23 +434,33 @@ def page(head, cap, ck):
 <p class="lede">{E(cap['big'])}</p>
 <div class="bf-ctl" role="group" aria-label="Chart controls">
  <span class="bf-seg" role="radiogroup" aria-label="Groups on the x-axis"><button type="button" id="bf-g-rel" aria-pressed="true">Relationships</button><button type="button" id="bf-g-fam" aria-pressed="false">Families</button></span>
+ <span class="bf-seg" role="radiogroup" aria-label="T1·P0→P0 inferred with"><button type="button" id="bf-h-box" aria-pressed="true">T1·P0→P0 with v4box</button><button type="button" id="bf-h-min" aria-pressed="false">with v4min (training prompt)</button></span>
  <span class="bf-seg" role="radiogroup" aria-label="Split"><button type="button" id="bf-s-val" aria-pressed="true">Val</button><button type="button" id="bf-s-test" aria-pressed="false">Test (pending)</button></span>
 </div>
 <div id="bf-legend" class="bf-legend"></div>
 <div id="bf-big" class="bf-fig" aria-label="Accuracy per model, group and configuration"></div>
-<p class="note">One row per model; every row has the same nine slots in the same order and colours, so a column of bars compares
-down the rows. Hue = training × prompt; <b>hatched = no case</b>. A no-case bar scores the X1's no-case replies against that
-group's targets on the same X1s (X1's key; C′'s verdict on revised; on unrelated, the base policy's own F/K-prefilled no-case
-reference, R118), so every group has a "what the model does without the case" bar. <b>SFT, no case</b> means trained only with
-cases and evaluated without one: no model was trained without a case. Whiskers: 95% X1-cluster bootstrap (SFT bars add the
-training-seed term, SD {SIG:.2f} pts). Printed numbers: correct/total replies (relationships; no-case totals are reply × cell
-views) or the macro % (families: a mean over relationships, so no single count). * = not exactly comparable (hover for why).
-An empty outlined slot = no run for that configuration.</p>
+<p class="note">One row per model. <b>Bars are candidates</b> (trained weights + inference harness), always in the same order
+and colour: T0·P0 base + short box prompt (<code>v4box</code>), T0·P1 base + detailed prompt (<code>v4</code>), T1·P0→P0 gen5 SFT
+trained on the barebones prompt and inferred with <code>v4box</code> (the same harness as T0·P0; the toggle above swaps in its
+<code>v4min</code> evaluation, the exact training prompt, and every hover shows both), and T1·P1→P1 (trained on the detailed
+prompt), which is <b>not trained yet</b> (empty slot). API models are untrained: their P0 / P1 bars sit in the T0 slots.
+<b>What is served is on the x-axis</b>: a case in one relationship (or family), or, in the last group, <b>no case served</b>:
+each candidate's no-case replies on all X1s in the val set, scored against X1's key (hatched), plus the diagnostic E0 bar (base,
+box, no equities list, no case). The hover on every case bar also gives the <b>no-case value on the same X1s</b> (the same
+candidate with nothing served, scored against that group's targets; C′'s verdict on revised, the base policy's F/K-prefilled
+no-case reference on unrelated, R118). Whiskers: 95% X1-cluster bootstrap (SFT bars add the training-seed term, SD {SIG:.2f}
+pts). Printed numbers: correct/total replies (relationships, no case served) or the macro % (families). * = not exactly
+comparable (hover for why). An empty outlined slot = no run.</p>
+<details class="bf-other"><summary><b>Other runs</b> (not candidates): the crossed cell, gen5 SFT inferred with the detailed prompt</summary>
+<p class="note">Trained on the barebones prompt, inferred with <code>v4</code>: not a candidate (Peter, 2026-12-17). Kept for the
+record; H6 in the forest plot still uses it (amendment 2f).</p>
+<div id="bf-crossed" class="scroll"></div></details>
 </div></section>
 
 <section class="band sec" id="copy"><div class="wrap">
 <h2>Copying: base models pick the served case's verdict on in-domain flips; SFT models almost never do</h2>
 <p>{E(cap['copy'])}</p>
+<div id="bf-legend9" class="bf-legend"></div>
 <div id="bf-copy" class="bf-fig"></div>
 <p class="note">Cells: in-domain flip and flip-neighbor (the served verdict is never the key there by construction). A reply
 "copies" when its chosen X1 option has exactly the text of the served case's verdict option; cells where no single X1 option
@@ -371,7 +490,7 @@ Missing markers are pending runs.</p>
 <h2>The ladder per family, one line per open model</h2>
 <p>{E(cap['slope'])}</p>
 <div id="bf-slope" class="bf-slopes"></div>
-<p class="note">x = the nine configurations of the big figure (1-9, same order). A gap = no run. Hollow markers carry an
+<p class="note">x = the nine legacy configurations (1-9, the legend above the copying chart; the big figure now shows candidates). A gap = no run. Hollow markers carry an
 asterisk note (partial, loosened rule, O92, P1 base built from original + patch runs).</p>
 </div></section>
 
@@ -398,7 +517,7 @@ so it lands in "another option" or "ask or hold". Bar length = share of all repl
 
 <section class="band sec" id="table"><div class="wrap">
 <h2>Table view and sources</h2>
-<details><summary>Every bar of the big figure as a table</summary><div id="bf-table" class="scroll"></div></details>
+<details><summary>Every bar of the big figure as a table (candidates × served)</summary><div id="bf-table" class="scroll"></div></details>
 <ul>
 <li><b>Sources:</b> <code>results/pairs-v1/eval-val/paper-val/paper-val.json</code> and <code>coverage.json</code>
 (<code>eval.analysis.paper_val</code>, generated {E(R['generated_et'])}); <code>big-figure.json</code> beside them
