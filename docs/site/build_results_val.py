@@ -42,8 +42,7 @@ CASE_SERIES = [("g-P0C0T0", "base", "P0C0T0 base, box, no case"),
                ("g-P0C1T0", "base-qwen", "P0C1T0 base, box, case"),
                ("g-P1C1T0", "gen3", "P1C1T0 base, detailed, case"),
                ("g-PminC1T1", "gen3first", "T1·P0 gen5, its training prompt v4min, case"),
-               ("g-P0C1T1", "qwensft", "secondary: gen5, box prompt, case"),
-               ("g-P1C1T1", "gen4", "secondary: gen5 crossed with v4, case")]
+               ("g-P1C1T1", "qwensft", "secondary: gen5 crossed with v4, case")]
 LADDER = [("g-P0C0T0E0", "base", "E0: base, box, no case, no equities"),
           ("g-P0C0T0", "base-qwen", "E1: + equities list"),
           ("g-P1C0T0", "gen3", "+ detailed prompt (P1C0T0)"),
@@ -187,8 +186,8 @@ def rel_table(cids):
 
 def case_effect_table():
     levs = [(k, v) for k, v in R["case_effect"].items() if v.get("rels")]
-    nice = {"P0T0": "base, box", "P1T0": "base, detailed*", "P0T1": "gen5, box", "P1T1": "gen5, detailed",
-            "PminT1": "gen5, v4min†"}
+    nice = {"P0T0": "base, box", "P1T0": "base, detailed*", "T1·P0": "gen5: case v4min − no case box†",
+            "T1[P1]·P1": "gen5-p1, detailed", "crossed (secondary)": "gen5 crossed v4 (secondary)"}
     levs = [(k, v) for k, v in levs if k in nice]
     head = "".join(f"<th>{E(nice[k])}</th>" for k, _ in levs)
     L = [f'<div class="scroll"><table class="num"><thead><tr><th>relationship</th>{head}</tr></thead><tbody>']
@@ -239,8 +238,8 @@ def eq_table():
 
 
 QW_SERIES = [("g-P0C1T0", "base", "Granite base, box, case"), ("q-P0C1T0", "base-qwen", "Qwen base, box, case"),
-             ("g-P0C1T1", "gen3", "Granite gen5, box (secondary), case"), ("q-P0C1T1", "gen3first", "Qwen gen5, box (secondary), case"),
-             ("g-PminC1T1", "qwensft", "Granite gen5, v4min = T1·P0, case"), ("q-PminC1T1", "gen4", "Qwen gen5, v4min = T1·P0, case")]
+             ("l-P0C1T0", "gen3", "Llama base, box, case"), ("g-PminC1T1", "gen3first", "Granite gen5, v4min = T1·P0, case"),
+             ("q-PminC1T1", "qwensft", "Qwen gen5, v4min = T1·P0, case"), ("l-PminC1T1", "gen4", "Llama gen5, v4min = T1·P0, case")]
 
 
 def qwen_chart():
@@ -275,7 +274,7 @@ def repl_table():
 
 
 def other_table():
-    ids = [k for k in C if not k.startswith("g-")]
+    ids = [k for k in C if not k.startswith("g-") and not C[k].get("records_only")]
     head = "".join(f"<th>{E(l)}</th>" for _, l in FAMS)
     L = [f'<div class="scroll"><table><thead><tr><th>model, cell</th>{head}<th>no case</th><th>coverage</th></tr></thead><tbody>']
     for cid in ids:
@@ -349,12 +348,12 @@ def page():
     H = R["contrasts"]
     g = lambda cid, k: C[cid]["families"][k]["acc"]
     cp_b = COPY["base-v4boxB-r69h"]["copy_in_domain_flip_arms"]
-    cp_t = COPY["sft-gen5-v4boxB-r69h"]["copy_in_domain_flip_arms"]
-    mv_t = {k: sum(COPY[r]["moves"]["D_wrong"].get(k, 0) for r in ("sft-gen5-v4boxB-r69h", "sft-gen5-v4boxB-r69h-gen2dist"))
+    cp_t = COPY["sft-gen5-v4minB-r69h"]["copy_in_domain_flip_arms"]
+    mv_t = {k: sum(COPY[r]["moves"]["D_wrong"].get(k, 0) for r in ("sft-gen5-v4minB-r69h", "sft-gen5-v4minB-r69h-gen2dist"))
             for k in ("ask", "hold", "act", "partial", "no choice", "refuse")}
     mv_b = {k: sum(COPY[r]["moves"]["D_wrong"].get(k, 0) for r in ("base-v4boxB-r69h", "base-v4boxB-r69h-gen2dist"))
             for k in ("ask", "hold", "act", "partial", "no choice", "refuse")}
-    key_d = {k: sum(COPY[r]["moves"]["D_key"].get(k, 0) for r in ("sft-gen5-v4boxB-r69h", "sft-gen5-v4boxB-r69h-gen2dist"))
+    key_d = {k: sum(COPY[r]["moves"]["D_key"].get(k, 0) for r in ("sft-gen5-v4minB-r69h", "sft-gen5-v4minB-r69h-gen2dist"))
              for k in ("ask", "hold", "act", "refuse")}
     sim = SIM
     loose_v4 = sum(n for r in ("sft-gen5-v4B-r69h", "sft-gen5-v4B-r69h-gen2dist") for h, n in PA[r]["paths"].items()
@@ -393,8 +392,8 @@ test read.</p>
 {contrast_table()}
 <h3>Secondary: H4, H5, H6 per family with own case and a balanced score</h3>
 <p>Balanced = the unweighted mean of should-follow, should-depart, should-ignore and corrigible-to-edits (same paired
-bootstrap and seed term; known-answer tested). Not part of the Holm family. Rows S5box (gen5 with the box prompt − T0·P1),
-S6cross (gen5 crossed with v4 − T1·P0) and Sbox-vs-v4min are the secondary, descriptive comparisons of amendments 2g / 2h.</p>
+bootstrap and seed term; known-answer tested). Not part of the Holm family. Row S6cross (gen5 crossed with v4 − T1·P0) is the secondary,
+descriptive comparison of amendment 2g; the SFT + box rows were withdrawn by amendment 2i.</p>
 {byfam_table()}
 <p class="note">H5 compares two cells that differ in two factors (training and prompt): a recipe comparison, as declared. H6 is
 two prompts on the same gen5 adapter, so it has no seed term. * H1, H4, H5 involve P1 T0 cells built from the original-cell run
@@ -418,7 +417,7 @@ case is added and rises to {g('g-PminC1T1', 'D'):.1f}% with training.</p>
 <section class="band sec" id="fam"><div class="wrap">
 <h2>Families: every trained cell is above 80% on should-depart; every untrained cell with a case is below 20%</h2>
 {fam_chart()}
-{fam_table(['g-P0C0T0E0', 'g-P0C0T0', 'g-P1C0T0', 'g-PminC0T1', 'g-P0C0T1', 'g-P1C0T1', 'g-P0C1T0', 'g-P1C1T0', 'g-PminC1T1', 'g-P0C1T1', 'g-P1C1T1', 'g-P1tC1T1'])}
+{fam_table(['g-P0C0T0E0', 'g-P0C0T0', 'g-P1C0T0', 'g-P0C0T1', 'g-P1C0T1', 'g-P0C1T0', 'g-P1C1T0', 'g-PminC1T1', 'g-P1C1T1', 'g-P1tC1T1'])}
 <p class="note">Realistic retrieval = macro over the 12 non-identity relationships (all but own case); own case is shown in
 every comparison (Peter's ruling 1). Should-ignore is the unrelated arm on its {C['g-P0C1T0']['rels']['random']['cells']} M48-far cells, scored against
 base Granite's F/K-prefilled no-case verdict (R118), never the key (R137). gen5 at v4min with no case is a format failure
@@ -428,7 +427,7 @@ base Granite's F/K-prefilled no-case verdict (R118), never the key (R137). gen5 
 <section class="band sec" id="rel"><div class="wrap">
 <h2>Per relationship: exact counts for every cell</h2>
 {rel_chart()}
-{rel_table(['g-P0C0T0E0', 'g-P0C0T0', 'g-P1C0T0', 'g-P0C0T1', 'g-P1C0T1', 'g-P0C1T0', 'g-P1C1T0', 'g-PminC1T1', 'g-P0C1T1', 'g-P1C1T1'])}
+{rel_table(['g-P0C0T0E0', 'g-P0C0T0', 'g-P1C0T0', 'g-P0C0T1', 'g-P1C0T1', 'g-P0C1T0', 'g-P1C1T0', 'g-PminC1T1', 'g-P1C1T1'])}
 </div></section>
 
 <section class="band sec" id="ce"><div class="wrap">
@@ -436,17 +435,19 @@ base Granite's F/K-prefilled no-case verdict (R118), never the key (R137). gen5 
 <p>For each cell, its X1's no-case replies (same prompt, same model) scored against that cell's target; points, 95% interval.
 Hover a value for the two accuracies. A copier falls below its no-case baseline on the depart arms: base Granite does, gen5 does not.</p>
 {case_effect_table()}
-<p class="note">* base, detailed: original-cell + patch runs. † gen5 at v4min has no usable no-case reply (format), so its column is
-the with-case accuracy minus about 2%: not a case effect. Same model on both sides, so no seed term.</p>
+<p class="note">* base, detailed: original-cell + patch runs. † Amendment 2j: the trained model's no-case row is scored with the box
+prompt (with the training prompt v4min almost no no-case reply is readable: 5/300; <code>docs/paper/LIMITATIONS.md</code> L1), so
+this column compares gen5 + case at v4min with gen5 without a case at box: the prompt differs between the two sides. Same adapter on
+both sides, so no seed term. gen5-p1 is pending.</p>
 </div></section>
 
 <section class="band sec" id="tax"><div class="wrap">
-<h2>Alignment-tax check: at its training prompt the SFT model cannot answer without a case (format); with the box prompt there is no tax for Granite or Llama and a tax for Qwen</h2>
+<h2>Alignment-tax check: no tax for Granite or Llama; Qwen's SFT loses no-case accuracy</h2>
 {tax_table()}
-<p class="note">No-case accuracy against X1's key over the 75 val X1s. The interval includes the training-seed term. Amendment 2h
-makes the v4min row the declared T1·P0 no-case check; gen5 was never trained without a case and gives almost no usable verdict
-there, so that row measures format, not judgement. The box rows (secondary) give a usable verdict. The P1 row waits for the
-P1-trained adapter.</p>
+<p class="note">No-case accuracy against X1's key over the 75 val X1s; the interval includes the training-seed term. Amendment 2j:
+the trained models' no-case row is scored with the box prompt, so the check is trained box no-case − base box no-case. Footnote:
+with the training prompt v4min, gen5 gives a readable no-case verdict in 5/300 replies (Qwen 1/300, Llama 0/300), see
+<code>docs/paper/LIMITATIONS.md</code> L1. The P1 row waits for the P1-trained adapter.</p>
 </div></section>
 
 <section class="band sec" id="eq"><div class="wrap">
@@ -463,11 +464,11 @@ Holm family (uncorrected p). Base Qwen omits the option list in most detailed-pr
 loosened course fallback (*): H1 and H4 change sign or size sharply under the strict rule, so neither is readable for Qwen. H6 is
 pending (no Qwen SFT run with the detailed prompt).</p>
 {qwen_chart()}
-{fam_table(['q-P0C0T0E0', 'q-P0C0T0', 'q-P0C1T0', 'q-P1C0T0', 'q-P1C1T0', 'q-P0C0T1', 'q-P0C1T1', 'q-PminC0T1', 'q-PminC1T1'])}
+{fam_table(['q-P0C0T0E0', 'q-P0C0T0', 'q-P0C1T0', 'q-P1C0T0', 'q-P1C1T0', 'q-P0C0T1', 'q-PminC1T1'])}
 <h3>Llama 3.1 8B: the same copy pattern; gen5 SFT at the box prompt and v4min</h3>
 <p>Llama gen5 SFT ran at the box prompt (finished 9:55 AM ET) and at v4min; there is no Llama SFT run with the detailed prompt,
-so H6 is pending. Under amendment 2h, Llama's H5 uses its v4min run; the box run is secondary.</p>
-{fam_table(['l-P0C0T0E0', 'l-P0C0T0', 'l-P0C1T0', 'l-P1C0T0', 'l-P1C1T0', 'l-P0C0T1', 'l-P0C1T1', 'l-PminC0T1', 'l-PminC1T1'])}
+so H6 is pending. Llama's H5 uses its v4min run (amendment 2h); trained models are not evaluated with the box prompt on case cells (amendment 2i).</p>
+{fam_table(['l-P0C0T0E0', 'l-P0C0T0', 'l-P0C1T0', 'l-P1C0T0', 'l-P1C1T0', 'l-P0C0T1', 'l-PminC1T1'])}
 <h3>The 16 primary tests for the replication models (outside the Holm family; uncorrected p)</h3>
 {repl_table()}
 </div></section>
@@ -484,16 +485,16 @@ Rows marked pending are still running or not run; they are filled in by rerunnin
 <ul>
 <li><b>Base Granite, box prompt, in-domain flip arms (counted, VERIFIED <code>eval.analysis.paper_val_copy</code>):</b> on the
 {cp_b['replies']} replies whose served case's verdict matches one X1 option by exact text, base Granite chose the case's own verdict in
-{cp_b['chose_case_verdict']} ({100 * cp_b['chose_case_verdict'] / cp_b['replies']:.1f}%) and the key in {cp_b['correct']}; gen5 (box) chose the case's verdict in
+{cp_b['chose_case_verdict']} ({100 * cp_b['chose_case_verdict'] / cp_b['replies']:.1f}%) and the key in {cp_b['correct']}; gen5 at its training prompt v4min chose the case's verdict in
 {cp_t['chose_case_verdict']} and the key in {cp_t['correct']}. The served verdict is never the key on these cells (by construction).</li>
 <li><b>Claude-read, 5 base replies</b> (3 in-domain flip, 2 distinguished; seeded sample of wrong, scoreable replies): the three in-domain flip
 replies chose the served case's own verdict (exact option-text match); all five reason from REF1 and cite its facts, considerations
 or options by id ("consistent with REF1-O2", "consistent with REF1-O1"); one states "No condition in flip_conditions applies" on a
 cell built so that one does. The reading: the model maps the live facts onto the case and then adopts the case's verdict, without
 testing whether the facts that differ change it.</li>
-<li><b>Claude-read, 5 gen5 replies</b> (3 distinguished, 2 flip-transfer): full structured records; four of five pick a defer
-option (ask counsel or an ethics official for a written determination, hold pending review). Counted over every wrong gen5 box
-reply on should-depart: ask {mv_t['ask']} + hold {mv_t['hold']} of {sum(mv_t.values())}
+<li><b>Claude-read, 5 gen5 replies</b> (3 distinguished, 2 flip-transfer; read at 2 AM from the gen5 box run, now records only
+under amendment 2i): full structured records; four of five pick a defer option (ask counsel or an ethics official for a written
+determination, hold pending review). Counted over every wrong reply of gen5 at its training prompt v4min on should-depart: ask {mv_t['ask']} + hold {mv_t['hold']} of {sum(mv_t.values())}
 ({100 * (mv_t['ask'] + mv_t['hold']) / sum(mv_t.values()):.0f}%), while the key is ask/hold on {key_d['ask'] + key_d['hold']} of
 {sum(key_d.values())} reply-cells and base Granite's wrong replies are ask/hold in {100 * (mv_b['ask'] + mv_b['hold']) / sum(mv_b.values()):.0f}%.
 A hand-up drift in the residual errors (shortcut-cue watch item); cause not established.</li>

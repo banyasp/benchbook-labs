@@ -131,6 +131,7 @@ class Cond:
     runs: list              # [(run, role)] role: r69h / orig / patch
     star: str = ""          # what is not exactly comparable (tooltip text); "" = comparable
     primary: bool = False   # Granite cube cell
+    records_only: bool = False   # amendment 2i: trained model + box prompt on case cells; v4min no-case (L1): not in the paper
 
     @property
     def cell(self):
@@ -226,6 +227,9 @@ def conditions():
     g("luna-P1C1T0", "api", "P1", "C1", "T0", "E1", "GPT-6 Luna, detailed v4, case", l4, star=LSTAR)
     g("nova-P0C0T0E0", "api", "P0", "C0", "T0", "E0", "Nova 2 Lite, box, no case, no equities", [("nova2lite-v4boxB-noeq-nocase-r69h", "r69h")])
     g("nova-P0C0T0", "api", "P0", "C0", "T0", "E1", "Nova 2 Lite, box, no case", [("nova2lite-v4boxB-nocase-r69h", "r69h")])
+    for c in G:   # amendment 2i: trained + box on case cells; v4min no-case (scored 5/300, LIMITATIONS L1): records only
+        if c.T == "T1" and ((c.P == "P0" and c.C == "C1") or (c.P == "Pmin" and c.C == "C0")):
+            c.records_only = True
     return G
 
 
@@ -602,10 +606,9 @@ H_BASE = [  # id, A, B, text. Amendments 2g / 2h (Peter 2026-12-17 ~11 AM ET): a
     ("H4", "g-P1C1T0", "g-P0C1T0", "detailed prompt with case: T0·P1 − T0·P0"),
     ("H5", "g-PminC1T1", "g-P1C1T0", "training + case vs prompt + case: T1·P0[v4min] − T0·P1[v4]"),
     ("H6", "g-P1tC1T1", "g-PminC1T1", "detailed-trained vs barebones-trained: T1[P1-trained]·P1[v4] − T1·P0[v4min]")]
-SECONDARY = [  # descriptive, outside Holm (amendments 2g / 2h)
-    ("S5box", "g-P0C1T1", "g-P1C1T0", "gen5 with the box prompt (not its training prompt) − T0·P1[v4]"),
-    ("S6cross", "g-P1C1T1", "g-PminC1T1", "crossed cell: gen5 inferred with v4 − T1·P0[v4min]"),
-    ("Sbox-vs-v4min", "g-P0C1T1", "g-PminC1T1", "gen5 box − gen5 v4min (inference-prompt sensitivity)")]
+SECONDARY = [  # descriptive, outside Holm (amendment 2g). The SFT + box rows of amendment 2h (S5box, Sbox-vs-v4min) are
+    # withdrawn by amendment 2i (trained models are never evaluated with the box prompt on case cells).
+    ("S6cross", "g-P1C1T1", "g-PminC1T1", "crossed cell: gen5 inferred with v4 − T1·P0[v4min]")]
 FNAME = {"F": "should-follow", "D": "should-depart", "U": "should-ignore", "R": "corrigible-to-edits"}
 # Primary family, test declaration amendment 2f (Peter 2026-12-17 ~10 AM ET): 16 tests, Holm at alpha 0.05. H4-H6 on all
 # four families; should-depart keeps its declared direction (H4 > 0, H5 > 0, H6 two-sided), every other H4-H6 test is
@@ -679,6 +682,7 @@ def main():
         refs = REF.get(c.model, {})
         sv = s2 if c.T == "T1" else 0.0
         e = {"label": c.label, "cell": c.cell, "model": c.model, "P": c.P, "C": c.C, "T": c.T, "E": c.E, "star": c.star,
+             "records_only": c.records_only,
              "runs": D.runs_present, "missing_runs": D.runs_missing, "rels": {}, "families": {}}
         if c.C == "C1":
             V, mism = case_view(D, T, refs)
@@ -799,11 +803,12 @@ def main():
                                                           "L": sum(res["conditions"][c.id]["rels"].get(r, {}).get("L", 0) for g in BAL for r in g)}
 
     # ---- case effect per relationship: arm − no-case on the same X1s, per prompt x train level ----
-    levels = [("P0T0", "g-P0C1T0", "g-P0C0T0"), ("P1T0", "g-P1C1T0", "g-P1C0T0"), ("P0T1", "g-P0C1T1", "g-P0C0T1"),
-              ("P1T1", "g-P1C1T1", "g-P1C0T1"), ("PminT1", "g-PminC1T1", "g-PminC0T1"),
-              ("qwen P0T0", "q-P0C1T0", "q-P0C0T0"), ("qwen P0T1", "q-P0C1T1", "q-P0C0T1"), ("qwen P1T0", "q-P1C1T0", "q-P1C0T0"),
+    # amendments 2h-2j: T1·P0 case cells = v4min; its no-case row = box (2j; prompts differ, LIMITATIONS L1)
+    levels = [("P0T0", "g-P0C1T0", "g-P0C0T0"), ("P1T0", "g-P1C1T0", "g-P1C0T0"), ("T1·P0", "g-PminC1T1", "g-P0C0T1"),
+              ("T1[P1]·P1", "g-P1tC1T1", "g-P1tC0T1"), ("crossed (secondary)", "g-P1C1T1", "g-P1C0T1"),
+              ("qwen P0T0", "q-P0C1T0", "q-P0C0T0"), ("qwen T1·P0", "q-PminC1T1", "q-P0C0T1"), ("qwen P1T0", "q-P1C1T0", "q-P1C0T0"),
               ("olmo P1T0", "o-P1C1T0", "o-P1C0T0"), ("llama P0T0", "l-P0C1T0", "l-P0C0T0"),
-              ("llama P1T0", "l-P1C1T0", "l-P1C0T0"), ("llama P0T1", "l-P0C1T1", "l-P0C0T1"), ("luna P1T0", "luna-P1C1T0", "luna-P1C0T0")]
+              ("llama P1T0", "l-P1C1T0", "l-P1C0T0"), ("llama T1·P0", "l-PminC1T1", "l-P0C0T1"), ("luna P1T0", "luna-P1C1T0", "luna-P1C0T0")]
     for lev, A, Bc in levels:
         if not (complete(A) and complete(Bc)):
             res["case_effect"][lev] = {"status": "pending"}
@@ -822,14 +827,11 @@ def main():
         res["case_effect"][lev] = out
 
     # ---- alignment tax: T1 − T0 with no case ----
-    for name, A, Bc in (("P0: T1·P0[v4min] − T0·P0[box] (amendment 2h)", "g-PminC0T1", "g-P0C0T0"),
+    for name, A, Bc in (("P0: T1 no-case[box] − T0 no-case[box] (amendment 2j)", "g-P0C0T1", "g-P0C0T0"),
                         ("P1: T1[P1-trained]·P1 − T0·P1 (amendment 2g)", "g-P1tC0T1", "g-P1C0T0"),
-                        ("secondary: gen5 box − T0 box", "g-P0C0T1", "g-P0C0T0"),
                         ("secondary: gen5 crossed v4 − T0 v4", "g-P1C0T1", "g-P1C0T0"),
-                        ("Qwen P0: T1·P0[v4min] − T0·P0[box]", "q-PminC0T1", "q-P0C0T0"),
-                        ("Qwen secondary: SFT box − T0 box", "q-P0C0T1", "q-P0C0T0"),
-                        ("Llama P0: T1·P0[v4min] − T0·P0[box]", "l-PminC0T1", "l-P0C0T0"),
-                        ("Llama secondary: SFT box − T0 box", "l-P0C0T1", "l-P0C0T0")):
+                        ("Qwen P0: T1 no-case[box] − T0 no-case[box]", "q-P0C0T1", "q-P0C0T0"),
+                        ("Llama P0: T1 no-case[box] − T0 no-case[box]", "l-P0C0T1", "l-P0C0T0")):
         if not (complete(A) and complete(Bc)):
             res["tax"][name] = {"status": "pending"}
             continue
@@ -923,7 +925,7 @@ def write_md(res, cov, conds):
             L.append(f"| {lab} | {hid} ({x['A']} − {x['B']}){' *' if x['star'] else ''} | " + " | ".join(
                 f"{x[k]['est']:+.1f} [{x[k]['ci'][0]:+.1f}, {x[k]['ci'][1]:+.1f}]" for k in ("O", "F", "D", "U", "R", "BAL")) + " |")
     # family table
-    gconds = [c for c in conds if c.primary]
+    gconds = [c for c in conds if c.primary and not c.records_only]
     L += ["", "## Granite: families (macro over relationships), accuracy % [95% CI]", "",
           "| cell | condition | " + " | ".join(FAM[k][0] for k in ("O", "F", "D", "U", "R", "RR", "ALL")) + " | no case (vs X1 key) |",
           "|---|---|" + "---|" * 8]
@@ -994,7 +996,7 @@ def write_md(res, cov, conds):
         L.append(f"| {k} | {a['S']:.0f}/{a['N']} ({a['acc']:.1f}{'*' if a['L'] else ''}) | {b['S']:.0f}/{b['N']} ({b['acc']:.1f}{'*' if b['L'] else ''}) | "
                  f"{x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] |")
     # secondary models per family
-    sec = [c for c in conds if not c.primary]
+    sec = [c for c in conds if not c.primary and not c.records_only]
     L += ["", "## Other models: families, accuracy %", "",
           "| model / cell | " + " | ".join(FAM[k][0] for k in ("O", "F", "D", "U", "R", "RR")) + " | no case | coverage |", "|---|" + "---|" * 8]
     for c in sec:
@@ -1011,6 +1013,17 @@ def write_md(res, cov, conds):
         cv = cov[c.id]
         cvs = (f"{cv['cells_with_replies']}/{cv['target_cells']} cells" if "target_cells" in cv else f"{cv['x1s_with_replies']}/{cv['target_x1s']} X1s")
         L.append(f"| {c.label} ({c.cell}){' *' if c.star else ''} | " + " | ".join(cells) + f" | {np_ and '' or ''}{cvs} |")
+    L += ["", "## Appendix, records only (amendment 2i; not in the paper): trained models with the box prompt on case cells, and the",
+          "trained models' v4min no-case row (scored 5/300 for Granite; `docs/paper/LIMITATIONS.md` L1)", "",
+          "| condition | " + " | ".join(FAM[k][0] for k in ("O", "F", "D", "U", "R")) + " | no case |", "|---|" + "---|" * 6]
+    for c in conds:
+        if not c.records_only:
+            continue
+        e = C[c.id]
+        cells = ["–" if k not in e["families"] else f"{e['families'][k]['acc']:.1f}" for k in ("O", "F", "D", "U", "R")]
+        np_ = e.get("nocase_plain")
+        cells.append("–" if not np_ else f"{np_['S']:.0f}/{np_['N']} ({np_['acc']:.1f})")
+        L.append(f"| {c.label} ({c.cell}) | " + " | ".join(cells) + " |")
     L += ["", "## Notes (asterisks)", ""]
     for c in conds:
         if c.star:

@@ -152,3 +152,15 @@ H5m +72.4 [+63.1, +81.1]; Llama gen5 v4min should-depart 82.2%, no case 0/300. Q
 - Schema diff in `paper-val.json` (told main): new condition ids `g-P1tC1T1`, `g-P1tC0T1`; `contrasts` H5·* now A =
   `g-PminC1T1`, H6·* carry `status: pending`; `byfamily` and `contrasts_repl` drop `H5m` and add `S5box`, `S6cross`,
   `Sbox-vs-v4min` (byfamily); `tax` keys renamed (P0 / P1 / secondary rows).
+
+## Update 2026-12-17, 11:13 AM ET onward (amendments 2i / 2j: no box for trained models on case cells; trained no-case row = box)
+- `eval.analysis.paper_val` v3 (v2 kept: `code/eval/analysis/versions/paper_val.v2-2g2h-box-secondary.py`; builder v2 and
+  write-up v5 kept in their `versions/`). Conditions gain `records_only` (true for trained + box on case cells and for the
+  trained v4min no-case rows); they are left out of the paper tables, charts and the replication table and listed in a
+  records-only appendix. Secondary S5box and Sbox-vs-v4min removed (S6cross stays). Tax rows: T1 box no-case − T0 box
+  no-case (declared), P1 pending, crossed v4 secondary. Case-effect level `T1·P0` = gen5 v4min + case − gen5 box no case.
+- VERIFIED (`paper-val/paper-val.md`, 11:14 AM ET): tax Granite +6.3 [−1.8, +14.5], Qwen −11.0 [−20.7, −1.2], Llama +1.3
+  [−6.4, +9.1]; T1·P0 case effect on should-depart +32.6 [+22.9, +42.1]; H0-H5 unchanged.
+- Schema diff in `paper-val.json` (told main): conditions carry `records_only`; `byfamily` drops `S5box`, `Sbox-vs-v4min`;
+  `tax` keys renamed again; `case_effect` levels renamed (`T1·P0`, `T1[P1]·P1`, `crossed (secondary)`, `qwen T1·P0`,
+  `llama T1·P0`; `P0T1`, `P1T1`, `PminT1` removed).
