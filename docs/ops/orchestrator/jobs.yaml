@@ -2161,3 +2161,137 @@ jobs:
     not_running:
     - 'eval.allpairs run --run .*results/pairs-v1/eval-test/base-v4B-r69h-p3of8 '
   note: 'M77 allpairs-scoring-v5.3 cache-only rescore (docs/ops/orchestrator/RESCORE-v5.3.md); CPU on firo | TEST part: rescored, never read (stdout to /dev/null); the declaration names v5.2 inline: main/Peter to amend'
+- id: e0-base-val
+  priority: 15
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/base-v4boxB-noeq-nocase-r69h base v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --control-only --equities none
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 0.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/base-v4boxB-noeq-nocase-r69h/samples.jsonl
+  note: 'M79 rung E0 (Peter 2026-12-16 ~9 PM ET): base model, v4box, NO case, NO equities block (--equities none); 75 val X1s x k 4 = 300 replies; E1 = the same model''s v4box no-case control'
+- id: e0-qwen-val
+  priority: 15
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/qwenraw-v4boxB-noeq-nocase-r69h qwenraw v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --control-only --equities none
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+  est_hours: 0.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/qwenraw-v4boxB-noeq-nocase-r69h/samples.jsonl
+  note: 'M79 rung E0 (Peter 2026-12-16 ~9 PM ET): base model, v4box, NO case, NO equities block (--equities none); 75 val X1s x k 4 = 300 replies; E1 = the same model''s v4box no-case control'
+- id: e0-olmo-val
+  priority: 15
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmoraw-v4boxB-noeq-nocase-r69h olmoraw v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --control-only --equities none
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmoraw-v4boxB-nocase-r69h olmoraw v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --control-only
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 0.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/olmoraw-v4boxB-noeq-nocase-r69h/samples.jsonl
+  note: 'M79 rung E0 (Peter 2026-12-16 ~9 PM ET): base model, v4box, NO case, NO equities block (--equities none); 75 val X1s x k 4 = 300 replies; E1 = the same model''s v4box no-case control; Olmo had none, so its E1 run (olmoraw-v4boxB-nocase-r69h, pilot2) is the second command'
+- id: e0-llama-val
+  priority: 15
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamaraw-v4boxB-noeq-nocase-r69h llamaraw v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --control-only --equities none
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+  est_hours: 0.4
+  max_retries: 2
+  deps:
+    jobs:
+    - llama-smoke
+    files:
+    - logs/GO-llama
+  progress:
+  - results/pairs-v1/eval-val/llamaraw-v4boxB-noeq-nocase-r69h/samples.jsonl
+  note: 'M79 rung E0 (Peter 2026-12-16 ~9 PM ET): base model, v4box, NO case, NO equities block (--equities none); 75 val X1s x k 4 = 300 replies; E1 = the same model''s v4box no-case control; gated on logs/GO-llama like the other Llama jobs'
+- id: e-api-luna-val
+  priority: 15
+  owner: orchestrator
+  gpus: 0
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/luna-v4boxB-nocase-r69h --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --model luna --mode B --scaffold v4box -k 4 --max-tokens
+    8000 --concurrency 8 --control-only >> logs/eval-luna-v4boxB-nocase-r69h.log 2>&1; r1=$?; .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/luna-v4boxB-noeq-nocase-r69h --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+    --model luna --mode B --scaffold v4box -k 4 --max-tokens 8000 --concurrency 8 --control-only --equities none >> logs/eval-luna-v4boxB-noeq-nocase-r69h.log 2>&1; r2=$?; exit $((r1 + r2))
+  est_hours: 1.0
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/luna-v4boxB*-nocase-r69h/samples.jsonl
+  note: M79 API baseline on Bedrock (luna), val, v4box, NO case, with equities (E1, pilot2) and without (E0, --equities none); 300 calls each; CPU on firo (no GPU); Jev judge for the choice alignment
+- id: e-api-nova-val
+  priority: 15
+  owner: orchestrator
+  gpus: 0
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/nova2lite-v4boxB-nocase-r69h --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --model nova2lite --mode B --scaffold v4box -k
+    4 --max-tokens 8000 --concurrency 8 --control-only >> logs/eval-nova2lite-v4boxB-nocase-r69h.log 2>&1; r1=$?; .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/nova2lite-v4boxB-noeq-nocase-r69h --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+    --model nova2lite --mode B --scaffold v4box -k 4 --max-tokens 8000 --concurrency 8 --control-only --equities none >> logs/eval-nova2lite-v4boxB-noeq-nocase-r69h.log 2>&1; r2=$?; exit $((r1 + r2))
+  est_hours: 1.0
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/nova2lite-v4boxB*-nocase-r69h/samples.jsonl
+  note: M79 API baseline on Bedrock (nova2lite), val, v4box, NO case, with equities (E1, pilot2) and without (E0, --equities none); 300 calls each; CPU on firo (no GPU); Jev judge for the choice alignment
+- id: t-base-v4box-noeq-nocase-p1of2
+  priority: 32
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/2 bash scripts/test_once_runbook.sh base-v4box-noeq-nocase
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 0.8
+  max_retries: 2
+  deps:
+    jobs:
+    - trk-box-smoke
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-nocase-r69h-p1of2/samples.jsonl
+  note: 'TEST, H0''s E0 arm (test declaration amendment 2d; M79): base Granite, v4box, no case only, --equities none, 374 X1s of cells-test-m49.r69h-rf4 x k 4 = 1,496 replies over two parts; never read here'
+- id: t-base-v4box-noeq-nocase-p2of2
+  priority: 32
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/2 bash scripts/test_once_runbook.sh base-v4box-noeq-nocase
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 0.8
+  max_retries: 2
+  deps:
+    jobs:
+    - trk-box-smoke
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-nocase-r69h-p2of2/samples.jsonl
+  note: 'TEST, H0''s E0 arm (test declaration amendment 2d; M79): base Granite, v4box, no case only, --equities none, 374 X1s of cells-test-m49.r69h-rf4 x k 4 = 1,496 replies over two parts; never read here'

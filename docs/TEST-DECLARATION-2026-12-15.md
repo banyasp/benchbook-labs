@@ -84,3 +84,20 @@ Written by Claude (GPU-queue executor, on main's instruction to fix audit items 
 
 - **Amendment 2b (7:24 PM ET, Peter): option B is withdrawn.** gen5 + v4box WITH the no-case control is a declared test run (P0C0T1 and P0C1T1); H5 and H6 use it, never the v4min run as a stand-in. If GPU time is short it is scheduled later, never skipped; if it does not finish, H5/H6 are reported as not tested rather than substituted.
 - **Amendment 2c (8:30 PM ET, before any test result is read):** scoring for every test read is **allpairs-scoring-v5.3** (v5.2 plus Peter's 2026-12-16 rule: when a reply has no verdict document, a well-formed `choice` in its last reasoning document is read as the verdict; recorded per reply as `verdict_source = reasoning_block`, not loosened; eval only; M77, commit d3b6d7416). Test parts started before 8:07 PM ET under v5.2 are rescored cache-only with v5.3 before analysis (orchestrator `rs53-*` jobs), so each read uses one scoring version.
+- **Amendment 2d (written Wed 2026-12-16 9:05 PM ET by a Claude subagent, on Peter's request of ~9 PM ET, before any
+  H0 test reply has been generated; `results/pairs-v1/eval-test/` has no `noeq` run at the time of writing; other declared
+  test reads are in progress and none of their results has been read by this writer):**
+  - **New contrast H0 = P0C0T0E1 − P0C0T0E0** (no case, untrained, short box prompt; with the equities list minus
+    without it), on no-case accuracy against X1's key, **two-sided**. Peter's expectation: small (listing the equities
+    helps little; the model must still work out how the facts implicate them). H0 joins the primary family: **Holm over
+    H0-H6 (seven contrasts) at α = 0.05**. Statistics as amendment 2 (paired X1-cluster bootstrap, 95% percentile; both
+    arms are base Granite, so no seed term).
+  - **New test run (E0 arm):** base Granite 4.2 8B + scaffold `v4box`, **no case only** (`--control-only`) and
+    **`--equities none`** (`eval.allpairs`: no `<benchbook_equities>` block; the prompt is otherwise byte-identical to
+    the E1 no-case prompt, tested in `code/eval/tests/test_allpairs_equities_none.py`, M79), on the 374 X1s of
+    `cells-test-m49.r69h-rf4.json` (sha256 78a79198…), k 4 = 1,496 replies, mode B, max_tokens 8000, T 1.0 / top_p 0.95
+    (R148), scoring allpairs-scoring-v5.3. Run `results/pairs-v1/eval-test/base-v4boxB-noeq-nocase-r69h` in two parts
+    (`-p1of2`, `-p2of2`), runbook read `base-v4box-noeq-nocase` (`scripts/test_once_runbook.sh` v4), orchestrator jobs
+    `t-base-v4box-noeq-nocase-p{1,2}of2`.
+  - **E1 arm:** the no-case control of the declared base Granite + v4box read (`base-v4boxB-r69h`, amendment 2), the same
+    X1s, k and settings with the pilot2 equities. Nothing else changes.

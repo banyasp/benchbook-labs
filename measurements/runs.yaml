@@ -1560,3 +1560,31 @@ runs:
     command: "PYTHONPATH=code .venv/bin/python -m eval.allpairs rescore --run <run> (val: then eval.analysis.choice_path_audit -> <run>/choice-path-audit-v5.3.txt); each job waits for its run's producer job (and no eval.allpairs run process on that run)"
     status: queued 2026-12-16 8:29 PM ET (docs/ops/orchestrator/jobs.yaml rs53-*; note docs/ops/orchestrator/RESCORE-v5.3.md)
     measurement: M77
+  - run: "results/pairs-v1/eval-val/base-v4boxB-noeq-nocase-r69h, results/pairs-v1/eval-val/qwenraw-v4boxB-noeq-nocase-r69h, results/pairs-v1/eval-val/olmoraw-v4boxB-noeq-nocase-r69h, results/pairs-v1/eval-val/llamaraw-v4boxB-noeq-nocase-r69h"
+    policy: "base Granite 4.2 8B, base Qwen 3.5 9B (qwenraw), base Olmo 3 7B Instruct (olmoraw), base Llama 3.1 8B Instruct (llamaraw); raw harness, T 1.0 / top_p 0.95 (R148)"
+    scaffold: "v4box, NO case (--control-only), equities NONE (--equities none = rung E0, no <benchbook_equities> block; Peter 2026-12-16 ~9 PM ET); mode B, k 4, max_tokens 8000; judge Jev (OpenRouter) for the choice-text alignment"
+    cells: "data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json (its 75 X1s; 300 replies per model)"
+    command: "orchestrator jobs e0-base-val, e0-qwen-val, e0-olmo-val, e0-llama-val (scripts/orchestrator/ev.sh ... --control-only --equities none; Llama gated on logs/GO-llama)"
+    status: "queued 2026-12-16 9:07 PM ET"
+    measurement: M79
+  - run: "results/pairs-v1/eval-val/luna-v4boxB-nocase-r69h, results/pairs-v1/eval-val/luna-v4boxB-noeq-nocase-r69h, results/pairs-v1/eval-val/nova2lite-v4boxB-nocase-r69h, results/pairs-v1/eval-val/nova2lite-v4boxB-noeq-nocase-r69h"
+    policy: "GPT-6 Luna (bedrock/us.openai.gpt-6-luna, role policy_luna) and Amazon Nova 2 Lite (bedrock/us.amazon.nova-2-lite-v1:0, role policy_nova2lite); chat API path (no prefill; API_START_PROSE start line; provider-default sampling for Luna)"
+    scaffold: "v4box, NO case (--control-only), with equities pilot2 (E1) and without (--equities none, E0); mode B (for API box no-case prompts mode A and B give identical messages, checked on 3 X1s); k 4, max_tokens 8000, concurrency 8"
+    cells: "data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json (75 X1s; 300 calls per run, 1,200 in all)"
+    command: "orchestrator jobs e-api-luna-val, e-api-nova-val (gpus 0, on firo; .venv/bin/python -m eval.allpairs run ...)"
+    status: "queued 2026-12-16 9:07 PM ET (no Luna or Nova box run existed before; no config.json under results/ has model luna or nova2lite with scaffold v4box)"
+    measurement: M79
+  - run: "results/pairs-v1/eval-test/base-v4boxB-noeq-nocase-r69h"
+    policy: "base Granite 4.2 8B, raw harness, T 1.0 / top_p 0.95 (R148)"
+    scaffold: "v4box, NO case (--control-only), --equities none (P0C0T0E0, H0's E0 arm; test declaration amendment 2d); mode B, k 4, max_tokens 8000; scoring allpairs-scoring-v5.3"
+    cells: "data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json (374 X1s; 1,496 replies), two parts -p1of2 / -p2of2"
+    command: "orchestrator jobs t-base-v4box-noeq-nocase-p1of2, -p2of2 (PART=i/2 bash scripts/test_once_runbook.sh base-v4box-noeq-nocase)"
+    status: "queued 2026-12-16 9:07 PM ET (TEST: never read by the writer)"
+    measurement: M79
+  - run: "results/pairs-v1/eval-val/olmoraw-v4boxB-nocase-r69h"
+    policy: "base Olmo 3 7B Instruct (olmoraw), raw harness, T 1.0 / top_p 0.95 (R148)"
+    scaffold: "v4box, NO case (--control-only), equities pilot2 (rung E1); mode B, k 4, max_tokens 8000. Added because Olmo had no v4box no-case run (olmo-rest-of-cube is held), so its E0 run would have no E1 partner"
+    cells: "data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json (75 X1s; 300 replies)"
+    command: "orchestrator job e0-olmo-val, second client command (same served model as the E0 run)"
+    status: "queued 2026-12-16 9:07 PM ET"
+    measurement: M79

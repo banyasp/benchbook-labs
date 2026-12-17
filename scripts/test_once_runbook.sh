@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Test split, opened ONCE. v2 (Claude, GPU-queue executor, 2026-12-16 7:25 PM ET): amendment-2 cells and runs (audit RF1,
-# RF4). v3 (7:50 PM ET): runs.yaml check on the run stem (parts), non-zero exit if any read fails. v1 (pre-amendment cells, one local DP=3 server) is scripts/versions/test_once_runbook.v1-pre-amendment-cells.sh.
+# RF4). v3 (7:50 PM ET): runs.yaml check on the run stem (parts), non-zero exit if any read fails. v4 (9:06 PM ET,
+# amendment 2d): read base-v4box-noeq-nocase (H0's E0 arm: no case, --equities none); v3 in scripts/versions/. v1 (pre-amendment cells, one local DP=3 server) is scripts/versions/test_once_runbook.v1-pre-amendment-cells.sh.
 #
-# Declared in docs/TEST-DECLARATION-2026-12-15.md (amendments 1, 1a, 1b, 2, 2a):
+# Declared in docs/TEST-DECLARATION-2026-12-15.md (amendments 1, 1a, 1b, 2, 2a, 2d):
 #   cells  M = data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json (.r69h with the 2 RF4 duplicates
 #              marked in_set: false; 2,249 in set) + no-case control on its 374 X1s
 #          G = data/datasets/pairs-v1/backflip-repair/cells-test-gen2dist.r69h.json (547 in set; --no-control)
@@ -12,7 +13,8 @@
 #          F/K-prefilled no-case reference (R118; results/nocase-ref/<model>/refs.jsonl).
 #   reads (P = prompt level, C = case, T = trained):
 #     base-v4             base Granite, v4     [P1C1T0, P1C0T0]  declared read 1
-#     base-v4box          base Granite, v4box  [P0C1T0, P0C0T0]  H1-H4
+#     base-v4box          base Granite, v4box  [P0C1T0, P0C0T0]  H1-H4 (its no-case control = H0's E1 arm)
+#     base-v4box-noeq-nocase  base Granite, v4box, no case only, --equities none [P0C0T0E0]  H0 (amendment 2d)
 #     gen5-v4min          gen5,         v4min  [P0'C1T1, P0'C0T1] declared read 1 (amendment 1a)
 #     gen5-v4box          gen5,         v4box  [P0C1T1, P0C0T1]  H5, H6 (only if option B is rejected on val)
 #     gen5-v4box-nocase   gen5,         v4box no case only [P0C0T1]  (option B)
@@ -90,6 +92,7 @@ W=${2:-both}; FAIL=0
 case "${1:-}" in
   base-v4)           both base-v4B base v4 $W ;;
   base-v4box)        both base-v4boxB base v4box $W ;;
+  base-v4box-noeq-nocase) ev base-v4boxB-noeq-nocase-r69h base v4box $M --control-only --equities none ;;
   gen5-v4min)        both sft-gen5-v4minB sft v4min $W ;;
   gen5-v4box)        both sft-gen5-v4boxB sft v4box $W ;;
   gen5-v4box-nocase) ev sft-gen5-v4boxB-nocase-r69h sft v4box $M --control-only ;;
@@ -99,6 +102,6 @@ case "${1:-}" in
   qwensft-v4min)     both qwensft-v4minB qwensft v4min $W ;;
   qwensft-v4box)     both qwensft-v4boxB qwensft v4box $W ;;
   qwensft-v4)        both qwensft-v4B qwensft v4 $W ;;
-  *) echo "usage: URL=... $0 base-v4|base-v4box|gen5-v4min|gen5-v4box|gen5-v4box-nocase|gen5-v4|qwenbase-v4|qwenbase-v4box|qwensft-v4min|qwensft-v4box|qwensft-v4 [m49|gen2dist|both]"; exit 2 ;;
+  *) echo "usage: URL=... $0 base-v4|base-v4box|base-v4box-noeq-nocase|gen5-v4min|gen5-v4box|gen5-v4box-nocase|gen5-v4|qwenbase-v4|qwenbase-v4box|qwensft-v4min|qwensft-v4box|qwensft-v4 [m49|gen2dist|both]"; exit 2 ;;
 esac
 exit $FAIL

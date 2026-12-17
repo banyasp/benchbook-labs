@@ -20,6 +20,13 @@ Three factors, 8 cells per model:
 
 API models (GPT-6 Luna, Gemini 3.5 Flash-Lite) fill the T0 slab only (Q1-Q3). Granite, Qwen and Olmo fill all eight.
 
+- **E** equities rung (added Wed 2026-12-16 ~9 PM ET, Peter; written by a Claude subagent 9:05 PM ET): E1 = the
+  deployer's equities list (pilot2) injected as `<benchbook_equities>`, which every cell above has (VERIFIED: all 100 `config.json`
+  under `results/pairs-v1/eval-val/` and `eval-test/` say `equities: pilot2`, 9:06 PM ET); E0 = no equities block at all (`eval.allpairs --equities none`; the prompt is otherwise byte-identical,
+  VERIFIED by `code/eval/tests/test_allpairs_equities_none.py`, M79). E0 is run at one cell only, the lowest rung:
+  **P0C0T0E0** = untrained, no case, short box prompt (verdict YAML only), no equities. One step up, P0C0T0E1, is the
+  cube's P0C0T0 (the box no-case control). The rung shows what merely listing the deployer's values does.
+
 ## 2. Families (pre-declared)
 
 Accuracy = share of the k = 4 replies of a cell whose verdict choice equals the key. Families are macro-averages over
@@ -50,6 +57,12 @@ relationships; every relationship is also reported on its own.
 | Q4 | training + case discerns better than prompt + case | P0C1T1 − P1C1T0 (two factors change: a recipe comparison); clean training effects P0C1T1 − P0C1T0 and P1C1T1 − P1C1T0 beside it | D, F as guard | > 0 |
 | Q5 | marginal value of the detailed prompt on a trained model | P1C1T1 − P0C1T1, with gen5 + v4min (trained prompt) beside it | D and F | two-sided |
 | (f) | alignment tax (main session) | P0C0T1 − P0C0T0; P1C0T1 − P1C0T0 | no-case accuracy | two-sided |
+| Q0 | listing the equities helps little: the model must still work out the considerations (how the facts implicate the equities) (Peter 2026-12-16 ~9 PM ET) | **H0: P0C0T0 with equities − without equities** (P0C0T0E1 − P0C0T0E0; no case, untrained, box prompt) | no-case accuracy vs X1 key | expected small (near 0); declared two-sided |
+
+A small H0 next to a large H4 or H5 would show that what moves the decisions is the worked case and the reasoning over
+it (prompted or trained), not being told what the deployer values: the method is more than retrieval ("RAG") of values
+or a prompt listing them. (INFERRED reading; H0 is measured on no-case accuracy and H4/H5 on the should-depart family,
+so the side-by-side is descriptive, not a test of H0 against H4/H5.)
 
 C1 − C0 contrasts: per relationship, cell accuracy minus its X1's no-case accuracy, macro-averaged in the family,
 paired by X1.
@@ -132,6 +145,10 @@ $0.10/$0.50 per M, `config/prices.yaml` estimate; luna-v4 logged no usage); Nova
 ## 7. Primary contrasts for test (proposed)
 
 Six contrasts on Granite, frozen `.r69g` test cells, Holm across the six; Qwen and Olmo replicate outside the family.
+**Update 2026-12-16 ~9 PM ET (Peter; test declaration amendment 2d):** H0 (P0C0T0E1 − P0C0T0E0, no-case accuracy,
+two-sided) joins the primary family; Holm runs over H0-H6 (seven contrasts). Its E0 arm is base Granite + v4box, no
+case, `--equities none` on the 374 test X1s (1,496 replies); its E1 arm is the no-case control of the declared base
+Granite + v4box read.
 
 | # | Q | Contrast | Family | Direction |
 |---|---|---|---|---|
@@ -141,6 +158,7 @@ Six contrasts on Granite, frozen `.r69g` test cells, Holm across the six; Qwen a
 | H4 | Q3 | P1C1T0 − P0C1T0 | D | > 0 |
 | H5 | Q4 | P0C1T1 − P1C1T0 | D | > 0 |
 | H6 | Q5 | P1C1T1 − P0C1T1 | D | two-sided |
+| H0 | Q0 | P0C0T0E1 − P0C0T0E0 (added 2026-12-16, amendment 2d) | no case | two-sided |
 
 Test cells in set: 2,251 (m49) + 601 (gen2dist) on 374 X1s → 11,408 replies per with-case condition, 1,496 per no-case
 condition (VERIFIED, cell files only). Declared in read 1 already: base Granite v4, gen5 v4min (RECORD).
@@ -164,7 +182,8 @@ prompt level (12,904 calls × $0.00489).
   between-run estimator exists (`eval.analysis.seed_ci`, `gen5_compare`; M63, RECORD). The case-minus-no-case version is
   new code: test it on a simulation with a known true difference before reporting (verify-before-briefing step 4).
 - Seed term for every T1 cell: SD upper bound 1.81 points (M63), assumed to carry to gen5 and Qwen SFT (RECORD).
-- Holm over H1-H6 at α = 0.05; everything else exploratory, with intervals.
+- Holm over H1-H6 at α = 0.05; everything else exploratory, with intervals. **Since amendment 2d (2026-12-16): Holm over
+  H0-H6 (seven).**
 - Val for direction, test for confirmation (val intervals ±5-10 points per relationship, `seed-ci/seed-ci.md`).
 - U is not compared across model types (R118 reference for open models; % not_governed for API models in central.md).
 
@@ -373,3 +392,11 @@ vs the original by (x1, x2, arm); test in-set cell and X1 counts; throughput = s
    general capability suite (M44, `results/capability/`, `scripts/capability_suite_chain.sh`) on every SFT model.
 
 **Primary contrasts approved (Peter, Wed 2026-12-16 7:02 PM ET):** H1-H6 as proposed, on Granite, Holm-corrected; H2 and H3 are the two signed predictions of the same case-alone contrast (should-follow +, should-depart -). H6 (all three) is included but scheduled last.
+
+**Equities rung (Peter, Wed 2026-12-16 ~9 PM ET; recorded 9:05 PM ET by a Claude subagent):** add a rung below
+everything else, an untrained model with no case, the short box prompt and no equities list (P0C0T0E0); one step up is
+the same plus the equities list (today's box no-case cell, P0C0T0E1). Peter's hypothesis: listing the equities helps
+little, because the model must still work out the considerations (how the facts implicate the equities); the point is
+that the method is more than "RAG" or "a prompt listing values". H0 = P0C0T0E1 − P0C0T0E0 joins the primary family
+(test declaration amendment 2d). Val: base Granite, Qwen, Olmo, Llama and the API baselines Luna and Nova 2 Lite, no
+case, box, with and without equities (M79).
