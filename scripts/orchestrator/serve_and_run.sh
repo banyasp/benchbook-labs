@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
+# v3 (2026-12-16 ~8:50 PM ET): ensure_model.sh weights check, fail-fast health wait, tunnel log, SERVE_ENV. v2 in versions/.
 # EDIT ONLY BY ATOMIC REPLACE (write a copy, then mv): running jobs are executing this file.
 # Generic GPU job for the orchestrator (scripts/orchestrator/orchestrator.py). Serves ONE model with vLLM on the given
 # GPUs of ONE named box (DP = number of GPUs), opens an SSH tunnel to firo, runs the client commands on firo in order
 # (Jev keys and outputs stay on firo), then stops the server. Exit code = number of failed commands (0 = all ok).
 #   env: BOXNAME (docs/ops/boxes.json name), GPUS (e.g. 2 or 0,1), RPORT (box), LPORT (firo), JOB,
 #        MODEL (HF id), NAME (served name), [LORA=<adapter dir on firo> LORA_NAME=sft], [CONC],
-#        [REASONING_PARSER=none] (Olmo: serve.sh without the Granite thinking parser)
+#        [REASONING_PARSER=none] (Olmo: serve.sh without the Granite thinking parser), [SERVE_ENV="GPU_UTIL=.. EXTRA=.."],
+#        [HEALTH_MAX=1200]
 #   args: client commands, each run with `bash -c` from the repo root with URL, CONC and
 #         BENCHBOOK_MODEL_POLICY__BASE_URL exported.
 # Before serving it rsyncs code/, scripts/, config/ from firo into its own box dir /home/ubuntu/benchbook-gpuq (main
@@ -21,9 +23,9 @@ say() { echo "$(TZ=America/New_York date '+%F %T %Z') [$JOB] $*"; }
 BOX=$(bash scripts/box_ip.sh $BOXNAME) || { say "!! box $BOXNAME not running"; exit 90; }
 S="ssh -i $KEY -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o BatchMode=yes -o ServerAliveInterval=30 ubuntu@$BOX"
 $S "test -f /home/ubuntu/GPUBOX_READY && test -x $MAIN/.venv/bin/vllm" || { say "!! $BOXNAME not READY"; exit 91; }
-SNAP=/data/hf/hub/models--${MODEL//\//--}
-$S "mkdir -p $SNAP $WT/adapters" || exit 92
-$S "ls $SNAP/snapshots/*/config.json >/dev/null 2>&1" || rsync -a -e "ssh -i $KEY" $SNAP/ ubuntu@$BOX:$SNAP/ || { say "!! rsync model"; exit 92; }
+$S "mkdir -p $WT/adapters" || exit 92
+# v3: weights checked (snapshot present, no dangling links, du -L >= 1 GB) and synced with their blobs if needed
+bash scripts/orchestrator/ensure_model.sh $BOX $MODEL || { say "!! weights of $MODEL not usable on $BOXNAME"; exit 97; }
 for d in code scripts config; do
   rsync -a --exclude __pycache__ --exclude logs --exclude versions --exclude .env -e "ssh -i $KEY" $MAIN/$d ubuntu@$BOX:$WT/ \
     || { say "!! rsync $d"; exit 92; }
@@ -42,13 +44,30 @@ TUN=""
 cleanup() { [ -n "$TUN" ] && kill $TUN 2>/dev/null; $S "cd $WT && SESSION=$SESSION PORT=$RPORT bash code/inference/serve.sh --stop" >/dev/null 2>&1; say "server stopped"; }
 trap cleanup EXIT
 $S "cd $WT && SESSION=$SESSION PORT=$RPORT bash code/inference/serve.sh --stop" >/dev/null 2>&1
-$S "cd $WT && CUDA_VISIBLE_DEVICES=$GPUS DP=$NG SESSION=$SESSION PORT=$RPORT VENV=$MAIN/.venv MODEL=$MODEL NAME=$NAME \
-    $LF ${REASONING_PARSER:+REASONING_PARSER=$REASONING_PARSER} HF_HUB_OFFLINE=1 bash code/inference/serve.sh" || { say "!! serve"; exit 94; }
-ssh -i $KEY -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -N -L $LPORT:localhost:$RPORT ubuntu@$BOX & TUN=$!
+out=$($S "cd $WT && CUDA_VISIBLE_DEVICES=$GPUS DP=$NG SESSION=$SESSION PORT=$RPORT VENV=$MAIN/.venv MODEL=$MODEL NAME=$NAME \
+    $LF ${REASONING_PARSER:+REASONING_PARSER=$REASONING_PARSER} ${SERVE_ENV:-} HF_HUB_OFFLINE=1 bash code/inference/serve.sh") \
+  || { say "!! serve: $out"; exit 94; }
+echo "$out"
+VLOG=$WT/code/inference/$(echo "$out" | grep -o 'logs/vllm-[0-9-]*\.log' | tail -1)
+TLOG=logs/orch/$JOB.tunnel.log                 # tunnel chatter ("channel 2: open failed") stays out of the job log
+tunnel() { ssh -i $KEY -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -N -L $LPORT:localhost:$RPORT ubuntu@$BOX 2>>$TLOG & TUN=$!; }
+tunnel
 export URL=http://localhost:$LPORT/v1 BENCHBOOK_MODEL_POLICY__BASE_URL=http://localhost:$LPORT/v1
 export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1
-up=0; for i in $(seq 1 120); do curl -sf -o /dev/null $URL/models && { up=1; break; }; kill -0 $TUN 2>/dev/null || break; sleep 10; done
-if [ $up != 1 ]; then say "!! server not up"; $S "tail -n 20 \$(ls -t $WT/code/inference/logs/vllm-*.log | head -1)"; exit 95; fi
+# v3 fail-fast health wait: every 15 s, up to HEALTH_MAX s (default 1200): up -> go; remote tmux session gone or a fatal
+# line in the vLLM log -> exit 95 at once (the server died; was: 20 min of probing while the log grew).
+FATAL='Engine core initialization failed|Traceback \(most recent call last\)'
+up=0; t0=$(date +%s)
+while [ $(( $(date +%s) - t0 )) -lt ${HEALTH_MAX:-1200} ]; do
+  curl -sf -o /dev/null $URL/models && { up=1; break; }
+  kill -0 $TUN 2>/dev/null || tunnel
+  why=""
+  $S "tmux has-session -t $SESSION" 2>/dev/null || why="tmux session $SESSION gone"
+  hit=$($S "grep -E -m 3 '$FATAL' $VLOG" 2>/dev/null) && why="${why:+$why; }fatal line in $VLOG: $(echo "$hit" | head -1 | cut -c1-200)"
+  if [ -n "$why" ]; then say "!! server died during startup after $(( $(date +%s) - t0 )) s: $why"; $S "tail -n 15 $VLOG"; exit 95; fi
+  sleep 15
+done
+if [ $up != 1 ]; then say "!! server not up after ${HEALTH_MAX:-1200} s"; $S "tail -n 20 $VLOG"; exit 95; fi
 say "server up: $NAME${LORA:+ + $LORA_NAME} DP=$NG on $BOXNAME:$RPORT GPUs $GPUS -> firo :$LPORT, CONC $CONC"
 fails=0
 for cmd in "$@"; do

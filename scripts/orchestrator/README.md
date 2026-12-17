@@ -11,6 +11,7 @@ schedules on firo's GPU, never stops firo and never terminates an instance.
 | `scripts/orchestrator/watchdog.sh` | until-loop restarter; pidfiles `docs/ops/orchestrator/{watchdog,daemon}.pid` |
 | `scripts/orchestrator/serve_and_run.sh` | generic GPU job: vLLM on the job's GPUs of one named box (DP = #GPUs), SSH tunnel to firo, client commands on firo; exit code = number of failed commands |
 | `scripts/orchestrator/train_on_box.sh` | box-side SFT: syncs code/config/data/model, trains on one GPU of a named box (nohup, pid + rc files on the box), mirrors the remote log to `logs/orch/<job>.remote.log`, pulls the run folder back into a NEW firo folder, `chmod -R a-w`; idempotent (a retry re-attaches or only syncs) |
+| `scripts/orchestrator/ensure_model.sh` | weights check before any serve/train: snapshot folder present, no dangling links, `du -L` >= 1 GB; else `rsync -aR` of the model folder plus every resolved blob outside it (e.g. `hub/blobs/<xx>/<sha>`) from firo, then re-check |
 | `scripts/orchestrator/ev.sh` | one `eval.allpairs` run; refuses a run with no `measurements/runs.yaml` entry; saves `<run>/served-models.json` |
 | `scripts/orchestrator/make_jobs.py` | wrote the initial queue from `docs/ops/gpu-queue-20261216.md` (run once; refuses to overwrite) |
 | `docs/ops/orchestrator/jobs.yaml` | **the queue** (edit here) |
@@ -33,8 +34,10 @@ A restarted daemon re-reads `state.json` and re-adopts running jobs by pid (jobs
 Each job: `id`, `priority` (lower = sooner; equal = file order), `owner` (`orchestrator`, or an agent name for a tracked
 job), `gpus` (0 = a CPU step on firo), `box` (`any` | `gpubox-1` | `gpubox-2`; `firo` is never scheduled), optional
 `gpu_ids` (pin), `script` + `args` or `command`, `env` (MODEL, NAME, LORA, LORA_NAME for `serve_and_run.sh`), `deps`
-(`jobs`: ids that must be done; `files`: paths that must exist; `not_running`: pgrep patterns; `after_et`:
+(`jobs`: ids that must be done; `files`: paths that must exist; `run_complete`: [{run, expected}] = that run's samples.jsonl has >= expected lines and no `eval.allpairs run --run <run>` process is alive; `not_running`: pgrep patterns; `after_et`:
 "YYYY-MM-DD HH:MM"), `max_retries`, `est_hours`, `progress` (globs whose growth counts as progress), `note`.
+- **Write `jobs.yaml` without YAML aliases** (`yaml.dump(d, Dumper=NoAlias)`, `class NoAlias(yaml.SafeDumper): ignore_aliases = lambda self, d: True`):
+  with `&id`/`*id` anchors, editing one job's deps silently edits every job sharing them.
 - **Add a job:** append an entry (new unique id) with its runs.yaml entry written first. The next tick picks it up.
 - **Cancel:** add `cancel: true` (a running job's process group gets SIGTERM; its GPUs are released).
 - **Park:** `hold: true`; remove it to release. Held jobs are placeholders (Qwen/Olmo training needs a box-side
@@ -52,7 +55,12 @@ job), `gpus` (0 = a CPU step on firo), `box` (`any` | `gpubox-1` | `gpubox-2`; `
   Test reads are 1-GPU X1 parts, so nothing waits for a whole box.
 - **Retries:** exit code != 0 → retry after 5 min × 2^(attempt−1), up to `max_retries`, then `failed` (dependents stay
   blocked). eval.allpairs resumes, so a retry only generates the missing replies (no repeated Jev spend).
-- **Hung:** a running job whose log and progress files have not grown for 30 min gets a `hung` event (not killed).
+- **Hung (v2, 2026-12-16 ~8:50 PM ET):** a running job whose `progress` files have not grown for 30 min gets a `hung` event
+  (not killed). Growth = lines of `*.jsonl` (e.g. `samples.jsonl`), bytes of other files; the job's own log counts only
+  for jobs with no `progress` list (v1 counted the log, which grows with tunnel chatter while a dead server is probed).
+- **Fail fast (serve_and_run v3):** while waiting for health (every 15 s, max 20 min) the job exits 95 at once if the
+  remote tmux session is gone or the vLLM log has `Engine core initialization failed` / a Traceback; weights are
+  checked with `ensure_model.sh` first (exit 97 if unusable); tunnel chatter goes to `logs/orch/<job>.tunnel.log`.
 - **Idle stop:** a gpubox with no running job, no tracked reservation, no GPU process, no claim and no pending /
   blocked / retrying job that could run there, for 20 min → `aws ec2 stop-instances` (never terminate) + `box-stopped`.
   A pending job blocked on a file that never appears keeps the box up (conservative): cancel or hold it.
@@ -91,4 +99,17 @@ Run Wed 2026-12-16 7:31-7:35 PM ET (clock: event `ts` from `TZ=America/New_York`
   Qwen, Olmo (`tests/serve-sh-identity-20261216.txt`); the Olmo smoke then served and ran 40/40 replies. VERIFIED.
 - **Editing rule:** running jobs execute `serve_and_run.sh` / `train_on_box.sh` / `ev.sh` (bash reads scripts as it
   runs): change them only by writing a copy and `mv` over (atomic); same for `jobs.yaml` (the daemon re-reads it).
+- **Robustness fixes (main's llama-smoke incident, 8:25-8:39 PM ET; tests 8:41-8:51 PM ET), all VERIFIED:**
+  - `ensure_model.sh` on a fake model with Llama's link chain (snapshot -> models--X/blobs -> hub/blobs/<xx>): absent
+    -> synced -> ok; rerun -> ok, no sync; links only (dangling, the incident) -> detected, synced, ok; firo copy broken
+    -> refused rc 97. Real models on gpubox-2: Granite, Llama 3.1, Qwen 3.5, Olmo 3 present. `snapshot_download(...,
+    local_files_only=True)` raises IncompleteSnapshotError for the real Llama and Qwen (repo files never downloaded),
+    so it is reported, not used as the gate.
+  - Fail-fast: `EXTRA=--bogus-flag-xyz` and `EXTRA='--max-model-len 99999999'` (no GPU memory touched): rc 95 after
+    20 s and 19 s (tmux gone; Traceback line), client command not run. v2 probed for 20 min.
+  - Hung v2 (`tests/jobs-hungtest.yaml`, `--hung-min 1`): log spam with a non-growing progress file -> `hung` at 76 s;
+    a growing .jsonl and a no-progress-list job never flagged. The v1 daemon on the same jobs: no `hung` in 130 s.
+  - `run_complete`: a finished run at its count -> met; base-v4boxB-r69h 1955/2176 -> blocked; a run with a live
+    allpairs process -> blocked; a missing run -> blocked. Live: rs53-qwenraw-v4boxB-r69h started 8:51:02 PM on it.
+  - Daemon restarted onto the new code 8:50:59 PM (watchdog); all six running jobs re-adopted, no fail/hung events.
 - Not tested live: a real stop-instances call, the hung event (30 min), cancel-kill of a running job.

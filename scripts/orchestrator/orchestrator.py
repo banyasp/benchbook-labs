@@ -182,6 +182,19 @@ class Orchestrator:
         for pat in d.get("not_running", []):
             if self._pgrep(pat):
                 return False, f"process {pat}"
+        for rc in d.get("run_complete", []):
+            # one run finished (main 2026-12-16 ~8:50 PM ET: depend on the run a job needs, not a whole tracked script):
+            # samples.jsonl has >= expected lines AND no eval.allpairs process is writing that run.
+            sp = ROOT / rc["run"] / "samples.jsonl"
+            try:
+                with open(sp, "rb") as f:
+                    n = sum(1 for _ in f)
+            except OSError:
+                n = 0
+            if n < int(rc["expected"]):
+                return False, f"run {rc['run']} {n}/{rc['expected']}"
+            if self._pgrep(f"eval.allpairs run --run .*{rc['run']} "):
+                return False, f"run {rc['run']} still has its eval process"
         if d.get("after_et") and now() < parse_et(d["after_et"]):
             return False, f"after {d['after_et']}"
         return True, ""
@@ -210,14 +223,19 @@ class Orchestrator:
             except (ProcessLookupError, FileNotFoundError, PermissionError):
                 alive = False
         if alive:
-            files = [Path(s["log"])] + [p for g in j.get("progress", []) for p in ROOT.glob(g)]
-            mt = max((p.stat().st_mtime for p in files if p.exists()), default=s["started"])
+            # v2 hung rule (main 2026-12-16 ~8:45 PM ET): progress = growth of the job's `progress` files only (lines of
+            # *.jsonl, e.g. samples.jsonl; bytes of other files), never the job's own log, which grows with tunnel
+            # "Connection refused" chatter while a dead server is probed. Jobs without `progress` fall back to their log.
+            val = self.progress_value(j, s)
+            if val != s.get("prog_val"):
+                s["prog_val"], s["prog_t"] = val, now()
+            mt = s.get("prog_t") or s["started"]
             s["last_progress"] = mt
             hung = now() - mt > self.a.hung_min * 60
             if hung and not s.get("hung"):
                 s["hung"] = True
                 self.event("hung", j["id"], box=s.get("box"), gpus=s.get("gpus"),
-                           detail=f"no log/progress growth since {et_short(mt)}")
+                           detail=f"no progress-file growth since {et_short(mt)}")
             elif not hung and s.get("hung"):
                 s["hung"] = False
                 self.event("unhung", j["id"])
@@ -237,6 +255,24 @@ class Orchestrator:
         else:
             s["status"] = "failed"
             self.event("fail", j["id"], rc=rc, log=s["log"], final=True)
+
+    @staticmethod
+    def progress_value(j: dict, s: dict) -> int:
+        if j.get("progress"):
+            files = [p for g in j["progress"] for p in ROOT.glob(g)]
+        else:
+            files = [Path(s["log"])]
+        v = 0
+        for p in files:
+            try:
+                if p.suffix == ".jsonl":
+                    with open(p, "rb") as f:
+                        v += sum(1 for _ in f)
+                else:
+                    v += p.stat().st_size
+            except OSError:
+                pass
+        return v
 
     def release(self, s: dict):
         if not s.get("box") or s["box"] == "local" or self.a.dry_run:
@@ -296,7 +332,7 @@ class Orchestrator:
                              stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
         self.procs[p.pid] = p
         s.update(status="running", pid=p.pid, box=box, gpus=gpus, started=now(), log=str(log), claim_id=claim_id,
-                 hung=False, rc=None, est_end=now() + 3600 * float(j.get("est_hours", 1)))
+                 hung=False, rc=None, prog_val=None, prog_t=None, est_end=now() + 3600 * float(j.get("est_hours", 1)))
         self.event("start", j["id"], box=box, gpus=gpus, attempt=s["attempts"], pid=p.pid, log=str(log),
                    eta=et_short(s["est_end"]))
 

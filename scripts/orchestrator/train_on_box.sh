@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# v3 (2026-12-16 ~9 PM ET): weights via ensure_model.sh (snapshot + blobs). v2 in versions/.
 # Box-side SFT for the orchestrator (Claude, GPU-queue executor, 2026-12-16). Trains training.sft_lora on ONE named gpubox
 # and brings the run folder back to firo as a NEW folder (refuses to overwrite). Keep-every-checkpoint rule: the
 # trainer keeps all checkpoints (save_total_limit None); afterwards adapter and checkpoints are made read-only on firo.
@@ -31,9 +32,7 @@ else
     $S "mkdir -p $WT/$(dirname $f)" && rsync -a -e "ssh -i $KEY" $MAIN/$f ubuntu@$BOX:$WT/$f || { say "!! rsync $f"; exit 92; }
   done
   for m in $(python3 -c "import yaml,sys;print(' '.join((yaml.safe_load(open(sys.argv[1])).get('hf_ids') or {'g':'ibm-granite/granite-4.2-8b'}).values()))" $CONFIG); do
-    SNAP=/data/hf/hub/models--${m//\//--}
-    $S "ls $SNAP/snapshots/*/config.json >/dev/null 2>&1" || { $S "mkdir -p $SNAP" && rsync -a -e "ssh -i $KEY" $SNAP/ ubuntu@$BOX:$SNAP/; } \
-      || { say "!! rsync model $m"; exit 92; }
+    bash scripts/orchestrator/ensure_model.sh $BOX $m || { say "!! weights of $m not usable on $BOXNAME"; exit 97; }   # v3
   done
   $S "test -e $WT/$OUT" && { say "!! $WT/$OUT exists on the box without a pid/rc: inspect by hand"; exit 71; }
   $S "mkdir -p $RT" || exit 92
