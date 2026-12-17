@@ -2,7 +2,7 @@
 
 **Status: COMPLETE for the Granite cube (all 11 Granite cells), PARTIAL for replication models** (Qwen gen5 SFT was
 still running, Olmo box-with-case, Luna / Nova box-with-case not run). Written by a Claude subagent, Thu 2026-12-17,
-1:48-2:15 AM ET (clock `TZ=America/New_York date`). VAL only: `results/pairs-v1/eval-test/` was never opened.
+1:48-2:10 AM ET (clock `TZ=America/New_York date`). VAL only: `results/pairs-v1/eval-test/` was never opened.
 
 Paper write-up: `docs/paper/results-val-20261217.md`. Notebook: `docs/site/results-val.html` ("Results: val (draft)").
 
