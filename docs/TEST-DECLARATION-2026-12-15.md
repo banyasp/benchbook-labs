@@ -188,3 +188,12 @@ base-box-no-case. To be discussed in the paper as a limitation and future work (
 estimates and are wrong: they are later than the amendments themselves (git commit times, ET: 2h 11:02:39, 2i 11:11:28,
 2j 11:13:34). Each of Peter's messages came shortly before its amendment's commit; read "~11:05", "~11:20" and "~11:25" as
 "shortly before 11:02", "shortly before 11:11" and "shortly before 11:13". Content unchanged.
+
+## Amendment 2k (written Thu 2026-12-17 11:29 AM ET, before any test-split result has been analysed or read)
+
+Peter (2026-12-17, shortly before this was written): Anthropic restored his Claude access; main's Bedrock test call to
+`us.anthropic.claude-haiku-5-5` succeeded at 11:27 AM ET. **Claude Haiku 5.5 is restored as an API baseline on val and
+test** (reverses amendment 1a's drop). API baselines on test: GPT-6 Luna, Amazon Nova 2 Lite, Claude Haiku 5.5 (Gemini
+3.5 Flash-Lite stays val-only, amendment 1b). Their candidates are untrained only: P0 (box) and P1 (detailed v4), each
+with the case cells and the no-case row (no-case with box for P0, v4 for P1), on `.r69h` cells (test:
+`cells-test-m49.r69h-rf4.json` + gen2dist), scoring v5.3. API results are descriptive baselines, outside the Holm family.
