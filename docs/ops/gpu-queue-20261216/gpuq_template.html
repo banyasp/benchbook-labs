@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GPU queue · Benchbook notebook</title>
-<meta name="claude:search" content="A GPU priority queue for a research paper's remaining evaluation and training jobs: a priority-ordered job table with GPU-hour estimates and their sources, a Gantt timeline per GPU across three machines, milestones, a scale-down plan saying when each cloud box can be stopped, and the AWS and judge costs. Reads like an operations schedule or a project plan.">
+<meta name="claude:search" content="A GPU priority queue for a research paper's remaining evaluation and training jobs: a priority-ordered job table with GPU-hour estimates and their sources, an interactive Gantt chart per GPU across three machines with zoom, hover and a detail panel per job, an objectives view linking each hypothesis to the jobs it needs with its ETA, a scale-down plan and costs. Reads like an operations schedule or a project plan.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
@@ -44,89 +44,83 @@ table.jobs td small{display:block;color:var(--mute);font-size:12px;line-height:1
 .filt{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .filt button{font:600 14px Figtree,system-ui,sans-serif;min-height:36px;padding:4px 12px;border-radius:18px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
 .filt button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+.views{display:flex;gap:6px;margin:14px 0 8px;flex-wrap:wrap}
+.views button,.zb button{font:600 14px Figtree,system-ui,sans-serif;min-height:40px;padding:4px 14px;border-radius:20px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.views button[aria-pressed=true],.zb button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.zb{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.zb span{font-size:13px;color:var(--mute)}
+#gt{width:100%;touch-action:pan-y;user-select:none}
+#gt svg{display:block;width:100%;font-family:Figtree,system-ui,sans-serif}
+#gt .blk{cursor:pointer;stroke:var(--bg);stroke-width:1}
+#gt .blk.dim{opacity:.12}
+#gt .blk.sel{stroke:var(--ink);stroke-width:2.5}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:6px 9px;font-size:13px;line-height:1.35;max-width:340px;box-shadow:0 4px 14px #0003;display:none}
+#panel{border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:12px 0;background:var(--panel)}
+#panel[hidden]{display:none}
+#panel h3{margin:0 0 6px}
+#panel dl{display:grid;grid-template-columns:minmax(7em,auto) minmax(0,1fr);gap:4px 14px;margin:0}
+#panel dt{color:var(--mute);font-size:13.5px}#panel dd{margin:0;font-size:14.5px;overflow-wrap:anywhere}
+#panel code{font-size:12.5px}
+#panel .x{float:right;min-height:36px}
+.ms{display:flex;flex-wrap:wrap;gap:10px 22px;margin:8px 0}
+.ms div{border-top:3px solid var(--amber);padding-top:4px;min-width:120px}
+.ms b{display:block;font-size:20px}.ms span{font-size:13px;color:var(--mute)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;margin:4px 0}
+.lg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px}
+.chain{list-style:none;padding:0;margin:10px 0}
+.chain>li{border:1px solid var(--rule);border-radius:8px;padding:10px 14px;margin:0 0 26px;position:relative;cursor:pointer;background:var(--bg)}
+.chain>li:not(:last-child)::after{content:"";position:absolute;left:28px;bottom:-24px;height:20px;border-left:2px solid var(--mute)}
+.chain>li.on{outline:3px solid var(--amber)}
+.chain h3{margin:0;font-size:17px}
+.chain .con{font-size:13.5px;color:var(--mute);margin:2px 0 6px}
+.chain .eta{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}
+.chain .eta b{font-variant-numeric:tabular-nums}
+.strip{position:relative;height:18px;margin:6px 0 2px;border-radius:3px;background:color-mix(in srgb,var(--rule) 40%,transparent)}
+.strip i{position:absolute;top:2px;height:14px;border-radius:2px;cursor:pointer;min-width:3px}
+.chips{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.chips button{font:600 12.5px Figtree,system-ui,sans-serif;border:1px solid var(--rule);border-radius:12px;padding:3px 9px;min-height:30px;background:var(--bg);color:var(--ink);cursor:pointer}
+.chips small{font-size:12px;color:var(--mute);align-self:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header class="site"><div class="in"></div></header>
 <main>
 <section class="band"><div class="wrap">
-<p class="meta">Plans &amp; decisions · GPU queue · v2, written Wed 2026-12-16 7:18-7:24 PM ET (v1, the 5-GPU plan of 7:16 PM, is in <code>docs/site/versions/gpu-queue.v1-5gpu-default.html</code>)</p>
-<h1>On 9 GPUs, the draft's val results are in by Thu {{GVAL}} and the paper's test reads end {{H6}}</h1>
-<p class="lede">Every job still needed for the paper (SFT only, no RL), its GPU-hours, and which GPU runs it when, on firo (1 L40S), gpubox-1 (4 L40S, ready 7:12 PM) and gpubox-2 (4 L40S, launched 7:15:47 PM, filling from gpubox-1). Nothing is cut. The 9 GPUs stop being full at <b>{{FI}}</b>; with the recommended scale-down, gpubox-2 stops at <b>{{DS2}}</b> and gpubox-1 at <b>{{DS1}}</b>.</p>
-<div class="callout amber"><b>Status:</b> a plan, written by Claude for Peter. No GPU, no LLM, no SSH was used; only logs, manifests and records on firo. No test result was read (<code>results/pairs-v1/eval-test/</code> does not exist). Every time is ET. Every estimate is <span class="lab i">INFERRED</span> with its basis; <span class="lab v">VERIFIED</span> means re-derived here from a named output (commands in <code>docs/ops/gpu-queue-20261216.md</code>); <span class="lab r">RECORD</span> means read in a named record. The schedule comes from a small list scheduler (<code>docs/ops/gpu-queue-20261216/gpuq.py</code>) that passed two hand-computed known-answer tests.</div>
-<div class="callout green"><b>Who runs it:</b> the <b>queue executor</b> agent owns gpubox-2 and every GPU that frees up, and keeps the live status in <code>docs/ops/gpu-queue-status.md</code> (in the repo; not yet written at 7:20 PM). This page is the plan it works from; where the two differ, the status file is the truth for what is running. The executor stops a box after 20 minutes with nothing running or queued on it.</div>
-<div class="kpis">
-<div class="kpi g"><b>Thu {{GVAL}}</b><span>Granite val for the draft (all 8 cells of the cube on the frozen cells, + capability). Bound by gen5's training (ends ~9:49 PM), then gen5 + v4 on val (3.6 h) <span class="lab i">INFERRED</span></span></div>
-<div class="kpi a"><b>{{T15}}</b><span>Granite test H1-H5 + declared read 1; Qwen's declared test {{QT}} <span class="lab i">INFERRED</span></span></div>
-<div class="kpi r"><b>{{H6}}</b><span>test H6, run last of the primary family; Olmo test {{OT}} <span class="lab i">INFERRED</span></span></div>
-<div class="kpi b"><b>${{DAWS}}</b><span>AWS for both boxes with the recommended scale-down (${{AWS}} if all 9 GPUs run to the end); {{GH}} GPU-h in all <span class="lab i">INFERRED</span></span></div>
+<p class="meta">Plans &amp; decisions · GPU queue · v3 (interactive), written Wed 2026-12-16 7:28-7:38 PM ET · earlier versions in <code>docs/site/versions/gpu-queue.v*.html</code></p>
+<h1>Draft val ready {{GVAL}} est.; the paper's test reads end {{H6}} est.</h1>
+<p class="lede">Every GPU job left for the paper (SFT only, no RL) on 9 GPUs: firo (1 L40S), gpubox-1 (4, ready 7:12 PM) and gpubox-2 (4, ready 7:28:38 PM). Two views: the GPU timelines, and the objectives (H1-H6, the alignment-tax check, the replications) with the jobs each one needs. Click any block for what it runs, its command, log, inputs and cost.</p>
+<div class="callout amber"><b>Read this first:</b> every time below is an estimate (est.) from a list scheduler (<code>docs/ops/gpu-queue-20261216/gpuq.py</code>, known-answer tests pass) with the speeds in "Speeds and sizes"; all times ET. Option B is withdrawn (amendment 2b), so gen5 + v4box with control is a full test read. The <b>queue executor</b> owns gpubox-2 and every freed GPU; its live status is <code>docs/ops/gpu-queue-status.md</code>, which wins where it differs from this plan. No GPU, LLM or SSH was used for this page and no test result was read.</div>
+<div class="ms" id="ms"></div>
+<div class="views" role="tablist"><button type="button" id="b1" aria-pressed="true">View 1 · GPU timelines</button><button type="button" id="b2" aria-pressed="false">View 2 · Objectives</button><button type="button" id="bclr" hidden>Clear highlight</button></div>
+<div id="v1">
+<div class="lg" id="lg"></div>
+<div class="zb"><button type="button" data-z="all" aria-pressed="true">All</button><button type="button" data-z="tonight">Tonight</button><button type="button" data-z="thu">Thursday</button><button type="button" data-z="tail">Thu night → Fri</button><button type="button" id="zin">Zoom in</button><button type="button" id="zout">Zoom out</button><span>or drag across the chart to zoom to a range</span></div>
+<div id="gt"></div>
 </div>
+<div id="v2" hidden><ol class="chain" id="chain"></ol></div>
+<div id="panel" hidden></div>
+<div id="tip" role="tooltip"></div>
 </div></section>
 
-<nav class="jump" aria-label="Sections"><div class="in"><a href="#gantt">Timeline</a><a href="#scale">Scale-down</a><a href="#mile">Milestones</a><a href="#cost">Cost</a><a href="#jobs">Job table</a><a href="#act">Act on now</a><a href="#basis">Speeds and sizes</a><a href="#wrong">What would prove this wrong</a></div></nav>
-
-<section class="band sec alt" id="gantt"><div class="wrap">
-<h2>Per-GPU timeline, 9 GPUs</h2>
-<div class="legend"><span><i style="background:var(--grey)"></i>running or armed now; tiers 7-8</span><span><i style="background:var(--green)"></i>1 · Granite val for the draft</span><span><i style="background:var(--blue)"></i>2 · Qwen / Olmo val, training, capability</span><span><i style="background:var(--amber)"></i>3 · Granite test H1-H5</span><span><i style="background:var(--red)"></i>4 · test H6</span><span><i style="background:#8a63c9"></i>5-6 · Qwen and Olmo test</span></div>
-{{G9}}
-<p class="note">Hover a bar for the job and its times. Assumes gpubox-2 is ready at 8:00 PM (its fill from gpubox-1 started 7:19 PM; gpubox-1's fill from firo took 42 min) <span class="lab i">INFERRED</span>, and Qwen's fast kernels work (the kernel test on gpubox-1 GPU 3 was mid-run at 7:18 PM; the kernels-fail case is in the milestone table). Test reads are cut into chunks of at most 3 h (cells split by X1, one run directory per chunk, merged for the analysis) so a free GPU can take the next chunk; each chunk pays 0.1 h for a server start.</p>
-</div></section>
-
-<section class="band sec" id="scale">
-<div class="wrap">
-<h2>Scale-down: stop gpubox-2 first</h2>
-<p>Filled to the end, the queue keeps all 9 GPUs busy until <b>{{FI}}</b>. After that the tail is the lower-priority work (Olmo's remaining cube cells, the Qwen box test replication, Qwen at its own sampling). gpubox-2's last job then ends at {{L2}} and gpubox-1's at {{L1}}, so the executor would stop gpubox-2 at <b>{{S2}}</b> and gpubox-1 at <b>{{S1}}</b>: <b>${{AWS}}</b> for both boxes.</p>
-<p><b>Recommended:</b> from <b>{{DX}}</b>, give gpubox-2 no new job (mark it draining in the executor's queue). Its last chunk ends {{DL2}}; 20 minutes later the executor stops it, at <b>{{DS2}}</b>. The remaining tail runs on gpubox-1 and firo; gpubox-1 stops at <b>{{DS1}}</b>. AWS for both boxes: <b>${{DAWS}}</b>, ${{DSAVE}} less. The paper's milestones do not move (H1-H5, H6, Qwen test identical); Olmo's test ends {{DOT}}, and the last low-priority job ends {{DALL}} on firo (which runs anyway). {{DX}} is the cheapest drain start, in half-hour steps, that leaves H1-H5, H6 and the Qwen test where the full plan has them (sweep in <code>plan.out</code>) <span class="lab i">INFERRED</span>.</p>
-<p class="note">Why gpubox-2 first: the executor owns it, it is the newer copy of the data (results are written back to firo either way), and it came up last. Stopping gpubox-1 first instead would strand the Olmo stages, which are pinned to gpubox-1 GPU 2 where Olmo's weights and smoke ran.</p>
-</div></section>
-
-<section class="band sec alt" id="mile"><div class="wrap">
-<h2>Milestones</h2>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Milestone (ET)</th><th class="n">Default</th><th class="n">With the gpubox-2 drain</th><th class="n">Qwen kernels fail</th><th class="n">Option B for H5</th></tr></thead>
-<tbody>{{MTAB}}</tbody></table></div>
-<p class="src"><b>Source:</b> <code>docs/ops/gpu-queue-20261216/plan.json</code>, scenarios <code>9gpu|k1|B0</code>, <code>9gpu|k1|B0|drain</code>, <code>9gpu|k0|B0</code>, <code>9gpu|k1|B1</code>. All <span class="lab i">INFERRED</span>. Assumption: Peter writes test-declaration amendment 2 by 11 PM Wed, so test reads may start then. If Qwen's kernels fail, Qwen val moves to {{K0Q}} and the last job to {{K0ALL}}. Option B (H5's test from the declared v4min run, if val shows the box prompt within the seed bound) saves 16.5 GPU-h; AWS ${{B1AWS}}, last job {{B1ALL}}.</p>
-<p class="note">Footnote, the superseded 5-GPU plan (v1, before gpubox-2 came up): it had to cut the Olmo test, Olmo's other cube cells and the Qwen box replication, used option B, and ended H6 at {{F5H6}} for ${{F5AWS}}.</p>
-</div></section>
-
-<section class="band sec" id="cost"><div class="wrap">
-<h2>Cost</h2>
-<p>AWS from launch to the executor's stop (last job + 20 min) at $10.49264/h per g6e.12xlarge (policy-models-v1 §5.1, AWS price list of 2026-12-14 <span class="lab r">RECORD</span>). gpubox-1 launched 6:27 PM, gpubox-2 7:15:47 PM. firo ($2.24208/h) runs anyway and is not counted. Both boxes burn $20.99/h ($23.23/h with firo).</p>
+<section class="band sec alt" id="scale"><div class="wrap">
+<h2>Totals and scale-down</h2>
+<p><b>{{GH}} GPU-h est.</b> in all (incl. the running training and smokes), nothing cut; Llama 3.1 8B (no Hugging Face access) and Ministral 3 8B (low) are not scheduled (~25 h). Jev (OpenRouter, Peter's own money) ≈ ${{J}} est. for these jobs plus ≈ $27 for the Luna and Nova replies.</p>
+<p>All 9 GPUs stay busy until <b>{{FI}}</b> est. Filled to the end, gpubox-2's last job ends {{L2}} and gpubox-1's {{L1}}; the executor (which stops a box after 20 minutes with nothing running or queued) would stop gpubox-2 at <b>{{S2}}</b> and gpubox-1 at <b>{{S1}}</b>: <b>${{AWS}}</b> est. for both boxes.</p>
+<p><b>Recommended:</b> from <b>{{DX}}</b>, queue no new job on gpubox-2 (draining). Its last chunk ends {{DL2}}; the executor stops it at <b>{{DS2}}</b>. The tail runs on gpubox-1 and firo; gpubox-1 stops at <b>{{DS1}}</b>. Both boxes: <b>${{DAWS}}</b> est., ${{DSAVE}} less. H1-H5, H6 and the Qwen test do not move; the Olmo test ends {{DOT}}; the last low-priority job ends {{DALL}} on firo (which runs anyway). {{DX}} is the cheapest drain start, in half-hour steps, that leaves those three milestones unchanged (<code>plan.out</code>). gpubox-2 goes first: the executor owns it, and the Olmo stages are pinned to gpubox-1 GPU 2.</p>
 <div class="scroll"><table class="stack">
 <thead><tr><th>Plan</th><th class="n">gpubox-2 last job</th><th class="n">Stop gpubox-2</th><th class="n">gpubox-2 h · $</th><th class="n">gpubox-1 last job</th><th class="n">Stop gpubox-1</th><th class="n">gpubox-1 h · $</th><th class="n">AWS boxes</th><th class="n">Jev $</th><th class="n">GPU-h</th></tr></thead>
 <tbody>{{BTAB}}</tbody></table></div>
-<h3>Jev (OpenRouter: Peter's own money)</h3>
-<p>≈ ${{J}} for the GPU jobs in the default plan (per job in the table below), plus ≈ $27 for the Luna and Nova replies. Per reply, from <code>results/costs/judge-calls.jsonl</code> (<code>usage.cost</code> summed over the time window of single eval runs) <span class="lab v">VERIFIED</span> for those runs, <span class="lab i">INFERRED</span> when applied to new ones:</p>
 <div class="scroll"><table class="stack">
-<thead><tr><th>Reply type</th><th class="n">$ per reply</th><th>From</th><th class="n">val read</th><th class="n">test read</th></tr></thead>
-<tbody>
-<tr><td>SFT, v4min (with case)</td><td class="n">0.00042-0.00045</td><td>sft-gen4-v4minB, gen3first1ep, gen3s1, qwensft-v4minB</td><td class="n">$1.17 (2,664)</td><td class="n">$5.58 (12,688)</td></tr>
-<tr><td>Base, v4 (with case)</td><td class="n">0.00060-0.00065</td><td>base-v4B-revcomp, qwenraw-v4B</td><td class="n">$1.68</td><td class="n">$7.99</td></tr>
-<tr><td>No case only</td><td class="n">0.00072</td><td>sft-solo-v4minB-nocase</td><td class="n">$0.22 (300)</td><td class="n">$1.08 (1,496)</td></tr>
-<tr><td>API model, v4 (Luna)</td><td class="n">0.00079</td><td>luna-v4</td><td class="n">$2.10</td><td class="n">$10.02</td></tr>
-</tbody></table></div>
-<p class="note">A read = with-case cells + the no-case control, k = 4, on the frozen <code>.r69h</code> cells. The box prompt's Jev cost per reply is not measured; the v4min rate is used. All-time Jev spend is $57.40 over 2,033,336 calls; $14.97 on Dec 15 counts the UTC day (ET days: Dec 14 $14.71, Dec 15 $5.88, Dec 16 $0.94 by 7 PM).</p>
-<h3>Bedrock (AWS)</h3>
-<ul>
-<li>GPT-6 Luna on val, P0 cells (2,700 calls) + v4 patch (232): ≈ $11; Luna's declared P1 test read: ≈ $46 (research-design-v1 §6-7 <span class="lab r">RECORD</span>, at an assumed $0.0036 per call).</li>
-<li>Nova 2 Lite: 20-call pilot, then the four T0 cells on val (5,400 calls) ≈ $30; one P1 test read (12,688 calls) ≈ $71. Both at a placeholder $0.0056 per call (<code>config/prices.yaml</code>: "UNVERIFIED placeholder") <span class="lab u">UNVERIFIED</span>.</li>
-<li>Gemini 3.5 Flash-Lite: $0, not approved for test (amendment 1b).</li>
-</ul>
+<thead><tr><th>Milestone (ET, est.)</th><th class="n">Default</th><th class="n">With the gpubox-2 drain</th><th class="n">Qwen kernels fail</th></tr></thead>
+<tbody>{{MTAB}}</tbody></table></div>
+<p class="note">AWS: $10.49264/h per g6e.12xlarge (policy-models-v1 §5.1), from launch (gpubox-1 6:27 PM, gpubox-2 7:15:47 PM) to the executor's stop; firo runs anyway and is not counted. Both boxes burn $20.99/h. Bedrock: Luna ≈ $11 val + $46 test (research-design-v1); Nova ≈ $30 val + $71 test at a placeholder price (unverified). Jev per reply from <code>results/costs/judge-calls.jsonl</code>: v4min $0.00042-0.00045, base v4 $0.00060-0.00065, no case $0.00072; so a val read ≈ $1.17-1.68 and a test read ≈ $5.58-7.99; a no-case-only test read ≈ $1.08.</p>
 </div></section>
-
-<section class="band sec alt" id="jobs"><div class="wrap">
-<h2>Job table, in priority order</h2>
-<p class="note">Priority tier first (1 = most urgent), then the order within the tier. GPU-h includes 0.1 h for a server start (more for chunked test reads). The last column gives the GPUs and the span in the default plan (F = firo, G = gpubox-1, H = gpubox-2).</p>
-<div class="filt" id="filt"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="A">1 Granite val</button><button type="button" data-f="B">2 Replication</button><button type="button" data-f="C">3 Test H1-H5</button><button type="button" data-f="D">4 H6</button><button type="button" data-f="EF">5-6 Qwen, Olmo test</button><button type="button" data-f="GHI">7-9 Lower</button></div>
-<div class="scroll"><table class="jobs stack">
-<thead><tr><th>Tier</th><th>Job</th><th>Model</th><th>Cell</th><th>Split</th><th class="n">GPU-h</th><th>Estimate basis</th><th class="n">Jev $</th><th>Depends on</th><th>Status</th><th>When (9 GPUs)</th></tr></thead>
-<tbody id="jt">{{ROWS}}</tbody></table></div>
-<p class="note">Tiers: A = 1 Granite val for the draft; B = 2 replication val, option-B check, capability; C = 3 Granite test H1-H5 and declared read 1; D = 4 test H6 (last); E = 5 Qwen test; F = 6 Olmo test; G = 7 lower-priority val; H = 8 deferred replication; I = 9 new models. Cells: P1 = detailed prompt (v4), P0 = short box prompt (v4box), P0′ = v4min (gen5's trained prompt); C1/C0 = case / no case; T1/T0 = trained / base.</p>
-</div></section>
-
 <section class="band sec" id="act"><div class="wrap">
 <h2>Act on now (found while planning)</h2>
 <ol>
+<li><b>The draft-val bound is now base Granite + v4box on val</b>: one 8.6-h est. run on gpubox-1 GPU 1 (box-prompt agent, after its smoke) at the pessimistic 300 replies/h. Split over two GPUs (cells by X1), or at a faster box rate from the smoke, draft val lands ~1:30 AM est., bound then by gen5 training + gen5 v4 on val (v2 of this plan) <span class="lab i">INFERRED</span>.</li>
 <li><b>Nothing will make gen5's adapter read-only, and nothing is queued on firo after ~9:49 PM.</b> The gen5 queue's wrapper (pid 985019 in <code>logs/gen5-queue.pid</code>) is gone; the trainer runs alone with parent pid 1. The wrapper did the <code>chmod -R a-w</code> after training (keep-every-checkpoint rule) <span class="lab v">VERIFIED</span> (<code>ps</code>, 7:01 PM). The plan puts gen5 + v4min (main val, original cells, ~3.1 h) on firo at ~9:49 PM, where the adapter already is.</li>
 <li><b>The launched gpubox GPU-0 script runs every gen5 eval in a row on one GPU</b> (<code>scripts/gen5_evals_gpubox_20261217.sh</code>, v4 first since 7:05 PM): about 9 h, to ~7 AM Thu. Spread over free GPUs as in the timeline, they are done by ~1:30 AM. It also lacks three jobs the cube needs: gen5 + v4 on the gen2dist <code>.r69h</code> cells (the distinguished arm of P1C1T1), gen5 + v4min on the 53 changed <code>.r69h</code> cells (completes the frozen set for P0′C1T1), and gen5 + v4box with no case (P0C0T1) <span class="lab v">VERIFIED</span> (read the script).</li>
 <li><b>Base Granite is about 2.3× slower than research-design-v1 costed it.</b> Its latest v4 run (base-v4B-revcomp, Dec 15) took 48.3 min for 244 replies (≈ 300/h; replies average 3,442 tokens vs 2,355 for SFT), not 700/h. A base Granite test read is ≈ 40 GPU-h, not 17.6; the two base test reads are 81 of the 120 Granite H1-H5 test GPU-h <span class="lab i">INFERRED</span>.</li>
@@ -175,13 +169,83 @@ table.jobs td small{display:block;color:var(--mute);font-size:12px;line-height:1
 </div></section>
 </main>
 <footer class="band sec"><div class="wrap">
-<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). Written by Claude on Wed 2026-12-16 from logs, run manifests, the judge cost log and the proposals named above. Text version: <code>docs/ops/gpu-queue-20261216.md</code>.</p>
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). Written by Claude on Wed 2026-12-16 from logs, run manifests, the judge cost log, the executor status file and the proposals named above. Text version: <code>docs/ops/gpu-queue-20261216.md</code>.</p>
 </div></footer>
+<script type="application/json" id="gq-data">{{DATA}}</script>
 <script>
 {
-const b=[...document.querySelectorAll('#filt button')],rows=[...document.querySelectorAll('#jt tr')];
-for(const x of b)x.addEventListener('click',()=>{const f=x.dataset.f;for(const y of b)y.setAttribute('aria-pressed',String(y===x));for(const r of rows)r.hidden=!(f==='all'||f.includes(r.dataset.t))});
-for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+const D=JSON.parse(document.getElementById('gq-data').textContent);
+const T0=new Date(D.t0).getTime(),$=i=>document.getElementById(i);
+const fmt=t=>new Date(T0+t*3.6e6).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KC={train:'var(--blue)',val:'var(--green)',test:'var(--amber)',smoke:'var(--grey)',prep:'#8a63c9'};
+const KL={train:'train',val:'val eval',test:'test read',smoke:'smoke / bench',prep:'prep (refs, targets)'};
+const GN={F:'firo GPU0',G0:'gpubox-1 GPU0',G1:'gpubox-1 GPU1',G2:'gpubox-1 GPU2',G3:'gpubox-1 GPU3',H0:'gpubox-2 GPU0',H1:'gpubox-2 GPU1',H2:'gpubox-2 GPU2',H3:'gpubox-2 GPU3'};
+const byId=Object.fromEntries(D.jobs.map(j=>[j.id,j]));
+const tmax=Math.max(...D.jobs.flatMap(j=>j.segs.map(s=>s[2])))+0.5,tmin=-1;
+const now=()=> (Date.now()-T0)/3.6e6;
+let lo=tmin,hi=tmax,hl=null,sel=null;
+$('lg').innerHTML=Object.keys(KC).map(k=>`<span><i style="background:${KC[k]}"></i>${KL[k]}</span>`).join('')+'<span><i style="background:var(--red)"></i>now</span>';
+$('ms').innerHTML=D.ms.map(m=>`<div><b>${esc(fmt(m[1]))}</b><span>${esc(m[0])} · est.</span></div>`).join('');
+function draw(){
+  const box=$('gt'),W=Math.max(box.clientWidth,320),LW=W<600?78:112,RH=W<600?26:30,TOP=26,H=TOP+RH*D.gpus.length+34;
+  const x=t=>LW+(t-lo)*(W-LW-6)/(hi-lo);
+  let s=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Gantt chart of GPU jobs per GPU">`;
+  const span=hi-lo,step=span>30?6:span>14?3:span>6?1:0.5;
+  for(let t=Math.ceil((lo+19)/step)*step-19;t<=hi;t+=step){const X=x(t);s+=`<line x1="${X}" y1="${TOP-4}" x2="${X}" y2="${TOP+RH*D.gpus.length}" stroke="var(--rule)"/><text x="${X+2}" y="${TOP-8}" font-size="11" fill="var(--mute)">${esc(fmt(t))}</text>`}
+  D.gpus.forEach((g,i)=>{const y=TOP+i*RH;s+=`<text x="4" y="${y+RH/2+4}" font-size="${W<600?10.5:12}" font-weight="700" fill="currentColor">${GN[g]}</text><line x1="${LW}" y1="${y+RH}" x2="${W-6}" y2="${y+RH}" stroke="var(--rule)" stroke-width=".5"/>`});
+  s+=`<clipPath id="cp"><rect x="${LW}" y="0" width="${W-LW-6}" height="${H}"/></clipPath><g clip-path="url(#cp)">`;
+  for(const j of D.jobs){j.segs.forEach((g,k)=>{const i=D.gpus.indexOf(g[0]);if(i<0||g[2]<lo||g[1]>hi)return;const y=TOP+i*RH,x1=x(Math.max(g[1],lo)),x2=x(Math.min(g[2],hi)),w=Math.max(x2-x1-1,2);
+    const cls='blk'+(hl&&!hl.has(j.id)?' dim':'')+(sel===j.id?' sel':'');
+    s+=`<rect class="${cls}" data-j="${j.id}" data-k="${k}" x="${x1}" y="${y+4}" width="${w}" height="${RH-8}" rx="3" fill="${KC[j.kind]}"/>`;
+    const lab=j.id.replace('T_','T:')+(j.segs.length>1?'#'+(k+1):'');if(w>lab.length*6.4+6)s+=`<text x="${x1+3}" y="${y+RH/2+4}" font-size="10.5" font-weight="700" fill="#111" pointer-events="none" opacity="${hl&&!hl.has(j.id)?.3:1}">${esc(lab)}</text>`})}
+  const n=now();if(n>=lo&&n<=hi){const X=x(n);s+=`<line x1="${X}" y1="${TOP-4}" x2="${X}" y2="${TOP+RH*D.gpus.length}" stroke="var(--red)" stroke-width="2"/><text x="${X+3}" y="${H-20}" font-size="11" font-weight="700" fill="var(--red)">now</text>`}
+  D.stops.forEach(m=>{if(m[1]>=lo&&m[1]<=hi){const X=x(m[1]);s+=`<line x1="${X}" y1="${TOP-4}" x2="${X}" y2="${TOP+RH*D.gpus.length}" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="${X+3}" y="${H-6}" font-size="11" fill="currentColor">${esc(m[0])} est.</text>`}});
+  s+=`</g><rect id="drag" x="0" y="0" width="0" height="${H}" fill="var(--blue)" opacity=".15" pointer-events="none"/></svg>`;
+  box.innerHTML=s;box._x=x;box._LW=LW;box._W=W;
+}
+function setZ(a,b){lo=Math.max(tmin,a);hi=Math.min(tmax,b);if(hi-lo<1){const m=(lo+hi)/2;lo=m-.5;hi=m+.5}draw()}
+const Z={all:[tmin,tmax],tonight:[-1,9],thu:[5,29],tail:[20,tmax]};
+for(const b of document.querySelectorAll('.zb [data-z]'))b.addEventListener('click',()=>{for(const c of document.querySelectorAll('.zb [data-z]'))c.setAttribute('aria-pressed',String(c===b));setZ(...Z[b.dataset.z])});
+$('zin').addEventListener('click',()=>{const m=(lo+hi)/2,h=(hi-lo)/4;setZ(m-h,m+h)});
+$('zout').addEventListener('click',()=>{const m=(lo+hi)/2,h=(hi-lo);setZ(m-h,m+h)});
+const tip=$('tip');
+function tipFor(j,seg){return `<b>${esc(j.name)}</b><br>${esc(j.model)} · ${esc(j.cond)} · ${esc(j.split)}<br>${esc(GN[seg[0]])}: ${esc(fmt(seg[1]))} → ${esc(fmt(seg[2]))} est.<br>${j.hours.toFixed(1)} GPU-h est.${j.segs.length>1?' (all '+j.segs.length+' chunks)':''}`}
+const gt=$('gt');let dx=null;
+gt.addEventListener('pointermove',e=>{const r=e.target.closest('.blk');if(dx!==null){const bb=gt.getBoundingClientRect(),d=gt.querySelector('#drag'),a=Math.min(dx,e.clientX-bb.left),b=Math.max(dx,e.clientX-bb.left);d.setAttribute('x',a);d.setAttribute('width',b-a);tip.style.display='none';return}
+  if(!r){tip.style.display='none';return}const j=byId[r.dataset.j];tip.innerHTML=tipFor(j,j.segs[+r.dataset.k]);tip.style.display='block';
+  tip.style.left=Math.min(e.clientX+14,innerWidth-350)+'px';tip.style.top=(e.clientY+14)+'px'});
+gt.addEventListener('pointerleave',()=>{tip.style.display='none'});
+gt.addEventListener('pointerdown',e=>{if(e.target.closest('.blk')||e.pointerType==='touch')return;dx=e.clientX-gt.getBoundingClientRect().left});
+addEventListener('pointerup',e=>{if(dx===null)return;const bb=gt.getBoundingClientRect(),ex=e.clientX-bb.left,a=Math.min(dx,ex),b=Math.max(dx,ex);dx=null;
+  if(b-a<8){draw();return}const inv=X=>lo+(X-gt._LW)*(hi-lo)/(gt._W-gt._LW-6);setZ(inv(Math.max(a,gt._LW)),inv(b))});
+gt.addEventListener('click',e=>{const r=e.target.closest('.blk');if(r)show(r.dataset.j)});
+function show(id){const j=byId[id];sel=id;const p=$('panel');const a=Math.min(...j.segs.map(s=>s[1])),b=Math.max(...j.segs.map(s=>s[2]));
+  const gp=[...new Set(j.segs.map(s=>GN[s[0]]))].join(', ');
+  const deps=j.deps.length?j.deps.map(d=>`<button type="button" class="lk" data-j="${d}">${esc(byId[d]?byId[d].name:d)}</button>`).join(' '):'none';
+  p.innerHTML=`<button type="button" class="x" id="px">Close</button><h3>${esc(j.name)}</h3><dl>
+  <dt>What</dt><dd>${esc(j.what||j.model)}</dd><dt>Cube cell</dt><dd>${esc(j.cond)} · ${esc(j.split)}</dd>
+  <dt>Prompt scaffold</dt><dd>${esc(j.sc||'-')}</dd><dt>Cells / data</dt><dd><code>${esc(j.cells||'-')}</code></dd><dt>k</dt><dd>${esc(j.k||'-')}</dd><dt>Arms covered</dt><dd>${esc(j.arms||'-')}</dd>
+  <dt>Command</dt><dd><code>${esc(j.cmd||'-')}</code></dd><dt>Script</dt><dd><code>${esc(j.script||'-')}</code></dd><dt>Log</dt><dd><code>${esc(j.log||'-')}</code></dd>
+  <dt>When (est.)</dt><dd>${esc(gp)}: ${esc(fmt(a))} → ${esc(fmt(b))}${j.segs.length>1?' in '+j.segs.length+' chunks of ≤ 3 h':''}</dd>
+  <dt>Depends on</dt><dd>${deps}</dd><dt>Feeds</dt><dd>${esc(j.feeds.join(', ')||'-')}</dd>
+  <dt>Estimate</dt><dd>${j.hours.toFixed(1)} GPU-h est. · ${esc(j.src)}</dd><dt>Jev (est.)</dt><dd>${j.jev?'$'+j.jev.toFixed(2):'none'}</dd><dt>Status</dt><dd>${esc(j.status)}</dd></dl>`;
+  p.hidden=false;$('px').addEventListener('click',()=>{p.hidden=true;sel=null;draw()});for(const b of p.querySelectorAll('.lk'))b.addEventListener('click',()=>show(b.dataset.j));
+  draw();p.scrollIntoView({block:'nearest'})}
+function view(n){$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('b1').setAttribute('aria-pressed',String(n===1));$('b2').setAttribute('aria-pressed',String(n===2));if(n===1)draw()}
+$('b1').addEventListener('click',()=>view(1));$('b2').addEventListener('click',()=>view(2));
+$('bclr').addEventListener('click',()=>{hl=null;$('bclr').hidden=true;for(const l of document.querySelectorAll('.chain>li'))l.classList.remove('on');draw()});
+const pct=t=>((t-tmin)/(tmax-tmin)*100).toFixed(2);
+function chips(ids){return ids.map(id=>{const j=byId[id];if(!j)return'';const b=Math.max(...j.segs.map(s=>s[2]));return `<button type="button" data-j="${id}" style="border-left:5px solid ${KC[j.kind]}">${esc(j.id.replace('T_','T:'))} · ${esc(j.cond)} · ${esc(fmt(b))}</button>`}).join('')}
+$('chain').innerHTML=D.hyps.map(h=>{const ids=[...h.val,...h.test];const bars=ids.flatMap(id=>{const j=byId[id];return j?j.segs.map(s=>`<i data-j="${id}" title="${esc(j.name)}" style="left:${pct(s[1])}%;width:${(pct(s[2])-pct(s[1])).toFixed(2)}%;background:${KC[j.kind]}"></i>`):[]}).join('');
+  return `<li data-h="${h.id}"><h3>${esc(h.title)}</h3><div class="con">${esc(h.con)}</div><div class="eta"><span>val evidenced: <b>${h.val_eta!=null?esc(fmt(h.val_eta)):'-'}</b> est.</span><span>test evidenced: <b>${h.test_eta!=null?esc(fmt(h.test_eta)):'-'}</b> est.</span></div>
+  <div class="strip" aria-label="job blocks on the time axis, Wed evening to Fri">${bars}</div><div class="chips"><small>val:</small>${chips(h.val)}${h.test.length?'<small>test:</small>'+chips(h.test):''}</div></li>`}).join('');
+for(const li of document.querySelectorAll('.chain>li'))li.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(b){e.stopPropagation();show(b.dataset.j);return}
+  const h=D.hyps.find(x=>x.id===li.dataset.h);hl=new Set([...h.val,...h.test]);for(const l of document.querySelectorAll('.chain>li'))l.classList.toggle('on',l===li);$('bclr').hidden=false;view(1);$('gt').scrollIntoView({block:'nearest'})});
+const ro=new ResizeObserver(()=>{if(!$('v1').hidden)draw()});ro.observe($('gt'));
+setInterval(()=>{if(!$('v1').hidden)draw()},60000);
+draw();
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const hh=c.closest('table').querySelector('thead tr');if(hh&&hh.cells[i])c.dataset.l=hh.cells[i].textContent.trim()}
 }
 </script>
 </body>

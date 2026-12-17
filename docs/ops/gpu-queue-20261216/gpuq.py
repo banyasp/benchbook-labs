@@ -117,6 +117,22 @@ def jobs(kernels=True, optB=False):
     add("QSAMP", "Qwen base + SFT val at Qwen's own sampling (R148)", "Qwen", "sensitivity", "val", 2 * h((VAL_CASE + VAL_NC, "q_sft")), RATE_SRC["q_sft"], deps=["QTRAIN"], tier="H")
     add("LLAMA", "Llama 3.1 8B: smoke, base val, refs, targets, train, SFT val (needs HF access)", "Llama", "4th model", "val", 12.7, "INFERRED: Olmo's queue 11.7 h + 1 h smoke", tier="I")
     add("MINI", "Ministral 3 8B: the same", "Ministral", "5th model", "val", 12.7, "INFERRED: as Llama", tier="I")
+    # v3 (7:30 PM ET): the executor's actual assignments (docs/ops/gpu-queue-status.md, 7:24 PM ET)
+    H4 = ["H0", "H1", "H2", "H3"]
+    PIN = dict(T_BASEV4=H4, T_BASEBOX=H4, BASEBOX=["G1"], QBASEBOX=["G1"], G5V4G2D=["G3"])
+    for j in J:
+        if j["id"] in PIN:
+            j["pin"] = PIN[j["id"]]
+        if j["id"] == "BASEBOX":
+            j["shards"] = 1
+        if j["id"] == "T_BASEV4":
+            j["release"] = 0.5; j["status"] = "queued on gpubox-2 (DP 4) by the executor: scripts/test_reads_gpubox.sh"
+        if j["id"] == "T_BASEBOX":
+            j["status"] = "queued on gpubox-2 after base v4, gated by logs/GO-test-base-v4box (executor)"
+        if j["id"] in ("BASEBOX", "QBASEBOX"):
+            j["status"] = "box-prompt agent, gpubox-1 GPU 1 (box_r69h_gpubox.sh), after the smoke"
+        if j["id"] == "G5V4G2D":
+            j["status"] = "executor: gpubox-1 GPU 3 after gen5 trains"
     return J
 
 
@@ -156,6 +172,8 @@ def schedule(J, gpus, avail, tiers, nostart=None):
                     continue
                 if best is None or t < best[0] - 1e-9:
                     best = (t, g)
+            if best is None:  # only drained GPUs allowed (a job pinned there, e.g. the executor's own queue): ignore the drain
+                return schedule(J, gpus, avail, tiers, {g: v for g, v in nostart.items() if g not in allowed})
             t, g = best
             busy[g].append((t, t + d, j["id"] + (f"#{k+1}" if n > 1 else "")))
             segs.append(dict(gpu=g, start=round(t, 2), end=round(t + d, 2)))
@@ -187,7 +205,7 @@ def selftest():
     assert h((700, "g_v4min")) == 1.1 and h((1189, "g_nc")) == 1.1
 
 
-HREADY = 1.0     # gpubox-2 ready 8:00 PM ET (INFERRED: fill from gpubox-1 started 7:19 PM; gpubox-1's fill from firo took 42 min)
+HREADY = 0.48    # gpubox-2 GPUBOX_READY 7:28:38 PM ET (RECORD logs/launch-gpubox2-20261216.log; smoke passed)
 GREADY = 0.2     # gpubox-1 GPUBOX_READY 7:12:23 PM ET (RECORD logs/launch-gpubox-20261216.log)
 IDLE = 20 / 60   # the queue executor stops a box after 20 min with nothing running or queued
 LAUNCH = {"gpubox-1": -0.55, "gpubox-2": 0.263}  # 6:27 PM; 7:15:47 PM ET
@@ -251,8 +269,6 @@ def plan(path):
     for kernels in (True, False):
         for optB in (False, True):
             res[f"9gpu|k{int(kernels)}|B{int(optB)}"] = run(kernels, optB, FULL, GP9)
-    res["5gpu|k1|B1"] = run(True, True, FIVE, GP5)
-    res["5gpu|k1|B1|full"] = run(True, True, FULL, GP5)
     # drain sweep: gpubox-2 takes no new job after X (it then idles 20 min and is stopped); everything else unchanged
     base = res["9gpu|k1|B0"]
     for X in [x / 2 for x in range(8, 2 * int(base["milestones"]["all"][0]) + 2)]:
