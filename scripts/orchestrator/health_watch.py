@@ -112,7 +112,8 @@ def check(mem):
         st = json.loads(STATE.read_text())["jobs"]
         for k, v in st.items():
             if v.get("status") == "running" and v.get("gpus") and v.get("last_progress"):
-                m = (now - v["last_progress"]) / 60
+                # a preempted-then-restarted job keeps its old last_progress; count from the restart (main 2026-12-17)
+                m = (now - max(v["last_progress"], v.get("started") or 0)) / 60
                 if m > 20:
                     out.append(("STALE_PROGRESS", f"{k} no progress for {m:.0f} min"))
     except Exception as ex:
