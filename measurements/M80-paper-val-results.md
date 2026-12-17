@@ -92,3 +92,17 @@ calls). Claude-read: the 10 failure replies and their characterization; all othe
 The declared test read disagreeing in sign on H3, H4 or H5; prompt bytes of the 2026-11-14 v4 run differing from
 today's code beyond token counts; Jev mis-aligning box free-text choices at different rates for base and gen5 (not
 hand-audited).
+
+## Update 2026-12-17, 5:48-6:05 AM ET (Qwen replication; main's request)
+Qwen gen5 SFT val finished 5:31 AM ET (RECORD: main). Added cells (code: `eval.analysis.paper_val` conditions
+`q-P0C0T1`, `q-P0C1T1`, `q-PminC0T1`, plus pending `o-PminC1T1`, `l-PminC1T1`): `qwensft-gen5-v4boxB-r69h` (+gen2dist),
+`qwensft-gen5-v4minB-r69h` (+gen2dist); each config checked (qwensft, scaffold, pilot2 equities, 469 / 122 in-set cells),
+all complete and stored as allpairs-scoring-v5.3 (no rescore needed); path audit in `paper-val/path-audit.json`
+(Qwen SFT box: 2,097 choice text aligned, 60 missing, 17 not alignable, 1 rejected course fallback; v4min: 1,832
+aligned, 306 missing (mostly no-case controls), 36 option not aligned). H0-H6 analogues now computed per replication
+model (outside Holm, uncorrected p) with a strict column (loosened = wrong); Granite numbers unchanged (regenerated
+5:58 AM ET). The contrast dicts had their bootstrap-draw count written over the B-side id (display only; fixed, now
+`B_draws`). VERIFIED (`paper-val/paper-val.md`, 5:58 AM ET):
+Qwen H0 −1.7 [−7.0, +4.0]; H1 −2.3 [−9.3, +4.3] (strict −44.0); H2 +26.4 [+17.5, +36.4]; H3 −30.6 [−39.7, −21.3];
+H4 +7.1 [+2.4, +11.6] (strict −12.9); H5 +43.2 [+34.4, +52.3] (strict +63.1); H6 pending. Qwen tax (box, no case)
+−11.0 [−20.7, −1.2] (O91). Granite H6 strict −7.8 [−11.6, −4.6]. Llama / Olmo SFT: running, pending.

@@ -21,6 +21,16 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
   reads), not in what the model learned from repaired training rows. Before/after differ in the cells only; models
   were held fixed.
 
+### O91 · 2026-12-17 · Qwen 3.5 9B gen5 SFT loses no-case accuracy under the box prompt (Granite gen5 does not)
+- No case, box prompt, 75 val X1s x 4: Qwen gen5 162/300 (54.0%) vs base Qwen 195/300 (65.0%), −11.0 pts [−20.7, −1.2]
+  (X1-cluster bootstrap + Granite's seed term, assumed). Granite gen5 vs base: +6.3 [−1.8, +14.5]. VERIFIED
+  (`eval.analysis.paper_val`, `results/pairs-v1/eval-val/paper-val/paper-val.json` `tax`; runs
+  `qwensft-gen5-v4boxB-r69h` control phase, `qwenraw-v4boxB-r69h` control phase).
+- With a case the same Qwen adapter is at 86.6% on should-depart and 97.5% on should-follow (box). Under its training
+  prompt v4min it answers 1/300 with no case (format; never trained without a case).
+- Cause not established. Val, one seed; base Qwen's no-case accuracy (65.0%) is well above base Granite's (46.0%), so
+  there is more to lose. M80.
+
 ### O90 · 2026-12-17 · gen5's remaining should-depart errors lean to "ask" or "hold" options, which are almost never the key
 - On the val should-depart cells (.r69h; in-domain flip, flip-neighbor, flip-transfer, distinguished), half of gen5's wrong
   replies under the box prompt chose an option whose store label `case.options.*.move` is `ask` or `hold`: 49 of 96

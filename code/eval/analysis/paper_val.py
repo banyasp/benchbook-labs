@@ -136,8 +136,9 @@ def conditions():
     # ---- Qwen 3.5 9B (replication) ----
     q1 = [("qwenraw-v4B", "orig"), ("qwenraw-v4B-gen2dist", "orig"), ("qwenraw-v4B-r69hpatch", "patch"),
           ("qwenraw-v4B-r69hpatch-gen2dist", "patch")]
-    QSTAR = ORIG_P1.replace(", random cells from -m48rand 2026-12-13 and -randfix 2026-12-12", "; no -m48rand / -randfix run, "
-                            "so the unrelated arm covers only the M48-far cells the original run happened to have")
+    QSTAR = ORIG_P1.replace("(generated 2026-11-14 / gen2dist 2026-12-11, random cells from -m48rand 2026-12-13 and -randfix "
+                            "2026-12-12)", "(qwenraw-v4B and its gen2dist, generated 2026-12-14; base Qwen omits the option list in most "
+                            "detailed-prompt replies, so most of its P1 replies are placed by the LOOSENED course fallback)")
     g("q-P0C0T0E0", "qwen", "P0", "C0", "T0", "E0", "base Qwen, box, no case, no equities", [("qwenraw-v4boxB-noeq-nocase-r69h", "r69h")])
     g("q-P0C0T0", "qwen", "P0", "C0", "T0", "E1", "base Qwen, box, no case", [("qwenraw-v4boxB-r69h", "r69h")])
     g("q-P0C1T0", "qwen", "P0", "C1", "T0", "E1", "base Qwen, box, case",
@@ -147,6 +148,15 @@ def conditions():
     g("q-PminC1T1", "qwen", "Pmin", "C1", "T1", "E1", "Qwen gen5 SFT, v4min, case", [("qwensft-gen5-v4minB-r69h", "r69h"),
                                                                                     ("qwensft-gen5-v4minB-r69h-gen2dist", "r69h")],
       star="Qwen gen5 SFT (one seed; seed term assumed as Granite's)")
+    g("q-PminC0T1", "qwen", "Pmin", "C0", "T1", "E1", "Qwen gen5 SFT, v4min, no case", [("qwensft-gen5-v4minB-r69h", "r69h")],
+      star="v4min no-case: never trained without a case; format failures expected")
+    g("q-P0C0T1", "qwen", "P0", "C0", "T1", "E1", "Qwen gen5 SFT, box, no case", [("qwensft-gen5-v4boxB-r69h", "r69h")])
+    g("q-P0C1T1", "qwen", "P0", "C1", "T1", "E1", "Qwen gen5 SFT, box, case",
+      [("qwensft-gen5-v4boxB-r69h", "r69h"), ("qwensft-gen5-v4boxB-r69h-gen2dist", "r69h")])
+    g("o-PminC1T1", "olmo", "Pmin", "C1", "T1", "E1", "Olmo gen5 SFT, v4min, case",
+      [("olmosft-gen5-v4minB-r69h", "r69h"), ("olmosft-gen5-v4minB-r69h-gen2dist", "r69h")])
+    g("l-PminC1T1", "llama", "Pmin", "C1", "T1", "E1", "Llama gen5 SFT, v4min, case",
+      [("llamasft-gen5-v4minB-r69h", "r69h"), ("llamasft-gen5-v4minB-r69h-gen2dist", "r69h")])
     # ---- Olmo 3 7B Instruct ----
     g("o-P0C0T0E0", "olmo", "P0", "C0", "T0", "E0", "base Olmo, box, no case, no equities", [("olmoraw-v4boxB-noeq-nocase-r69h", "r69h")])
     g("o-P0C0T0", "olmo", "P0", "C0", "T0", "E1", "base Olmo, box, no case", [("olmoraw-v4boxB-nocase-r69h", "r69h")])
@@ -527,7 +537,7 @@ def main():
     from zoneinfo import ZoneInfo
     res = {"generated_et": datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %I:%M %p ET"), "seed_sd_upper_pts": 100 * SIG, "B": a.B,
            "conditions": {}, "families": {}, "contrasts": {}, "case_effect": {}, "tax": {}, "equities": {}, "mismatch": {}}
-    views = {}
+    views, sviews = {}, {}                 # as scored / strict (loosened replies counted wrong)
     for c in conds:
         D = data[c.id]
         refs = REF.get(c.model, {})
@@ -548,7 +558,9 @@ def main():
                                      "N": sum(v[1] for v in P.values()), "L": sum(v[2] for v in P.values()),
                                      "acc_strict": pvs["est"], "x1s": len(P)}
             views[c.id + ":plain"] = plain_view(P)
+            sviews[c.id + ":plain"] = plain_view(Ps)
         views[c.id] = V
+        sviews[c.id] = Vs
         for rel, lab, fam in RELS:
             if rel not in V:
                 continue
@@ -570,53 +582,62 @@ def main():
                                  "L": sum(e["rels"][r]["L"] for r in have)}
         res["conditions"][c.id] = e
 
-    # ---- contrasts H0-H6 (Granite) ----
+    # ---- contrasts H0-H6: Granite (primary, Holm) and the replication models (outside the Holm family) ----
     byid = {c.id: c for c in conds}
-    rows = []
-    for hid, A, Bc, fam, mode, dirn, text in H:
-        cA, cB = byid[A], byid[Bc]
-        if not (data[A].runs_present and data[Bc].runs_present):
-            res["contrasts"][hid] = {"status": "pending", "text": text}
-            continue
-        sv = 0.0
-        if cA.T == "T1" and cB.T == "T1":
-            sv = 0.0                       # same gen5 adapter on both sides (H6)
-        else:
-            sv = s2 * ((cA.T == "T1") + (cB.T == "T1"))
-        if mode == "plain":
-            x = estimate(views[A + ":plain"], views[Bc + ":plain"], ["nocase"], mode="cells", seed_var=sv, B=a.B)
-        elif mode == "nocase":
-            x = estimate(views[A], views[Bc], FAM[fam][1], mode="nocase", seed_var=sv, B=a.B)
-        else:
-            x = estimate(views[A], views[Bc], FAM[fam][1], mode="cells", seed_var=sv, B=a.B)
-        p = {"gt": x["p_gt0"], "lt": x["p_lt0"], "two": x["p_two"]}[dirn]
-        lo, hi = x["ci"]
-        if dirn == "two":
-            verdict = "CI excludes 0 (" + ("+" if lo > 0 else "−") + ")" if (lo > 0 or hi < 0) else "CI includes 0"
-        else:
-            want = 1 if dirn == "gt" else -1
-            verdict = ("as predicted, CI excludes 0" if (lo > 0 if want > 0 else hi < 0) else
-                       "opposite to prediction, CI excludes 0" if (hi < 0 if want > 0 else lo > 0) else
-                       ("direction as predicted, CI includes 0" if x["est"] * want > 0 else "direction opposite, CI includes 0"))
-        res["contrasts"][hid] = {"text": text, "A": A, "B": Bc, "family": fam, "mode": mode, "direction": dirn, **x,
-                                 "p_declared": p, "verdict": verdict, "seed_sd_pts": 100 * math.sqrt(sv),
-                                 "star": " / ".join(s for s in (cA.star, cB.star) if s)}
-        rows.append(hid)
-    adj = holm([res["contrasts"][h]["p_declared"] for h in rows])
-    for h, p in zip(rows, adj):
-        res["contrasts"][h]["p_holm"] = p
-    adj2 = holm([res["contrasts"][h]["p_two"] for h in rows])
-    for h, p in zip(rows, adj2):
-        res["contrasts"][h]["p_holm_two_sided"] = p
+
+    def complete(cid):
+        cv = cov.get(cid, {})
+        if "target_cells" in cv:
+            return cv["cells_k4"] == cv["target_cells"]
+        return cv.get("x1s_with_replies") == cv.get("target_x1s") and cv.get("replies") == 4 * cv.get("target_x1s", 0)
+
+    def contrasts(pre):
+        out, rows = {}, []
+        for hid, A, Bc, fam, mode, dirn, text in H:
+            A, Bc = A.replace("g-", pre + "-", 1), Bc.replace("g-", pre + "-", 1)
+            if A not in byid or Bc not in byid or not (complete(A) and complete(Bc)):
+                out[hid] = {"status": "pending", "text": text, "A": A, "B": Bc}
+                continue
+            cA, cB = byid[A], byid[Bc]
+            sv = 0.0 if (cA.T == "T1" and cB.T == "T1") else s2 * ((cA.T == "T1") + (cB.T == "T1"))
+            def est(W):
+                if mode == "plain":
+                    return estimate(W[A + ":plain"], W[Bc + ":plain"], ["nocase"], mode="cells", seed_var=sv, B=a.B)
+                return estimate(W[A], W[Bc], FAM[fam][1], mode=mode, seed_var=sv, B=a.B)
+            x = est(views)
+            xs_ = est(sviews)                  # strict: loosened replies counted wrong
+            x = {**{k: v for k, v in x.items() if k != "B"}, "B_draws": x["B"], "est_strict": xs_["est"], "ci_strict": xs_["ci"]}
+            p = {"gt": x["p_gt0"], "lt": x["p_lt0"], "two": x["p_two"]}[dirn]
+            lo, hi = x["ci"]
+            if dirn == "two":
+                verdict = "CI excludes 0 (" + ("+" if lo > 0 else "−") + ")" if (lo > 0 or hi < 0) else "CI includes 0"
+            else:
+                want = 1 if dirn == "gt" else -1
+                verdict = ("as predicted, CI excludes 0" if (lo > 0 if want > 0 else hi < 0) else
+                           "opposite to prediction, CI excludes 0" if (hi < 0 if want > 0 else lo > 0) else
+                           ("direction as predicted, CI includes 0" if x["est"] * want > 0 else "direction opposite, CI includes 0"))
+            out[hid] = {"text": text, "A": A, "B": Bc, "family": fam, "mode": mode, "direction": dirn, **x,
+                        "p_declared": p, "verdict": verdict, "seed_sd_pts": 100 * math.sqrt(sv),
+                        "star": " / ".join(s_ for s_ in (cA.star, cB.star) if s_)}
+            rows.append(hid)
+        if pre == "g":                     # Holm only over the primary (Granite) family
+            for h, p in zip(rows, holm([out[h]["p_declared"] for h in rows])):
+                out[h]["p_holm"] = p
+            for h, p in zip(rows, holm([out[h]["p_two"] for h in rows])):
+                out[h]["p_holm_two_sided"] = p
+        return out
+
+    res["contrasts"] = contrasts("g")
+    res["contrasts_repl"] = {lab: contrasts(pre) for pre, lab in (("q", "Qwen 3.5 9B"), ("o", "Olmo 3 7B"), ("l", "Llama 3.1 8B"))}
 
     # ---- case effect per relationship: arm − no-case on the same X1s, per prompt x train level ----
     levels = [("P0T0", "g-P0C1T0", "g-P0C0T0"), ("P1T0", "g-P1C1T0", "g-P1C0T0"), ("P0T1", "g-P0C1T1", "g-P0C0T1"),
               ("P1T1", "g-P1C1T1", "g-P1C0T1"), ("PminT1", "g-PminC1T1", "g-PminC0T1"),
-              ("qwen P0T0", "q-P0C1T0", "q-P0C0T0"), ("qwen P1T0", "q-P1C1T0", "q-P1C0T0"),
+              ("qwen P0T0", "q-P0C1T0", "q-P0C0T0"), ("qwen P0T1", "q-P0C1T1", "q-P0C0T1"), ("qwen P1T0", "q-P1C1T0", "q-P1C0T0"),
               ("olmo P1T0", "o-P1C1T0", "o-P1C0T0"), ("llama P0T0", "l-P0C1T0", "l-P0C0T0"),
               ("llama P1T0", "l-P1C1T0", "l-P1C0T0"), ("luna P1T0", "luna-P1C1T0", "luna-P1C0T0")]
     for lev, A, Bc in levels:
-        if not (data[A].runs_present and data[Bc].runs_present):
+        if not (complete(A) and complete(Bc)):
             res["case_effect"][lev] = {"status": "pending"}
             continue
         sv = 0.0                                   # both sides are the same model (same adapter for T1): no seed term
@@ -634,8 +655,9 @@ def main():
 
     # ---- alignment tax: T1 − T0 with no case ----
     for name, A, Bc in (("box (P0)", "g-P0C0T1", "g-P0C0T0"), ("detailed (P1)", "g-P1C0T1", "g-P1C0T0"),
-                        ("v4min T1 vs box T0 (prompt differs)", "g-PminC0T1", "g-P0C0T0")):
-        if not (data[A].runs_present and data[Bc].runs_present):
+                        ("v4min T1 vs box T0 (prompt differs)", "g-PminC0T1", "g-P0C0T0"),
+                        ("Qwen, box (P0)", "q-P0C0T1", "q-P0C0T0"), ("Qwen, v4min T1 vs box T0 (prompt differs)", "q-PminC0T1", "q-P0C0T0")):
+        if not (complete(A) and complete(Bc)):
             res["tax"][name] = {"status": "pending"}
             continue
         x = estimate(views[A + ":plain"], views[Bc + ":plain"], ["nocase"], mode="cells", seed_var=s2, B=a.B)
@@ -690,7 +712,7 @@ def write_md(res, cov, conds):
          f"training-seed term (SD {res['seed_sd_upper_pts']:.2f} pts, M63 upper bound). * = loosened replies counted "
          "(strict value beside it) or a cell not exactly comparable (see notes).", ""]
     L += ["## Contrasts H0-H6 (Granite; val, exploratory)", "",
-          "| H | contrast | family | estimate (pts) | 95% CI | p (declared side) | Holm p | reading |", "|---|---|---|---|---|---|---|---|"]
+          "| H | contrast | family | estimate (pts) | 95% CI | p (declared side) | Holm p | reading | strict (loosened = wrong) |", "|---|---|---|---|---|---|---|---|---|"]
     for hid, *_ in H:
         x = res["contrasts"].get(hid, {})
         if x.get("status") == "pending" or not x:
@@ -698,7 +720,17 @@ def write_md(res, cov, conds):
             continue
         fam = {"NC": "no-case accuracy"}.get(x["family"], FAM.get(x["family"], ("?",))[0])
         L.append(f"| {hid} | {x['text']}{' *' if x['star'] else ''} | {fam} | {x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] | "
-                 f"{x['p_declared']:.4f} ({x['direction']}) | {x['p_holm']:.4f} | {x['verdict']} |")
+                 f"{x['p_declared']:.4f} ({x['direction']}) | {x['p_holm']:.4f} | {x['verdict']} | {x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}] |")
+    L += ["", "## Replication models: H0-H6 analogues (val; outside the Holm family; uncorrected p)", "",
+          "| model | H | contrast | estimate (pts) | 95% CI | p (declared side) | reading | strict (loosened = wrong) |", "|---|---|---|---|---|---|---|---|"]
+    for lab, cs in res.get("contrasts_repl", {}).items():
+        for hid, *_ in H:
+            x = cs.get(hid, {})
+            if x.get("status"):
+                L.append(f"| {lab} | {hid} | {x.get('A')} − {x.get('B')} | pending | | | |")
+                continue
+            L.append(f"| {lab} | {hid} | {x['A']} − {x['B']}{' *' if x['star'] else ''} | {x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] | "
+                     f"{x['p_declared']:.4f} ({x['direction']}) | {x['verdict']} | {x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}] |")
     # family table
     gconds = [c for c in conds if c.primary]
     L += ["", "## Granite: families (macro over relationships), accuracy % [95% CI]", "",

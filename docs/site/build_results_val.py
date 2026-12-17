@@ -120,7 +120,7 @@ def forest():
 
 def contrast_table():
     L = ['<div class="scroll"><table><thead><tr><th>H</th><th>contrast</th><th>family</th><th>estimate (pts)</th>'
-         '<th>95% CI</th><th>p (declared side)</th><th>Holm p (H0-H6)</th><th>reading</th></tr></thead><tbody>']
+         '<th>95% CI</th><th>p (declared side)</th><th>Holm p (H0-H6)</th><th>reading</th><th>strict (loosened = wrong)</th></tr></thead><tbody>']
     for hid in ("H0", "H1", "H2", "H3", "H4", "H5", "H6"):
         x = R["contrasts"].get(hid, {})
         if not x or x.get("status"):
@@ -129,7 +129,7 @@ def contrast_table():
         fam = {"NC": "no-case accuracy", "F": "should-follow", "D": "should-depart"}[x["family"]]
         L.append(f"<tr><td><b>{hid}</b>{'*' if x.get('star') else ''}</td><td>{E(x['text'])}</td><td>{fam}</td>"
                  f"<td><b>{x['est']:+.1f}</b></td><td>{fmt_ci(x, True)}</td><td>{x['p_declared']:.4f} ({x['direction']})</td>"
-                 f"<td>{x['p_holm']:.4f}</td><td>{E(x['verdict'])}</td></tr>")
+                 f"<td>{x['p_holm']:.4f}</td><td>{E(x['verdict'])}</td><td>{x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}]</td></tr>")
     L.append("</tbody></table></div>")
     return "\n".join(L)
 
@@ -214,6 +214,40 @@ def eq_table():
         a, b = x["E1"], x["E0"]
         L.append(f"<tr><td>{E(k)}</td><td>{a['S']:.0f}/{a['N']} ({a['acc']:.1f}{'*' if a['L'] else ''})</td>"
                  f"<td>{b['S']:.0f}/{b['N']} ({b['acc']:.1f}{'*' if b['L'] else ''})</td><td><b>{x['est']:+.1f}</b></td><td>{fmt_ci(x, True)}</td></tr>")
+    L.append("</tbody></table></div>")
+    return "\n".join(L)
+
+
+QW_SERIES = [("g-P0C1T0", "base", "Granite base, box, case"), ("q-P0C1T0", "base-qwen", "Qwen base, box, case"),
+             ("g-P0C1T1", "gen3", "Granite gen5, box, case"), ("q-P0C1T1", "gen3first", "Qwen gen5, box, case"),
+             ("g-PminC1T1", "qwensft", "Granite gen5, v4min, case"), ("q-PminC1T1", "gen4", "Qwen gen5, v4min, case")]
+
+
+def qwen_chart():
+    groups = [{"key": k, "label": l} for k, l in FAMS]
+    series = [{"key": cid, "model": m, "label": lab + ("*" if C[cid]["star"] else "")} for cid, m, lab in QW_SERIES]
+    rows = []
+    for cid, m, lab in QW_SERIES:
+        for k, _ in FAMS:
+            x = C[cid]["families"].get(k)
+            if x:
+                rows.append(row(cid, cid, k, x, C[cid]["label"] + ("; unrelated vs the model's own base no-case reference (R118)" if k == "U" else "")))
+    return chart("pv-qwen", "Granite vs Qwen 3.5 9B per family, box prompt and v4min (val)", groups, series, rows,
+                 f"95% CI: X1-cluster bootstrap; gen5 bars add the training-seed term (SD {SIG:.2f} pts, Granite's, assumed for Qwen)")
+
+
+def repl_table():
+    L = ['<div class="scroll"><table><thead><tr><th>model</th><th>H</th><th>contrast</th><th>estimate (pts)</th><th>95% CI</th>'
+         '<th>p (declared side, uncorrected)</th><th>reading</th><th>strict (loosened = wrong)</th></tr></thead><tbody>']
+    for lab, cs in R.get("contrasts_repl", {}).items():
+        for hid in ("H0", "H1", "H2", "H3", "H4", "H5", "H6"):
+            x = cs.get(hid, {})
+            if x.get("status"):
+                L.append(f"<tr><td>{E(lab)}</td><td>{hid}</td><td>{E(x.get('A', ''))} − {E(x.get('B', ''))}</td><td colspan=5>pending (cell not run or incomplete)</td></tr>")
+                continue
+            L.append(f"<tr><td>{E(lab)}</td><td><b>{hid}</b>{'*' if x.get('star') else ''}</td><td>{E(x['A'])} − {E(x['B'])}</td>"
+                     f"<td><b>{x['est']:+.1f}</b></td><td>{fmt_ci(x, True)}</td><td>{x['p_declared']:.4f} ({x['direction']})</td>"
+                     f"<td>{E(x['verdict'])}</td><td>{x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}]</td></tr>")
     L.append("</tbody></table></div>")
     return "\n".join(L)
 
@@ -321,7 +355,7 @@ is not exactly comparable (hover says what differs).</p>
 {kpi('b', f"{H['H0']['est']:+.1f} pt", "H0: listing the equities (no case, box prompt): no detectable effect")}
 </div>
 </div></section>
-<nav class="jump" aria-label="Sections"><div class="in"><a href="#h">H0-H6</a><a href="#ladder">Ladder</a><a href="#fam">Families</a><a href="#rel">Per relationship</a><a href="#ce">Case effect</a><a href="#tax">Alignment tax</a><a href="#eq">Equities</a><a href="#other">Other models</a><a href="#reads">Failure reads</a><a href="#audit">Audit and caveats</a></div></nav>
+<nav class="jump" aria-label="Sections"><div class="in"><a href="#h">H0-H6</a><a href="#ladder">Ladder</a><a href="#fam">Families</a><a href="#rel">Per relationship</a><a href="#ce">Case effect</a><a href="#tax">Alignment tax</a><a href="#eq">Equities</a><a href="#qwen">Qwen</a><a href="#other">Other models</a><a href="#reads">Failure reads</a><a href="#audit">Audit and caveats</a></div></nav>
 
 <section class="band sec" id="h"><div class="wrap">
 <h2>H0-H6 on val: H2, H3, H5 as predicted; H4 reversed; H0 and H1 small</h2>
@@ -374,7 +408,7 @@ the with-case accuracy minus about 2%: not a case effect. Same model on both sid
 </div></section>
 
 <section class="band sec" id="tax"><div class="wrap">
-<h2>Alignment-tax check: no sign that training costs no-case accuracy</h2>
+<h2>Alignment-tax check: none for Granite; Qwen's SFT loses no-case accuracy under the box prompt</h2>
 {tax_table()}
 <p class="note">No-case accuracy against X1's key over the 75 val X1s. The interval includes the training-seed term. The v4min row
 is shown only to record that gen5 cannot answer without a case under its own training prompt (format, not judgement).</p>
@@ -385,6 +419,18 @@ is shown only to record that gen5 cannot answer without a case under its own tra
 {eq_table()}
 <p class="note">Box prompt, no case, untrained; E0 = no <code>&lt;benchbook_equities&gt;</code> block, otherwise the same prompt
 (M79). Granite's row is H0. Other models are outside the Holm family.</p>
+</div></section>
+
+<section class="band sec" id="qwen"><div class="wrap">
+<h2>Qwen 3.5 9B replicates the copy-then-fix pattern; its detailed-prompt contrasts are not readable</h2>
+<p>Same cells, same scoring; Qwen's unrelated arm is scored against base Qwen's own no-case reference. Contrasts are outside the
+Holm family (uncorrected p). Base Qwen omits the option list in most detailed-prompt replies, so its P1 cells rest on the
+loosened course fallback (*): H1 and H4 change sign or size sharply under the strict rule, so neither is readable for Qwen. H6 is
+pending (no Qwen SFT run with the detailed prompt).</p>
+{qwen_chart()}
+{fam_table(['q-P0C0T0E0', 'q-P0C0T0', 'q-P0C1T0', 'q-P1C0T0', 'q-P1C1T0', 'q-P0C0T1', 'q-P0C1T1', 'q-PminC0T1', 'q-PminC1T1'])}
+<h3>H0-H6 analogues for the replication models</h3>
+{repl_table()}
 </div></section>
 
 <section class="band sec" id="other"><div class="wrap">
@@ -428,7 +474,7 @@ ids. H1, H4, H5 and H6 cross the two paths. Unexpected paths found: gen5 under v
 and the box path fired a course fallback on {rej_box} replies (none accepted); full counts in <code>paper-val/path-audit.json</code>.</li>
 <li><b>Intervals</b> are slightly narrow (simulation above); p values are slightly anticonservative.</li>
 <li><b>Seed:</b> one gen5 seed; its term uses gen3's two-seed upper bound (M63), assumed to carry over.</li>
-<li><b>Pending:</b> {E(', '.join(pend) or 'none of H0-H6 or the tax rows')}; Qwen gen5 SFT (running), Olmo box with case, Luna box with case, Nova with case.</li>
+<li><b>Pending:</b> {E(', '.join(pend) or 'none of H0-H6 or the tax rows')}; Olmo and Llama gen5 SFT (running; shown as pending), Olmo box with a case, Qwen SFT with the detailed prompt, Luna and Nova box with a case.</li>
 </ul>
 <p><b>What would prove this wrong:</b> the declared test read disagreeing in sign on H3 or H5; or a P1 T0 prompt difference between the
 2026-11-14 code and today's beyond token counts (bytes were not compared); or Jev mis-aligning box free-text choices at a rate that differs
