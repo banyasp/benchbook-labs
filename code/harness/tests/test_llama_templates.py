@@ -23,7 +23,8 @@ ROOT = Path(os.environ.get("BENCHBOOK_TEST_DATA_ROOT") or Path(__file__).resolve
 GRANITE, QWEN, OLMO, LLAMA = ("ibm-granite/granite-4.2-8b", "Qwen/Qwen3.5-9B", "allenai/Olmo-3-7B-Instruct",
                               "meta-llama/Llama-3.1-8B-Instruct")
 GEN3 = ROOT / "results/sft/gen3/sft.jsonl"
-SYS_HEAD = "Cutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n"
+SYS_HEAD = "Cutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n"   # the tokenizer template's; removed
+TPL = Path(__file__).resolve().parents[2] / "inference/templates"
 MSGS = [{"role": "system", "content": "SYS"}, {"role": "user", "content": "U"}]
 
 
@@ -77,7 +78,7 @@ def test_table_entries():
 # ------------------------------------------------------------------ render
 def test_llama_render_mode_b(llama):
     g, opener, prefill = render(MSGS, None, llama)
-    assert g == ("<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\n" + SYS_HEAD + "SYS<|eot_id|>"
+    assert g == ("<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nSYS<|eot_id|>"
                  "<|start_header_id|>user<|end_header_id|>\n\nU<|eot_id|>"
                  "<|start_header_id|>assistant<|end_header_id|>\n\n")
     assert opener == "" and prefill == ""
@@ -97,8 +98,25 @@ def test_llama_render_real_rows(llama):
         g = render(_msgs(r), r.get("tools"), llama)[0]
         assert g.startswith("<|begin_of_text|>") and g.count("<|begin_of_text|>") == 1
         assert g.endswith("<|eot_id|>" + LLAMA_GEN_MARK) and "<think>" not in g and "<|im_start|>" not in g
+        assert "Today Date" not in g and "Cutting Knowledge" not in g
         for m in _msgs(r):
             assert m["content"].strip() in g
+        # identical to the tokenizer's own template except for the two date lines
+        own = tokenizer(LLAMA).apply_chat_template(_msgs(r), tokenize=False, add_generation_prompt=True)
+        assert own.count(SYS_HEAD) == 1 and own.replace(SYS_HEAD, "", 1) == g
+
+
+def test_llama_nodate_template_file():
+    """The repo template = the tokenizer's own (saved beside it) minus exactly the two date lines (Peter, 2026-12-16)."""
+    from harness.episode import LLAMA31_INSTRUCT
+    assert LLAMA31_INSTRUCT.chat_template == "code/inference/templates/llama31-8b-instruct-nodate.jinja"
+    orig, nodate = (TPL / "llama31-8b-instruct-original.jinja").read_text(), (TPL / "llama31-8b-instruct-nodate.jinja").read_text()
+    if _have(LLAMA):
+        assert tokenizer(LLAMA).chat_template == orig
+    gone = [l for l in orig.split("\n") if l not in nodate.split("\n")]
+    assert gone == ['{{- "Cutting Knowledge Date: December 2023\\n" }}', '{{- "Today Date: " + date_string + "\\n\\n" }}']
+    assert [l for l in orig.split("\n") if l not in gone] == nodate.split("\n")
+    assert "Today Date" not in nodate and "Cutting Knowledge" not in nodate
 
 
 # ------------------------------------------------------------------ request / stops
@@ -124,8 +142,10 @@ def test_llama_continue_without_opener(llama):
 # ------------------------------------------------------------------ SFT
 def test_llama_sft_end_token(llama):
     t = tokenizer(LLAMA)
-    full = t.apply_chat_template(MSGS + [{"role": "assistant", "content": "REPLY"}], tokenize=False)
-    assert full.endswith("REPLY<|eot_id|>") and t.eos_token == "<|eot_id|>"
+    from harness.episode import LLAMA31_INSTRUCT, _chat_template_text
+    full = t.apply_chat_template(MSGS + [{"role": "assistant", "content": "REPLY"}], tokenize=False,
+                                 chat_template=_chat_template_text(LLAMA31_INSTRUCT.chat_template))
+    assert full.endswith("REPLY<|eot_id|>") and t.eos_token == "<|eot_id|>" and "Today Date" not in full
     ex = _encode(t, render(MSGS, None, llama)[0], "REPLY", True, None, "", None)
     assert ex.input_ids[-1] == ex.labels[-1] == t.eos_token_id == t.convert_tokens_to_ids("<|eot_id|>") == 128009
     assert ex.input_ids.count(t.bos_token_id) == 1 and ex.input_ids[0] == t.bos_token_id     # no second BOS

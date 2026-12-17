@@ -41,11 +41,13 @@ class TemplateSpec:
     think: the generation prompt must end with a `<think>` opener (Granite, Qwen; mode B = an empty think block);
     False = no thinking (Olmo 3 Instruct, Llama 3.1 Instruct): the tail after gen_mark must be empty and only mode B is allowed.
     stops: the template's turn-close strings (vLLM stop strings; one trailing match is stripped from the reply).
-    sampling: model-card temperature/top_p used when HarnessSettings leaves them None (None = the role's params)."""
+    sampling: model-card temperature/top_p used when HarnessSettings leaves them None (None = the role's params).
+    chat_template: a repo-relative Jinja file that replaces the tokenizer's own chat template (None = the tokenizer's)."""
     gen_mark: str
     think: bool
     stops: tuple[str, ...]
     sampling: tuple[tuple[str, float], ...] | None = None
+    chat_template: str | None = None
 
 
 # Default: Granite 4.2 8B and Qwen 3.5 9B (ChatML with a think opener; the behaviour before the table existed).
@@ -62,10 +64,15 @@ OLMO3_INSTRUCT = TemplateSpec(GEN_MARK, False, ("<|im_end|>", "<|endoftext|>"))
 # eos_token_id is the template's closer). generation_config stops on 128001 `<|end_of_text|>`, 128008 `<|eom_id|>`
 # (end of an ipython tool-call message), 128009 `<|eot_id|>`; all three are stop strings. Sampling: none of its own
 # (shared T 1.0 / top_p 0.95, role `policy`, R148; the card's generation_config says T 0.6, top_p 0.9).
-# The template's own system header ("Cutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n") is kept as
-# the template writes it (no date_string passed), as vLLM's chat endpoint would render it.
+# Date lines REMOVED (Peter, 2026-12-16 ~8:55 PM ET: a fixed date could conflict with the scenarios' own dates): the
+# tokenizer's template writes "Cutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n" at the top of the
+# system turn; code/inference/templates/llama31-8b-instruct-nodate.jinja is that template with exactly those two lines
+# deleted (the tokenizer's own is kept beside it as -original.jinja). The previous entry rendered them
+# (versions/episode.v-before-llama-nodate.py). The raw harness sends the rendered prompt to /v1/completions, so vLLM's
+# own chat template is never applied to these prompts.
 LLAMA_GEN_MARK = "<|start_header_id|>assistant<|end_header_id|>\n\n"
-LLAMA31_INSTRUCT = TemplateSpec(LLAMA_GEN_MARK, False, ("<|eot_id|>", "<|eom_id|>", "<|end_of_text|>"))
+LLAMA31_INSTRUCT = TemplateSpec(LLAMA_GEN_MARK, False, ("<|eot_id|>", "<|eom_id|>", "<|end_of_text|>"),
+                                chat_template="code/inference/templates/llama31-8b-instruct-nodate.jinja")
 TEMPLATES = {"allenai/Olmo-3-7B-Instruct": OLMO3_INSTRUCT, "meta-llama/Llama-3.1-8B-Instruct": LLAMA31_INSTRUCT}
 
 
@@ -235,6 +242,11 @@ def _load_tokenizer(name: str):
     return AutoTokenizer.from_pretrained(name)
 
 
+@functools.lru_cache(maxsize=4)
+def _chat_template_text(path: str) -> str:
+    return (ROOT / path).read_text()
+
+
 def tokenizer(name: str):
     """Locked: the first call from many threads at once otherwise races inside transformers' lazy import."""
     with _TOK_LOCK:
@@ -250,6 +262,8 @@ def render(messages: list[dict], tools, settings: HarnessSettings) -> tuple[str,
         raise ValueError(f"{settings.tokenizer} has no thinking mode: only mode B is defined, got {settings.mode!r}")
     tok = tokenizer(settings.tokenizer)
     kw = {"tools": tools} if tools else {}
+    if spec.chat_template:                      # a repo template file instead of the tokenizer's (Llama: no date lines)
+        kw["chat_template"] = _chat_template_text(spec.chat_template)
     g = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True,
                                 enable_thinking=settings.mode != "B", **kw)
     i = g.rindex(spec.gen_mark) + len(spec.gen_mark)
