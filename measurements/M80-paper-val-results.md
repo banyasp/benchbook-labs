@@ -165,7 +165,7 @@ H5m +72.4 [+63.1, +81.1]; Llama gen5 v4min should-depart 82.2%, no case 0/300. Q
   `tax` keys renamed again; `case_effect` levels renamed (`T1·P0`, `T1[P1]·P1`, `crossed (secondary)`, `qwen T1·P0`,
   `llama T1·P0`; `P0T1`, `P1T1`, `PminT1` removed).
 
-## Update 2026-12-17, 12:28-12:45 PM ET (refresh command; new val runs; amendments 2k-2m)
+## Update 2026-12-17, 12:28-12:40 PM ET (refresh command; new val runs; amendments 2k-2m)
 - `docs/site/refresh_results.sh` (one command, VAL only): paper_val --split val, big_figure_data, build_results_grid,
   build_big_figure, build_results_val, apply_nav; prints the result-page files to publish and a cell diff
   (`docs/site/refresh_diff.py` OLD NEW). Measured runtime 45-63 s (four runs, 12:34-12:40 PM ET).
