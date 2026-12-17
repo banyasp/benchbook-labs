@@ -98,6 +98,12 @@ check the blobs, not only `config.json`. VERIFIED 8:42 PM ET: on gpubox-1 and gp
 LFS oids (`sha256sum` of each blob vs the snapshot link name; known answer first: blob `41dde9ee` gives `92ecfe1a` on
 firo and on gpubox-2). (A first check against the shared-blob *file names* said BAD for all four: those names are not
 the content sha256. It was caught by that known-answer test.) The orchestrator retries at 8:44 PM ET (attempt 2).
+**Attempt 2: pending (8:49 PM ET).** When attempt 1 ended (8:39 PM ET), gpubox-2 GPU 0 went at 8:40 PM ET to the next pending job,
+t-base-v4-m49-p4of8 (priority 30); llama-smoke was in its retry back-off until 8:44 PM ET (orchestrator events). All 8 gpubox GPUs
+are busy; the status page's ETAs (INFERRED from est_hours) free GPUs at ~11:20 PM (qwen-sft-train), 11:26 PM (olmo-baseval)
+and 11:59 PM ET (test parts p1/p2), and the Qwen/Olmo follow-on jobs (priority 23, 26) come before llama-smoke (29.1). So the
+smoke should run around midnight ET (INFERRED). Read `results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/format-smoke.json`
+(parseable verdicts, options_missing, refusals, median completion tokens, finish_reason `length` = truncation at 8,000).
 
 ## Open points
 - The date header ("Today Date: 26 Jul 2024") is in every Llama prompt; traces carry their own dates. Kept because it is
