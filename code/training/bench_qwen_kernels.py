@@ -244,6 +244,34 @@ def cmd_gdnop(a):
     print(s)
 
 
+def layers(pa: str, pb: str) -> dict:
+    """b is the reference. Gradient difference ||a-b|| / ||b|| per (layer, block type) and per block type overall."""
+    import collections
+    import torch
+    A, B = torch.load(pa), torch.load(pb)
+    agg = collections.defaultdict(lambda: [0.0, 0.0])
+    for k, y in B["grads"].items():
+        mm = re.search(r"layers\.(\d+)\.", k)
+        typ = "gdn" if "linear_attn" in k else ("attn" if "self_attn" in k else "mlp")
+        x, y = A["grads"][k].double(), y.double()
+        for key in ((int(mm.group(1)) if mm else -1, typ), ("all", typ)):
+            agg[key][0] += (x - y).norm().item() ** 2
+            agg[key][1] += y.norm().item() ** 2
+    rows = [{"layer": L, "type": typ, "ref_norm": n ** .5, "diff_rel": (d / n) ** .5 if n else None}
+            for (L, typ), (d, n) in agg.items()]
+    rows.sort(key=lambda r: (r["layer"] == "all", r["layer"] if r["layer"] != "all" else 0, r["type"]))
+    early = [r["diff_rel"] for r in rows if r["layer"] != "all" and r["layer"] <= 4]
+    return {"a": pa, "b": pb, "early_layers_0_4_diff_rel_range": [min(early), max(early)] if early else None,
+            "rows": rows}
+
+
+def cmd_layers(a):
+    s = json.dumps(layers(a.a, a.b), indent=1)
+    print(s)
+    if a.out:
+        Path(a.out).write_text(s)
+
+
 def cmd_compare(a):
     r = compare(a.a, a.b)
     s = json.dumps(r, indent=1)
@@ -303,6 +331,7 @@ def main(argv=None):
     s = sub.add_parser("gdnop"); s.add_argument("--out", required=True); s.add_argument("--layers", default="0,1,12,23")
     s.add_argument("--config", default="code/training/configs/sft_lora.v7-qwen35-wsd-branch.yaml")
     s.add_argument("--data", default="results/sft/gen3-qwen35/golden.jsonl")
+    s = sub.add_parser("layers"); s.add_argument("a"); s.add_argument("b"); s.add_argument("--out")
     s = sub.add_parser("compare"); s.add_argument("a"); s.add_argument("b"); s.add_argument("--out")
     s = sub.add_parser("sft"); s.add_argument("--block")
     s = sub.add_parser("steptime"); s.add_argument("log"); s.add_argument("--from", dest="frm", type=int, default=1)
@@ -310,7 +339,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == "sft":
         return cmd_sft(a, rest)
-    {"resolve": cmd_resolve, "grads": cmd_grads, "gdnop": cmd_gdnop, "compare": cmd_compare, "steptime": cmd_steptime}[a.cmd](a)
+    {"resolve": cmd_resolve, "grads": cmd_grads, "gdnop": cmd_gdnop, "layers": cmd_layers, "compare": cmd_compare, "steptime": cmd_steptime}[a.cmd](a)
     return 0
 
 
