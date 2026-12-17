@@ -176,3 +176,10 @@ Detailed-prompt adapters for Qwen and Llama (T1·P1→P1 replication) are approv
 are replication outside the Holm family.
 Open (asked of Peter): how to score the trained models' no-case row, where v4min replies use a free-form layout the scorer
 cannot read (Granite val 5/300 scored).
+
+## Amendment 2j (written Thu 2026-12-17 11:13 AM ET, before any test-split result has been analysed or read)
+
+Peter (2026-12-17 ~11:25 AM ET) resolves the open item of 2i: the trained models' **no-case row is scored with the box
+prompt** (the one exception to 2i; case cells never use box for trained models), because under the training prompt the
+no-case replies are unreadable (gen5 val 5/300 scored). The alignment-tax check therefore compares trained-box-no-case with
+base-box-no-case. To be discussed in the paper as a limitation and future work (`docs/paper/LIMITATIONS.md` L1).
