@@ -483,6 +483,9 @@ def graph(Y, S, end, jobs):
                           eta=(max(etas) if etas and all(e is not None for e in etas) else None), parts=[], purpose=[hid], note=con, con=con)
         for i in ins:
             edges.add((i, oid))
+    # drop cancelled jobs that nothing waits on (superseded placeholders, e.g. llama31-8b cancelled 8:15 PM ET)
+    for k in [k for k, n in nodes.items() if n["status"] == "cancelled" and not any(a == k for a, b in edges)]:
+        del nodes[k]
     # layering: longest path from sources
     preds = {k: [] for k in nodes}
     for a, b in edges:
