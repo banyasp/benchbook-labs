@@ -1438,3 +1438,22 @@ runs:
     command: (repo root) nohup bash scripts/gen5_evals_gpubox_20261217.sh
     status: queued 2026-12-16 7:01 PM ET (waits for training and GPUBOX_READY)
     measurement: M72
+  # TEST read 1 + amendment 2 (docs/TEST-DECLARATION-2026-12-15.md amendments 1, 1a, 2, 2a), entered by the GPU-queue
+  # executor 2026-12-16 7:30 PM ET before any test reply exists. Client scripts/test_once_runbook.sh v2 on firo (Jev here);
+  # vLLM DP over a gpubox's GPUs through an SSH tunnel (scripts/test_reads_gpubox.sh). Cells: m49 = backflip-repair/
+  # cells-test-m49.r69h-rf4.json (2,249 in set + no-case control on 374 X1s), gen2dist = cells-test-gen2dist.r69h.json
+  # (547 in set, --no-control). k 4, mode B, max_tokens 8000, T 1.0 / top_p 0.95 (policy role), allpairs-scoring-v5.2
+  # inline; unrelated cells re-scored at analysis against results/nocase-ref/granite-4.2-8b (R118). Test results are not
+  # read by the executor (only counts and errors).
+  - run: results/pairs-v1/eval-test/base-v4B-r69h, results/pairs-v1/eval-test/base-v4B-r69h-gen2dist
+    policy: base Granite 4.2 8B (granite-4.2-8b), gpubox-2 GPUs 0-3 DP 4, :8100 -> firo :18100
+    scaffold: v4 (detailed; P1C1T0 + P1C0T0, declared read 1)
+    cells: test m49 .r69h-rf4 + control (10,492 replies), gen2dist .r69h no control (2,188)
+    command: (repo root) BOX=172.31.22.111 GPUS=0,1,2,3 RPORT=8100 LPORT=18100 JOB=test-base-granite nohup bash scripts/test_reads_gpubox.sh "base-v4 both" "GO:base-v4box base-v4box both"
+    status: queued 2026-12-16 7:30 PM ET (waits for GPUBOX_READY on gpubox-2)
+  - run: results/pairs-v1/eval-test/base-v4boxB-r69h, results/pairs-v1/eval-test/base-v4boxB-r69h-gen2dist
+    policy: base Granite 4.2 8B, same server as base-v4 (runs after it)
+    scaffold: v4box (short box prompt; P0C1T0 + P0C0T0, H1-H4)
+    cells: as base-v4
+    command: as base-v4 (second read; gate logs/GO-test-base-v4box, created after the val box smoke is checked)
+    status: queued 2026-12-16 7:30 PM ET

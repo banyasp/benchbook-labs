@@ -62,3 +62,22 @@ H1-H6 approved 2026-12-16 7:02 PM ET). `results/pairs-v1/eval-test/` does not ex
   Shared sampling T 1.0 / top_p 0.95 for every open model (R148).
 - **Unchanged:** nothing from either read is used for training or tuning; API baselines (Luna, Nova 2 Lite) on test as
   amendment 1b.
+
+## Amendment 2a (written Wed 2026-12-16 7:20 PM ET, before any test-split reply has been generated or read)
+
+Written by Claude (GPU-queue executor, on main's instruction to fix audit items RF1 and RF4 before test opens).
+`results/pairs-v1/eval-test/` does not exist at the time of writing.
+
+- **RF4 fix: duplicate cells are deduplicated in a derived file.** `cells-test-m49.r69h.json` has two cells that duplicate
+  other cells exactly (same arm, x1, x2 and key; only the cell id differs): PV1-full-00306 = 00305 (Inchon E1 x
+  revise1) and PV1-full-00450 = 00449 (Polish crisis E2 x revise1). `eval.allpairs` gives each pair the same sample ids,
+  so each pair would count twice. The m49 test file for every test run is therefore
+  `cells-test-m49.r69h-rf4.json` (sha256 78a79198…): `.r69h` (sha256 7bc4ffba…) with the later cell of each pair marked
+  `in_set: false` (`oos_reason` names the kept twin). Nothing else differs. In-set count: 2,249 m49 cells + 547 gen2dist
+  on 374 X1s. Built by `code/pipeline/ops/test_dedup_rf4.py build`. Check (`… check`, no LLM): the schedule has 8
+  duplicate sample ids on `.r69h` and 0 on `-rf4`; items with k 4 and control = 10,492 = 4 × (2,249 + 374).
+  The secondary read (the original cells) has the same two duplicates; count each pair once there too.
+- **RF1 fix: the runbook uses the amendment-2 cells and runs.** `scripts/test_once_runbook.sh` v2 (v1 kept in
+  `scripts/versions/`) runs the `-rf4` m49 file (with no-case control) and `cells-test-gen2dist.r69h.json` (no control),
+  k 4, mode B, and it names the runs of amendments 1a and 2: base Granite v4 and v4box, gen5 v4min / v4box / v4box no-case
+  only (option B) / v4, base and SFT Qwen at v4 and v4box. Sampling is T 1.0 / top_p 0.95 (policy role, R148).
