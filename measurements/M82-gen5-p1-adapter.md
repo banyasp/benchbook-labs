@@ -112,7 +112,7 @@ median-token ratio). Chains at 90-90.5 (after every Olmo job).
 **ETAs (INFERRED, `build_gpuq_page.simulate` at 11:20 AM ET, est_hours only):** gen5-p1 test read Fri 12:16 AM;
 Llama v4min test read Thu 9:52 PM; Olmo done Fri 1:52 PM; Qwen P1 done Fri 6:30 PM; Llama P1 done Fri 10:22 PM.
 
-## Update 2026-12-17 11:33 AM ET: running gen5 box test parts stopped; gen5 test no-case row re-queued fresh
+## Update 2026-12-17 11:32 AM ET: running gen5 box test parts stopped; gen5 test no-case row re-queued fresh
 - Peter approved interrupting (relayed by main). `cancel: true` on the 7 running `t-g5-v4box-m49-p1..7of8` at 11:27 AM
   ET (jobs.yaml copy `versions/jobs.v9-before-stop-g5-v4box-running-20261217.yaml`). The daemon's cancel path sent
   SIGTERM to each job's process group (`cancel-kill` events 11:28:42-11:29:47 AM ET), recorded rc 99 / retry_wait, then
