@@ -1,9 +1,13 @@
-# M77 · 2026-12-16 · Llama 3.1 8B Instruct onboarding: code, equivalence checks, queued jobs, format smoke
+# M78 · 2026-12-16 · Llama 3.1 8B Instruct onboarding: code, equivalence checks, queued jobs, format smoke
 
 **Status: PARTIAL.** Code, CPU checks, merge (92ba33ebf, main ref moved 8:12:33 PM ET) and queue entries (858654440,
 8:14 PM ET) are complete (Claude subagent, 7:53 to 8:15 PM ET, 2026-12-16). The smoke is queued as orchestrator job
 `llama-smoke` (priority 29.1); its result is in "Smoke result" below once it runs. Everything after the smoke waits for
 `logs/GO-llama`. No test-split replies were generated or read. Modelled on M75 (Olmo).
+
+*Numbering note (8:26 PM ET, 2026-12-16):* drafted and first committed as M77 (e3d8f1428); another agent's record also took
+M77 (`M77-verdict-in-reasoning-v5.3.md`), so on main's instruction this entry is M78. Commits b7bedfb2c, 92ba33ebf,
+78982cb04, 858654440 and e3d8f1428 say "M77" in their messages; they mean this entry.
 
 ## Model
 - `meta-llama/Llama-3.1-8B-Instruct`, revision `0e9e39f249a16976918f6564b8830bc894c89659` in `/data/hf` (gated; access

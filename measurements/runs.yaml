@@ -1518,38 +1518,38 @@ runs:
     command: "orchestrator job m74-perturb (scripts/orchestrator/perturb_on_box.sh -> training.bench_qwen_kernels grads: torch fallback, torch fallback + 2.5e-3 relative noise on the gated-delta-rule output, fla + causal-conv1d kernels; then compare + layers vs the fallback)"
     status: complete (8:14-8:18 PM ET, gpubox-2 GPU 1, rc 0; pert vs fallback layers 0-4 0.445-0.753, kernels 0.422-0.819)
     measurement: M74
-  # Llama 3.1 8B Instruct, fourth open policy (M77; Claude subagent 2026-12-17, entered 2026-12-16 ~8:15 PM ET before any
+  # Llama 3.1 8B Instruct, fourth open policy (M78; Claude subagent 2026-12-17, entered 2026-12-16 ~8:15 PM ET before any
   # job is queued). Code merged 92ba33ebf. Raw harness, mode B (no think block), T 1.0 / top_p 0.95 (role policy, R148),
   # served as llama-3.1-8b-instruct with REASONING_PARSER=none by scripts/orchestrator/serve_and_run.sh; client + Jev on firo.
   - run: results/llama31/{equiv-*.json, gen5-retemplate-dryrun-20261217.log, gen2val-retemplate-dryrun-20261217.log, lora-targets-meta-listing.json, dryrun-gen5, dryrun-gen2val}
     policy: none (CPU only, no LLM)
     command: harness.tests.template_equivalence v2 (main 1190c3b17 and 7282d1258 vs llama-onboarding b7bedfb2c and merge 92ba33ebf); training.retemplate on results/sft/gen5/sft.jsonl and results/sft/gen2/val/sft.jsonl (Llama tokenizer) + training.sft_data.build_examples; meta-device Linear listing
     status: complete 2026-12-16 ~7:59-8:13 PM ET
-    measurement: M77
+    measurement: M78
   - run: results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g
     policy: meta-llama/Llama-3.1-8B-Instruct base (revision 0e9e39f2), served llama-3.1-8b-instruct, raw harness, T 1.0 top_p 0.95 (shared, R148)
     scaffold: v4 (mode B, k 2, max_tokens 8000, --no-control); judge Jev (OpenRouter) for option alignment
     cells: results/olmo3/cells-val-smoke20.r69g.json (the Olmo smoke's 20 in-set val cells, 2 per arm; same cells for comparability)
     command: orchestrator job llama-smoke (ev.sh, then eval.analysis.format_smoke, choice_path_audit, verdict_in_reasoning)
     status: queued 2026-12-16 ~8:15 PM ET
-    measurement: M77
+    measurement: M78
   - run: results/pairs-v1/eval-val/llamaraw-v4B-r69h, results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist, results/pairs-v1/eval-val/llamaraw-v4boxB-r69h, results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist
     policy: base Llama 3.1 8B Instruct (llama-3.1-8b-instruct), raw harness, T 1.0 / top_p 0.95 (R148)
     scaffold: v4 (P1C1T0 + P1C0T0) and v4box (P0C1T0 + P0C0T0); mode B, k 4, max_tokens 8000
     cells: data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json (+ no-case control) and cells-val-gen2dist.r69h.json (--no-control)
     command: orchestrator jobs llama-baseval-v4, llama-baseval-v4box (gate logs/GO-llama = smoke checked); choice_path_audit + verdict_in_reasoning after each run
     status: queued 2026-12-16 ~8:15 PM ET
-    measurement: M77
+    measurement: M78
   - run: results/nocase-ref/llama-3.1-8b-instruct, results/sft/gen5-ng-llama31, results/sft/gen5-llama31, results/sft/gen2-val-llama31
     policy: base Llama 3.1 8B Instruct; eval.nocase_ref k 5 (F/K-prefilled no-case reference, R118) on val m48 .r69h + test m49 .r69h-rf4 + test random-m48 .r69h X1s (references only; not a test read); pipeline.sft.gen3_ng wv on gen5's 234 random/lookalike rows; onpolicy_swap assemble + training.retemplate (gen5, gen2 val)
     command: orchestrator jobs llama-refs-targets, llama-gen5-data (gate logs/GO-llama)
     status: queued 2026-12-16 ~8:15 PM ET
-    measurement: M77
+    measurement: M78
   - run: results/sft/run-gen5-llama31, results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h, results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist
     policy: Llama 3.1 8B Instruct + LoRA (code/training/configs/sft_lora.v13-llama31-8b.yaml) on results/sft/gen5-llama31/golden.jsonl (gen5 rows, not_governed targets from base Llama, Llama template); eval data results/sft/gen2-val-llama31/golden.jsonl
     command: "orchestrator jobs llama-sft-train (scripts/orchestrator/train_on_box.sh: every checkpoint kept, pulled to firo as a new folder, chmod a-w, wandb on) then llama-sft-val (v4min, served llamasft; choice_path_audit + verdict_in_reasoning per run)"
     status: queued 2026-12-16 ~8:15 PM ET
-    measurement: M77
+    measurement: M78
   - run: results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g (rescored in place), results/pairs-v1/eval-val/verdict-in-reasoning-reach-v5.3-20261216.json (101 val runs, measurement only)
     policy: none generated (stored replies of base Olmo 3 7B Instruct, Granite base / SFT / RL, Qwen, API models); judge Jev Choice via the shared cache (40 fresh calls)
     command: "PYTHONPATH=code .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning_reach <val runs> --procs 4 --out results/pairs-v1/eval-val/verdict-in-reasoning-reach-v5.3-20261216.json"
