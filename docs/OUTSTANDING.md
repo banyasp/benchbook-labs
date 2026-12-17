@@ -133,3 +133,6 @@ test, D8 matched vs corresponding, D9 GPU for RL.
 3. **Paper scope: SFT only.** The draft for Peter's professor is due Thu 2026-12-17; it is written as if only SFT were tried. RL (P16) comes after.
 4. **Haiku:** not on test for now (Bedrock Claude access blocked). Peter asked for a cheap Meta model on Bedrock as an added baseline.
 
+
+**Thu 2026-12-17 12:29 PM ET (main):** Peter: the Anthropic review is resolved (all within policy; access restored); no package wording decision
+needed. Unused AMI `ami-0bcd5e61efd871616`: Peter OK to delete after the runs finish (deregister + its snapshot).
