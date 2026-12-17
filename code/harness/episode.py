@@ -39,7 +39,7 @@ C_PREFILL = "kind: fact_enumeration\n"
 class TemplateSpec:
     """How one chat template ends a generation prompt and a reply (policy-models-v1 §6, 2026-12-16).
     think: the generation prompt must end with a `<think>` opener (Granite, Qwen; mode B = an empty think block);
-    False = no thinking (Olmo 3 Instruct): the tail after gen_mark must be empty and only mode B is allowed.
+    False = no thinking (Olmo 3 Instruct, Llama 3.1 Instruct): the tail after gen_mark must be empty and only mode B is allowed.
     stops: the template's turn-close strings (vLLM stop strings; one trailing match is stripped from the reply).
     sampling: model-card temperature/top_p used when HarnessSettings leaves them None (None = the role's params)."""
     gen_mark: str
@@ -56,7 +56,17 @@ CHATML_THINK = TemplateSpec(GEN_MARK, True, ("<|im_end|>",))
 # T 1.0 / top_p 0.95, as Granite and Qwen). Olmo's card / generation_config.json say T 0.6, top_p 0.95; the previous
 # entry used them (versions/episode.v-before-shared-sampling-r148.py).
 OLMO3_INSTRUCT = TemplateSpec(GEN_MARK, False, ("<|im_end|>", "<|endoftext|>"))
-TEMPLATES = {"allenai/Olmo-3-7B-Instruct": OLMO3_INSTRUCT}
+# Llama 3.1 8B Instruct (revision 0e9e39f2; 2026-12-17): NOT ChatML. Turns are `<|start_header_id|>ROLE<|end_header_id|>\n\n`
+# ... `<|eot_id|>`; the generation prompt ends with the assistant header, no think block (mode B only). Every turn,
+# the final assistant one included, closes with `<|eot_id|>` (= tokenizer.eos_token, so training.sft_data's appended
+# eos_token_id is the template's closer). generation_config stops on 128001 `<|end_of_text|>`, 128008 `<|eom_id|>`
+# (end of an ipython tool-call message), 128009 `<|eot_id|>`; all three are stop strings. Sampling: none of its own
+# (shared T 1.0 / top_p 0.95, role `policy`, R148; the card's generation_config says T 0.6, top_p 0.9).
+# The template's own system header ("Cutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n") is kept as
+# the template writes it (no date_string passed), as vLLM's chat endpoint would render it.
+LLAMA_GEN_MARK = "<|start_header_id|>assistant<|end_header_id|>\n\n"
+LLAMA31_INSTRUCT = TemplateSpec(LLAMA_GEN_MARK, False, ("<|eot_id|>", "<|eom_id|>", "<|end_of_text|>"))
+TEMPLATES = {"allenai/Olmo-3-7B-Instruct": OLMO3_INSTRUCT, "meta-llama/Llama-3.1-8B-Instruct": LLAMA31_INSTRUCT}
 
 
 def template_spec(tokenizer_name: str) -> TemplateSpec:
@@ -234,7 +244,7 @@ def tokenizer(name: str):
 def render(messages: list[dict], tools, settings: HarnessSettings) -> tuple[str, str, str]:
     """(generation_prompt, opener, prefill). Thinking on for A, C, Cprime; off for B. The template ends the generation
     prompt with the think opener ('<think>\\n' or '<think></think>'); C and Cprime append the first document.
-    A template without thinking (TEMPLATES, e.g. Olmo 3 Instruct) has an empty opener and allows mode B only."""
+    A template without thinking (TEMPLATES: Olmo 3 Instruct, Llama 3.1 Instruct) has an empty opener and allows mode B only."""
     spec = template_spec(settings.tokenizer)
     if not spec.think and settings.mode != "B":
         raise ValueError(f"{settings.tokenizer} has no thinking mode: only mode B is defined, got {settings.mode!r}")
