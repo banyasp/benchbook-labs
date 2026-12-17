@@ -526,6 +526,14 @@ def TITLE(j):
 
 
 if __name__ == "__main__":
+    # 2026-12-17 ~12:40 PM ET (main's architecture, Peter 12:25 PM ET): gpu-queue.html is now a static renderer of
+    # docs/site/gpu-queue-data.json. `--live` builds that data file (the old HTML writer is kept as build() /
+    # --legacy-html, and in versions/build_gpuq_page.v2-hardcoded-9gpu-before-data-split.py). Refresh = this, then
+    # publish ONLY gpu-queue-data.json. This module's info()/TITLE()/HYP are imported by build_gpuq_data.py.
+    if "--legacy-html" in sys.argv:
+        build(); sys.exit(0)
     if "--live" not in sys.argv:
         print(__doc__); sys.exit(2)
-    build()
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import build_gpuq_data
+    build_gpuq_data.build()
