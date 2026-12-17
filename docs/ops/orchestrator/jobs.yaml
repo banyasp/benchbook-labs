@@ -83,8 +83,8 @@ jobs:
   box: any
   script: scripts/orchestrator/serve_and_run.sh
   args:
-  - 'mkdir -p results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g && echo ''Sampling label: the one shared setting for every open model, temperature 1.0, top_p 0.95 (role policy; Peter R148 2026-12-16).
-    Olmo card T 0.6 NOT used. Served with REASONING_PARSER=none (serve.sh opt-out, 2026-12-16).'' > results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g/SAMPLING-LABEL.txt'
+  - 'mkdir -p results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g && echo ''Sampling label: the one shared setting for every open model, temperature 1.0, top_p 0.95 (role policy; Peter R148 2026-12-16). Olmo card T 0.6 NOT used. Served with REASONING_PARSER=none
+    (serve.sh opt-out, 2026-12-16).'' > results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g/SAMPLING-LABEL.txt'
   - K=2 CONC=8 bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g olmoraw v4 results/olmo3/cells-val-smoke20.r69g.json --no-control
   - PYTHONPATH=code .venv/bin/python -m eval.analysis.format_smoke --run results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g --out results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g/format-smoke.json
   env:
@@ -190,11 +190,11 @@ jobs:
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/qwenraw-v4B-r69hpatch qwenraw v4 results/sft/gen5/val-r69h/cells-val-m48-changed.json
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/qwenraw-v4B-r69hpatch-gen2dist qwenraw v4 results/sft/gen5/val-r69h/cells-val-gen2dist-changed.json --no-control
-  - mkdir -p results/nocase-ref/qwen3.5-9b/versions && cp -n results/nocase-ref/qwen3.5-9b/refs.jsonl results/nocase-ref/qwen3.5-9b/versions/refs.v1-val-only-20261216.jsonl; .venv/bin/python -m eval.nocase_ref
-    run --model qwen3.5-9b --tokenizer Qwen/Qwen3.5-9B --k 5 --workers 24 --cells data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-random-m48.r69h.json
-    >> logs/nocase-ref-qwen-test.log 2>&1 && .venv/bin/python -m eval.nocase_ref summary --model qwen3.5-9b >> logs/nocase-ref-qwen-test.log 2>&1
-  - G=results/sft/gen5-ng-qwen35; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-qwen35.log 2>&1; } && .venv/bin/python -m
-    pipeline.sft.gen3_ng wv --run $G --model qwen3.5-9b --tokenizer Qwen/Qwen3.5-9B --workers 24 >> logs/gen5-ng-qwen35-wv.log 2>&1
+  - mkdir -p results/nocase-ref/qwen3.5-9b/versions && cp -n results/nocase-ref/qwen3.5-9b/refs.jsonl results/nocase-ref/qwen3.5-9b/versions/refs.v1-val-only-20261216.jsonl; .venv/bin/python -m eval.nocase_ref run --model qwen3.5-9b --tokenizer Qwen/Qwen3.5-9B
+    --k 5 --workers 24 --cells data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-random-m48.r69h.json >> logs/nocase-ref-qwen-test.log 2>&1 && .venv/bin/python -m eval.nocase_ref
+    summary --model qwen3.5-9b >> logs/nocase-ref-qwen-test.log 2>&1
+  - G=results/sft/gen5-ng-qwen35; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-qwen35.log 2>&1; } && .venv/bin/python -m pipeline.sft.gen3_ng wv --run $G --model qwen3.5-9b
+    --tokenizer Qwen/Qwen3.5-9B --workers 24 >> logs/gen5-ng-qwen35-wv.log 2>&1
   env: &id003
     MODEL: Qwen/Qwen3.5-9B
     NAME: qwen3.5-9b
@@ -211,8 +211,8 @@ jobs:
   priority: 21
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; [ ! -e results/sft/gen5-qwen35 ] && .venv/bin/python -m pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-qwen35/wv.jsonl --out results/sft/gen5-qwen35
-    --tag qwen35 && PYTHONPATH=code .venv/bin/python -m training.retemplate --in results/sft/gen5-qwen35/sft.jsonl --tokenizer Qwen/Qwen3.5-9B --out results/sft/gen5-qwen35/golden.jsonl
+  command: export PYTHONPATH=code; [ ! -e results/sft/gen5-qwen35 ] && .venv/bin/python -m pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-qwen35/wv.jsonl --out results/sft/gen5-qwen35 --tag qwen35 && PYTHONPATH=code
+    .venv/bin/python -m training.retemplate --in results/sft/gen5-qwen35/sft.jsonl --tokenizer Qwen/Qwen3.5-9B --out results/sft/gen5-qwen35/golden.jsonl
   est_hours: 0.1
   max_retries: 1
   deps:
@@ -264,7 +264,11 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmoraw-v4B-r69h olmoraw v4 data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmoraw-v4B-r69h > results/pairs-v1/eval-val/olmoraw-v4B-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
+    results/pairs-v1/eval-val/olmoraw-v4B-r69h --out results/pairs-v1/eval-val/olmoraw-v4B-r69h/verdict-in-reasoning.json
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist olmoraw v4 data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist > results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
+    results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist --out results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist/verdict-in-reasoning.json
   env: &id004
     MODEL: allenai/Olmo-3-7B-Instruct
     NAME: olmo-3-7b-instruct
@@ -278,7 +282,7 @@ jobs:
     - logs/GO-olmo
   progress:
   - results/pairs-v1/eval-val/olmoraw-v4B-r69h*/samples.jsonl
-  note: Olmo queue v2 stage baseval on .r69h, T 1.0/top_p 0.95; gate logs/GO-olmo = executor checked format-smoke.json
+  note: Olmo queue v2 stage baseval on .r69h, T 1.0/top_p 0.95; gate logs/GO-olmo = executor checked format-smoke.json | each eval followed by choice_path_audit + verdict_in_reasoning (main 7:50 PM ET)
 - id: olmo-refs-targets
   priority: 26
   owner: orchestrator
@@ -286,10 +290,10 @@ jobs:
   box: any
   script: scripts/orchestrator/serve_and_run.sh
   args:
-  - .venv/bin/python -m eval.nocase_ref run --model olmo-3-7b-instruct --tokenizer allenai/Olmo-3-7B-Instruct --k 5 --workers 24 --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --cells
-    data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-random-m48.r69h.json >> logs/nocase-ref-olmo3.log 2>&1
-  - G=results/sft/gen5-ng-olmo3; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-olmo3.log 2>&1; } && .venv/bin/python -m pipeline.sft.gen3_ng
-    wv --run $G --model olmo-3-7b-instruct --tokenizer allenai/Olmo-3-7B-Instruct --workers 24 >> logs/gen5-ng-olmo3-wv.log 2>&1
+  - .venv/bin/python -m eval.nocase_ref run --model olmo-3-7b-instruct --tokenizer allenai/Olmo-3-7B-Instruct --k 5 --workers 24 --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json
+    --cells data/datasets/pairs-v1/backflip-repair/cells-test-random-m48.r69h.json >> logs/nocase-ref-olmo3.log 2>&1
+  - G=results/sft/gen5-ng-olmo3; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-olmo3.log 2>&1; } && .venv/bin/python -m pipeline.sft.gen3_ng wv --run $G --model olmo-3-7b-instruct
+    --tokenizer allenai/Olmo-3-7B-Instruct --workers 24 >> logs/gen5-ng-olmo3-wv.log 2>&1
   env: *id004
   est_hours: 0.6
   max_retries: 2
@@ -304,9 +308,9 @@ jobs:
   priority: 27
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; [ ! -e results/sft/gen5-olmo3 ] && .venv/bin/python -m pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-olmo3/wv.jsonl --out results/sft/gen5-olmo3
-    --tag olmo3 && .venv/bin/python -m training.retemplate --in results/sft/gen5-olmo3/sft.jsonl --tokenizer allenai/Olmo-3-7B-Instruct --out results/sft/gen5-olmo3/golden.jsonl && .venv/bin/python -m training.retemplate
-    --in results/sft/gen2/val/sft.jsonl --tokenizer allenai/Olmo-3-7B-Instruct --out results/sft/gen2-val-olmo3/golden.jsonl
+  command: export PYTHONPATH=code; [ ! -e results/sft/gen5-olmo3 ] && .venv/bin/python -m pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-olmo3/wv.jsonl --out results/sft/gen5-olmo3 --tag olmo3 && .venv/bin/python -m
+    training.retemplate --in results/sft/gen5-olmo3/sft.jsonl --tokenizer allenai/Olmo-3-7B-Instruct --out results/sft/gen5-olmo3/golden.jsonl && .venv/bin/python -m training.retemplate --in results/sft/gen2/val/sft.jsonl --tokenizer allenai/Olmo-3-7B-Instruct
+    --out results/sft/gen2-val-olmo3/golden.jsonl
   est_hours: 0.1
   max_retries: 1
   deps:
@@ -335,7 +339,11 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h olmosft v4min data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h > results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
+    results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h --out results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h/verdict-in-reasoning.json
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist olmosft v4min data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python
+    -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist --out results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist/verdict-in-reasoning.json
   env:
     MODEL: allenai/Olmo-3-7B-Instruct
     NAME: olmo-3-7b-instruct
@@ -348,6 +356,7 @@ jobs:
     jobs:
     - olmo-sft-train
   hold: true
+  note: ' | each eval followed by choice_path_audit + verdict_in_reasoning (main 7:50 PM ET)'
 - id: t-base-v4-m49-p1of8
   priority: 30
   owner: orchestrator
