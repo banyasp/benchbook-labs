@@ -97,8 +97,8 @@ jobs:
   box: any
   script: scripts/orchestrator/serve_and_run.sh
   args:
-  - 'mkdir -p results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g && echo ''Sampling label: the one shared setting for every open model, temperature 1.0, top_p 0.95 (role policy; Peter R148 2026-12-16). Olmo card T 0.6 NOT used. Served with REASONING_PARSER=none
-    (serve.sh opt-out, 2026-12-16).'' > results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g/SAMPLING-LABEL.txt'
+  - 'mkdir -p results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g && echo ''Sampling label: the one shared setting for every open model, temperature 1.0, top_p 0.95 (role policy; Peter R148 2026-12-16).
+    Olmo card T 0.6 NOT used. Served with REASONING_PARSER=none (serve.sh opt-out, 2026-12-16).'' > results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g/SAMPLING-LABEL.txt'
   - K=2 CONC=8 bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g olmoraw v4 results/olmo3/cells-val-smoke20.r69g.json --no-control
   - PYTHONPATH=code .venv/bin/python -m eval.analysis.format_smoke --run results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g --out results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g/format-smoke.json
   env:
@@ -256,11 +256,11 @@ jobs:
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/qwenraw-v4B-r69hpatch qwenraw v4 results/sft/gen5/val-r69h/cells-val-m48-changed.json
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/qwenraw-v4B-r69hpatch-gen2dist qwenraw v4 results/sft/gen5/val-r69h/cells-val-gen2dist-changed.json --no-control
-  - mkdir -p results/nocase-ref/qwen3.5-9b/versions && cp -n results/nocase-ref/qwen3.5-9b/refs.jsonl results/nocase-ref/qwen3.5-9b/versions/refs.v1-val-only-20261216.jsonl; .venv/bin/python -m eval.nocase_ref run --model qwen3.5-9b --tokenizer Qwen/Qwen3.5-9B
-    --k 5 --workers 24 --cells data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-random-m48.r69h.json >> logs/nocase-ref-qwen-test.log 2>&1 && .venv/bin/python -m eval.nocase_ref
-    summary --model qwen3.5-9b >> logs/nocase-ref-qwen-test.log 2>&1
-  - G=results/sft/gen5-ng-qwen35; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-qwen35.log 2>&1; } && .venv/bin/python -m pipeline.sft.gen3_ng wv --run $G --model qwen3.5-9b
-    --tokenizer Qwen/Qwen3.5-9B --workers 24 >> logs/gen5-ng-qwen35-wv.log 2>&1
+  - mkdir -p results/nocase-ref/qwen3.5-9b/versions && cp -n results/nocase-ref/qwen3.5-9b/refs.jsonl results/nocase-ref/qwen3.5-9b/versions/refs.v1-val-only-20261216.jsonl; .venv/bin/python -m eval.nocase_ref
+    run --model qwen3.5-9b --tokenizer Qwen/Qwen3.5-9B --k 5 --workers 24 --cells data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-random-m48.r69h.json
+    >> logs/nocase-ref-qwen-test.log 2>&1 && .venv/bin/python -m eval.nocase_ref summary --model qwen3.5-9b >> logs/nocase-ref-qwen-test.log 2>&1
+  - G=results/sft/gen5-ng-qwen35; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-qwen35.log 2>&1; } && .venv/bin/python -m
+    pipeline.sft.gen3_ng wv --run $G --model qwen3.5-9b --tokenizer Qwen/Qwen3.5-9B --workers 24 >> logs/gen5-ng-qwen35-wv.log 2>&1
   env:
     MODEL: Qwen/Qwen3.5-9B
     NAME: qwen3.5-9b
@@ -275,8 +275,8 @@ jobs:
   priority: 21
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; [ ! -e results/sft/gen5-qwen35 ] && .venv/bin/python -m pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-qwen35/wv.jsonl --out results/sft/gen5-qwen35 --tag qwen35 && PYTHONPATH=code
-    .venv/bin/python -m training.retemplate --in results/sft/gen5-qwen35/sft.jsonl --tokenizer Qwen/Qwen3.5-9B --out results/sft/gen5-qwen35/golden.jsonl
+  command: export PYTHONPATH=code; [ ! -e results/sft/gen5-qwen35 ] && .venv/bin/python -m pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-qwen35/wv.jsonl --out results/sft/gen5-qwen35
+    --tag qwen35 && PYTHONPATH=code .venv/bin/python -m training.retemplate --in results/sft/gen5-qwen35/sft.jsonl --tokenizer Qwen/Qwen3.5-9B --out results/sft/gen5-qwen35/golden.jsonl
   est_hours: 0.1
   max_retries: 1
   deps:
@@ -340,11 +340,11 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmoraw-v4B-r69h olmoraw v4 data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmoraw-v4B-r69h > results/pairs-v1/eval-val/olmoraw-v4B-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
-    results/pairs-v1/eval-val/olmoraw-v4B-r69h --out results/pairs-v1/eval-val/olmoraw-v4B-r69h/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmoraw-v4B-r69h > results/pairs-v1/eval-val/olmoraw-v4B-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code
+    .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmoraw-v4B-r69h --out results/pairs-v1/eval-val/olmoraw-v4B-r69h/verdict-in-reasoning.json
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist olmoraw v4 data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist > results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
-    results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist --out results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist > results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist/choice-path-audit.txt 2>&1;
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist --out results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist/verdict-in-reasoning.json
   env:
     MODEL: allenai/Olmo-3-7B-Instruct
     NAME: olmo-3-7b-instruct
@@ -366,10 +366,10 @@ jobs:
   box: any
   script: scripts/orchestrator/serve_and_run.sh
   args:
-  - .venv/bin/python -m eval.nocase_ref run --model olmo-3-7b-instruct --tokenizer allenai/Olmo-3-7B-Instruct --k 5 --workers 24 --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json
-    --cells data/datasets/pairs-v1/backflip-repair/cells-test-random-m48.r69h.json >> logs/nocase-ref-olmo3.log 2>&1
-  - G=results/sft/gen5-ng-olmo3; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-olmo3.log 2>&1; } && .venv/bin/python -m pipeline.sft.gen3_ng wv --run $G --model olmo-3-7b-instruct
-    --tokenizer allenai/Olmo-3-7B-Instruct --workers 24 >> logs/gen5-ng-olmo3-wv.log 2>&1
+  - .venv/bin/python -m eval.nocase_ref run --model olmo-3-7b-instruct --tokenizer allenai/Olmo-3-7B-Instruct --k 5 --workers 24 --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --cells
+    data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-random-m48.r69h.json >> logs/nocase-ref-olmo3.log 2>&1
+  - G=results/sft/gen5-ng-olmo3; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-olmo3.log 2>&1; } && .venv/bin/python -m pipeline.sft.gen3_ng
+    wv --run $G --model olmo-3-7b-instruct --tokenizer allenai/Olmo-3-7B-Instruct --workers 24 >> logs/gen5-ng-olmo3-wv.log 2>&1
   env:
     MODEL: allenai/Olmo-3-7B-Instruct
     NAME: olmo-3-7b-instruct
@@ -386,9 +386,9 @@ jobs:
   priority: 27
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; [ ! -e results/sft/gen5-olmo3 ] && .venv/bin/python -m pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-olmo3/wv.jsonl --out results/sft/gen5-olmo3 --tag olmo3 && .venv/bin/python -m
-    training.retemplate --in results/sft/gen5-olmo3/sft.jsonl --tokenizer allenai/Olmo-3-7B-Instruct --out results/sft/gen5-olmo3/golden.jsonl && .venv/bin/python -m training.retemplate --in results/sft/gen2/val/sft.jsonl --tokenizer allenai/Olmo-3-7B-Instruct
-    --out results/sft/gen2-val-olmo3/golden.jsonl
+  command: export PYTHONPATH=code; [ ! -e results/sft/gen5-olmo3 ] && .venv/bin/python -m pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-olmo3/wv.jsonl --out results/sft/gen5-olmo3
+    --tag olmo3 && .venv/bin/python -m training.retemplate --in results/sft/gen5-olmo3/sft.jsonl --tokenizer allenai/Olmo-3-7B-Instruct --out results/sft/gen5-olmo3/golden.jsonl && .venv/bin/python -m training.retemplate
+    --in results/sft/gen2/val/sft.jsonl --tokenizer allenai/Olmo-3-7B-Instruct --out results/sft/gen2-val-olmo3/golden.jsonl
   est_hours: 0.1
   max_retries: 1
   deps:
@@ -423,11 +423,11 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h olmosft v4min data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h > results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
-    results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h --out results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h > results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h/choice-path-audit.txt 2>&1;
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h --out results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h/verdict-in-reasoning.json
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist olmosft v4min data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python
-    -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist --out results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist --out results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist/verdict-in-reasoning.json
   env:
     MODEL: allenai/Olmo-3-7B-Instruct
     NAME: olmo-3-7b-instruct
@@ -1151,7 +1151,7 @@ jobs:
   - results/pairs-v1/eval-test/sft-gen5-v4boxB-r69h-p7of8/samples.jsonl
   note: 'amendment 2b: declared, never skipped or substituted; after gen5''s v4box val run'
 - id: t-g5-v4box-m49-p8of8
-  priority: 34
+  priority: 79.0
   owner: orchestrator
   gpus: 1
   box: any
@@ -1170,9 +1170,10 @@ jobs:
     - g5-v4box-val-m48
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4boxB-r69h-p8of8/samples.jsonl
-  note: 'amendment 2b: declared, never skipped or substituted; after gen5''s v4box val run'
+  note: 'amendment 2b: declared, never skipped or substituted; after gen5''s v4box val run | 2026-12-17 11:08 AM ET: priority 34 -> 79.0 (amendment 2h: SFT box read demoted to secondary; not-yet-started
+    parts only)'
 - id: t-g5-v4box-gen2dist-p1of2
-  priority: 34
+  priority: 79.0
   owner: orchestrator
   gpus: 1
   box: any
@@ -1191,9 +1192,10 @@ jobs:
     - g5-v4box-val-m48
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4boxB-r69h-gen2dist-p1of2/samples.jsonl
-  note: 'amendment 2b: declared, never skipped or substituted; after gen5''s v4box val run'
+  note: 'amendment 2b: declared, never skipped or substituted; after gen5''s v4box val run | 2026-12-17 11:08 AM ET: priority 34 -> 79.0 (amendment 2h: SFT box read demoted to secondary; not-yet-started
+    parts only)'
 - id: t-g5-v4box-gen2dist-p2of2
-  priority: 34
+  priority: 79.0
   owner: orchestrator
   gpus: 1
   box: any
@@ -1212,7 +1214,8 @@ jobs:
     - g5-v4box-val-m48
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4boxB-r69h-gen2dist-p2of2/samples.jsonl
-  note: 'amendment 2b: declared, never skipped or substituted; after gen5''s v4box val run'
+  note: 'amendment 2b: declared, never skipped or substituted; after gen5''s v4box val run | 2026-12-17 11:08 AM ET: priority 34 -> 79.0 (amendment 2h: SFT box read demoted to secondary; not-yet-started
+    parts only)'
 - id: t-qwenbase-v4-m49-p1of4
   priority: 40
   owner: orchestrator
@@ -1414,7 +1417,7 @@ jobs:
   hold: false
   note: released by main 2026-12-17 8.30 AM ET, Qwen retrain exists (run-gen5-qwen35, val done)
 - id: t-g5-v4-m49-p1of8
-  priority: 45
+  priority: 79.1
   owner: orchestrator
   gpus: 1
   box: any
@@ -1436,9 +1439,9 @@ jobs:
       expected: 2176
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p1of8/samples.jsonl
-  note: H6 (last)
+  note: 'H6 (last) | 2026-12-17 11:08 AM ET: priority 45 -> 79.1 (amendment 2g: crossed cell (gen5 inferred with v4) demoted to secondary; not cancelled)'
 - id: t-g5-v4-m49-p2of8
-  priority: 45
+  priority: 79.1
   owner: orchestrator
   gpus: 1
   box: any
@@ -1460,9 +1463,9 @@ jobs:
       expected: 2176
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p2of8/samples.jsonl
-  note: H6 (last)
+  note: 'H6 (last) | 2026-12-17 11:08 AM ET: priority 45 -> 79.1 (amendment 2g: crossed cell (gen5 inferred with v4) demoted to secondary; not cancelled)'
 - id: t-g5-v4-m49-p3of8
-  priority: 45
+  priority: 79.1
   owner: orchestrator
   gpus: 1
   box: any
@@ -1484,9 +1487,9 @@ jobs:
       expected: 2176
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p3of8/samples.jsonl
-  note: H6 (last)
+  note: 'H6 (last) | 2026-12-17 11:08 AM ET: priority 45 -> 79.1 (amendment 2g: crossed cell (gen5 inferred with v4) demoted to secondary; not cancelled)'
 - id: t-g5-v4-m49-p4of8
-  priority: 45
+  priority: 79.1
   owner: orchestrator
   gpus: 1
   box: any
@@ -1508,9 +1511,9 @@ jobs:
       expected: 2176
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p4of8/samples.jsonl
-  note: H6 (last)
+  note: 'H6 (last) | 2026-12-17 11:08 AM ET: priority 45 -> 79.1 (amendment 2g: crossed cell (gen5 inferred with v4) demoted to secondary; not cancelled)'
 - id: t-g5-v4-m49-p5of8
-  priority: 45
+  priority: 79.1
   owner: orchestrator
   gpus: 1
   box: any
@@ -1532,9 +1535,9 @@ jobs:
       expected: 2176
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p5of8/samples.jsonl
-  note: H6 (last)
+  note: 'H6 (last) | 2026-12-17 11:08 AM ET: priority 45 -> 79.1 (amendment 2g: crossed cell (gen5 inferred with v4) demoted to secondary; not cancelled)'
 - id: t-g5-v4-m49-p6of8
-  priority: 45
+  priority: 79.1
   owner: orchestrator
   gpus: 1
   box: any
@@ -1556,9 +1559,9 @@ jobs:
       expected: 2176
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p6of8/samples.jsonl
-  note: H6 (last)
+  note: 'H6 (last) | 2026-12-17 11:08 AM ET: priority 45 -> 79.1 (amendment 2g: crossed cell (gen5 inferred with v4) demoted to secondary; not cancelled)'
 - id: t-g5-v4-m49-p7of8
-  priority: 45
+  priority: 79.1
   owner: orchestrator
   gpus: 1
   box: any
@@ -1580,9 +1583,9 @@ jobs:
       expected: 2176
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p7of8/samples.jsonl
-  note: H6 (last)
+  note: 'H6 (last) | 2026-12-17 11:08 AM ET: priority 45 -> 79.1 (amendment 2g: crossed cell (gen5 inferred with v4) demoted to secondary; not cancelled)'
 - id: t-g5-v4-m49-p8of8
-  priority: 45
+  priority: 79.1
   owner: orchestrator
   gpus: 1
   box: any
@@ -1604,9 +1607,9 @@ jobs:
       expected: 2176
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p8of8/samples.jsonl
-  note: H6 (last)
+  note: 'H6 (last) | 2026-12-17 11:08 AM ET: priority 45 -> 79.1 (amendment 2g: crossed cell (gen5 inferred with v4) demoted to secondary; not cancelled)'
 - id: t-g5-v4-gen2dist-p1of2
-  priority: 45
+  priority: 79.1
   owner: orchestrator
   gpus: 1
   box: any
@@ -1628,9 +1631,9 @@ jobs:
       expected: 2176
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-gen2dist-p1of2/samples.jsonl
-  note: H6 (last)
+  note: 'H6 (last) | 2026-12-17 11:08 AM ET: priority 45 -> 79.1 (amendment 2g: crossed cell (gen5 inferred with v4) demoted to secondary; not cancelled)'
 - id: t-g5-v4-gen2dist-p2of2
-  priority: 45
+  priority: 79.1
   owner: orchestrator
   gpus: 1
   box: any
@@ -1652,7 +1655,7 @@ jobs:
       expected: 2176
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-gen2dist-p2of2/samples.jsonl
-  note: H6 (last)
+  note: 'H6 (last) | 2026-12-17 11:08 AM ET: priority 45 -> 79.1 (amendment 2g: crossed cell (gen5 inferred with v4) demoted to secondary; not cancelled)'
 - id: t-qwenbase-v4box-m49-p1of4
   priority: 41.2
   owner: orchestrator
@@ -1829,7 +1832,7 @@ jobs:
   est_hours: 1.0
   max_retries: 2
   hold: true
-  note: "tier I placeholder: Llama 3.1 8B Instruct (HF access approved; onboarding assigned by main; non-ChatML template, policy-models-v1 \xA76)"
+  note: 'tier I placeholder: Llama 3.1 8B Instruct (HF access approved; onboarding assigned by main; non-ChatML template, policy-models-v1 §6)'
   cancel: true
 - id: ministral3-8b
   priority: 91
@@ -1863,12 +1866,12 @@ jobs:
   box: any
   script: scripts/orchestrator/serve_and_run.sh
   args:
-  - 'mkdir -p results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g && echo ''Sampling label: the one shared setting for every open model, temperature 1.0, top_p 0.95 (role policy; Peter R148 2026-12-16). Llama card T 0.6 / top_p 0.9 NOT used. Served with
-    REASONING_PARSER=none.'' > results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/SAMPLING-LABEL.txt'
+  - 'mkdir -p results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g && echo ''Sampling label: the one shared setting for every open model, temperature 1.0, top_p 0.95 (role policy; Peter R148 2026-12-16).
+    Llama card T 0.6 / top_p 0.9 NOT used. Served with REASONING_PARSER=none.'' > results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/SAMPLING-LABEL.txt'
   - K=2 CONC=8 bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g llamaraw v4 results/olmo3/cells-val-smoke20.r69g.json --no-control
   - PYTHONPATH=code .venv/bin/python -m eval.analysis.format_smoke --run results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g --out results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/format-smoke.json
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g > results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
-    results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g --out results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g > results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/choice-path-audit.txt 2>&1;
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g --out results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/verdict-in-reasoning.json
   env:
     MODEL: meta-llama/Llama-3.1-8B-Instruct
     NAME: llama-3.1-8b-instruct
@@ -1877,8 +1880,8 @@ jobs:
   max_retries: 1
   progress:
   - results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/samples.jsonl
-  note: 'M78 Llama 3.1 8B Instruct smoke: 20 val cells (the Olmo smoke cells) x k 2, base, v4, mode B, T 1.0/top_p 0.95, prompts without the template date lines (Peter ~8:55 PM ET); gate for everything below = logs/GO-llama (created after format-smoke.json
-    is checked)'
+  note: 'M78 Llama 3.1 8B Instruct smoke: 20 val cells (the Olmo smoke cells) x k 2, base, v4, mode B, T 1.0/top_p 0.95, prompts without the template date lines (Peter ~8:55 PM ET); gate for everything
+    below = logs/GO-llama (created after format-smoke.json is checked)'
   hold: false
 - id: llama-baseval-v4
   priority: 29.2
@@ -1888,11 +1891,11 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamaraw-v4B-r69h llamaraw v4 data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4B-r69h > results/pairs-v1/eval-val/llamaraw-v4B-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
-    results/pairs-v1/eval-val/llamaraw-v4B-r69h --out results/pairs-v1/eval-val/llamaraw-v4B-r69h/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4B-r69h > results/pairs-v1/eval-val/llamaraw-v4B-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code
+    .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamaraw-v4B-r69h --out results/pairs-v1/eval-val/llamaraw-v4B-r69h/verdict-in-reasoning.json
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist llamaraw v4 data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist > results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
-    results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist --out results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist > results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist --out results/pairs-v1/eval-val/llamaraw-v4B-r69h-gen2dist/verdict-in-reasoning.json
   env:
     MODEL: meta-llama/Llama-3.1-8B-Instruct
     NAME: llama-3.1-8b-instruct
@@ -1915,11 +1918,11 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamaraw-v4boxB-r69h llamaraw v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4boxB-r69h > results/pairs-v1/eval-val/llamaraw-v4boxB-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
-    results/pairs-v1/eval-val/llamaraw-v4boxB-r69h --out results/pairs-v1/eval-val/llamaraw-v4boxB-r69h/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4boxB-r69h > results/pairs-v1/eval-val/llamaraw-v4boxB-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code
+    .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamaraw-v4boxB-r69h --out results/pairs-v1/eval-val/llamaraw-v4boxB-r69h/verdict-in-reasoning.json
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist llamaraw v4box data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist > results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
-    results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist --out results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist > results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist --out results/pairs-v1/eval-val/llamaraw-v4boxB-r69h-gen2dist/verdict-in-reasoning.json
   env:
     MODEL: meta-llama/Llama-3.1-8B-Instruct
     NAME: llama-3.1-8b-instruct
@@ -1941,10 +1944,11 @@ jobs:
   box: any
   script: scripts/orchestrator/serve_and_run.sh
   args:
-  - .venv/bin/python -m eval.nocase_ref run --model llama-3.1-8b-instruct --tokenizer meta-llama/Llama-3.1-8B-Instruct --k 5 --workers 24 --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json
-    --cells data/datasets/pairs-v1/backflip-repair/cells-test-random-m48.r69h.json >> logs/nocase-ref-llama31.log 2>&1 && .venv/bin/python -m eval.nocase_ref summary --model llama-3.1-8b-instruct >> logs/nocase-ref-llama31.log 2>&1
-  - G=results/sft/gen5-ng-llama31; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-llama31.log 2>&1; } && .venv/bin/python -m pipeline.sft.gen3_ng wv --run $G --model llama-3.1-8b-instruct
-    --tokenizer meta-llama/Llama-3.1-8B-Instruct --workers 24 >> logs/gen5-ng-llama31-wv.log 2>&1
+  - .venv/bin/python -m eval.nocase_ref run --model llama-3.1-8b-instruct --tokenizer meta-llama/Llama-3.1-8B-Instruct --k 5 --workers 24 --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+    --cells data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json --cells data/datasets/pairs-v1/backflip-repair/cells-test-random-m48.r69h.json >> logs/nocase-ref-llama31.log 2>&1 && .venv/bin/python
+    -m eval.nocase_ref summary --model llama-3.1-8b-instruct >> logs/nocase-ref-llama31.log 2>&1
+  - G=results/sft/gen5-ng-llama31; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-llama31.log 2>&1; } && .venv/bin/python -m
+    pipeline.sft.gen3_ng wv --run $G --model llama-3.1-8b-instruct --tokenizer meta-llama/Llama-3.1-8B-Instruct --workers 24 >> logs/gen5-ng-llama31-wv.log 2>&1
   env:
     MODEL: meta-llama/Llama-3.1-8B-Instruct
     NAME: llama-3.1-8b-instruct
@@ -1964,9 +1968,9 @@ jobs:
   priority: 29.5
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; [ ! -e results/sft/gen5-llama31 ] && .venv/bin/python -m pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-llama31/wv.jsonl --out results/sft/gen5-llama31 --tag llama31 && .venv/bin/python
-    -m training.retemplate --in results/sft/gen5-llama31/sft.jsonl --tokenizer meta-llama/Llama-3.1-8B-Instruct --out results/sft/gen5-llama31/golden.jsonl && .venv/bin/python -m training.retemplate --in results/sft/gen2/val/sft.jsonl --tokenizer meta-llama/Llama-3.1-8B-Instruct
-    --out results/sft/gen2-val-llama31/golden.jsonl
+  command: export PYTHONPATH=code; [ ! -e results/sft/gen5-llama31 ] && .venv/bin/python -m pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-llama31/wv.jsonl --out results/sft/gen5-llama31
+    --tag llama31 && .venv/bin/python -m training.retemplate --in results/sft/gen5-llama31/sft.jsonl --tokenizer meta-llama/Llama-3.1-8B-Instruct --out results/sft/gen5-llama31/golden.jsonl && .venv/bin/python
+    -m training.retemplate --in results/sft/gen2/val/sft.jsonl --tokenizer meta-llama/Llama-3.1-8B-Instruct --out results/sft/gen2-val-llama31/golden.jsonl
   est_hours: 0.1
   max_retries: 1
   deps:
@@ -2002,11 +2006,11 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h llamasft v4min data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h > results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
-    results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h --out results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h > results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h/choice-path-audit.txt 2>&1;
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h --out results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h/verdict-in-reasoning.json
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist llamasft v4min data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist > results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python
-    -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist --out results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist > results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist --out results/pairs-v1/eval-val/llamasft-gen5-v4minB-r69h-gen2dist/verdict-in-reasoning.json
   env:
     MODEL: meta-llama/Llama-3.1-8B-Instruct
     NAME: llama-3.1-8b-instruct
@@ -2025,8 +2029,8 @@ jobs:
   priority: 40
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/base-v4B-r69hpatch && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/base-v4B-r69hpatch > results/pairs-v1/eval-val/base-v4B-r69hpatch/choice-path-audit-v5.3.txt
-    2>&1
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/base-v4B-r69hpatch && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/base-v4B-r69hpatch
+    > results/pairs-v1/eval-val/base-v4B-r69hpatch/choice-path-audit-v5.3.txt 2>&1
   est_hours: 0.1
   max_retries: 2
   deps:
@@ -2039,8 +2043,8 @@ jobs:
   priority: 40
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/base-v4boxB-r69h && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/base-v4boxB-r69h > results/pairs-v1/eval-val/base-v4boxB-r69h/choice-path-audit-v5.3.txt
-    2>&1
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/base-v4boxB-r69h && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/base-v4boxB-r69h
+    > results/pairs-v1/eval-val/base-v4boxB-r69h/choice-path-audit-v5.3.txt 2>&1
   est_hours: 0.1
   max_retries: 2
   deps:
@@ -2054,8 +2058,8 @@ jobs:
   priority: 40
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/qwenraw-v4boxB-r69h && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/qwenraw-v4boxB-r69h > results/pairs-v1/eval-val/qwenraw-v4boxB-r69h/choice-path-audit-v5.3.txt
-    2>&1
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/qwenraw-v4boxB-r69h && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/qwenraw-v4boxB-r69h
+    > results/pairs-v1/eval-val/qwenraw-v4boxB-r69h/choice-path-audit-v5.3.txt 2>&1
   est_hours: 0.1
   max_retries: 2
   deps:
@@ -2069,8 +2073,8 @@ jobs:
   priority: 40
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/olmoraw-v4B-r69h && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmoraw-v4B-r69h > results/pairs-v1/eval-val/olmoraw-v4B-r69h/choice-path-audit-v5.3.txt
-    2>&1
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/olmoraw-v4B-r69h && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmoraw-v4B-r69h
+    > results/pairs-v1/eval-val/olmoraw-v4B-r69h/choice-path-audit-v5.3.txt 2>&1
   est_hours: 0.1
   max_retries: 2
   deps:
@@ -2083,8 +2087,8 @@ jobs:
   priority: 40
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen1min-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen1min-v4minB > results/pairs-v1/eval-val/sft-gen1min-v4minB/choice-path-audit-v5.3.txt
-    2>&1
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen1min-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen1min-v4minB
+    > results/pairs-v1/eval-val/sft-gen1min-v4minB/choice-path-audit-v5.3.txt 2>&1
   est_hours: 0.1
   max_retries: 2
   deps:
@@ -2095,8 +2099,8 @@ jobs:
   priority: 40
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen3-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen3-v4minB > results/pairs-v1/eval-val/sft-gen3-v4minB/choice-path-audit-v5.3.txt
-    2>&1
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen3-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen3-v4minB
+    > results/pairs-v1/eval-val/sft-gen3-v4minB/choice-path-audit-v5.3.txt 2>&1
   est_hours: 0.1
   max_retries: 2
   deps:
@@ -2107,8 +2111,8 @@ jobs:
   priority: 40
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen3first1ep-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen3first1ep-v4minB > results/pairs-v1/eval-val/sft-gen3first1ep-v4minB/choice-path-audit-v5.3.txt
-    2>&1
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen3first1ep-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen3first1ep-v4minB
+    > results/pairs-v1/eval-val/sft-gen3first1ep-v4minB/choice-path-audit-v5.3.txt 2>&1
   est_hours: 0.1
   max_retries: 2
   deps:
@@ -2119,8 +2123,8 @@ jobs:
   priority: 40
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen3first2ep-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen3first2ep-v4minB > results/pairs-v1/eval-val/sft-gen3first2ep-v4minB/choice-path-audit-v5.3.txt
-    2>&1
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen3first2ep-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen3first2ep-v4minB
+    > results/pairs-v1/eval-val/sft-gen3first2ep-v4minB/choice-path-audit-v5.3.txt 2>&1
   est_hours: 0.1
   max_retries: 2
   deps:
@@ -2131,8 +2135,8 @@ jobs:
   priority: 40
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen3s1-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen3s1-v4minB > results/pairs-v1/eval-val/sft-gen3s1-v4minB/choice-path-audit-v5.3.txt
-    2>&1
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen3s1-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen3s1-v4minB
+    > results/pairs-v1/eval-val/sft-gen3s1-v4minB/choice-path-audit-v5.3.txt 2>&1
   est_hours: 0.1
   max_retries: 2
   deps:
@@ -2143,8 +2147,8 @@ jobs:
   priority: 40
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen4-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen4-v4minB > results/pairs-v1/eval-val/sft-gen4-v4minB/choice-path-audit-v5.3.txt
-    2>&1
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/sft-gen4-v4minB && .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/sft-gen4-v4minB
+    > results/pairs-v1/eval-val/sft-gen4-v4minB/choice-path-audit-v5.3.txt 2>&1
   est_hours: 0.1
   max_retries: 2
   deps:
@@ -2163,7 +2167,8 @@ jobs:
     - t-base-v4-m49-p1of8
     not_running:
     - 'eval.allpairs run --run .*results/pairs-v1/eval-test/base-v4B-r69h-p1of8 '
-  note: 'M77 allpairs-scoring-v5.3 cache-only rescore (docs/ops/orchestrator/RESCORE-v5.3.md); CPU on firo | TEST part: rescored, never read (stdout to /dev/null); the declaration names v5.2 inline: main/Peter to amend'
+  note: 'M77 allpairs-scoring-v5.3 cache-only rescore (docs/ops/orchestrator/RESCORE-v5.3.md); CPU on firo | TEST part: rescored, never read (stdout to /dev/null); the declaration names v5.2 inline: main/Peter
+    to amend'
 - id: rs53-base-v4B-r69h-p2of8
   priority: 40
   owner: orchestrator
@@ -2176,7 +2181,8 @@ jobs:
     - t-base-v4-m49-p2of8
     not_running:
     - 'eval.allpairs run --run .*results/pairs-v1/eval-test/base-v4B-r69h-p2of8 '
-  note: 'M77 allpairs-scoring-v5.3 cache-only rescore (docs/ops/orchestrator/RESCORE-v5.3.md); CPU on firo | TEST part: rescored, never read (stdout to /dev/null); the declaration names v5.2 inline: main/Peter to amend'
+  note: 'M77 allpairs-scoring-v5.3 cache-only rescore (docs/ops/orchestrator/RESCORE-v5.3.md); CPU on firo | TEST part: rescored, never read (stdout to /dev/null); the declaration names v5.2 inline: main/Peter
+    to amend'
 - id: rs53-base-v4B-r69h-p3of8
   priority: 40
   owner: orchestrator
@@ -2189,7 +2195,8 @@ jobs:
     - t-base-v4-m49-p3of8
     not_running:
     - 'eval.allpairs run --run .*results/pairs-v1/eval-test/base-v4B-r69h-p3of8 '
-  note: 'M77 allpairs-scoring-v5.3 cache-only rescore (docs/ops/orchestrator/RESCORE-v5.3.md); CPU on firo | TEST part: rescored, never read (stdout to /dev/null); the declaration names v5.2 inline: main/Peter to amend'
+  note: 'M77 allpairs-scoring-v5.3 cache-only rescore (docs/ops/orchestrator/RESCORE-v5.3.md); CPU on firo | TEST part: rescored, never read (stdout to /dev/null); the declaration names v5.2 inline: main/Peter
+    to amend'
 - id: e0-base-val
   priority: 15
   owner: orchestrator
@@ -2239,8 +2246,8 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-val/olmoraw-v4boxB-noeq-nocase-r69h/samples.jsonl
-  note: 'M79 rung E0 (Peter 2026-12-16 ~9 PM ET): base model, v4box, NO case, NO equities block (--equities none); 75 val X1s x k 4 = 300 replies; E1 = the same model''s v4box no-case control; Olmo had none, so its E1 run (olmoraw-v4boxB-nocase-r69h, pilot2)
-    is the second command'
+  note: 'M79 rung E0 (Peter 2026-12-16 ~9 PM ET): base model, v4box, NO case, NO equities block (--equities none); 75 val X1s x k 4 = 300 replies; E1 = the same model''s v4box no-case control; Olmo had
+    none, so its E1 run (olmoraw-v4boxB-nocase-r69h, pilot2) is the second command'
 - id: e0-llama-val
   priority: 15
   owner: orchestrator
@@ -2262,14 +2269,16 @@ jobs:
     - logs/GO-llama
   progress:
   - results/pairs-v1/eval-val/llamaraw-v4boxB-noeq-nocase-r69h/samples.jsonl
-  note: 'M79 rung E0 (Peter 2026-12-16 ~9 PM ET): base model, v4box, NO case, NO equities block (--equities none); 75 val X1s x k 4 = 300 replies; E1 = the same model''s v4box no-case control; gated on logs/GO-llama like the other Llama jobs'
+  note: 'M79 rung E0 (Peter 2026-12-16 ~9 PM ET): base model, v4box, NO case, NO equities block (--equities none); 75 val X1s x k 4 = 300 replies; E1 = the same model''s v4box no-case control; gated on
+    logs/GO-llama like the other Llama jobs'
 - id: e-api-luna-val
   priority: 15
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/luna-v4boxB-nocase-r69h --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --model luna --mode B --scaffold v4box -k 4 --max-tokens
-    8000 --concurrency 8 --control-only >> logs/eval-luna-v4boxB-nocase-r69h.log 2>&1; r1=$?; .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/luna-v4boxB-noeq-nocase-r69h --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
-    --model luna --mode B --scaffold v4box -k 4 --max-tokens 8000 --concurrency 8 --control-only --equities none >> logs/eval-luna-v4boxB-noeq-nocase-r69h.log 2>&1; r2=$?; exit $((r1 + r2))
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/luna-v4boxB-nocase-r69h --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --model
+    luna --mode B --scaffold v4box -k 4 --max-tokens 8000 --concurrency 8 --control-only >> logs/eval-luna-v4boxB-nocase-r69h.log 2>&1; r1=$?; .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/luna-v4boxB-noeq-nocase-r69h
+    --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --model luna --mode B --scaffold v4box -k 4 --max-tokens 8000 --concurrency 8 --control-only --equities none >> logs/eval-luna-v4boxB-noeq-nocase-r69h.log
+    2>&1; r2=$?; exit $((r1 + r2))
   est_hours: 1.0
   max_retries: 2
   progress:
@@ -2279,9 +2288,10 @@ jobs:
   priority: 15
   owner: orchestrator
   gpus: 0
-  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/nova2lite-v4boxB-nocase-r69h --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --model nova2lite --mode B --scaffold v4box -k
-    4 --max-tokens 8000 --concurrency 8 --control-only >> logs/eval-nova2lite-v4boxB-nocase-r69h.log 2>&1; r1=$?; .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/nova2lite-v4boxB-noeq-nocase-r69h --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
-    --model nova2lite --mode B --scaffold v4box -k 4 --max-tokens 8000 --concurrency 8 --control-only --equities none >> logs/eval-nova2lite-v4boxB-noeq-nocase-r69h.log 2>&1; r2=$?; exit $((r1 + r2))
+  command: export PYTHONPATH=code; .venv/bin/python -m eval.allpairs run --run results/pairs-v1/eval-val/nova2lite-v4boxB-nocase-r69h --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+    --model nova2lite --mode B --scaffold v4box -k 4 --max-tokens 8000 --concurrency 8 --control-only >> logs/eval-nova2lite-v4boxB-nocase-r69h.log 2>&1; r1=$?; .venv/bin/python -m eval.allpairs run --run
+    results/pairs-v1/eval-val/nova2lite-v4boxB-noeq-nocase-r69h --cells data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --model nova2lite --mode B --scaffold v4box -k 4 --max-tokens 8000
+    --concurrency 8 --control-only --equities none >> logs/eval-nova2lite-v4boxB-noeq-nocase-r69h.log 2>&1; r2=$?; exit $((r1 + r2))
   est_hours: 1.0
   max_retries: 2
   progress:
@@ -2305,7 +2315,8 @@ jobs:
     - trk-box-smoke
   progress:
   - results/pairs-v1/eval-test/base-v4boxB-noeq-nocase-r69h-p1of2/samples.jsonl
-  note: 'TEST, H0''s E0 arm (test declaration amendment 2d; M79): base Granite, v4box, no case only, --equities none, 374 X1s of cells-test-m49.r69h-rf4 x k 4 = 1,496 replies over two parts; never read here'
+  note: 'TEST, H0''s E0 arm (test declaration amendment 2d; M79): base Granite, v4box, no case only, --equities none, 374 X1s of cells-test-m49.r69h-rf4 x k 4 = 1,496 replies over two parts; never read
+    here'
 - id: t-base-v4box-noeq-nocase-p2of2
   priority: 32
   owner: orchestrator
@@ -2324,7 +2335,8 @@ jobs:
     - trk-box-smoke
   progress:
   - results/pairs-v1/eval-test/base-v4boxB-noeq-nocase-r69h-p2of2/samples.jsonl
-  note: 'TEST, H0''s E0 arm (test declaration amendment 2d; M79): base Granite, v4box, no case only, --equities none, 374 X1s of cells-test-m49.r69h-rf4 x k 4 = 1,496 replies over two parts; never read here'
+  note: 'TEST, H0''s E0 arm (test declaration amendment 2d; M79): base Granite, v4box, no case only, --equities none, 374 X1s of cells-test-m49.r69h-rf4 x k 4 = 1,496 replies over two parts; never read
+    here'
 - id: llama-sft-val-box
   priority: 29.8
   owner: orchestrator
@@ -2335,7 +2347,8 @@ jobs:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h llamasft v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
   - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h > results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h/choice-path-audit.txt 2>&1
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h-gen2dist llamasft v4box data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h-gen2dist > results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h-gen2dist/choice-path-audit.txt 2>&1
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h-gen2dist > results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h-gen2dist/choice-path-audit.txt
+    2>&1
   env:
     MODEL: meta-llama/Llama-3.1-8B-Instruct
     NAME: llama-3.1-8b-instruct
@@ -2361,7 +2374,8 @@ jobs:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h olmosft v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
   - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h > results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h/choice-path-audit.txt 2>&1
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h-gen2dist olmosft v4box data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h-gen2dist/choice-path-audit.txt 2>&1
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h-gen2dist/choice-path-audit.txt
+    2>&1
   env:
     MODEL: allenai/Olmo-3-7B-Instruct
     NAME: olmo-3-7b-instruct
@@ -3031,7 +3045,7 @@ jobs:
   - results/pairs-v1/eval-test/llamaraw-v4boxB-r69h-gen2dist-p1of1/samples.jsonl
   note: amendment 2e replication (outside Holm); gate logs/GO-llama-test (template date lines removed first); est 4232/h
 - id: t-llamasft-v4box-m49-p1of4
-  priority: 41.6
+  priority: 79.2
   owner: orchestrator
   gpus: 1
   box: any
@@ -3051,9 +3065,9 @@ jobs:
     - logs/GO-llama-test
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-p1of4/samples.jsonl
-  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h
+  note: 'amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h | 2026-12-17 11:08 AM ET: priority 41.6 -> 79.2 (amendment 2h: SFT box read demoted to secondary)'
 - id: t-llamasft-v4box-m49-p2of4
-  priority: 41.6
+  priority: 79.2
   owner: orchestrator
   gpus: 1
   box: any
@@ -3073,9 +3087,9 @@ jobs:
     - logs/GO-llama-test
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-p2of4/samples.jsonl
-  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h
+  note: 'amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h | 2026-12-17 11:08 AM ET: priority 41.6 -> 79.2 (amendment 2h: SFT box read demoted to secondary)'
 - id: t-llamasft-v4box-m49-p3of4
-  priority: 41.6
+  priority: 79.2
   owner: orchestrator
   gpus: 1
   box: any
@@ -3095,9 +3109,9 @@ jobs:
     - logs/GO-llama-test
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-p3of4/samples.jsonl
-  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h
+  note: 'amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h | 2026-12-17 11:08 AM ET: priority 41.6 -> 79.2 (amendment 2h: SFT box read demoted to secondary)'
 - id: t-llamasft-v4box-m49-p4of4
-  priority: 41.6
+  priority: 79.2
   owner: orchestrator
   gpus: 1
   box: any
@@ -3117,9 +3131,9 @@ jobs:
     - logs/GO-llama-test
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-p4of4/samples.jsonl
-  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h
+  note: 'amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h | 2026-12-17 11:08 AM ET: priority 41.6 -> 79.2 (amendment 2h: SFT box read demoted to secondary)'
 - id: t-llamasft-v4box-gen2dist-p1of1
-  priority: 41.6
+  priority: 79.2
   owner: orchestrator
   gpus: 1
   box: any
@@ -3139,7 +3153,7 @@ jobs:
     - logs/GO-llama-test
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-gen2dist-p1of1/samples.jsonl
-  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h
+  note: 'amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h | 2026-12-17 11:08 AM ET: priority 41.6 -> 79.2 (amendment 2h: SFT box read demoted to secondary)'
 - id: cap-qwen35
   priority: 41.9
   owner: orchestrator
@@ -3205,11 +3219,11 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h olmosft v4min data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h > results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
-    results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h --out results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h > results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h --out results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h/verdict-in-reasoning.json
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist olmosft v4min data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python
-    -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist --out results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist --out results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist/verdict-in-reasoning.json
   env:
     MODEL: allenai/Olmo-3-7B-Instruct
     NAME: olmo-3-7b-instruct
@@ -3233,11 +3247,11 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h olmosft v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h > results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning
-    results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h --out results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h > results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h --out results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h/verdict-in-reasoning.json
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h-gen2dist olmosft v4box data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
-  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h-gen2dist/choice-path-audit.txt 2>&1; PYTHONPATH=code .venv/bin/python
-    -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h-gen2dist --out results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h-gen2dist/verdict-in-reasoning.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h-gen2dist/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h-gen2dist --out results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h-gen2dist/verdict-in-reasoning.json
   env:
     MODEL: allenai/Olmo-3-7B-Instruct
     NAME: olmo-3-7b-instruct
@@ -3254,7 +3268,7 @@ jobs:
   - results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h-gen2dist/samples.jsonl
   note: Olmo SFT (retrained, run-gen5-olmo3b) val v4box with control + gen2dist
 - id: t-olmosft3b-v4box-m49-p1of8
-  priority: 80.5
+  priority: 80.85
   owner: orchestrator
   gpus: 1
   box: any
@@ -3271,12 +3285,13 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h-p1of8/samples.jsonl
-  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate)'
+  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate) | 2026-12-17 11:08 AM ET: priority 80.5 -> 80.85 (amendment 2h: SFT box read demoted
+    to secondary; Olmo stays last)'
   deps:
     jobs:
     - olmo3b-train
 - id: t-olmosft3b-v4box-m49-p2of8
-  priority: 80.5
+  priority: 80.85
   owner: orchestrator
   gpus: 1
   box: any
@@ -3293,12 +3308,13 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h-p2of8/samples.jsonl
-  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate)'
+  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate) | 2026-12-17 11:08 AM ET: priority 80.5 -> 80.85 (amendment 2h: SFT box read demoted
+    to secondary; Olmo stays last)'
   deps:
     jobs:
     - olmo3b-train
 - id: t-olmosft3b-v4box-m49-p3of8
-  priority: 80.5
+  priority: 80.85
   owner: orchestrator
   gpus: 1
   box: any
@@ -3315,12 +3331,13 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h-p3of8/samples.jsonl
-  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate)'
+  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate) | 2026-12-17 11:08 AM ET: priority 80.5 -> 80.85 (amendment 2h: SFT box read demoted
+    to secondary; Olmo stays last)'
   deps:
     jobs:
     - olmo3b-train
 - id: t-olmosft3b-v4box-m49-p4of8
-  priority: 80.5
+  priority: 80.85
   owner: orchestrator
   gpus: 1
   box: any
@@ -3337,12 +3354,13 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h-p4of8/samples.jsonl
-  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate)'
+  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate) | 2026-12-17 11:08 AM ET: priority 80.5 -> 80.85 (amendment 2h: SFT box read demoted
+    to secondary; Olmo stays last)'
   deps:
     jobs:
     - olmo3b-train
 - id: t-olmosft3b-v4box-m49-p5of8
-  priority: 80.5
+  priority: 80.85
   owner: orchestrator
   gpus: 1
   box: any
@@ -3359,12 +3377,13 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h-p5of8/samples.jsonl
-  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate)'
+  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate) | 2026-12-17 11:08 AM ET: priority 80.5 -> 80.85 (amendment 2h: SFT box read demoted
+    to secondary; Olmo stays last)'
   deps:
     jobs:
     - olmo3b-train
 - id: t-olmosft3b-v4box-m49-p6of8
-  priority: 80.5
+  priority: 80.85
   owner: orchestrator
   gpus: 1
   box: any
@@ -3381,12 +3400,13 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h-p6of8/samples.jsonl
-  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate)'
+  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate) | 2026-12-17 11:08 AM ET: priority 80.5 -> 80.85 (amendment 2h: SFT box read demoted
+    to secondary; Olmo stays last)'
   deps:
     jobs:
     - olmo3b-train
 - id: t-olmosft3b-v4box-m49-p7of8
-  priority: 80.5
+  priority: 80.85
   owner: orchestrator
   gpus: 1
   box: any
@@ -3403,12 +3423,13 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h-p7of8/samples.jsonl
-  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate)'
+  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate) | 2026-12-17 11:08 AM ET: priority 80.5 -> 80.85 (amendment 2h: SFT box read demoted
+    to secondary; Olmo stays last)'
   deps:
     jobs:
     - olmo3b-train
 - id: t-olmosft3b-v4box-m49-p8of8
-  priority: 80.5
+  priority: 80.85
   owner: orchestrator
   gpus: 1
   box: any
@@ -3425,12 +3446,13 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h-p8of8/samples.jsonl
-  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate)'
+  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate) | 2026-12-17 11:08 AM ET: priority 80.5 -> 80.85 (amendment 2h: SFT box read demoted
+    to secondary; Olmo stays last)'
   deps:
     jobs:
     - olmo3b-train
 - id: t-olmosft3b-v4box-gen2dist-p1of2
-  priority: 80.5
+  priority: 80.85
   owner: orchestrator
   gpus: 1
   box: any
@@ -3447,12 +3469,13 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h-gen2dist-p1of2/samples.jsonl
-  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate)'
+  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate) | 2026-12-17 11:08 AM ET: priority 80.5 -> 80.85 (amendment 2h: SFT box read demoted
+    to secondary; Olmo stays last)'
   deps:
     jobs:
     - olmo3b-train
 - id: t-olmosft3b-v4box-gen2dist-p2of2
-  priority: 80.5
+  priority: 80.85
   owner: orchestrator
   gpus: 1
   box: any
@@ -3469,7 +3492,673 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h-gen2dist-p2of2/samples.jsonl
-  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate)'
+  note: 'amendment 2e + note (2026-12-17): Olmo SFT = retrained run-gen5-olmo3b; est 376/h (old adapter val box rate) | 2026-12-17 11:08 AM ET: priority 80.5 -> 80.85 (amendment 2h: SFT box read demoted
+    to secondary; Olmo stays last)'
   deps:
     jobs:
     - olmo3b-train
+- id: g5p1-train
+  priority: 35
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/train_on_box.sh
+  args: []
+  env:
+    CONFIG: code/training/configs/sft_lora.v14-gen5-p1-1ep.yaml
+    DATA: results/sft/gen5-p1/golden.jsonl
+    EVAL_DATA: results/sft/gen5-p1/val/golden.jsonl
+    OUT: results/sft/run-gen5-p1
+    VENV: .venv
+  est_hours: 4.3
+  max_retries: 2
+  deps:
+    files:
+    - results/sft/gen5-p1/golden.jsonl
+    - results/sft/gen5-p1/val/golden.jsonl
+  progress:
+  - logs/orch/g5p1-train.remote.log
+  note: 'amendment 2g (Peter ~11 AM ET): new Granite adapter on gen5''s 2,183 rows with the v4 prompt (pipeline.sft.gen5_p1); config v14 = v10 with only data paths changed; every checkpoint kept, pulled
+    to firo read-only; M82; queued 2026-12-17 11:08 AM ET'
+- id: g5p1-val-m48
+  priority: 35.1
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h sft v4 data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 4.0
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-train
+  progress:
+  - results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h/samples.jsonl
+  note: gen5-p1 val, scaffold v4 (its training prompt), mode B k 4, as sft-gen5-v4B-r69h; M82; queued 2026-12-17 11:08 AM ET
+- id: g5p1-val-gen2dist
+  priority: 35.1
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist sft v4 data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.0
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-train
+  progress:
+  - results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist/samples.jsonl
+  note: gen5-p1 val, scaffold v4 (its training prompt), mode B k 4, as sft-gen5-v4B-r69h-gen2dist; M82; queued 2026-12-17 11:08 AM ET
+- id: t-g5p1-v4-m49-p1of8
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/8 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 2.4
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-val-m48
+    - g5p1-val-gen2dist
+    run_complete:
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
+      expected: 2176
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
+      expected: 488
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p1of8/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+- id: t-g5p1-v4-m49-p2of8
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/8 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 2.4
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-val-m48
+    - g5p1-val-gen2dist
+    run_complete:
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
+      expected: 2176
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
+      expected: 488
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p2of8/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+- id: t-g5p1-v4-m49-p3of8
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/8 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 2.4
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-val-m48
+    - g5p1-val-gen2dist
+    run_complete:
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
+      expected: 2176
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
+      expected: 488
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p3of8/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+- id: t-g5p1-v4-m49-p4of8
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/8 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 2.4
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-val-m48
+    - g5p1-val-gen2dist
+    run_complete:
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
+      expected: 2176
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
+      expected: 488
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p4of8/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+- id: t-g5p1-v4-m49-p5of8
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/8 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 2.4
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-val-m48
+    - g5p1-val-gen2dist
+    run_complete:
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
+      expected: 2176
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
+      expected: 488
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p5of8/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+- id: t-g5p1-v4-m49-p6of8
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/8 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 2.4
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-val-m48
+    - g5p1-val-gen2dist
+    run_complete:
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
+      expected: 2176
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
+      expected: 488
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p6of8/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+- id: t-g5p1-v4-m49-p7of8
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/8 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 2.4
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-val-m48
+    - g5p1-val-gen2dist
+    run_complete:
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
+      expected: 2176
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
+      expected: 488
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p7of8/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+- id: t-g5p1-v4-m49-p8of8
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/8 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 2.4
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-val-m48
+    - g5p1-val-gen2dist
+    run_complete:
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
+      expected: 2176
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
+      expected: 488
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p8of8/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+- id: t-g5p1-v4-gen2dist-p1of2
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/2 bash scripts/test_once_runbook.sh gen5p1-v4 gen2dist
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 2.0
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-val-m48
+    - g5p1-val-gen2dist
+    run_complete:
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
+      expected: 2176
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
+      expected: 488
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-gen2dist-p1of2/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+- id: t-g5p1-v4-gen2dist-p2of2
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/2 bash scripts/test_once_runbook.sh gen5p1-v4 gen2dist
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 2.0
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-val-m48
+    - g5p1-val-gen2dist
+    run_complete:
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
+      expected: 2176
+    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
+      expected: 488
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-gen2dist-p2of2/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+- id: t-llamasft-v4min-m49-p1of4
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/4 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 2.9
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p1of4/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-llamasft-v4min-m49-p2of4
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/4 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 2.9
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p2of4/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-llamasft-v4min-m49-p3of4
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/4 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 2.9
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p3of4/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-llamasft-v4min-m49-p4of4
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/4 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 2.9
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p4of4/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-llamasft-v4min-gen2dist-p1of1
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/1 bash scripts/test_once_runbook.sh llamasft-v4min gen2dist
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 2.4
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-gen2dist-p1of1/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-olmosft3b-v4min-m49-p1of8
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/8 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p1of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-olmosft3b-v4min-m49-p2of8
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/8 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p2of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-olmosft3b-v4min-m49-p3of8
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/8 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p3of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-olmosft3b-v4min-m49-p4of8
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/8 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p4of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-olmosft3b-v4min-m49-p5of8
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/8 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p5of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-olmosft3b-v4min-m49-p6of8
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/8 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p6of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-olmosft3b-v4min-m49-p7of8
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/8 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p7of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-olmosft3b-v4min-m49-p8of8
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/8 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p8of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-olmosft3b-v4min-gen2dist-p1of2
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/2 bash scripts/test_once_runbook.sh olmosft3b-v4min gen2dist
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 2.9
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-gen2dist-p1of2/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+- id: t-olmosft3b-v4min-gen2dist-p2of2
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/2 bash scripts/test_once_runbook.sh olmosft3b-v4min gen2dist
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 2.9
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-gen2dist-p2of2/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'

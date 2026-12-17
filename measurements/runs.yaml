@@ -1669,3 +1669,35 @@ runs:
     policy: base Olmo (olmo-3-7b-instruct) + retrained SFT (olmosft = run-gen5-olmo3b)
     command: orchestrator job cap-olmo3 (priority 80.6; capability_m44.sh)
     status: queued 2026-12-17 9:12 AM ET
+  # Amendments 2g / 2h (Claude subagent, entered 2026-12-17 11:08 AM ET, before any job below is queued). M82.
+  - run: results/sft/gen5-p1 (data), results/sft/run-gen5-p1
+    policy: "Granite 4.2 8B + LoRA, code/training/configs/sft_lora.v14-gen5-p1-1ep.yaml (= v10-gen5-1ep, only data paths changed; seed 0, 273 steps, warmup 14, decay 27)"
+    scaffold: "training prompt v4 (detailed: <benchbook_method> analogical.v1 + format.v4 + mode-B line) instead of v4min; gen5's 2,183 rows, same ids, order and targets (pipeline.sft.gen5_p1 build); val-loss data results/sft/gen5-p1/val/golden.jsonl (gen5's results/sft/gen2/val/golden.jsonl, same transform)"
+    command: "PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen5_p1 build --src results/sft/gen5/golden.jsonl --out results/sft/gen5-p1/golden.jsonl (and gen2/val -> gen5-p1/val); checks check / check-allpairs / check-train-e2e -> results/sft/gen5-p1/check-*.json; training: orchestrator job g5p1-train (scripts/orchestrator/train_on_box.sh; every checkpoint kept, pulled to firo as a new folder, chmod a-w; wandb on)"
+    status: "data built 2026-12-17 ~11:00 AM ET; training queued 11:10 AM ET (priority 35)"
+    measurement: M82
+  - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h, results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
+    policy: "granite-4.2-8b + run-gen5-p1 adapter (served as sft; LORA_EXPECT run-gen5-p1); T 1.0 / top_p 0.95 (R148)"
+    scaffold: "v4 (its training prompt; P1C1T1[P1-trained] + no-case control P1C0T1[P1-trained]); mode B, k 4, max_tokens 8000; scoring allpairs-scoring-v5.3"
+    cells: "data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json with control (2,176) + cells-val-gen2dist.r69h.json --no-control (488)"
+    command: "orchestrator jobs g5p1-val-m48, g5p1-val-gen2dist (serve_and_run.sh + ev.sh), as sft-gen5-v4B-r69h(-gen2dist)"
+    status: "queued 2026-12-17 11:08 AM ET (after g5p1-train)"
+    measurement: M82
+  - run: "results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h, results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-gen2dist (parts -p<i>of<n>)"
+    policy: "granite-4.2-8b + run-gen5-p1 adapter (served as sft; LORA_EXPECT run-gen5-p1)"
+    scaffold: "v4 with no-case control (H6's P1-trained arm, amendment 2g: H6 = T1[P1-trained]·P1[v4] - T1·P0[v4min] per amendment 2h); test m49 .r69h-rf4 + gen2dist .r69h; k 4, mode B, T 1.0 / top_p 0.95; scoring v5.3"
+    command: "orchestrator jobs t-g5p1-v4-m49-p{1..8}of8, t-g5p1-v4-gen2dist-p{1,2}of2 (PART=i/n bash scripts/test_once_runbook.sh gen5p1-v4 m49|gen2dist; runbook v6)"
+    status: "queued 2026-12-17 11:08 AM ET (after the g5p1 val runs; TEST: never read by the writer)"
+    measurement: M82
+  - run: "results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h, results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-gen2dist (parts)"
+    policy: "Llama 3.1 8B Instruct + gen5 LoRA (results/sft/run-gen5-llama31/adapter as llamasft); REASONING_PARSER=none; T 1.0 / top_p 0.95"
+    scaffold: "v4min (its training prompt; amendment 2h: trained P0 evaluated with v4min) with no-case control on m49; gen2dist --no-control; k 4, mode B; replication outside Holm"
+    command: "orchestrator jobs t-llamasft-v4min-m49-p{1..4}of4, t-llamasft-v4min-gen2dist-p1of1 (runbook v6 read llamasft-v4min; gate logs/GO-llama-test)"
+    status: "queued 2026-12-17 11:08 AM ET at priority 41.6 (the llamasft-v4box parts move to 79.2, secondary). TEST: never read by the writer"
+  - run: "results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h, results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-gen2dist (parts)"
+    policy: "Olmo 3 7B Instruct + run-gen5-olmo3b (retrained, O92 fix; served as olmosft, REASONING_PARSER=none); T 1.0 / top_p 0.95"
+    scaffold: "v4min (its training prompt; amendment 2h) with no-case control on m49; gen2dist --no-control; k 4, mode B; replication outside Holm"
+    command: "orchestrator jobs t-olmosft3b-v4min-m49-p{1..8}of8, t-olmosft3b-v4min-gen2dist-p{1,2}of2 (runbook v6 read olmosft3b-v4min; after olmo3b-train)"
+    status: "queued 2026-12-17 11:08 AM ET at priority 80.5 (Olmo last; the olmosft3b-v4box parts move to 80.85, secondary). TEST: never read by the writer"
+  - run: "status note (no new run): results/pairs-v1/eval-test/sft-gen5-v4B-r69h(-gen2dist) = the crossed cell, secondary per amendment 2g (priority 45 -> 79.1, not cancelled); results/pairs-v1/eval-test/sft-gen5-v4boxB-r69h(-gen2dist) secondary per amendment 2h (parts not yet started 34 -> 79.0; running parts untouched)"
+    status: "2026-12-17 11:08 AM ET"
