@@ -19,6 +19,8 @@ Every --interval seconds:
      a training job (train_on_box.sh), a tracked job, a CPU job or a `no_preempt: true` job. Rate: one at a time (the
      next only after the previous victim has ended), >= rate_min minutes apart, <= max_per_hour. Events preempt /
      preempted.
+  4c. v9: boxes where a job ended (claim released) this tick are re-probed before the launch pass, so a freed GPU is
+     refilled in the same tick.
   6. writes docs/ops/orchestrator/state.json, appends docs/ops/orchestrator/events.jsonl, regenerates
      docs/ops/gpu-queue-status.md.
 
@@ -382,6 +384,7 @@ class Orchestrator:
     def release(self, s: dict):
         if not s.get("box") or s["box"] == "local" or self.a.dry_run:
             return
+        getattr(self, "_reprobe", set()).add(s["box"])          # v9: re-read this box before the launch pass
         ip = BOXES[s["box"]]["ip"]
         gl = " ".join(str(g) for g in s.get("gpus", []))
         jid = s["claim_id"]
@@ -452,6 +455,7 @@ class Orchestrator:
             self.event("boxes-reloaded", boxes=GPUBOXES)
         self.jobs = self.load_jobs()
         byid = {j["id"]: j for j in self.jobs}
+        self._reprobe = set()                                    # v9: boxes whose claims were released this tick
         boxes = {b: self.read_box(b) for b in SCHED}
         for b, v in boxes.items():                               # v8: remember spot interruption notices
             if is_spot(b):
@@ -501,6 +505,10 @@ class Orchestrator:
             if j.get("every_min") and not j.get("cancel") and s["status"] in ("done", "failed") \
                     and now() - (s.get("ended") or 0) >= 60 * float(j["every_min"]):
                 s.update(status="pending", attempts=0)
+        # v9 (main 2026-12-17 ~1 PM ET): a job reaped above released its claim AFTER this tick's probe, so its GPU
+        # would refill only next tick (~90 s idle). Re-read just those boxes so the launch pass below can reuse the GPU now.
+        for b in sorted(self._reprobe & set(SCHED)):
+            boxes[b] = self.read_box(b)
         # launch
         resv = self.reservations()
         free = {b: self.free_gpus(b, boxes[b], resv) for b in SCHED}
