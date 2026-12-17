@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# gen5 val evals on the gpubox's GPU 0 (Claude subagent, 2026-12-16 ~7:15 PM ET; main ~7 PM ET: "you may use its GPU 0
+# gen5 val evals on the gpubox's GPU 0 (Claude subagent, 2026-12-16 ~7 PM ET; v2 reordered ~7:06 PM ET; main ~7 PM ET: "you may use its GPU 0
 # for gen5 evals in parallel with firo"). Pattern of scripts/box_smoke_gpubox.sh: vLLM (base Granite + one adapter as
 # "sft") on the gpubox GPU 0, port 8002; the eval client and the judge run on firo through an SSH tunnel (localhost:18002).
 # Waits for the gen5 adapter on firo and a READY gpubox with GPU 0 free. Runs, in order:
+#   4  detailed prompt (scaffold v4), frozen .r69h m48 cells + control [P1C1T1, P1C0T1] (FIRST: main ~7:05 PM ET)
 #   1b main v4min on the ORIGINAL val cells (m48 + control): the gen4 comparison
-#   4  detailed prompt (scaffold v4), frozen .r69h m48 cells + control                [P1C1T1, P1C0T1]
 #   7  original gen2dist / revcomp / styleswap (gen4 comparison)
 #   7  gen4 and gen3-first 1ep on the changed in-set .r69h cells (results/sft/gen5/val-r69h)
 set -uo pipefail
@@ -59,8 +59,8 @@ ev() {  # $1 run, $2 cells, $3 scaffold, rest: extra flags
 }
 if serve gen5; then
   say "server up: gen5"
-  ev sft-gen5-v4minB $D/cells-val-m48.json v4min
   ev sft-gen5-v4B-r69h $B/cells-val-m48.r69h.json v4
+  ev sft-gen5-v4minB $D/cells-val-m48.json v4min
   ev sft-gen5-v4minB-gen2dist $D/cells-val-gen2dist.json v4min --no-control
   ev sft-gen5-v4minB-revcomp $D/cells-val-revcomp.json v4min --no-control
   ev sft-gen5-v4minB-styleswap $D/cells-val-styleswap.json v4min --no-control
