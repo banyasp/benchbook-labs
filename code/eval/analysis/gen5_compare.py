@@ -320,6 +320,7 @@ if __name__ == "__main__":
         i = sys.argv.index("--changed")
         suf = sys.argv[i + 1]
         rn = {k: f"{r}-{suf}val" for k, _, r in MODELS}
+        rn["gen5"] = f"sft-gen5-v4minB-{suf}"          # gen5 ran the full frozen files (its changed cells are a subset)
         OUT.mkdir(parents=True, exist_ok=True)
         changed(suf, rn, f"changed-{suf}")
     else:
