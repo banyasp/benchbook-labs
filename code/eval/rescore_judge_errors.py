@@ -170,7 +170,8 @@ def sweep(dry: bool) -> int:
             if dry:
                 print(json.dumps({**c, "status": "would rescore"}))
                 continue
-            worst = max(worst, rescore(run))
+            rc = rescore(run)
+            worst = max(worst, 0 if rc == 3 else rc)   # 3 = locked by a per-run job or refused: skip, not a failure
     return worst
 
 
