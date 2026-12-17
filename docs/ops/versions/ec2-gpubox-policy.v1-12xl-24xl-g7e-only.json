@@ -1,0 +1,57 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadOnlyLookups",
+      "Effect": "Allow",
+      "Action": ["ec2:Describe*", "ec2:GetConsoleOutput", "servicequotas:GetServiceQuota",
+                 "servicequotas:ListServiceQuotas", "pricing:GetProducts"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "LaunchOnlyGpuBoxTypes",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
+      "Condition": {
+        "StringEquals": {"ec2:InstanceType": ["g6e.12xlarge", "g6e.24xlarge", "g7e.24xlarge"]},
+        "StringEqualsIfExists": {"aws:RequestTag/benchbook": "gpubox"}
+      }
+    },
+    {
+      "Sid": "LaunchSupportingResources",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": ["arn:aws:ec2:us-east-1:*:image/*", "arn:aws:ec2:us-east-1::image/*",
+                   "arn:aws:ec2:us-east-1:*:subnet/*", "arn:aws:ec2:us-east-1:*:security-group/*",
+                   "arn:aws:ec2:us-east-1:*:network-interface/*", "arn:aws:ec2:us-east-1:*:volume/*",
+                   "arn:aws:ec2:us-east-1:*:key-pair/*", "arn:aws:ec2:us-east-1:*:snapshot/*"]
+    },
+    {
+      "Sid": "TagAtLaunchAndImage",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"ec2:CreateAction": ["RunInstances", "CreateImage"]}}
+    },
+    {
+      "Sid": "ImageThisBox",
+      "Effect": "Allow",
+      "Action": "ec2:CreateImage",
+      "Resource": "*"
+    },
+    {
+      "Sid": "ManageOnlyTaggedGpuBoxes",
+      "Effect": "Allow",
+      "Action": ["ec2:StartInstances", "ec2:StopInstances", "ec2:RebootInstances", "ec2:TerminateInstances"],
+      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/benchbook": "gpubox"}}
+    },
+    {
+      "Sid": "PassTheSameInstanceRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::*:role/FiroInstanceRole"
+    }
+  ]
+}

@@ -32,7 +32,7 @@ A restarted daemon re-reads `state.json` and re-adopts running jobs by pid (jobs
 
 ## The queue (`jobs.yaml`)
 Each job: `id`, `priority` (lower = sooner; equal = file order), `owner` (`orchestrator`, or an agent name for a tracked
-job), `gpus` (0 = a CPU step on firo), `box` (`any` | `firo` | `gpubox-1` | `gpubox-2`; `any` tries firo first, as it runs anyway), optional
+job), `gpus` (0 = a CPU step on firo), `box` (`any` | `firo` | `gpubox-1` .. `gpubox-8`, 3-8 eval-only; `any` tries firo first, as it runs anyway), optional
 `gpu_ids` (pin), `script` + `args` or `command`, `env` (MODEL, NAME, LORA, LORA_NAME for `serve_and_run.sh`), `deps`
 (`jobs`: ids that must be done; `files`: paths that must exist; `run_complete`: [{run, expected}] = that run's samples.jsonl has >= expected lines and no `eval.allpairs run --run <run>` process is alive; `not_running`: pgrep patterns; `after_et`:
 "YYYY-MM-DD HH:MM"), `max_retries`, `est_hours`, `progress` (globs whose growth counts as progress), `note`.
@@ -69,6 +69,70 @@ job), `gpus` (0 = a CPU step on firo), `box` (`any` | `firo` | `gpubox-1` | `gpu
   blocked / retrying job that could run there, for 20 min → `aws ec2 stop-instances` (never terminate) + `box-stopped`.
   A pending job blocked on a file that never appears keeps the box up (conservative): cancel or hold it.
 - Outputs are written on firo by the clients; nothing is copied back from a box.
+
+## Eval-only boxes gpubox-3 .. gpubox-8 (2026-12-17)
+Peter approved (2026-12-17 ~11:50 AM ET, relayed by main) six g6e.xlarge (4 vCPU, 32 GiB RAM, 1 L40S, $1.861/h on
+demand) for EVAL jobs only. G-family quota: 128 vCPU, 104 in use before them, 6 x 4 = 24 = the rest. The IAM policy
+(`docs/ops/ec2-gpubox-policy.json`) now also allows g6e.xlarge (Peter applied it in the console ~11:53 AM ET).
+- **Launch:** `scripts/launch_evalboxes.sh` (base DLAMI ami-0effbaf08d53c60d4, same key / SG / FiroInstanceRole / 600 GiB
+  gp3 6000 IOPS 1000 MB/s root volume as gpubox-1/2; tags Name=benchbook-gpubox-N, benchbook=gpubox (needed by the IAM
+  policy), own tag `benchbook-box=gpubox-N`, `benchbook-role=eval-only`). It retries every AZ in a loop and launches each box
+  as soon as there is capacity. Before each attempt it checks G vCPUs + 4 <= 128 and <= 8 benchbook=gpubox
+  instances. Log `logs/launch-evalboxes-20261217.log`.
+- **Fill + smoke:** `scripts/evalbox_postlaunch.sh gpubox-N <gpubox-1|gpubox-2>` registers the box in `boxes.json`
+  (`"eval_only": true`, gpus 1). It then rsyncs from the source gpubox (ssh -A push, firo fallback) ~/.local/share/uv,
+  `.venv`, `.venv-qwen` and `/data/hf/hub/{granite-4.2-8b, Qwen3.5-9B, Llama-3.1-8B-Instruct, Olmo-3-7B-Instruct, blobs}`.
+  `ensure_model.sh` then gates each model, and the 8 queue adapters go to `/home/ubuntu/benchbook-gpuq/adapters/`. The
+  script copies no secrets. Separately (Peter approved, main ~12:05 PM ET) the Jev key file `~/.config/benchbook/env`
+  went to each box by `scp -p` (mode 600 in a 700 dir, sourced from `~/.bashrc`; never printed, never in a synced code
+  dir). With GPU 0 claimed, it writes GPUBOX_READY and runs the smoke: Granite + gen5 LoRA, 2 val cells,
+  k 1, `--no-control`, into `results/orchestrator-smoke/run-evalbox-gpubox-N`, sampling RAM every 5 s into
+  `logs/evalbox-ram-gpubox-N-20261217.log`. Pass removes the claim. Fail removes GPUBOX_READY.
+- **Scheduling (orchestrator v6):** a box with `"eval_only": true` takes only jobs with script `serve_and_run.sh`
+  and no "train" in the script name or job id (and no `kind: train`). `train_on_box.sh`, `perturb_on_box.sh` and GPU
+  `command:` jobs never go there. A job that can't run there doesn't keep the box awake (idle rule) and doesn't preempt
+  a job on it. Ports: LPORT = 18100 + 10 x (box index) + GPU, so gpubox-8 uses 18180. The smokes used 18193-18198.
+  Up to v7 the daemon read `boxes.json` only at start (a new box needed a restart: STOP file, then the watchdog);
+  since v8 it re-reads it every tick.
+- **Idle rule:** as for gpubox-1/2 (20 min idle -> stop-instances, never terminate).
+- **Box-local eval client (orchestrator v7, `serve_and_run_local.sh` v3; Peter via main ~12:05 PM ET, firo's CPU was
+  saturated):** when jobs.yaml has `local_client: {enabled: true, boxes: eval_only | [names]}`, a `serve_and_run.sh` job
+  launched on such a box runs `serve_and_run_local.sh` (same env and args; `serve_and_run.sh` itself is unchanged). Eval
+  commands (`ev.sh`, `test_once_runbook.sh`) run on the box in its `/home/ubuntu/benchbook-labs` mirror. Before each one,
+  a narrow presync copies code, scripts, config (no .env), measurements, data minus raw/corpus/docs, and from results/
+  only the loose eval-val/eval-test files, nocase-ref, path arguments (cells files, the run dir's own files) and a
+  PART=i/n read's `*-p<i>of<n>` run-dir files. Every `SYNC_S` s (60) and at the end, files under results/ and logs/
+  written after the command's stamp come back to firo. The box's judge cache stays on the box. Other commands run on
+  firo. SIGTERM (cancel or preemption) kills the remote process group, syncs back, and stops the server. On since
+  12:37 PM ET for all eval-only boxes; gpubox-1/2 stay on `serve_and_run.sh` (main). Revert with `enabled: false` (no
+  restart needed).
+- **Provenance:** box-local clients log model calls to `results/provenance-box/<job>.jsonl`, not
+  `results/provenance.jsonl`. Read both together; they are merged once the runs are over (main, 2026-12-17).
+- **Orchestrator v8 (2026-12-17 12:39 PM ET, loaded 12:41:53 PM ET):** `boxes.json` is re-read at every tick when it
+  changed (new boxes need no restart; append only, so LPORTs stay stable); optional per-box `models` list (a job whose env
+  MODEL is not listed never goes there); spot boxes (`"spot": true`): the IMDSv2 `spot/instance-action` 2-minute notice
+  makes the box not READY (event `spot-notice`), and a job there that ends rc != 0 after a notice or once the box is no
+  longer running goes back to `pending` (event `spot-interrupted`; attempt not counted; outputs kept, allpairs resumes).
+  Known-answer tests: scratch boxes.json (unchanged / appended / reordered -> False / True / False), fits_box with a
+  models list, fake rc files (notice + rc 1 -> pending; no notice, box running -> failed; rc 0 -> done), and the IMDS line on
+  gpubox-7 (404 -> no notice; a forced 200 -> not READY).
+- **More boxes, Spot first (`scripts/launch_spot_evalboxes.sh`, log `logs/launch-spot-evalboxes-20261217.log`):** every
+  10 min it reads the on-demand G (L-DB2E81BA) and Spot G (L-3819A6DF) quotas and the G vCPUs in use, split by lifecycle.
+  It launches only with `logs/GO-spot-evalboxes` (`max=N`, optional `types=`, `spot=no`, `ondemand=no`; main wrote it
+  12:44 PM ET: max=16, g6e.xlarge,g6e.2xlarge). Order: Spot (persistent, interruption behaviour stop), then on-demand.
+  Names: the next free gpubox-N. Each box gets `scripts/evalbox_postlaunch.sh` v2 (env LAUNCH_LOG, BOX_EXTRA merged
+  into boxes.json, e.g. `"spot": true`, BOX_ENV lines into the box's /etc/environment, SMOKE_CONC), filled from gpubox-3..8.
+- **24 GB GPUs (g6/g5) are not used by default:** Granite 4.2 8B + gen5 LoRA served on an L40S at GPU_UTIL 0.447
+  (= 0.9 x 22,888 MiB) has 2.89 GiB KV at max-model-len 32768 (needs 5.0 GiB; vLLM max fit 18,944 tokens) and 2.14
+  GiB at 16384 (needs 2.5; max fit 14,032). Granite prompts are all 2k-5k tokens (vLLM /metrics, ~3,300 requests) +
+  max_tokens 8,000, so about one request at a time (jobs fit24gb-granite, fit24gb16k-granite, rc 95; vLLM logs
+  vllm-20261217-173853.log / -174209.log on gpubox-8). Qwen, Llama and Olmo were not tested on that budget.
+- **Records (2026-12-17):** smokes passed on all six boxes (2 samples, 0 errors; box RAM peak used 5,524-5,721 MiB,
+  min available 25,912-26,110 MiB of 31,634; `logs/evalbox-postlaunch-gpubox-N-20261217.log`). Local-client tests
+  through the daemon: test-local-client-g8 (8 samples, resume +0), g8b (cancelled mid-run: remote client, tmux and GPU
+  memory gone), g8c (resume to 32/32, 0 errors; GPU busy ~70 s after start). Bug found and fixed in v3: `cd X &&
+  setsid ... &` held ssh until the client ended (20.35 s vs 0.20 s for a 20 s job), so there was no periodic sync and
+  no process-group kill.
 
 ## Telemetry and waste alerts (2026-12-17)
 Peter (12:30 PM ET, via main): low-overhead observability per box (GPU and CPU use; server-bound or client-bound), to
