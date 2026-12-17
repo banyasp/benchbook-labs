@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gen5 val evals on the gpubox's GPU 0 (Claude subagent, 2026-12-16 ~7 PM ET; v2 reordered ~7:06 PM ET; main ~7 PM ET: "you may use its GPU 0
+# gen5 val evals on the gpubox's GPU 0 (Claude subagent, 2026-12-16 ~7 PM ET; v2 reordered ~7:06 PM ET; v3 pins gpubox-1's IP; main ~7 PM ET: "you may use its GPU 0
 # for gen5 evals in parallel with firo"). Pattern of scripts/box_smoke_gpubox.sh: vLLM (base Granite + one adapter as
 # "sft") on the gpubox GPU 0, port 8002; the eval client and the judge run on firo through an SSH tunnel (localhost:18002).
 # Waits for the gen5 adapter on firo and a READY gpubox with GPU 0 free. Runs, in order:
@@ -20,8 +20,7 @@ say "waiting for the gen5 adapter (training on firo)"
 until [ -f $MAIN/results/sft/run-gen5/adapter/adapter_config.json ] && ! pgrep -f "training.sft_lora.*run-gen5" >/dev/null; do sleep 60; done
 IP=""; DEADLINE=$(( $(date +%s) + 12 * 3600 ))
 while :; do
-  IP=$(aws ec2 describe-instances --filters Name=tag:benchbook,Values=gpubox Name=instance-state-name,Values=running \
-        --query 'Reservations[].Instances[].PrivateIpAddress' --output text 2>/dev/null)
+  IP=172.31.28.232        # gpubox-1, pinned (v3, 2026-12-16 7:21 PM ET: the tag benchbook=gpubox now matches two boxes)
   S="ssh -i $KEY -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o BatchMode=yes ubuntu@$IP"
   if [ -n "$IP" ] && $S "test -f /home/ubuntu/GPUBOX_READY && test -x $MAIN/.venv/bin/vllm && nvidia-smi -L >/dev/null" 2>/dev/null; then
     USED=$($S "nvidia-smi -i $GPU --query-gpu=memory.used --format=csv,noheader,nounits" 2>/dev/null | tr -d ' ')
