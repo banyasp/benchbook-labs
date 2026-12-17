@@ -1,8 +1,8 @@
 # M74 · 2026-12-16 · Qwen 3.5 SFT ran the pure-torch Gated DeltaNet fallback; with fla + causal-conv1d it is 3.5x faster (R130)
 
-**Status: COMPLETE** (2026-12-16, 5:31-8:00 PM ET, Claude subagent). The perturbation control in "Open" was not run:
-all four gpubox-1 GPUs were taken by orchestrator vLLM servers at 8:00 PM ET. No LLM in the loop (policy models run as
-training forward/backward only; no judge). Earlier version: `versions/M74-qwen-gdn-kernels.v1-partial-before-gpu.md`.
+**Status: COMPLETE** (2026-12-16, 5:31-8:19 PM ET, Claude subagent; perturbation control added 8:18 PM ET through
+orchestrator job `m74-perturb`). No LLM in the loop (policy models run as training forward/backward only; no judge).
+Earlier versions: `versions/M74-qwen-gdn-kernels.v1-partial-before-gpu.md`, `.v2-before-perturb-control.md`.
 
 ## Answer
 - **Cause of R130, VERIFIED through the real training code with a before/after.** Same env (`.venv-qwen`), same config,
@@ -108,8 +108,8 @@ transformers 5.16.1 `modeling_qwen3_5` resolves each decorated function at impor
 - Conv1d: torch out 1.7-2.6e-3, dx 2.85-2.96e-3, dw 2.7-2.9e-3; causal-conv1d out 1.6-1.75e-3, dx 2.35e-3, dw 2.3-2.5e-3.
 - So per op, fla and causal-conv1d are as accurate as the fallback. Their errors are the bf16 input/output rounding
   both paths share.
-- Reading, **INFERRED**: the early-layer gradient divergence is that rounding difference amplified through 32 layers of
-  backward over ~6k tokens. Neither path is closer to the exact gradient.
+- Reading, now **VERIFIED by the perturbation control below**: the early-layer gradient divergence is that rounding
+  difference amplified through 32 layers of backward over ~6k tokens. Neither path is closer to the exact gradient.
 - 10-step training loss (bench runs): kernels 0.8382, fallback 0.8389.
 
 ## Other slowdowns (attention backend probe: `bench_attn_backends`)
@@ -137,7 +137,25 @@ distinct SDPA call was re-run forward + backward per backend (ms). Output: `attn
 **Not measured.** Packing (rows are 6k+ tokens at batch 1, so little padding waste) and turning off gradient
 checkpointing (~25% at best, if memory allows).
 
-## Open
-**Perturbation control** (`grads --perturb 2.5e-3`, the code is in place). Inject bf16-level relative noise on the
-fallback's gated-delta-rule output and check whether early-layer gradients move by tens of percent like the kernels do.
-That would confirm the amplification reading above.
+## Perturbation control (VERIFIED; orchestrator job `m74-perturb`, gpubox-2 GPU 1, 8:14-8:18 PM ET, rc 0)
+**Runner:** `scripts/orchestrator/perturb_on_box.sh`. On the same 3 rows, in one job on one GPU, it runs `grads` three
+ways:
+- the torch fallback;
+- the fallback with every gated-delta-rule output multiplied by (1 + 2.5e-3·N(0,1)) (`--perturb 2.5e-3`, noise fixed
+  per shape). This is the size of the bf16 op error measured above;
+- fla + causal-conv1d.
+
+**Comparison.** `compare` and `layers` against the plain fallback. `layers` was checked on known answers: identical
+files give 0, and grads ×1.01 give 0.0100 in every group. Outputs:
+`results/bench/qwen-kernels-20261216/perturb/{compare,layers}-{pert,kern}-vs-torch.json`.
+
+| vs fallback | layers 0-4 diff_rel | layer 8 gdn / mlp | layer 31 attn / mlp | all gdn / attn / mlp | overall ‖Δg‖/‖g‖ | cos | max loss rel |
+|---|---|---|---|---|---|---|---|
+| fallback + 2.5e-3 noise | 0.445-0.753 | 0.294 / 0.214 | 0.034 / 0.029 | 0.348 / 0.227 / 0.169 | 0.218 | 0.986 | 2.6e-3 |
+| fla + causal-conv1d | 0.422-0.819 | 0.357 / 0.235 | 0.033 / 0.029 | 0.367 / 0.271 / 0.164 | 0.225 | 0.984 | 1.4e-3 |
+
+- **Result:** bf16-sized noise reproduces the kernels' gradient pattern layer by layer. The kernel gap is rounding
+  amplified by backprop, not a kernel error.
+- The noise was applied: the perturbed losses (0.5050 / 0.4658 / 0.3446) differ from the fallback's.
+- The kernel arm reproduced on another box: losses identical to gpubox-1's, overall 0.2253 vs 0.2259.
+- Run record: `measurements/runs.yaml` (run `results/bench/qwen-kernels-20261216/perturb`).
