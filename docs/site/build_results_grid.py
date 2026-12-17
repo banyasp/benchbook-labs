@@ -79,11 +79,11 @@ L1_NOTE = ("No case served, trained model: scored with the box prompt (v4box), n
            "L1 (docs/paper/LIMITATIONS.md; amendment 2j). Under v4min with no case the trained model writes a layout the "
            "scorer cannot read (records only).")
 TRAIN_LINE = ("Reason analogically from the case to your decision. Write your structured analogical record as your reply.")
-CANDS = [
-    {"key": "T0P0", "code": "T0·P0", "label": "base · short box prompt", "harness": "v4box",
-     "case": "P0C1T0", "nocase": "P0C0T0", "e0": "P0C0T0E0"},
+CANDS = [  # order (Peter 2026-12-17): T0·P0·E0, T0·P0, T0·P1, T1·P0→P0, T1·P1→P1
     {"key": "T0P0E0", "code": "T0·P0·E0", "label": "base · short box prompt · no equities (amendment 2l)", "harness": "v4box",
      "case": "P0C1T0E0", "nocase": "P0C0T0E0"},
+    {"key": "T0P0", "code": "T0·P0", "label": "base · short box prompt", "harness": "v4box",
+     "case": "P0C1T0", "nocase": "P0C0T0", "e0": "P0C0T0E0"},
     {"key": "T0P1", "code": "T0·P1", "label": "base · detailed prompt", "harness": "v4",
      "case": "P1C1T0", "nocase": "P1C0T0"},
     {"key": "T1P0", "code": "T1·P0→P0", "label": "gen5 SFT · inferred with its training prompt", "harness": "v4min",

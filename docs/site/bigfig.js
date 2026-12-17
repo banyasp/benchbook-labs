@@ -172,7 +172,7 @@
     }
   }
   const candCfgs = () => D.cands.map((c, i) => ({ ...c, n: i + 1, tick: i + 1, hatch: false }));
-  const ncCfgs = () => [...D.cands.map((c, i) => ({ ...c, tick: i + 1, hatch: true })), { ...D.e0, tick: "E0", hatch: true }];
+  const ncCfgs = () => D.cands.map((c, i) => ({ ...c, tick: i + 1, hatch: true }));   // E0 is candidate 1 (2026-12-17)
 
   function legend(host) {
     host.textContent = "";
@@ -182,9 +182,6 @@
       if (c.missing) i_.style.background = "transparent", i_.style.border = `1.5px dashed ${slotVar(c.slot)}`;
       h("b", null, `${i + 1}. ${c.code}`, s); s.append(c.label + (c.missing ? ` — ${c.missing}` : ""));
     });
-    const s = h("span", null, null, host);
-    const i_ = h("i", null, null, s); i_.style.background = swatchCss(D.e0.slot, true);
-    h("b", null, "E0", s); s.append(D.e0.label);
     const n = h("span", null, "Hatched = no case served (last group of every row). T1·P0→P0 = gen5 SFT at its training prompt v4min (amendment 2h); its no-case bar is scored with the box prompt (*, limitation L1). API models: P0 and P1 in slots 1 and 2.", host);
     n.style.whiteSpace = "normal";
   }

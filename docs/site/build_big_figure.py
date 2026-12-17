@@ -81,7 +81,9 @@ PARTIAL_ROWS = {"o", "haiku", "gem"}
 API_ROWS = {"luna", "nova", "haiku", "gem"}
 # candidates (v2). Slots validated with the dataviz validator in the drawn order T0P0, T0P1, T1P0, T1P1, E0 = slots
 # 2, 3, 7, 5, 1: all checks pass adjacent on #ffffff (light) and #0e1116 (dark); light contrast WARN -> labels + table view.
-CANDS = [{"key": "T0P0", "code": "T0·P0", "label": "base · short box prompt (v4box)", "slot": 2, "case": "P0C1T0", "nocase": "P0C0T0"},
+CANDS = [{"key": "T0P0E0", "code": "T0·P0·E0", "label": "base · short box prompt · no equities (v4box)", "slot": 1,
+          "case": "P0C1T0E0", "nocase": "P0C0T0E0"},   # first (Peter 2026-12-17); slot 1 = the old E0 colour
+         {"key": "T0P0", "code": "T0·P0", "label": "base · short box prompt (v4box)", "slot": 2, "case": "P0C1T0", "nocase": "P0C0T0"},
          {"key": "T0P1", "code": "T0·P1", "label": "base · detailed prompt (v4)", "slot": 3, "case": "P1C1T0", "nocase": "P1C0T0"},
          {"key": "T1P0", "code": "T1·P0→P0", "label": "gen5 SFT · its training prompt (v4min)", "slot": 7,
           "case": "PminC1T1", "nocase": "P0C0T1", "l1": True},
@@ -235,8 +237,7 @@ def big_rows(mode):
         cells = {}
         for g, _ in groups:
             cells[g] = [cand_bar(pre, cd, g, mode) for cd in CANDS]
-            if g == "NC":
-                cells[g].append(plain_bar(pre, E0C["nocase"]))
+            # (E0's no-case bar is now the T0·P0·E0 candidate's own NC bar, first in the group)
         out.append({"key": pre, "label": lab, "sub": sub, "partial": pre in PARTIAL_ROWS, "cells": cells})
     return out
 

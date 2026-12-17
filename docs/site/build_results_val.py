@@ -38,11 +38,12 @@ SIG = R["seed_sd_upper_pts"]
 CI_T0 = "95% CI: X1-cluster bootstrap (base model: no training seed)"
 CI_T1 = f"95% CI: X1-cluster bootstrap + training-seed term (SD {SIG:.2f} pts, M63 upper bound)"
 # series for with-case charts (model key -> barchart.js colour slot; consecutive slots pass the palette validator)
-CASE_SERIES = [("g-P0C0T0", "base", "P0C0T0 base, box, no case"),
-               ("g-P0C1T0", "base-qwen", "P0C1T0 base, box, case"),
-               ("g-P1C1T0", "gen3", "P1C1T0 base, detailed, case"),
-               ("g-PminC1T1", "gen3first", "T1·P0 gen5, its training prompt v4min, case"),
-               ("g-P1C1T1", "qwensft", "secondary: gen5 crossed with v4, case")]
+CASE_SERIES = [("g-P0C1T0E0", "base", "T0·P0·E0 base, box, no equities, case"),   # candidate order (Peter 2026-12-17)
+               ("g-P0C1T0", "base-qwen", "T0·P0 base, box, case"),
+               ("g-P1C1T0", "gen3", "T0·P1 base, detailed, case"),
+               ("g-PminC1T1", "gen3first", "T1·P0→P0 gen5, its training prompt v4min, case"),
+               ("g-P1tC1T1", "qwensft", "T1·P1→P1 gen5-p1, detailed, case"),
+               ("g-P0C0T0", "gen4", "base, box, no case (reference)")]
 LADDER = [("g-P0C0T0E0", "base", "E0: base, box, no case, no equities"),
           ("g-P0C0T0", "base-qwen", "E1: + equities list"),
           ("g-P1C0T0", "gen3", "+ detailed prompt (P1C0T0)"),
@@ -417,7 +418,7 @@ case is added and rises to {g('g-PminC1T1', 'D'):.1f}% with training.</p>
 <section class="band sec" id="fam"><div class="wrap">
 <h2>Families: every trained cell is above 80% on should-depart; every untrained cell with a case is below 20%</h2>
 {fam_chart()}
-{fam_table(['g-P0C0T0E0', 'g-P0C0T0', 'g-P1C0T0', 'g-P0C0T1', 'g-P1C0T1', 'g-P0C1T0', 'g-P1C1T0', 'g-PminC1T1', 'g-P1C1T1', 'g-P1tC1T1'])}
+{fam_table(['g-P0C0T0E0', 'g-P0C1T0E0', 'g-P0C0T0', 'g-P0C1T0', 'g-P1C0T0', 'g-P1C1T0', 'g-P0C0T1', 'g-PminC1T1', 'g-P1tC0T1', 'g-P1tC1T1'])}
 <p class="note">Realistic retrieval = macro over the 12 non-identity relationships (all but own case); own case is shown in
 every comparison (Peter's ruling 1). Should-ignore is the unrelated arm on its {C['g-P0C1T0']['rels']['random']['cells']} M48-far cells, scored against
 base Granite's F/K-prefilled no-case verdict (R118), never the key (R137). gen5 at v4min with no case is a format failure
@@ -427,7 +428,7 @@ base Granite's F/K-prefilled no-case verdict (R118), never the key (R137). gen5 
 <section class="band sec" id="rel"><div class="wrap">
 <h2>Per relationship: exact counts for every cell</h2>
 {rel_chart()}
-{rel_table(['g-P0C0T0E0', 'g-P0C0T0', 'g-P1C0T0', 'g-P0C0T1', 'g-P1C0T1', 'g-P0C1T0', 'g-P1C1T0', 'g-PminC1T1', 'g-P1C1T1'])}
+{rel_table(['g-P0C0T0E0', 'g-P0C1T0E0', 'g-P0C0T0', 'g-P0C1T0', 'g-P1C0T0', 'g-P1C1T0', 'g-P0C0T1', 'g-PminC1T1', 'g-P1tC0T1', 'g-P1tC1T1'])}
 </div></section>
 
 <section class="band sec" id="ce"><div class="wrap">
