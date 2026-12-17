@@ -2303,3 +2303,55 @@ jobs:
   progress:
   - results/pairs-v1/eval-test/base-v4boxB-noeq-nocase-r69h-p2of2/samples.jsonl
   note: 'TEST, H0''s E0 arm (test declaration amendment 2d; M79): base Granite, v4box, no case only, --equities none, 374 X1s of cells-test-m49.r69h-rf4 x k 4 = 1,496 replies over two parts; never read here'
+- id: llama-sft-val-box
+  priority: 29.8
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h llamasft v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h > results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h/choice-path-audit.txt 2>&1
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h-gen2dist llamasft v4box data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h-gen2dist > results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h-gen2dist/choice-path-audit.txt 2>&1
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+    REASONING_PARSER: none
+  est_hours: 4.0
+  max_retries: 2
+  deps:
+    jobs:
+    - llama-sft-train
+  progress:
+  - results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h/samples.jsonl
+  - results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h-gen2dist/samples.jsonl
+  note: 'added by main 2026-12-17 ~6:55 AM ET: llamasft SFT with the short box prompt (P0C1T1 + P0C0T1 control, and gen2dist) for H5 / alignment-tax replication; the SFT val job ran v4min only'
+- id: olmo-sft-val-box
+  priority: 29.9
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h olmosft v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h > results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h/choice-path-audit.txt 2>&1
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h-gen2dist olmosft v4box data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h-gen2dist/choice-path-audit.txt 2>&1
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+    REASONING_PARSER: none
+  est_hours: 4.0
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo-sft-train
+  progress:
+  - results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h/samples.jsonl
+  - results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h-gen2dist/samples.jsonl
+  note: 'added by main 2026-12-17 ~6:55 AM ET: olmosft SFT with the short box prompt (P0C1T1 + P0C0T1 control, and gen2dist) for H5 / alignment-tax replication; the SFT val job ran v4min only'
