@@ -183,3 +183,8 @@ Peter (2026-12-17 ~11:25 AM ET) resolves the open item of 2i: the trained models
 prompt** (the one exception to 2i; case cells never use box for trained models), because under the training prompt the
 no-case replies are unreadable (gen5 val 5/300 scored). The alignment-tax check therefore compares trained-box-no-case with
 base-box-no-case. To be discussed in the paper as a limitation and future work (`docs/paper/LIMITATIONS.md` L1).
+
+**Correction (Thu 2026-12-17 11:21 AM ET, main):** the "~HH:MM AM ET" times attributed to Peter's messages in amendments 2h, 2i and 2j were
+estimates and are wrong: they are later than the amendments themselves (git commit times, ET: 2h 11:02:39, 2i 11:11:28,
+2j 11:13:34). Each of Peter's messages came shortly before its amendment's commit; read "~11:05", "~11:20" and "~11:25" as
+"shortly before 11:02", "shortly before 11:11" and "shortly before 11:13". Content unchanged.

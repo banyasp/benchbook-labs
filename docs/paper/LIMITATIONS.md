@@ -14,3 +14,6 @@ Running list (Peter asked, Thu 2026-12-17 11:13 AM ET). Each entry: what, why it
   without a case) so a trained model has an in-distribution no-case mode; Peter flagged that arm as interesting but not
   central (2026-12-17).
 - **Records:** test declaration amendment 2j; `results/pairs-v1/eval-val/paper-val/paper-val.md`.
+
+**Correction (Thu 2026-12-17 11:21 AM ET, main):** L1's "main's check ... 11:15 AM ET" is wrong; that check ran before amendment 2j's commit at
+11:13:34 AM ET (git), i.e. shortly before 11:11 AM. Content unchanged.
