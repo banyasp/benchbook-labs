@@ -39,7 +39,7 @@ JEV = dict(min=0.00044, v4=0.00063, nc=0.00072)   # $/reply, docs/ops/gpu-queue-
 # ---------- plain-English vocabulary
 MODEL = {"base": "Granite 4.2 8B (base, untrained)", "sft": "Granite gen5 (our SFT of Granite 4.2 8B)",
          "qwenraw": "Qwen 3.5 9B (base, untrained)", "qwensft": "Qwen 3.5 9B (our SFT)", "olmoraw": "Olmo 3 7B (base, untrained)",
-         "olmosft": "Olmo 3 7B (our SFT)", "g5": "Granite gen5 (our SFT of Granite 4.2 8B)", "qwenbase": "Qwen 3.5 9B (base, untrained)"}
+         "olmosft": "Olmo 3 7B (our SFT)", "llamaraw": "Llama 3.1 8B Instruct (base, untrained)", "llamasft": "Llama 3.1 8B (our SFT)", "g5": "Granite gen5 (our SFT of Granite 4.2 8B)", "qwenbase": "Qwen 3.5 9B (base, untrained)"}
 PROMPT = {"v4": "detailed method + format instructions (P1)", "v4box": "short prompt with a verdict box (P0)",
           "v4min": "training prompt, one line (P0′, what gen5 was trained on)"}
 ARMS_M = ("served: own case, neighbor, transfer, non-flip edit, cross-domain neighbor and non-flip, the three flip kinds, "
@@ -56,6 +56,7 @@ PURPOSE = {
     "REF": "Reference: the trained model with its own training prompt (declared test read 1)",
     "QWEN": "Replication on Qwen 3.5 9B",
     "OLMO": "Replication on Olmo 3 7B",
+    "LLAMA": "Replication on Llama 3.1 8B",
     "DRAFT": "Val results for the draft",
 }
 HYP = [("DRAFT", "Val results for the draft", "every Granite cell of the prompt × case × training cube on the validation set"),
@@ -68,7 +69,8 @@ HYP = [("DRAFT", "Val results for the draft", "every Granite cell of the prompt 
        ("TAX", "Alignment-tax check", "trained vs untrained with no case, at both prompts (P0C0T1 vs P0C0T0, P1C0T1 vs P1C0T0) + the general capability suite"),
        ("REF", "gen5 with its training prompt (reference)", "trained model, one-line training prompt (P0′C1T1), declared test read 1"),
        ("QWEN", "Replication: Qwen 3.5 9B", "base and our SFT of Qwen, val and test"),
-       ("OLMO", "Replication: Olmo 3 7B", "base and our SFT of Olmo, val and test")]
+       ("OLMO", "Replication: Olmo 3 7B", "base and our SFT of Olmo, val and test"),
+       ("LLAMA", "Replication: Llama 3.1 8B", "base and our SFT of Llama, val (gated on its smoke)")]
 
 
 def cells_of(path):
@@ -83,6 +85,8 @@ def cells_of(path):
 
 def hyps_for(model, sc, case, split):
     """Which objectives a run feeds, from its model / prompt / case."""
+    if model.startswith("llama"):
+        return ["LLAMA"]
     m = "g" if model in ("base", "sft", "g5") else ("q" if model.startswith("qwen") else "o")
     trained = model in ("sft", "g5", "qwensft", "olmosft")
     if m == "q":
@@ -175,7 +179,7 @@ def info(j):
     # other orchestrator jobs: training, data prep, holds
     low = jid.lower()
     mdl = "Qwen 3.5 9B" if "qwen" in low else "Olmo 3 7B" if "olmo" in low else "Llama 3.1 8B" if "llama" in low else "Ministral 3 8B" if "ministral" in low else "Granite 4.2 8B"
-    d.update(model=mdl, purpose=["QWEN"] if "qwen" in low else ["OLMO"] if "olmo" in low else [], split="train" if "train" in low else "prep")
+    d.update(model=mdl, purpose=["QWEN"] if "qwen" in low else ["OLMO"] if "olmo" in low else ["LLAMA"] if "llama" in low else [], split="train" if "train" in low else "prep")
     d["data"] = j.get("note") or "-"
     return d
 
@@ -351,7 +355,8 @@ def build():
     boxes = {b: dict(last=last[b], stop=last[b] + 1 / 3, usd=round(((T0 + (last[b] + 1 / 3) * 3600) - launch[b]) / 3600 * 10.49264)) for b in BOXG if last[b] is not None}
     gh = round(sum((s[2] - max(s[1], H(NOW))) for v in jobs.values() for s in v["segs"] if s[2] > H(NOW) and v["status"] != "done"), 1)
     jev = round(sum(v["jev"] for v in jobs.values() if v["status"] != "done"), 1)
-    D = dict(t0=T0 * 1000, now=H(NOW), gen=dt.datetime.fromtimestamp(NOW, ET).strftime("%a %Y-%m-%d %-I:%M %p ET"),
+    G = graph(Y, S, end, jobs)
+    D = dict(t0=T0 * 1000, now=H(NOW), graph=G, gen=dt.datetime.fromtimestamp(NOW, ET).strftime("%a %Y-%m-%d %-I:%M %p ET"),
              state_updated=S.get("updated", "?"), gpus=GPUS, jobs=list(jobs.values()), hyps=hyps, boxes=boxes, gh=gh, jev=jev,
              held=[dict(id=h["id"], hours=h.get("est_hours"), note=h.get("note") or "") for h in held],
              stuck=[dict(id=s["id"], why=json.dumps(s.get("deps"))) for s in stuck])
@@ -362,6 +367,142 @@ def build():
           {b: (fmt(v["last"]), fmt(v["stop"]), v["usd"]) for b, v in boxes.items()},
           {h["id"]: (fmt(h["val_eta"]) if h["val_eta"] is not None else None, fmt(h["test_eta"]) if h["test_eta"] is not None else None, h["held"][:3]) for h in hyps},
           "stuck", [s["id"] for s in stuck])
+
+
+GATES = {"logs/GO-olmo": "Gate GO-olmo: opens when the Olmo smoke passes (the executor writes it)",
+         "logs/GO-llama": "Gate GO-llama: opens when the Llama smoke passes (the executor writes it)",
+         "results/sft/run-gen5/adapter/adapter_config.json": "gen5 adapter on disk: written when gen5 training ends"}
+TRACK_TITLE = {"trk-gen5-train": "gen5 training (Granite, our SFT)", "trk-gen5-evals-firo": "gen5 val evals on firo (gen5 agent)",
+               "trk-gen5-evals-gpubox": "gen5 val evals on gpubox-1 GPU 0 (gen5 agent)", "trk-box-smoke": "Short-prompt smoke (box-prompt agent)",
+               "trk-box-r69h": "Short-prompt val runs, Granite and Qwen base (box-prompt agent)", "trk-olmo-smoke": "Olmo smoke, first try (Olmo agent)",
+               "trk-qwen-kernels": "Qwen fast-kernel test (Qwen kernel agent)"}
+
+
+def graph(Y, S, end, jobs):
+    """Dependency digraph: jobs (test parts collapsed per read), gate files, processes waited on, outcomes."""
+    import subprocess
+    sj = S["jobs"]
+    grp = lambda i: re.sub(r"-p\d+of\d+$", "", i)
+    nodes, edges = {}, set()
+
+    def status_of(j):
+        st = (sj.get(j["id"]) or {}).get("status")
+        if j.get("cancel"):
+            return "cancelled"
+        if j.get("hold") or st == "hold":
+            return "held"
+        if st in ("running", "retrying"):
+            return "running"
+        if st == "done":
+            return "done"
+        if st == "failed":
+            return "failed"
+        why = (sj.get(j["id"]) or {}).get("why") or ""
+        if st == "pending" and "waiting for GPUs" in why:
+            return "ready"
+        return "blocked" if st in ("blocked", "pending") or why else "ready"
+
+    for j in Y.values():
+        gid = grp(j["id"]) if not j.get("track") else j["id"]
+        st = status_of(j) if not j.get("track") else ((sj.get(j["id"]) or {}).get("status") or "running")
+        st = {"pending": "ready"}.get(st, st)
+        n = nodes.get(gid)
+        if n is None:
+            inf = info(j) if not j.get("track") else dict(model="-", prompt="-", case="-", data=(j.get("track") or {}).get("note") or "-", purpose=[], cube="", jev=0)
+            tj = jobs.get(j["id"])
+            title = TRACK_TITLE.get(j["id"]) or (re.sub(r" · part \d+/\d+$", "", tj["title"]) if tj else TITLE(dict(id=j["id"])))
+            if gid != j["id"] and not tj:
+                title = re.sub(r" · part \d+/\d+$", "", TITLE(dict(id=j["id"])))
+            n = nodes[gid] = dict(id=gid, type="job", title=title, status=st, parts=[], model=inf["model"], prompt=inf["prompt"], case=inf["case"],
+                                  data=inf["data"], cube=inf["cube"], purpose=list(inf["purpose"]), jev=0.0, hours=0.0, eta=None, owner=j.get("owner", "orchestrator"),
+                                  note=j.get("note") or "", cmd=" ; ".join(j.get("args") or [j.get("command") or ""]) if (j.get("args") or j.get("command")) else (j.get("script") or "-"))
+        n["parts"].append(dict(id=j["id"], status=st))
+        n["jev"] += float(inf["jev"]) if not j.get("track") and (inf := info(j)) else 0.0
+        n["hours"] += float(j.get("est_hours") or 0) * int(j.get("gpus", 1) or 1)
+        e = end.get(j["id"])
+        if e is not None:
+            n["eta"] = max(n["eta"] or -1e9, H(e))
+        for d in (j.get("deps") or {}).get("jobs") or []:
+            edges.add((grp(d) if not Y.get(d, {}).get("track") else d, gid))
+        for f in (j.get("deps") or {}).get("files") or []:
+            fid = "file:" + f
+            if fid not in nodes:
+                ex = os.path.exists(J(f))
+                nodes[fid] = dict(id=fid, type="file", title=GATES.get(f, "File " + f), status="done" if ex else "blocked", parts=[],
+                                  eta=(H(TRAIN_END) if "run-gen5/adapter" in f and not ex else (H(NOW) if ex else None)), purpose=[], note=f)
+            edges.add((fid, gid))
+        for pat in (j.get("deps") or {}).get("not_running") or []:
+            if "run-gen5" in pat and "sft_lora" in pat:
+                edges.add(("trk-gen5-train", gid)); continue
+            if "eval-test/base-v4B-r69h-p" in pat and any(k.startswith("t-base-v4-m49-p") for k in Y):
+                edges.add(("t-base-v4-m49", gid)); continue
+            m = re.search(r"eval-(?:val|test)/(\S+?) ?$", pat)
+            pid = "proc:" + (m.group(1) if m else pat)
+            if pid not in nodes:
+                live = subprocess.run(["pgrep", "-f", pat], capture_output=True).returncode == 0
+                nodes[pid] = dict(id=pid, type="proc", title="Waits until no process runs " + (m.group(1) if m else pat), status="running" if live else "done",
+                                  parts=[], eta=None if live else H(NOW), purpose=[], note=pat)
+            edges.add((pid, gid))
+        if j.get("track") and (j["track"].get("done_file") in GATES):
+            edges.add((j["id"], "file:" + j["track"]["done_file"]))
+    for n in nodes.values():
+        if n["type"] == "job" and len(n["parts"]) > 1:
+            sts = [p["status"] for p in n["parts"]]
+            n["done_parts"] = sum(s == "done" for s in sts)
+            n["status"] = ("done" if all(s == "done" for s in sts) else "running" if "running" in sts else "failed" if "failed" in sts
+                           else "held" if all(s == "held" for s in sts) else "ready" if "ready" in sts else "blocked")
+            n["title"] += f" ({n['done_parts']}/{len(sts)} parts done)"
+    # adapter file produced by training (file deps exist even where no job lists it as done_file)
+    if "file:results/sft/run-gen5/adapter/adapter_config.json" in nodes and "trk-gen5-train" in nodes:
+        edges.add(("trk-gen5-train", "file:results/sft/run-gen5/adapter/adapter_config.json"))
+    for k in ("trk-gen5-evals-firo", "trk-gen5-evals-gpubox"):   # these scripts wait for the gen5 adapter
+        if k in nodes and "file:results/sft/run-gen5/adapter/adapter_config.json" in nodes:
+            edges.add(("file:results/sft/run-gen5/adapter/adapter_config.json", k))
+    # tracked jobs' purposes (from the timeline's tracked blocks)
+    tp = {"trk-gen5-train": ["DRAFT", "H5", "H6", "TAX", "REF"], "trk-gen5-evals-firo": ["DRAFT", "TAX", "REF"], "trk-gen5-evals-gpubox": ["DRAFT", "H6", "TAX"],
+          "trk-box-r69h": ["DRAFT", "H1", "H2", "H3", "H4", "TAX", "QWEN"], "trk-qwen-kernels": ["QWEN"]}
+    tend = {}
+    for b in tracked_blocks():
+        if b["id"].endswith("-cmp"):   # gen4-comparison runs after the frozen-cell run: not evidence for any outcome
+            continue
+        k = re.sub(r"-gpu\d$", "", b["id"])
+        tend[k] = max(tend.get(k, -1e9), H(b["e"]))
+    for k, v in tp.items():
+        if k in nodes:
+            nodes[k]["purpose"] = v
+            if nodes[k]["status"] != "done":
+                nodes[k]["eta"] = tend.get(k, nodes[k]["eta"])
+    if "trk-gen5-evals-gpubox" in nodes:
+        nodes["trk-gen5-evals-gpubox"]["note"] = ("ETA shown = its frozen-cell run (detailed prompt). The same script then runs gen4-comparison jobs on the "
+                                                   "original cells until about " + fmt(H(end["trk-gen5-evals-gpubox"])) + "; the H6 test reads wait for the whole script.")
+    for hid, title, con in HYP:
+        oid = "out:" + hid
+        ins = [n["id"] for n in nodes.values() if n["type"] == "job" and hid in (n.get("purpose") or []) and n["status"] != "cancelled"]
+        etas = [nodes[i]["eta"] for i in ins]
+        nodes[oid] = dict(id=oid, type="outcome", title=title, status="done" if ins and all(nodes[i]["status"] == "done" for i in ins) else "blocked",
+                          eta=(max(etas) if etas and all(e is not None for e in etas) else None), parts=[], purpose=[hid], note=con, con=con)
+        for i in ins:
+            edges.add((i, oid))
+    # layering: longest path from sources
+    preds = {k: [] for k in nodes}
+    for a, b in edges:
+        if a in nodes and b in nodes:
+            preds[b].append(a)
+    layer = {}
+
+    def L(k, stack=()):
+        if k in layer:
+            return layer[k]
+        if k in stack:
+            return 0
+        layer[k] = 0 if not preds[k] else 1 + max(L(p, stack + (k,)) for p in preds[k])
+        return layer[k]
+    for k in nodes:
+        L(k)
+    mxl = max(layer.values())
+    for k, n in nodes.items():
+        n["layer"] = mxl + 1 if n["type"] == "outcome" else layer[k]
+    return dict(nodes=list(nodes.values()), edges=[[a, b] for a, b in sorted(edges) if a in nodes and b in nodes])
 
 
 def TITLE(j):

@@ -83,6 +83,8 @@ table.jobs td small{display:block;color:var(--mute);font-size:12px;line-height:1
 .strip i{position:absolute;top:2px;height:14px;border-radius:2px;cursor:pointer;min-width:3px}
 .chips{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
 .chips button{font:600 12.5px Figtree,system-ui,sans-serif;border:1px solid var(--rule);border-radius:12px;padding:3px 9px;min-height:30px;background:var(--bg);color:var(--ink);cursor:pointer}
+#dg svg{display:block;font-family:Figtree,system-ui,sans-serif}
+#dg .nd{cursor:pointer}#dg .nd rect{stroke-width:1.5}#dg .nd.dim{opacity:.18}#dg .ed{fill:none;stroke:var(--mute);stroke-width:1.1;opacity:.55}#dg .ed.dim{opacity:.06}#dg .ed.on{stroke:var(--ink);stroke-width:2;opacity:1}#dg .ed.cp{stroke:var(--red);stroke-width:3;opacity:1}
 .chips small{font-size:12px;color:var(--mute);align-self:center}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -101,13 +103,18 @@ table.jobs td small{display:block;color:var(--mute);font-size:12px;line-height:1
 </div>
 <div class="callout amber"><b>Every future time is an estimate (est.)</b>, from the per-job durations in <code>docs/ops/orchestrator/jobs.yaml</code>, the running jobs' ETAs in <code>state.json</code>, and other agents' stated release times. Live status: <code>docs/ops/gpu-queue-status.md</code>. No test result was read.</div>
 <div class="ms" id="ms"></div>
-<div class="views" role="tablist"><button type="button" id="b1" aria-pressed="true">View 1 · GPU timelines</button><button type="button" id="b2" aria-pressed="false">View 2 · Objectives</button><button type="button" id="bclr" hidden>Clear highlight</button></div>
+<div class="views" role="tablist"><button type="button" id="b1" aria-pressed="true">View 1 · GPU timelines</button><button type="button" id="b2" aria-pressed="false">View 2 · Objectives</button><button type="button" id="b3" aria-pressed="false">View 3 · Dependencies</button><button type="button" id="bclr" hidden>Clear highlight</button></div>
 <div id="v1">
 <div class="lg" id="lg"></div>
 <div class="zb"><button type="button" data-z="all" aria-pressed="true">All</button><button type="button" data-z="tonight">Tonight</button><button type="button" data-z="thu">Thursday</button><button type="button" data-z="tail">Thu night → end</button><button type="button" id="zin">Zoom in</button><button type="button" id="zout">Zoom out</button><span>or drag across the chart to zoom to a range</span></div>
 <div id="gt"></div>
 </div>
 <div id="v2" hidden><ol class="chain" id="chain"></ol></div>
+<div id="v3" hidden>
+<p class="note">Left to right = order of dependency: an arrow means "must finish before". Click a job or gate to light up everything it waits on (upstream) and everything it unblocks (downstream). Click an outcome on the right for its critical path, step by step with ETAs. Test reads split into parts are one node each (parts done / total). Times are estimates.</p>
+<div class="lg" id="lg3"></div>
+<div class="scroll" id="dgw" style="border:1px solid var(--rule);border-radius:8px"><div id="dg"></div></div>
+</div>
 <div id="panel" hidden></div>
 <div id="tip" role="tooltip"></div>
 </div></section>
@@ -184,8 +191,48 @@ function show(id){const j=byId[id];if(!j)return;sel=id;const p=$('panel');
   p.innerHTML=`<button type="button" class="x" id="px">Close</button><h3>${esc(j.title)}</h3><dl>${rowsHTML(j).map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}<dt>Depends on</dt><dd>${deps}</dd>${extra.map(r=>`<dt>${r[0]}</dt><dd>${['Command','Log','Waits for files'].includes(r[0])?'<code>'+esc(r[1])+'</code>':esc(r[1])}</dd>`).join('')}</dl>`;
   p.hidden=false;$('px').addEventListener('click',()=>{p.hidden=true;sel=null;draw()});for(const b of p.querySelectorAll('.lk'))b.addEventListener('click',()=>show(b.dataset.j));
   if(!$('v1').hidden)draw();p.scrollIntoView({block:'nearest'})}
-function view(n){$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('b1').setAttribute('aria-pressed',String(n===1));$('b2').setAttribute('aria-pressed',String(n===2));if(n===1)draw()}
-$('b1').addEventListener('click',()=>view(1));$('b2').addEventListener('click',()=>view(2));
+
+// ---------- View 3: dependency digraph
+const G=D.graph,GNd=Object.fromEntries(G.nodes.map(n=>[n.id,n]));
+const SC={done:'var(--grey)',running:'var(--blue)',ready:'var(--green)',blocked:'var(--amber)',held:'#8a63c9',failed:'var(--red)',cancelled:'var(--rule)'};
+const SL={done:'done',running:'running',ready:'ready (waits only for a free GPU)',blocked:'blocked (waits on a job or gate)',held:'held / parked',failed:'failed',cancelled:'cancelled'};
+$('lg3').innerHTML=Object.keys(SC).map(k=>`<span><i style="background:${SC[k]}"></i>${SL[k]}</span>`).join('')+'<span>shapes: rounded = job · square = gate file or process · thick = outcome</span>';
+const PR={},SU={};G.nodes.forEach(n=>{PR[n.id]=[];SU[n.id]=[]});G.edges.forEach(([a,b])=>{PR[b].push(a);SU[a].push(b)});
+const walk=(id,M,acc=new Set())=>{for(const x of M[id]){if(!acc.has(x)){acc.add(x);walk(x,M,acc)}}return acc};
+let gsel=null,gcp=null;
+function drawG(){
+  const byL={};G.nodes.forEach(n=>{(byL[n.layer]??=[]).push(n)});const Ls=Object.keys(byL).map(Number).sort((a,b)=>a-b);
+  const CW=250,NW=212,NH=36,GAP=6,pos={};
+  // order within a layer by the mean position of predecessors (one sweep), outcomes in table order
+  Ls.forEach((l,i)=>{const arr=byL[l];if(i>0)arr.sort((a,b)=>{const m=n=>{const p=PR[n.id].filter(x=>pos[x]);return p.length?p.reduce((s,x)=>s+pos[x].y,0)/p.length:1e9};return m(a)-m(b)});
+    arr.forEach((n,k)=>{pos[n.id]={x:10+i*CW,y:10+k*(NH+GAP)}})});
+  const W=10+Ls.length*CW,H=20+Math.max(...Ls.map(l=>byL[l].length))*(NH+GAP);
+  const up=gsel?walk(gsel,PR):null,dn=gsel?walk(gsel,SU):null;
+  const on=id=>!gsel||id===gsel||up.has(id)||dn.has(id)||(gcp&&gcp.has(id));
+  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Dependency graph of GPU jobs, gates and outcomes"><defs><marker id="ah" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L8,4L0,8z" fill="var(--mute)"/></marker></defs>`;
+  for(const [a,b] of G.edges){const p=pos[a],q=pos[b];if(!p||!q)continue;const x1=p.x+NW,y1=p.y+NH/2,x2=q.x,y2=q.y+NH/2,mx=(x1+x2)/2;
+    const cp=gcp&&gcp.has(a)&&gcp.has(b),hi=gsel&&on(a)&&on(b)&&((up.has(a)||a===gsel)&&(up.has(b)||b===gsel)||(dn.has(a)||a===gsel)&&(dn.has(b)||b===gsel));
+    s+=`<path class="ed${cp?' cp':hi?' on':gsel?' dim':''}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" marker-end="url(#ah)"/>`}
+  for(const n of G.nodes){const p=pos[n.id],t=n.type,c=SC[n.status]||'var(--grey)';const lab=n.title;const eta=n.eta!=null?fmt(n.eta):(n.status==='done'?'done':'no time yet');
+    s+=`<g class="nd${on(n.id)?'':' dim'}" data-n="${esc(n.id)}"><title>${esc(lab)} · ${esc(SL[n.status]||n.status)} · ${esc(eta)}</title><rect x="${p.x}" y="${p.y}" width="${NW}" height="${NH}" rx="${t==='job'?8:t==='outcome'?4:1}" fill="color-mix(in srgb,${c} 28%,var(--bg))" stroke="${c}" stroke-width="${t==='outcome'?3.5:n.id===gsel?3:1.5}"/>
+    <text x="${p.x+7}" y="${p.y+16}" font-size="11.5" font-weight="700" fill="currentColor">${esc(lab.length>32?lab.slice(0,31)+'…':lab)}</text><text x="${p.x+7}" y="${p.y+30}" font-size="10.5" fill="var(--mute)">${esc((SL[n.status]||n.status).split(' (')[0])} · ${esc(eta)}</text></g>`}
+  $('dg').innerHTML=s+'</svg>';
+}
+$('dg').addEventListener('click',e=>{const g=e.target.closest('.nd');if(!g)return;const n=GNd[g.dataset.n];gsel=n.id;gcp=null;
+  if(n.type==='outcome'){const path=[n.id];let cur=n.id;while(PR[cur].length){const nx=PR[cur].filter(x=>GNd[x]).reduce((a,b)=>((GNd[b].eta??1e9)>(GNd[a].eta??1e9)?b:a));path.push(nx);cur=nx}gcp=new Set(path);showCP(n,path.slice(1).reverse())}
+  else showNode(n);drawG()});
+function showCP(n,path){const p=$('panel');p.innerHTML=`<button type="button" class="x" id="px">Close</button><h3>Critical path to: ${esc(n.title)}</h3><p>${esc(n.con||'')}</p><p><b>Fully evidenced:</b> ${n.eta!=null?esc(fmt(n.eta))+' est.':'not scheduled yet (a step is parked or waits on a gate)'}</p>
+  <ol>${path.map(id=>{const m=GNd[id];return `<li><button type="button" class="lk" data-n="${esc(id)}">${esc(m.title)}</button> · ${esc(SL[m.status]||m.status)} · ${m.eta!=null?'ends '+esc(fmt(m.eta))+' est.':'no time yet'}</li>`}).join('')}</ol><p class="note">Read top to bottom: each step is the latest-finishing input of the step below it, so the first line is where the chain starts and the last feeds the outcome directly.</p>`;
+  p.hidden=false;$('px').addEventListener('click',()=>{p.hidden=true;gsel=null;gcp=null;drawG()});for(const b of p.querySelectorAll('.lk'))b.addEventListener('click',()=>{gsel=b.dataset.n;gcp=null;showNode(GNd[b.dataset.n]);drawG()})}
+function showNode(n){const j=(n.parts&&n.parts.length===1&&byId[n.parts[0].id])||byId[n.id];if(j&&n.parts.length<=1){show(j.id);return}
+  const p=$('panel');const rows=n.type==='job'?[['Model',n.model],['Prompt',n.prompt],['Reference case',n.case],['Data',n.data],['Purpose',(n.purpose||[]).map(x=>PURP[x]||x).join(' · ')||'-'],['Cube cell',n.cube?n.cube+' (see the three axes at the top)':'-'],
+   ['Status',SL[n.status]||n.status],['Parts',n.parts.length>1?n.parts.map(x=>x.id.replace(/^.*-(p\d+of\d+)$/,'$1')+': '+x.status).join(', '):'-'],['Ends',n.eta!=null?fmt(n.eta)+' est.':'no time yet'],['GPU-hours',n.hours.toFixed(1)+' est.'],['Jev $',n.jev?'$'+n.jev.toFixed(2)+' est.':'none'],['Owner',n.owner||'-'],['Command',n.cmd||'-'],['Note',n.note||'-']]
+   :[['What',n.title],['Status',SL[n.status]||n.status],['When',n.eta!=null?fmt(n.eta)+(n.status==='done'?'':' est.'):'unknown'],['Path or pattern',n.note||'-']];
+  const ups=[...walk(n.id,PR)].length,dns=[...walk(n.id,SU)].length;
+  p.innerHTML=`<button type="button" class="x" id="px">Close</button><h3>${esc(n.title)}</h3><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${['Command','Path or pattern'].includes(r[0])?'<code>'+esc(r[1])+'</code>':esc(r[1])}</dd>`).join('')}<dt>Waits on</dt><dd>${ups} upstream nodes (lit up in the graph)</dd><dt>Unblocks</dt><dd>${dns} downstream nodes</dd></dl>`;
+  p.hidden=false;$('px').addEventListener('click',()=>{p.hidden=true;gsel=null;drawG()})}
+function view(n){$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('v3').hidden=n!==3;for(const k of [1,2,3])$('b'+k).setAttribute('aria-pressed',String(n===k));if(n===1)draw();if(n===3)drawG()}
+$('b1').addEventListener('click',()=>view(1));$('b2').addEventListener('click',()=>view(2));$('b3').addEventListener('click',()=>view(3));
 $('bclr').addEventListener('click',()=>{hl=null;$('bclr').hidden=true;for(const l of document.querySelectorAll('.chain>li'))l.classList.remove('on');draw()});
 const pct=t=>((Math.max(t,tmin)-tmin)/(tmax-tmin)*100);
 const chips=ids=>ids.map(id=>{const j=byId[id];const b=Math.max(...j.segs.map(s=>s[2]));return `<button type="button" data-j="${esc(id)}" style="border-left:5px solid ${KC[j.kind]}">${esc(j.title)} · ends ${esc(fmt(b))}</button>`}).join('');

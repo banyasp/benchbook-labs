@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU queue · Benchbook notebook</title>
+<meta name="claude:search" content="A live GPU queue page for a research project: a Gantt chart per GPU across three machines with zoom, hover and a plain-English detail panel per job, an objectives view linking each hypothesis to the jobs it needs with its estimated finish, and totals with when each cloud box can be stopped and what it costs. Rebuilt from the job orchestrator's queue and state.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lab{font-size:11.5px;font-weight:800;border-radius:4px;padding:0 5px;white-space:nowrap}
+.lab.v{background:color-mix(in srgb,var(--green) 25%,var(--bg))}
+.lab.r{background:color-mix(in srgb,var(--blue) 20%,var(--bg))}
+.lab.i{background:color-mix(in srgb,var(--amber) 28%,var(--bg))}
+.lab.u{background:color-mix(in srgb,var(--red) 22%,var(--bg))}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:12px}
+.two>div{border-top:4px solid var(--ink);padding-top:10px}
+.two>div.def{border-color:var(--green)}
+.two h3{margin:0 0 6px}
+.two dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:8px 0}
+.two dt{color:var(--mute);font-size:14px}.two dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+svg.gantt{width:100%;height:auto;display:block;font-family:Figtree,system-ui,sans-serif}
+svg.gantt .gl{stroke:var(--rule);stroke-width:1}
+svg.gantt .rl{stroke:var(--rule);stroke-width:.5}
+svg.gantt .tk{font-size:11px;fill:var(--mute)}
+svg.gantt .gn{font-size:11.5px;font-weight:700;fill:currentColor}
+svg.gantt .bar{opacity:.78;stroke:var(--bg);stroke-width:1}
+svg.gantt .bar.crit{opacity:1;stroke:var(--red);stroke-width:3}
+svg.gantt .bar.critd{opacity:1;stroke:var(--red);stroke-width:2.5;stroke-dasharray:5 3}
+svg.gantt .bl{font-size:10.5px;font-weight:700;fill:#111;pointer-events:none}
+svg.gantt .mk,svg.gantt .mkg,svg.gantt .mka,svg.gantt .mkr{stroke-width:1.6;stroke-dasharray:4 3}
+svg.gantt .mk{stroke:currentColor}svg.gantt .mkg{stroke:var(--green)}svg.gantt .mka{stroke:var(--amber)}svg.gantt .mkr{stroke:var(--red)}
+svg.gantt .mt{font-size:11px;font-weight:700}
+svg.gantt .mkt{fill:currentColor}svg.gantt .mkgt{fill:var(--green)}svg.gantt .mkat{fill:var(--amber)}svg.gantt .mkrt{fill:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;margin:6px 0 4px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px;vertical-align:baseline}
+table.jobs td{font-size:13.5px;vertical-align:top}
+table.jobs td small{display:block;color:var(--mute);font-size:12px;line-height:1.3}
+.cuts li{margin:4px 0}
+.filt{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.filt button{font:600 14px Figtree,system-ui,sans-serif;min-height:36px;padding:4px 12px;border-radius:18px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.filt button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+.views{display:flex;gap:6px;margin:14px 0 8px;flex-wrap:wrap}
+.views button,.zb button{font:600 14px Figtree,system-ui,sans-serif;min-height:40px;padding:4px 14px;border-radius:20px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.views button[aria-pressed=true],.zb button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.zb{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.zb span{font-size:13px;color:var(--mute)}
+#gt{width:100%;touch-action:pan-y;user-select:none}
+#gt svg{display:block;width:100%;font-family:Figtree,system-ui,sans-serif}
+#gt .blk{cursor:pointer;stroke:var(--bg);stroke-width:1}
+#gt .blk.dim{opacity:.12}
+#gt .blk.sel{stroke:var(--ink);stroke-width:2.5}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;font-size:13px;line-height:1.35;max-width:400px;box-shadow:0 4px 14px #0003;display:none}
+#tip dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:4px 0 0}#tip dt{color:var(--mute)}#tip dd{margin:0}
+.axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 18px;margin:10px 0;font-size:14px}
+.axes div{border-left:4px solid var(--blue);padding-left:10px}.axes b{display:block}
+#panel{border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:12px 0;background:var(--panel)}
+#panel[hidden]{display:none}
+#panel h3{margin:0 0 6px}
+#panel dl{display:grid;grid-template-columns:minmax(7em,auto) minmax(0,1fr);gap:4px 14px;margin:0}
+#panel dt{color:var(--mute);font-size:13.5px}#panel dd{margin:0;font-size:14.5px;overflow-wrap:anywhere}
+#panel code{font-size:12.5px}
+#panel .x{float:right;min-height:36px}
+.ms{display:flex;flex-wrap:wrap;gap:10px 22px;margin:8px 0}
+.ms div{border-top:3px solid var(--amber);padding-top:4px;min-width:120px}
+.ms b{display:block;font-size:20px}.ms span{font-size:13px;color:var(--mute)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;margin:4px 0}
+.lg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px}
+.chain{list-style:none;padding:0;margin:10px 0}
+.chain>li{border:1px solid var(--rule);border-radius:8px;padding:10px 14px;margin:0 0 26px;position:relative;cursor:pointer;background:var(--bg)}
+.chain>li:not(:last-child)::after{content:"";position:absolute;left:28px;bottom:-24px;height:20px;border-left:2px solid var(--mute)}
+.chain>li.on{outline:3px solid var(--amber)}
+.chain h3{margin:0;font-size:17px}
+.chain .con{font-size:13.5px;color:var(--mute);margin:2px 0 6px}
+.chain .eta{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}
+.chain .eta b{font-variant-numeric:tabular-nums}
+.strip{position:relative;height:18px;margin:6px 0 2px;border-radius:3px;background:color-mix(in srgb,var(--rule) 40%,transparent)}
+.strip i{position:absolute;top:2px;height:14px;border-radius:2px;cursor:pointer;min-width:3px}
+.chips{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.chips button{font:600 12.5px Figtree,system-ui,sans-serif;border:1px solid var(--rule);border-radius:12px;padding:3px 9px;min-height:30px;background:var(--bg);color:var(--ink);cursor:pointer}
+.chips small{font-size:12px;color:var(--mute);align-self:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="site"><div class="in"></div></header>
+<main>
+<section class="band"><div class="wrap">
+<p class="meta">Plans &amp; decisions · GPU queue · <b>generated {{GEN}}</b> from the live orchestrator (state of {{STATE}}) · regenerate: <code>python3 docs/site/build_gpuq_page.py --live</code></p>
+<h1 id="h1">GPU queue</h1>
+<p class="lede">Every GPU job left for the paper (SFT only, no RL) on 9 GPUs: firo (1) and two 4-GPU boxes. Running jobs come from the orchestrator's state; the rest of its queue is simulated with its own rules (priority order, fill any free GPU, dependencies, other agents' reserved GPUs). Hover a block for what it is; click it for the full detail.</p>
+<div class="axes">
+<div><b>Prompt (P)</b>P1 = detailed method + format instructions · P0 = short prompt with a verdict box · P0′ = the one-line training prompt</div>
+<div><b>Reference case (C)</b>C1 = a precedent case is served · C0 = no case (the control)</div>
+<div><b>Training (T)</b>T1 = our SFT model (gen5 for Granite) · T0 = the base model, untrained</div>
+</div>
+<div class="callout amber"><b>Every future time is an estimate (est.)</b>, from the per-job durations in <code>docs/ops/orchestrator/jobs.yaml</code>, the running jobs' ETAs in <code>state.json</code>, and other agents' stated release times. Live status: <code>docs/ops/gpu-queue-status.md</code>. No test result was read.</div>
+<div class="ms" id="ms"></div>
+<div class="views" role="tablist"><button type="button" id="b1" aria-pressed="true">View 1 · GPU timelines</button><button type="button" id="b2" aria-pressed="false">View 2 · Objectives</button><button type="button" id="bclr" hidden>Clear highlight</button></div>
+<div id="v1">
+<div class="lg" id="lg"></div>
+<div class="zb"><button type="button" data-z="all" aria-pressed="true">All</button><button type="button" data-z="tonight">Tonight</button><button type="button" data-z="thu">Thursday</button><button type="button" data-z="tail">Thu night → end</button><button type="button" id="zin">Zoom in</button><button type="button" id="zout">Zoom out</button><span>or drag across the chart to zoom to a range</span></div>
+<div id="gt"></div>
+</div>
+<div id="v2" hidden><ol class="chain" id="chain"></ol></div>
+<div id="panel" hidden></div>
+<div id="tip" role="tooltip"></div>
+</div></section>
+<section class="band sec alt" id="scale"><div class="wrap">
+<h2>Totals and when to stop the boxes</h2>
+<div id="tot"></div>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). Built by <code>docs/site/build_gpuq_page.py --live</code> (Claude, 2026-12-16). Earlier static plans and their basis (speeds, estimators, Jev per reply): <code>docs/ops/gpu-queue-20261216.md</code>.</p>
+</div></footer>
+<script type="application/json" id="gq-data">{{DATA}}</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('gq-data').textContent);
+const T0=D.t0,$=i=>document.getElementById(i);
+const fmt=t=>new Date(T0+t*3.6e6).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KC={train:'var(--blue)',val:'var(--green)',test:'var(--amber)',smoke:'var(--grey)',prep:'#8a63c9'};
+const KL={train:'training',val:'validation eval',test:'test read',smoke:'smoke / benchmark',prep:'prep (references, targets, data)'};
+const GN={F:'firo GPU0',G0:'gpubox-1 GPU0',G1:'gpubox-1 GPU1',G2:'gpubox-1 GPU2',G3:'gpubox-1 GPU3',H0:'gpubox-2 GPU0',H1:'gpubox-2 GPU1',H2:'gpubox-2 GPU2',H3:'gpubox-2 GPU3'};
+const PN=Object.fromEntries(D.hyps.map(h=>[h.id,h.title]));
+const PURP={H1:'H1: does the detailed prompt alone help? (no case, untrained)',H2:'H2: does a case alone help where the model should follow it?',H3:'H3: does a case alone make the model copy it where it should depart?',H4:'H4: does the detailed prompt plus a case start to tell flips apart? (untrained)',H5:'H5: does training plus a case beat the detailed prompt plus a case?',H6:'H6: does the detailed prompt still help a trained model? (run last)',TAX:'Alignment tax: does training cost no-case accuracy or general skills?',REF:'Reference: the trained model with its own training prompt',QWEN:'Replication on Qwen 3.5 9B',OLMO:'Replication on Olmo 3 7B',DRAFT:'Val results for the draft'};
+const byId=Object.fromEntries(D.jobs.map(j=>[j.id,j]));
+const tmin=-1,tmax=Math.max(...D.jobs.flatMap(j=>j.segs.map(s=>s[2])))+0.5;
+let lo=tmin,hi=tmax,hl=null,sel=null;
+const st=j=>j.status==='planned'?'queued (simulated start)':j.status;
+const purp=j=>(j.purpose||[]).map(p=>PURP[p]||p);
+$('lg').innerHTML=Object.keys(KC).map(k=>`<span><i style="background:${KC[k]}"></i>${KL[k]}</span>`).join('')+'<span><i style="background:var(--red)"></i>now</span><span>faded = done</span>';
+const draft=D.hyps.find(h=>h.id==='DRAFT'),h6=D.hyps.find(h=>h.id==='H6'),h15=['H1','H2','H3','H4','H5'].map(i=>D.hyps.find(h=>h.id===i)),q=D.hyps.find(h=>h.id==='QWEN'),o=D.hyps.find(h=>h.id==='OLMO');
+const mx=a=>Math.max(...a.filter(x=>x!=null));
+const MS=[['Draft val ready',draft.val_eta],['Test H1-H5',mx(h15.map(h=>h.test_eta))],['Test H6',h6.test_eta],['Qwen test',q.test_eta],['Olmo test',o.test_eta]];
+$('ms').innerHTML=MS.map(m=>`<div><b>${m[1]!=null&&isFinite(m[1])?esc(fmt(m[1])):'not scheduled'}</b><span>${esc(m[0])} · est.</span></div>`).join('');
+$('h1').textContent=`Draft val ready ${fmt(draft.val_eta)} est.; test H1-H6 done ${fmt(Math.max(MS[1][1],MS[2][1]))} est.`;
+function rowsHTML(j){const a=Math.min(...j.segs.map(s=>s[1])),b=Math.max(...j.segs.map(s=>s[2]));return [
+ ['Model',j.model],['Prompt',j.prompt],['Reference case',j.case],['Data',j.data],['Purpose',purp(j).join(' · ')||'-'],['Cube cell',j.cube?j.cube+' (see the three axes at the top)':'-'],
+ ['Status',st(j)],['Start',fmt(a)+(j.status==='planned'?' est.':'')],['End',fmt(b)+' est.'],['GPU-hours',j.hours.toFixed(1)+' est.'],['Jev $',j.jev?'$'+j.jev.toFixed(2)+' est.':'none']]}
+function draw(){
+  const box=$('gt'),W=Math.max(box.clientWidth,320),LW=W<600?78:112,RH=W<600?26:30,TOP=26,H=TOP+RH*D.gpus.length+34;
+  const x=t=>LW+(t-lo)*(W-LW-6)/(hi-lo);
+  let s=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Gantt chart of GPU jobs per GPU">`;
+  const span=hi-lo,step=span>30?6:span>14?3:span>6?1:0.5;
+  for(let t=Math.ceil((lo+19)/step)*step-19;t<=hi;t+=step){const X=x(t);s+=`<line x1="${X}" y1="${TOP-4}" x2="${X}" y2="${TOP+RH*D.gpus.length}" stroke="var(--rule)"/><text x="${X+2}" y="${TOP-8}" font-size="11" fill="var(--mute)">${esc(fmt(t))}</text>`}
+  D.gpus.forEach((g,i)=>{const y=TOP+i*RH;s+=`<text x="4" y="${y+RH/2+4}" font-size="${W<600?10.5:12}" font-weight="700" fill="currentColor">${GN[g]}</text><line x1="${LW}" y1="${y+RH}" x2="${W-6}" y2="${y+RH}" stroke="var(--rule)" stroke-width=".5"/>`});
+  s+=`<clipPath id="cp"><rect x="${LW}" y="0" width="${W-LW-6}" height="${H}"/></clipPath><g clip-path="url(#cp)">`;
+  for(const j of D.jobs){j.segs.forEach((g,k)=>{const i=D.gpus.indexOf(g[0]);if(i<0||g[2]<lo||g[1]>hi)return;const y=TOP+i*RH,x1=x(Math.max(g[1],lo)),x2=x(Math.min(g[2],hi)),w=Math.max(x2-x1-1,2);
+    const dim=(hl&&!hl.has(j.id))||j.status==='done';
+    s+=`<rect class="blk${dim?' dim':''}${sel===j.id?' sel':''}" data-j="${esc(j.id)}" x="${x1}" y="${y+4}" width="${w}" height="${RH-8}" rx="3" fill="${KC[j.kind]}"/>`;
+    const lab=j.title;const n=Math.floor((w-6)/6.3);if(n>=6)s+=`<text x="${x1+3}" y="${y+RH/2+4}" font-size="10.5" font-weight="700" fill="#111" pointer-events="none" opacity="${dim?.3:1}">${esc(lab.length>n?lab.slice(0,n-1)+'…':lab)}</text>`})}
+  const X=x(D.now);if(D.now>=lo&&D.now<=hi)s+=`<line x1="${X}" y1="${TOP-4}" x2="${X}" y2="${TOP+RH*D.gpus.length}" stroke="var(--red)" stroke-width="2"/><text x="${X+3}" y="${H-20}" font-size="11" font-weight="700" fill="var(--red)">now (generated)</text>`;
+  Object.entries(D.boxes).forEach(([b,v],k)=>{if(v.stop>=lo&&v.stop<=hi){const X=x(v.stop);s+=`<line x1="${X}" y1="${TOP-4}" x2="${X}" y2="${TOP+RH*D.gpus.length}" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="${X-4}" y="${H-6-k*13}" font-size="11" text-anchor="end" fill="currentColor">stop ${b} est.</text>`}});
+  s+=`</g><rect id="drag" x="0" y="0" width="0" height="${H}" fill="var(--blue)" opacity=".15" pointer-events="none"/></svg>`;
+  box.innerHTML=s;box._LW=LW;box._W=W;
+}
+function setZ(a,b){lo=Math.max(tmin,a);hi=Math.min(tmax,b);if(hi-lo<1){const m=(lo+hi)/2;lo=m-.5;hi=m+.5}draw()}
+const Z={all:[tmin,tmax],tonight:[-1,9],thu:[5,29],tail:[20,tmax]};
+for(const b of document.querySelectorAll('.zb [data-z]'))b.addEventListener('click',()=>{for(const c of document.querySelectorAll('.zb [data-z]'))c.setAttribute('aria-pressed',String(c===b));setZ(...Z[b.dataset.z])});
+$('zin').addEventListener('click',()=>{const m=(lo+hi)/2,h=(hi-lo)/4;setZ(m-h,m+h)});
+$('zout').addEventListener('click',()=>{const m=(lo+hi)/2,h=(hi-lo);setZ(m-h,m+h)});
+const tip=$('tip'),gt=$('gt');let dx=null;
+gt.addEventListener('pointermove',e=>{const r=e.target.closest('.blk');if(dx!==null){const bb=gt.getBoundingClientRect(),d=gt.querySelector('#drag'),a=Math.min(dx,e.clientX-bb.left),b=Math.max(dx,e.clientX-bb.left);d.setAttribute('x',a);d.setAttribute('width',b-a);tip.style.display='none';return}
+  if(!r){tip.style.display='none';return}const j=byId[r.dataset.j];
+  tip.innerHTML=`<b>${esc(j.title)}</b><dl>${rowsHTML(j).filter(r=>!['Cube cell'].includes(r[0])).map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`;tip.style.display='block';
+  const tw=tip.offsetWidth,th=tip.offsetHeight;tip.style.left=Math.min(e.clientX+14,innerWidth-tw-8)+'px';tip.style.top=Math.min(e.clientY+14,innerHeight-th-8)+'px'});
+gt.addEventListener('pointerleave',()=>{tip.style.display='none'});
+gt.addEventListener('pointerdown',e=>{if(e.target.closest('.blk')||e.pointerType==='touch')return;dx=e.clientX-gt.getBoundingClientRect().left});
+addEventListener('pointerup',e=>{if(dx===null)return;const bb=gt.getBoundingClientRect(),ex=e.clientX-bb.left,a=Math.min(dx,ex),b=Math.max(dx,ex);dx=null;
+  if(b-a<8){draw();return}const inv=X=>lo+(X-gt._LW)*(hi-lo)/(gt._W-gt._LW-6);setZ(inv(Math.max(a,gt._LW)),inv(b))});
+gt.addEventListener('click',e=>{const r=e.target.closest('.blk');if(r)show(r.dataset.j)});
+function show(id){const j=byId[id];if(!j)return;sel=id;const p=$('panel');
+  const gp=[...new Set(j.segs.map(s=>GN[s[0]]))].join(', ');
+  const deps=(j.deps||[]).length?j.deps.map(d=>byId[d]?`<button type="button" class="lk" data-j="${esc(d)}">${esc(byId[d].title)}</button>`:esc(d)).join(' '):'none';
+  const extra=[['Where',gp+(j.segs.length>1?' ('+j.segs.length+' blocks)':'')],['Owner',j.owner||'orchestrator'],['Waits for files',(j.depfiles||[]).join(', ')||'-'],['Estimate basis',j.est||'-'],['Command',j.cmd||'-'],['Log',j.log||'-'],['Orchestrator id',j.id+(j.priority!=null?' (priority '+j.priority+')':'')],['Note',j.note||'-']];
+  p.innerHTML=`<button type="button" class="x" id="px">Close</button><h3>${esc(j.title)}</h3><dl>${rowsHTML(j).map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}<dt>Depends on</dt><dd>${deps}</dd>${extra.map(r=>`<dt>${r[0]}</dt><dd>${['Command','Log','Waits for files'].includes(r[0])?'<code>'+esc(r[1])+'</code>':esc(r[1])}</dd>`).join('')}</dl>`;
+  p.hidden=false;$('px').addEventListener('click',()=>{p.hidden=true;sel=null;draw()});for(const b of p.querySelectorAll('.lk'))b.addEventListener('click',()=>show(b.dataset.j));
+  if(!$('v1').hidden)draw();p.scrollIntoView({block:'nearest'})}
+function view(n){$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('b1').setAttribute('aria-pressed',String(n===1));$('b2').setAttribute('aria-pressed',String(n===2));if(n===1)draw()}
+$('b1').addEventListener('click',()=>view(1));$('b2').addEventListener('click',()=>view(2));
+$('bclr').addEventListener('click',()=>{hl=null;$('bclr').hidden=true;for(const l of document.querySelectorAll('.chain>li'))l.classList.remove('on');draw()});
+const pct=t=>((Math.max(t,tmin)-tmin)/(tmax-tmin)*100);
+const chips=ids=>ids.map(id=>{const j=byId[id];const b=Math.max(...j.segs.map(s=>s[2]));return `<button type="button" data-j="${esc(id)}" style="border-left:5px solid ${KC[j.kind]}">${esc(j.title)} · ends ${esc(fmt(b))}</button>`}).join('');
+$('chain').innerHTML=D.hyps.map(h=>{const ids=[...h.val,...h.test];const bars=ids.flatMap(id=>byId[id].segs.map(s=>`<i data-j="${esc(id)}" title="${esc(byId[id].title)}" style="left:${pct(s[1]).toFixed(2)}%;width:${Math.max(pct(s[2])-pct(s[1]),.3).toFixed(2)}%;background:${KC[byId[id].kind]}"></i>`)).join('');
+  return `<li data-h="${h.id}"><h3>${esc(h.title)}</h3><div class="con">${esc(h.con)}</div><div class="eta"><span>validation evidence complete: <b>${h.val_eta!=null?esc(fmt(h.val_eta)):'-'}</b> est.</span><span>test evidence complete: <b>${h.test_eta!=null?esc(fmt(h.test_eta)):'-'}</b> est.</span></div>
+  ${h.held.length?`<div class="con">Parked in the queue (no time yet): ${esc(h.held.join(', '))}</div>`:''}
+  <div class="strip" aria-label="this objective's jobs on the time axis">${bars}</div><div class="chips"><small>validation:</small>${chips(h.val)||'<small>none left</small>'}${h.test.length?'<small>test:</small>'+chips(h.test):''}</div></li>`}).join('');
+for(const li of document.querySelectorAll('.chain>li'))li.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(b){e.stopPropagation();show(b.dataset.j);return}
+  const h=D.hyps.find(x=>x.id===li.dataset.h);hl=new Set([...h.val,...h.test]);for(const l of document.querySelectorAll('.chain>li'))l.classList.toggle('on',l===li);$('bclr').hidden=false;view(1);$('gt').scrollIntoView({block:'nearest'})});
+const bx=Object.entries(D.boxes);
+$('tot').innerHTML=`<p><b>${D.gh} GPU-hours est.</b> of queued and running work remain (from now to the end), plus ${D.held.length} parked jobs with no time yet (Qwen and Olmo training and their SFT reads, tier F-I runs). Jev (OpenRouter, Peter's own money) ≈ <b>$${Math.round(D.jev)}</b> est. for the jobs shown.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Box</th><th class="n">Last job ends</th><th class="n">Orchestrator stops it (20 min idle)</th><th class="n">AWS from launch to stop</th></tr></thead><tbody>${bx.map(([b,v])=>`<tr><td>${b}</td><td class="n">${esc(fmt(v.last))} est.</td><td class="n">${esc(fmt(v.stop))} est.</td><td class="n">$${v.usd} est.</td></tr>`).join('')}<tr><td><b>Both boxes</b></td><td></td><td></td><td class="n"><b>$${bx.reduce((a,[b,v])=>a+v.usd,0)}</b> est.</td></tr></tbody></table></div>
+<p class="note">At $10.49264/h per g6e.12xlarge (gpubox-1 launched 6:27 PM, gpubox-2 7:15:47 PM); both boxes burn $20.99/h; firo runs anyway. The orchestrator stops a box after 20 minutes with nothing running, reserved, claimed or able to run there; a parked job that later gets released keeps the box up longer. Parked jobs: ${esc(D.held.map(h=>h.id).join(', '))}.${D.stuck.length?' Waiting on something that may never happen: '+esc(D.stuck.map(s=>s.id).join(', '))+'.':''}</p>`;
+const ro=new ResizeObserver(()=>{if(!$('v1').hidden)draw()});ro.observe(gt);
+draw();
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const hh=c.closest('table').querySelector('thead tr');if(hh&&hh.cells[i])c.dataset.l=hh.cells[i].textContent.trim()}
+}
+</script>
+</body>
+</html>
