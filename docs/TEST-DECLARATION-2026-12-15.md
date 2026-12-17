@@ -150,3 +150,17 @@ your decision. Write your structured analogical record as your reply."). Therefo
 - T1·P0 is evaluated with the box prompt (identical inference harness to T0·P0); the v4min (exact training prompt)
   evaluation is reported beside it as a sensitivity.
 - No test result has been analysed; test runs so far were checked only for counts and scoring-error fields.
+
+## Amendment 2h (written Thu 2026-12-17 11:02 AM ET, before any test-split result has been analysed or read)
+
+Peter (2026-12-17 ~11:05 AM ET), superseding the box-prompt line of amendment 2g: "We didn't train it with the box prompt,
+and so we're not going to evaluate it with the box prompt. It's okay if they see slightly different prompts at inference
+because this is harness model co-design." Therefore:
+- **T1·P0 is evaluated with the exact training prompt, `v4min`**, in every contrast (H5, H6) and for every open model.
+  H5 = T1·P0[v4min] − T0·P1[v4]; H6 = T1[P1-trained]·P1[v4] − T1·P0[v4min]. Families, sides and the 16-test Holm family
+  are unchanged (amendments 2f, 2g).
+- The trained model with the box prompt (`v4box`) is demoted to a secondary, descriptive comparison, outside the Holm family.
+- The no-case row for T1·P0 uses v4min as well.
+- The replication test reads of amendment 2e for Llama and Olmo SFT switch from box to v4min (Qwen SFT's were already
+  v4min). Base models keep P0 = box (`v4box`), as declared.
+- No test result has been analysed; test runs so far were checked only for counts and scoring-error fields.
