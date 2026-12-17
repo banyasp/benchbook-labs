@@ -75,6 +75,19 @@ def cmd_grads(a):
     from . import common
     res = resolution()
     print(json.dumps(res, indent=1), flush=True)
+    if a.perturb:
+        # amplification control: multiply every gated-delta-rule output by (1 + eps * N(0,1)), the noise fixed per
+        # shape (same in gradient-checkpoint recompute), eps ~ the measured bf16-level op error (gdnop: 2-3e-3)
+        from transformers.models.qwen3_5 import modeling_qwen3_5 as m
+        inner = m.torch_chunk_gated_delta_rule
+
+        def noisy(*args, **kw):
+            o, s = inner(*args, **kw)
+            gen = torch.Generator(device=o.device).manual_seed(1234)
+            n = torch.randn(o.shape, generator=gen, device=o.device, dtype=torch.float32)
+            return (o.float() * (1 + a.perturb * n)).to(o.dtype), s
+        m.torch_chunk_gated_delta_rule = noisy
+        res["perturb"] = a.perturb
     cfg = common.load_config(a.config)
     name = common.policy_hf_id(cfg, cfg.get("policy_role", "policy"))
     tok = common.load_tokenizer(name)
@@ -286,6 +299,7 @@ def main(argv=None):
     s.add_argument("--max-tokens", type=int, default=None, help="truncate rows (CPU plumbing tests only)")
     s.add_argument("--model", help="HF id or path overriding the config's policy (tiny-model tests only)")
     s.add_argument("--device", default="cuda")
+    s.add_argument("--perturb", type=float, default=0.0, help="relative noise on the gated delta rule output (control)")
     s = sub.add_parser("gdnop"); s.add_argument("--out", required=True); s.add_argument("--layers", default="0,1,12,23")
     s.add_argument("--config", default="code/training/configs/sft_lora.v7-qwen35-wsd-branch.yaml")
     s.add_argument("--data", default="results/sft/gen3-qwen35/golden.jsonl")
