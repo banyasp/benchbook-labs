@@ -1,6 +1,7 @@
 """Counts only, never results (Claude subagent 2026-12-17, M83): for eval.allpairs API runs, per run dir:
 scheduled items, answered samples (unique ids, duplicates), no-case samples, samples with a score_error (judge or
-scoring failure), provider-blocked items (RefusalError in errors.jsonl and never answered; split no-case / case cell),
+scoring failure), block_events (every RefusalError row, including items blocked once and answered when the
+run was resumed), provider-blocked items (RefusalError in errors.jsonl and never answered; split no-case / case cell),
 other unanswered errors, and items still missing. Safe on test runs (no correctness field is read).
 
     PYTHONPATH=code .venv/bin/python -m eval.analysis.api_run_counts <run dir> ... [--json out.json]
@@ -28,11 +29,12 @@ def counts(run: Path) -> dict:
             ids.add(r["sample_id"])
             nc += r.get("phase") == "control"
             se += bool(r.get("score_error"))
-    blocked, other, rows = {}, set(), 0
+    blocked, other, rows, block_events = {}, set(), 0, 0
     if (run / "errors.jsonl").exists():
         for line in open(run / "errors.jsonl"):
             e = json.loads(line)
             rows += 1
+            block_events += e["error"].startswith("RefusalError")
             if e["sample_id"] in ids:
                 continue
             if e["error"].startswith("RefusalError"):
@@ -42,7 +44,7 @@ def counts(run: Path) -> dict:
     other -= set(blocked)
     return {"run": str(run), "model": cfg["model"], "scaffold": cfg["scaffold"], "max_tokens": cfg["max_tokens"],
             "scheduled": len(sched), "answered": len(ids), "duplicate_rows": n - len(ids), "answered_nocase": nc,
-            "score_error": se, "blocked": len(blocked),
+            "score_error": se, "blocked": len(blocked), "block_events": block_events,
             "blocked_nocase": sum(1 for p in blocked.values() if p == "control"),
             "blocked_case": sum(1 for p in blocked.values() if p != "control"),
             "other_error_unanswered": len(other), "error_rows": rows,

@@ -32,6 +32,13 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
   - Haiku's box-prompt run kept answering in the same minutes: ~60 per minute, 3 blocked in total.
   - Haiku P1 (val and test) was paused at 11:44 AM ET pending main's decision. Each blocked call bills input tokens
     only (~7.9k tokens, ~$0.0008).
+  - *Peter (relayed by main ~11:49 AM ET): Haiku P1 stays stopped for good, so that his Claude access is not put at
+    risk. Haiku is reported with the box prompt (P0) only. The P1 partial runs are kept as records.*
+  - *Update 12:20 PM ET:*
+    - The box prompt (P0) began to be blocked as well, at 1-5 per minute (against ~180 answered per minute) from 11:45
+      AM ET, when the test runs added load, and at 8 in the minute of 12:01.
+    - The 2% guard stopped Haiku P0 at 12:02:38 PM ET: in the 5 minutes before, 913 were answered and 21 blocked.
+    - Peter (via main, 12:04 PM ET): Haiku stays paused, P0 and P1, and is reported as partial. Counts in M83.
 
 
 ### O91 · 2026-12-17 · Repairing the val flip cells lifts every model, including ones never trained on repaired rows; gen5's own training adds nothing measurable

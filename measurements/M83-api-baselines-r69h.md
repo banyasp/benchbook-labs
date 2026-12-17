@@ -3,7 +3,7 @@
 **Status:** PARTIAL. Val chains started Thu 2026-12-17 11:35:06 AM ET. Peter approved the test cost (relayed by main,
 ~11:42 AM ET; `logs/GO-api-test`). Test chains (`PHASES=test`, concurrency 32) and direct test gen2dist runs
 (concurrency 24) started 11:43:39-11:43:56 AM ET, in parallel with val. `logs/STOP-api-test` keeps the v1 val chains
-from starting test a second time. **Haiku P1 is paused** (11:44 AM ET; see the blocking timeline below). Written
+from starting test a second time. **Haiku P1 is stopped for good** (paused 11:44 AM ET; Peter ~11:49 AM ET: Haiku reported with P0 only). Written
 ~11:37 AM ET and updated 11:45 AM ET (clock 11:45:54) by a Claude subagent (for main). Update this entry when the runs finish.
 Labels: VERIFIED = command + saved output named; RECORD = read in a named record; INFERRED = estimate.
 
@@ -129,10 +129,74 @@ output tokens, $1.33 at the price table.
 **Actions:**
 - Haiku P1 paused at 11:44 AM ET (val chain, test chain, direct test gen2dist run). Main confirmed (message received before 11:45 AM ET): stay
   paused until Peter decides. Resume = relaunch the chains; eval.allpairs resumes.
+- **Peter's decision** (relayed by main, received at ~11:49 AM ET, clock 11:49:44): Haiku P1 stays paused for good on
+  val and test, so that his Claude access is not put at risk. Haiku is reported with P0 (box) only.
+  - The P1 partial runs are kept as records with their block counts: `eval-val/haiku55-v4B-r69h` (120 answered,
+    1,635 blocked) and `eval-test/haiku55-v4B-r69h-gen2dist` (0 answered, 28 blocked).
+  - `eval-test/haiku55-v4B-r69h` has no samples.
 - Haiku P0 guard `scripts/haiku_p0_guard.py` (log `logs/haiku-p0-guard.log`), started 11:45:32 AM ET.
   - Every 60 s it counts answered and blocked attempts over all `haiku55-v4boxB-r69h*` runs in the last 5 minutes.
   - If blocked > 2% of at least 20 attempts, it stops all Haiku P0 processes (main's rule).
   - First reading: 372 answered, 4 blocked.
+- **The Haiku P0 guard tripped at 12:02:38 PM ET** (VERIFIED, `logs/haiku-p0-guard.log`): in the last 5 minutes, 913
+  answered and 21 blocked (2.2%). It stopped pids 2595074, 2595108, 2623571, 2623592 and 2624725. `pgrep` at 12:03 PM
+  ET found no Haiku process. Main was told at once. Resuming is Peter's decision.
+  - Counts at the trip (VERIFIED, `eval.analysis.api_run_counts`): val `haiku55-v4boxB-r69h` 1,681 answered, 29
+    blocked, 466 missing; test `haiku55-v4boxB-r69h` 1,075 answered, 6 blocked, 9,411 missing; test
+    `haiku55-v4boxB-r69h-gen2dist` 1,090 answered, 23 blocked, 1,075 missing.
+  - Blocked per ET minute across all Haiku box runs (VERIFIED, `ts` fields): 0-1 from 11:35 to 11:44 (57-68
+    answered per minute); 1-5 from 11:45 to 12:00, when the test runs added load (~175-197 answered per minute); 8 at
+    12:01.
+
+## Operations log
+- **11:39:47 AM ET:** Luna P0/P1 and Haiku P1 val chains restarted at concurrency 32 (from 16). Resume-safe: one
+  writer per run, checked with `pgrep`.
+- **12:01:35 PM ET:** Luna test m49 chains restarted at concurrency 64. Reason: about 24-40 answered per minute at 32,
+  with 0 throttle retries in provenance (VERIFIED: 3,832 Luna calls since 16:34Z, `throttle_retries` 0).
+- **Haiku:**
+  - P1 stopped at 11:44 AM ET, for good (Peter).
+  - P0 stopped by the guard at 12:02:38 PM ET. Peter (via main, 12:04 PM ET): Haiku stays paused, P0 and P1, and is
+    reported as partial.
+
+### Move of the Luna and Nova clients to the gpuboxes (12:11-12:15 PM ET)
+Why: firo's CPU was saturated (load average 25 on 8 cores at 12:02 PM ET; the allpairs API clients were the top CPU
+users). Peter asked for the move (via main, 12:04 PM ET).
+
+**Checks before moving (VERIFIED):**
+- Both gpuboxes run as `FiroInstanceRole` (`aws sts get-caller-identity`).
+- A dry Bedrock Converse call ("Reply with the single word ok.", maxTokens 200) returned `end_turn` for Nova, Luna and
+  Haiku from both boxes. No IAM change was needed.
+- Main copied `~/.config/benchbook/env` (the OpenRouter key for Jev) to both boxes at 12:05 PM ET. I checked that the
+  file has mode 600 and sets the variable; the value was not printed.
+- Box work dir `/home/ubuntu/benchbook-api`. It holds firo's `code`, `config`, `scripts`, `data` (without raw, corpus
+  and docs), `results/pairs-v1/eval-val/served-cases-gen2.json` and `measurements/runs.yaml`. `.venv` is a link to the
+  box's `/home/ubuntu/benchbook-labs/.venv`.
+- **Identical prompts on firo and both boxes**, by `code/eval/analysis/api_prompt_hashes.py` (sha256 over every
+  scheduled prompt hash):
+
+  | run | prompts | hash prefix |
+  |---|---|---|
+  | val `nova2lite-v4B-r69h-gen2dist` | 122 | `2a964595…` |
+  | val `luna-v4B-r69h` | 544 | `f98ec389…` |
+  | test `nova2lite-v4boxB-r69h` (firo and gpubox-2) | 2,619 | `d3941084…` |
+
+**Procedure:**
+1. Stop the firo processes (chains and direct runs).
+2. `pgrep` finds 0 firo writers.
+3. rsync each run dir to the box. Line counts are equal after the copy.
+4. Start `scripts/api_box_run.sh` per run on the box: the same flags, resumed once on non-refusal errors.
+5. `scripts/api_box_sync.sh <box> <runs>` on firo pulls the run dirs back one way, every 120 s, to the same paths. It
+   also pulls the box provenance file `results/provenance-api-<box hostname>.jsonl`.
+
+**What moved:**
+- Nova test `v4B-r69h`, `v4boxB-r69h`, `v4B-r69h-gen2dist` → gpubox-2. Started 12:11:33 PM ET; at the copy they had
+  1,992, 3,114 and 2,185 samples, 0 duplicates.
+- All 8 Luna runs → gpubox-1. Started 12:15:17 PM ET.
+  - val `v4B-r69h`, `v4boxB-r69h`, and the two val gen2dist runs (new; their `config.json` has no git commit,
+    because the box work dir is not a git checkout);
+  - test `v4B-r69h`, `v4boxB-r69h`, `v4B-r69h-gen2dist`, `v4boxB-r69h-gen2dist`.
+- Concurrency: test m49 64; val m48 32; gen2dist 24.
+- Nova val was complete on firo before the move.
 
 ## Results
 (pending)
