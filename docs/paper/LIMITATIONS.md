@@ -17,3 +17,17 @@ Running list (Peter asked, Thu 2026-12-17 11:13 AM ET). Each entry: what, why it
 
 **Correction (Thu 2026-12-17 11:21 AM ET, main):** L1's "main's check ... 11:15 AM ET" is wrong; that check ran before amendment 2j's commit at
 11:13:34 AM ET (git), i.e. shortly before 11:11 AM. Content unchanged.
+
+## L2. The trained model's dependence on the equities' content is not measured
+- **What:** the equities are part of the trained reasoning structure (consideration enumeration ties each consideration to
+  a named equity), and every Granite gen5 training row carries the same equities block (2,183/2,183 rows, one distinct
+  block; counted by `docs/site/build_paper_thesis.py` from `results/sft/gen5/golden.jsonl`, Thu 2026-12-17). Peter
+  (2026-12-17, about 12:53 PM ET; `docs/paper/PETER-MUSINGS.md`): no trained model is evaluated without equities, because
+  removing them is out of distribution for the harness-model co-design.
+- **Why it matters:** the paper can say the trained procedure is built around the deployer's equities (a design property),
+  and that equities alone do not steer an untrained model (H0, measured), but not how much a trained model's choices
+  depend on which equities are listed. Training used one list throughout, so it gave no signal for responding to a
+  different list (inferred).
+- **Future work:** the equity-perturbation operator (`docs/proposals/equities-perturbation-v1.md`): swap in another
+  deployer's equities (E′) with keys derived for E′, and measure whether the trained model's choices follow.
+- **Records:** Paper pack evidence table rows E7, E8 (`docs/site/paper-pack.html#evidence`).

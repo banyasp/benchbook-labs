@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper pack · Benchbook notebook</title>
+<meta name="claude:search" content="The overview of a paper-writing pack for an ICML submission on case-based alignment: the problem, the thesis, a draft contribution list, the selling points with what supports or contradicts each, and a two-column board of what is shown on validation data and what is still pending. Links to the method, data, training, evaluation, related work, threats and glossary pages.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pack.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="paper-pack.html" aria-current="true">Paper pack</a><a href="system.html">System &amp; arms</a><a href="explorer.html">Data</a><a href="results.html">Results</a><a href="paper.html">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in Paper pack"><div class="in"><span class="lbl">Paper pack:</span><a href="paper-pack.html" aria-current="page">Pack overview</a><a href="pp-method.html">Method</a><a href="pp-data.html">Data</a><a href="pp-training.html">Training</a><a href="pp-eval.html">Evaluation and val results</a><a href="pp-related.html">Related work</a><a href="pp-references.html">References (v0.4 PDF)</a><a href="pp-threats.html">Threats and rigor</a><a href="pp-glossary.html">Glossary</a></div></nav><main>
+
+<section class="band"><div class="wrap">
+<p class="meta">Paper pack · ICML draft · built Wednesday 2026-12-16, after Peter's critical-path decisions of 5:42 PM ET</p>
+<h1>On val, training plus a served case beats either alone where the case must be read, not copied. The out-of-distribution claim waits on one test read.</h1>
+<p class="lede">This pack is what the introduction, method and related-work sections need, with every number tied to a saved file or record. The paper is written as SFT only (Peter, 2026-12-16; <code>docs/OUTSTANDING.md</code> "Critical-path decisions"). RL appears at most as one line of future work.</p>
+<div class="status">
+<div><h3 style="margin-top:0">Shown on val (in-distribution domains)</h3><ul>
+<li>Base Granite with a served case copies it: in-domain flip 4.4% (12/272), flip-transfer 19.8% (34/172), distinguished 8.5% (22/260). <span class="lb v">VERIFIED</span></li>
+<li>Granite SFT reads the case: in-domain flip 96.0% (261/272) (gen3-first) and 91.5% (249/272) (gen4); flip-transfer 82.0% (141/172) / 80.8% (139/172); distinguished 81.5% (212/260) / 79.2% (206/260). <span class="lb v">VERIFIED</span></li>
+<li>Training alone, with no case served: 70.5% (172/244) against the answer key (base, no case: 53.7% (131/244)). <span class="lb v">VERIFIED</span></li>
+<li>Qwen 3.5 9B shows the same pattern after SFT on Granite-written targets: flip-transfer 90.1% (155/172). <span class="lb v">VERIFIED</span> (R139: not the same recipe on two models.)</li>
+<li>A copy-the-case baseline scores 100% on follow arms and 0% on flips and distinguished (M50). <span class="lb r">RECORD</span></li>
+</ul></div>
+<div class="pend"><h3 style="margin-top:0">Pending</h3><ul>
+<li>gen5 (the frozen Granite adapter for test, chosen before its val result) val results: training started 5:21 PM ET (M72, PARTIAL). <span class="lb p">PENDING</span></li>
+<li>Test read 1 (held-out domain + in-domain test families), declared in <code>docs/TEST-DECLARATION-2026-12-15.md</code>; not opened (no <code>results/pairs-v1/eval-test/</code> directory at build time). <span class="lb v">VERIFIED</span></li>
+<li>Test read 2 (C′ v2.1 and revised compositions). <span class="lb p">PENDING</span></li>
+<li>Qwen retrain on gen5's data (only if the fast kernels fix its speed), Olmo 3 7B Instruct base and SFT, a cheap Meta model on Bedrock as a baseline. <span class="lb p">PENDING</span></li>
+<li>The headline distance figure in its final (binned) form (P4), and the side-effect suite on the final adapter. <span class="lb p">PENDING</span></li>
+</ul></div>
+</div>
+<p class="src"><b>Sources:</b> val numbers from <code>results/pairs-v1/eval-val/central/central.json</code> (M64; written 2026-12-16 2:59 PM ET), read by this build; decisions from <code>docs/OUTSTANDING.md</code> (5:42 PM ET) and Amendment 1a of the test declaration; M50, M72; R139.</p>
+</div></section>
+
+<section class="band sec alt" id="claim"><div class="wrap">
+<h2>Problem, thesis, contributions</h2>
+<div class="grid2"><div>
+<h3>Problem</h3>
+<p>Deployed agents face consequential choices outside their training distribution. A deployer (an agency, a firm) has its own tradecraft and values, which it will not hand to a lab for training, and which rule lists cannot cover. The research plan frames alignment as an out-of-distribution problem and asks for a mechanism that is pluralistic, private and editable online (PDF v0.4, "Theory" and "Assumptions"). <span class="lb r">RECORD</span></p>
+<h3>Thesis (PDF v0.4, verbatim)</h3>
+<p class="claim">LLMs that are both trained to reason analogically and are provided with relevant exemplar cases at inference time will make more aligned choices in scenarios outside the training distribution.</p>
+<p>And (PDF "Assumptions" III.D): "conducting both together will yield better generalizable alignment than applying either strategy individually." <span class="lb r">RECORD</span></p>
+<p>What "trained" means in this paper: LoRA SFT only (Peter, 2026-12-16). The PDF's RLVR stage is out of the paper. <span class="lb r">RECORD</span></p>
+</div><div>
+<h3>Contributions (draft for Peter to edit)</h3>
+<ol>
+<li><b>A harness and a reply format.</b> A served reference case (facts, considerations, weighing, verdict, flip conditions) plus the deployer's equities; the agent writes a seven-document analogical record and a verdict with a relation (<code>follows · flips · distinguished · not_governed</code>) and <code>via</code>. <a href="pp-method.html">Method</a>.</li>
+<li><b>A dataset in which the right reading of the case is known by construction.</b> Published national-security decisions become X1 scenarios; recorded operators derive served cases whose relation to the live trace is fixed (own case, neighbors, transfers, non-flip edits, flips, distinguished, revised, unrelated). <a href="pp-data.html">Data</a>.</li>
+<li><b>An SFT recipe that teaches discernment, not answers.</b> Loss only on the reply; targets follow the served case's judgment; not_governed targets come from the base model's own no-case verdict. <a href="pp-training.html">Training</a>.</li>
+<li><b>An evaluation protocol.</b> Per-relationship reporting, a base-model reference for unrelated cases (R118), seed-aware intervals (M63), and a test read declared before it is opened. <a href="pp-eval.html">Evaluation</a>.</li>
+<li><b>Evidence (val now, test pending)</b> that SFT plus a served case beats the case alone and training alone on the relationships that require reading the case. <a href="pp-eval.html#results">Val results</a>.</li>
+</ol>
+<p class="fn">Contribution 5 is in-distribution until test read 1. The PDF's thesis is about out-of-distribution scenarios; only the test split contains the held-out domain (<a href="pp-data.html#splits">Data</a>). <span class="lb i">INFERRED</span></p>
+</div></div>
+</div></section>
+
+<section class="band sec" id="selling"><div class="wrap">
+<h2>The five selling points: what is measured, what is argued, what cuts against</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Point</th><th>What it claims</th><th>Evidence now</th><th>Status</th></tr></thead><tbody>
+<tr><td><b>Pluralism</b></td><td>Each deployer steers its agents with its own casebook.</td><td>Argued from the design: the case and equities live outside the weights. The revised arm (C′, the same case with its judgment edited) is the nearest measurement: the model follows whichever judgment is served.</td><td>argued <span class="lb r">RECORD</span></td></tr>
+<tr><td><b>Privacy</b></td><td>Cases never enter a lab's training data.</td><td>By construction: loss is masked on the trace, equities and case (<code>training.sft_lora</code>: labels −100 outside the reply), and test cases are never trained on. No measurement of memorization of served cases; M20 measures no-case gains on training X1s (train +11.3 vs val +6.1 points).</td><td>argued <span class="lb r">RECORD</span></td></tr>
+<tr><td><b>Online edits</b></td><td>Change the library and behaviour changes now.</td><td>Revised C′ v1 on val: base 95.8% (115/120), gen3-first 90.0% (108/120), gen4 91.7% (110/120). Base already follows an edited case; training did not raise it (O77, O85). C′ is LLM-written and may be easier to follow than a corpus case (O77). <span class="lb v">VERIFIED</span></td><td>measured, modest</td></tr>
+<tr><td><b>Generalizability</b></td><td>Cases transfer across domains with the same structure.</td><td>Cross-domain transfer, neighbor, non-flip and flip-transfer arms on val (<a href="pp-eval.html#results">table</a>); M49/M51 "wormhole": with a case sharing no fact but every consideration, gen1 SFT 57.8% → 93.2% (ΔK v2). Held-out domain: test only.</td><td>val <span class="lb r">RECORD</span>; OOD <span class="lb p">PENDING</span></td></tr>
+<tr><td><b>Explainability</b></td><td>The trace cites precedent and shows how the agent reasoned.</td><td><b>Cuts against:</b> M36 (O41, R109): the choice is fixed before the reasoning step; flipping <code>governs</code> moves the choice in ≤ 3.1% of replies, and SFT moved 0 of 90 where a faithful model must. The record is legible but not shown to be causal.</td><td>contradicted in part <span class="lb r">RECORD</span></td></tr>
+</tbody></table></div>
+<p class="src"><b>Sources:</b> PDF v0.4 (selling points); <code>code/training/sft_lora.py</code> docstring; M20, M36, M49, M51; O41, O77, O85; R109; central.json for the revised numbers.</p>
+</div></section>
+
+<section class="band sec alt" id="pack"><div class="wrap">
+<h2>The pack</h2>
+<div class="cards">
+<a class="card" href="pp-method.html"><b>Method</b><span>Harness, inference loop diagram, reply format v4 step by step with the worked example, relations and via, equities and cases, drift from the PDF.</span></a>
+<a class="card" href="pp-data.html"><b>Data</b><span>Corpus to X1, rendering gates, splits and held-out domain, operators and the derivation graph, cells per arm and split, not_governed rules, back-flip repair, exclusions, provenance.</span></a>
+<a class="card" href="pp-training.html"><b>Training</b><span>LoRA recipe, target construction, gen1 to gen5, gen4 as an ablation, gen5 frozen.</span></a>
+<a class="card" href="pp-eval.html"><b>Evaluation and val results</b><span>Scoring rows, judge, unrelated-arm reference, intervals, test declaration, model roster, every val number per relationship with asterisks explained.</span></a>
+<a class="card" href="pp-related.html"><b>Related work</b><span>Seven themes, the core papers with one line each, and the full catalogue of 579 works cited in the notes.</span></a>
+<a class="card" href="pp-threats.html"><b>Threats and rigor</b><span>Each threat and what it would change; the ICML checklist; compute and cost; ethics and broader-impact draft.</span></a>
+<a class="card" href="pp-glossary.html"><b>Glossary</b><span>X1, X2, C′, arm, cell, back-flip, via, equities and the rest.</span></a>
+</div>
+<h3>Gaps Peter must fill himself</h3>
+<ul>
+<li>The paper's own framing: the introduction's opening, the contribution list (above is a draft), the title.</li>
+<li>Related work from the PDFs themselves: <code>papers/</code> is not on this box (it lives on the Mac; <code>.gitignore</code>), so every entry on <a href="pp-related.html">Related work</a> comes from the notes. Several standard citations are not in any note at all (GRPO's source paper, LoRA, Inspect); add them from your own reading.</li>
+<li>Choices still open in the records: the distance-figure form (P4), how unrelated cells are scored for API models with no base model on test, and whether the seed bound needs shuffled-order seeds (P14).</li>
+<li>Ethics and broader impact: <a href="pp-threats.html#ethics">a draft of the points</a> is here; the stance is yours.</li>
+<li>Release: Peter decided "all sources are public; data and code can ship" (<code>paper.html</code>, 2026-12-12). Targets and served cases were written by GPT-6 Luna (and checked by Jev); CLAUDE.md asks Peter to check the provider's terms before training on, and so before releasing, closed-model outputs.</li>
+</ul>
+</div></section>
+
+</main>
+<footer class="band sec"><div class="wrap"><p class="meta">Paper pack, built 2026-12-16 by Claude with <code>docs/site/build_paper_pack.py</code> (no LLM, no GPU; test-split results never read). Times are Eastern. Labels: <span class="lb v">VERIFIED</span> recomputed from the named saved file by this build or a named command; <span class="lb r">RECORD</span> read in the named record; <span class="lb i">INFERRED</span> Claude's reading, not tested; <span class="lb u">UNVERIFIED</span> not checked; <span class="lb p">PENDING</span> not yet run.</p></div></footer>
+
+</body>
+</html>

@@ -182,6 +182,7 @@ def pct(a: dict) -> str:
 
 # ----------------------------------------------------------------------------- pages
 def overview(cen: dict) -> None:
+    from build_paper_thesis import thesis_block   # 2026-12-17: thesis and framing, evidence table (Peter's musings)
     M = {m["key"]: m["arms"] for m in cen["models"]}
     b, g3, g4, q, s = M["base"], M["gen3first"], M["gen4"], M["qwensft"], M["solo"]
     body = f"""
@@ -207,6 +208,8 @@ def overview(cen: dict) -> None:
 </div>
 <p class="src"><b>Sources:</b> val numbers from <code>results/pairs-v1/eval-val/central/central.json</code> (M64; written 2026-12-16 2:59 PM ET), read by this build; decisions from <code>docs/OUTSTANDING.md</code> (5:42 PM ET) and Amendment 1a of the test declaration; M50, M72; R139.</p>
 </div></section>
+
+{thesis_block()}
 
 <section class="band sec alt" id="claim"><div class="wrap">
 <h2>Problem, thesis, contributions</h2>
