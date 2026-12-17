@@ -114,3 +114,74 @@ ICLR 2025) and a contradicting paper, Right vs. Right (Yuan et al.).*
 
 *Peter's screenshot: the AAMAS 2026 listing of "Right vs. Right: Evaluating How LLMs Handle Ethical Dilemmas" (Yuan,
 Murukannaiah, Singh; DOI 10.65109/IKOT9584) is marked WITHDRAWN.*
+
+## 2026-12-17, about 2:09 PM ET — the paper structure Peter is running with
+
+> Okay, here's the paper structure that I think I'd like to go with, and we can tweak this over time as necessary.
+> Here's what I'm running with. It's a little bit different than the one that you proposed. We'll start with the
+> introduction as a big category. Under there, we'll have:
+> * Motivation, which is who aligns.
+> * Values in context: don't steer.
+> * The served case gets copied.
+> * I'll mention my solution, which is that values plus case, plus train, makes a big difference.
+> * A contributions list, explicitly enumerating what the key findings are that I offer to the academic community here,
+>   and then, in the latter, as a clear enumerated list, articulating the different candidates that we're going to show.
+>
+> Then we're going to jump into problem construction and system, or proposed system. I might rework that name, but in
+> here we'll have:
+> * The setting, which includes what the agent, trace, decision point, deployer, harness, options, and all that are.
+> * What the harness injects, which is how we articulate the equities list as well as what's in a case: FKWV phi.
+> * What model we show, what the model is supposed to say next with our YAML template for FK, the question and options,
+>   whether it governs, whether the case governs it or not, WV, the relation, and all that.
+>
+> Then we mention how we're going to score only the verdict. Actually, maybe that doesn't belong. It's probably worth
+> mentioning there, maybe in passing, not in much detail, but just saying we're trying to impose this reasoning
+> structure. Ultimately, when we're doing evaluations, we're rewarding just getting it right. That way, we have a clean
+> signal, rather than, like, my prior is that this sort of structured reasoning will help, but we don't want to bake
+> that into the evaluation. Maybe we can mention that there. Maybe we move that down below to the evaluation section.
+> Let me know what you think. Anyway, next up in there, you have: we allude to the case trace relations and families.
+> Again, I don't think that needs to be in here. I think that should go down lower in the section about data, because
+> here we're just defining basically the harness infrastructure and what's in a case and what the model is supposed to
+> say. Once we go to data, we talk about:
+> * the corpus and the ingest pipeline, which takes us from the raw data to cases X
+> * the perturbation operators, how we go from cases X to cells X1, X2
+> * the cell solvers with the code and the LLMs that build that into an actual training example
+> * of course, the trace and case rendering operators
+>
+> All that sort of stuff goes into data. Maybe in there is where it makes sense, because that's where we're defining
+> the perturbation operators, and the perturbation operators are an exact match to how we define the relations and the
+> families. I think:
+> 1. We should introduce the perturbation operators.
+> 2. We should say this yields these relationships, these families.
+>
+> I think that should be in there rather than in the problem construction and system. That's where we can talk about
+> it, because we're doing this based on a corpus rather than on having people respond. We can't just make alterations
+> to cases and then have our human labelers give us new answers. All of it needed to be true by construction, and
+> that's how we did all that. Anyway, the next big section is training, where we just say it's LoRA SFT, and then maybe
+> we talk a little bit about the data mixture, mention we considered RLVR, and then why we decided not to proceed with
+> RLVR. Then we go into evaluation. We talk through the candidate models, with whether or not it has equities or prompts
+> or traces, all that. Whatever statistics we're using, we define those loosely, and then pre-registration and test
+> holdout to make clear that we're not training or doing validation and then improvements on the test set, keeping that
+> separate. Then we go into the big results section. I agree with the subsections each being like a takeaway:
+> * Listed values don't steer alone, and we show the evidence of that.
+> * Case alone gets copied.
+> * Prompt instruction helps, but it's limited.
+> * Training helps a lot.
+> * Side effects.
+>
+> If we find other results as we're getting in the data, that can be tweaked a bit. Then we go to limitations,
+> conclusions, impact AI use. I'm not sure exactly what should go in the conclusion section, except maybe that's where
+> we take it back up to the high level, like philosophical abstraction, ideological thing about this. It's probably a
+> super quick paragraph. It just says we show that if model trainers train analogical reasoning with corrigibility and
+> discernment, then they can devolve alignment (or at least some part of alignment, greater responsibility over
+> alignment) down to end deployers who wish to steer models. This has all sorts of benefits that I guess I'll already
+> have said in the intro, but the conclusion just wraps that up again and then says our results show that it's state of
+> the art because we exceed, at least within the class of small models. I don't want to pay to run Astra and Fable on
+> this. That's too expensive, but within the small models, if we can prove that this works already, then great news.
+> Then we show that we've made a substantive contribution. Anyway, Claude, now what I'd like you to do is in Overleaf,
+> within the section folder. I know I told you don't usually edit there, but for now, you can. I want you to create the
+> files for each of those sections, just so I have the text files already built, and then go into main.txt and put all
+> those insert lines, whatever, so that it goes and points to those sections. Tee them up just so that now I can proceed
+> and go in and write all those without having to manually create those files. Also, I want you to start drafting up
+> those sections within the council folder. Sounds good, and then I'm going to start writing, and I'll take inspiration
+> from your council folder.
