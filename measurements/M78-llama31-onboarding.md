@@ -85,7 +85,19 @@ right after Olmo's (29) and ahead of the test-read tiers (30+). Estimates (INFER
 0.6 + 3.0 + 4.0 GPU-hours.
 
 ## Smoke result
-Not run yet (queued 8:14 PM ET).
+**Attempt 1 (gpubox-2 GPU 0, 8:24-8:39 PM ET): failed before any reply.** vLLM's engine died at load:
+`FileNotFoundError ... snapshots/0e9e39f2.../model-00001-of-00004.safetensors` (VERIFIED: the box's
+`benchbook-gpuq/code/inference/logs/vllm-20261217-012439.log`; the box's Llama model folder was 8.9 MB). The client then
+saw only "connection refused" until the attempt was killed. Cause: on firo the weight files are symlinks into the
+shared HF blob store `/data/hf/hub/blobs/<xx>/...` (outside the model folder). `serve_and_run.sh` copies the model folder
+with `rsync -a` (the links themselves, not their targets) and skips the copy when `snapshots/*/config.json` exists.
+That this is the mechanism is INFERRED from the firo/box listings; it was not reproduced. RECORD (main, 8:4x PM ET):
+main copied the four blobs and the model folder to both boxes 8:36-8:39 PM ET (`rsync -aR` of the resolved blob paths)
+and killed the hung attempt 1. The executor is changing `serve_and_run.sh` to fail fast when the server dies and to
+check the blobs, not only `config.json`. VERIFIED 8:42 PM ET: on gpubox-1 and gpubox-2 the four safetensors hash to their
+LFS oids (`sha256sum` of each blob vs the snapshot link name; known answer first: blob `41dde9ee` gives `92ecfe1a` on
+firo and on gpubox-2). (A first check against the shared-blob *file names* said BAD for all four: those names are not
+the content sha256. It was caught by that known-answer test.) The orchestrator retries at 8:44 PM ET (attempt 2).
 
 ## Open points
 - The date header ("Today Date: 26 Jul 2024") is in every Llama prompt; traces carry their own dates. Kept because it is
