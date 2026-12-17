@@ -101,3 +101,15 @@ Written by Claude (GPU-queue executor, on main's instruction to fix audit items 
     `t-base-v4box-noeq-nocase-p{1,2}of2`.
   - **E1 arm:** the no-case control of the declared base Granite + v4box read (`base-v4boxB-r69h`, amendment 2), the same
     X1s, k and settings with the pilot2 equities. Nothing else changes.
+
+## Amendment 2e (written Thu 2026-12-17 8:49 AM ET, before any of these test replies is generated)
+
+Peter (2026-12-17 ~8:45 AM ET) adds replication test reads, all OUTSIDE the Holm family (H0-H6 stay on Granite):
+- **Llama 3.1 8B Instruct and Olmo 3 7B Instruct:** base and gen5 SFT, each with the short box prompt (scaffold `v4box`)
+  on the `.r69h` test cells WITH the no-case control (cells P0C1T0, P0C0T0, P0C1T1, P0C0T1), plus distinguished/hard-negative
+  (gen2dist). This replicates H2, H3, H5 and the alignment-tax check per model. Olmo SFT carries the O92 caveat (trained
+  on 2,043 of 2,183 rows).
+- **Base Qwen 3.5 9B with the box prompt** on the same test cells with control (completes Qwen's H2/H3/H5 test
+  replication with the already-declared Qwen SFT read).
+- Same scoring (v5.3), sampling (T 1.0 / top_p 0.95), cells and statistics as amendment 2. Results reported per model,
+  never pooled into the primary contrasts.
