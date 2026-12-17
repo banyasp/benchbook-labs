@@ -10,6 +10,20 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O88 · 2026-12-16 · Base Olmo 3 7B Instruct (and a few Granite SFT no-case replies) write the verdict inside the reasoning document
+- Base Olmo on the detailed v4 prompt often never opens a `kind: verdict` document. It writes the verdict's fields
+  inside `kind: reasoning`, either as a nested `verdict:` map (often with `relation` / `via` / `decisive` / `now`
+  dedented to the reasoning's top level) or as top-level `choice:` / `course:` keys after an empty `verdict:`.
+  VERIFIED (M77; `eval.allpairs.parse_eval` on the raw replies of
+  `results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g`, e.g. `olmoraw|self|DR-CORPUS-NX-0bd11643-E1@v1|DR-CORPUS-NX-0bd11643-E1@v1|0`).
+- Counted with allpairs-scoring-v5.3, which reads such a verdict (Peter 2026-12-16; not loosened). Over 101 val runs
+  (69,219 replies), 65 replies have it: base Olmo 24 of 257 (smoke 7 of 40; the in-flight `olmoraw-v4B-r69h`, 17 of the
+  217 there when scanned), and Granite SFT v4min no-case control replies 41 of 24,114 (gen1min 18; gen3, gen3first1ep,
+  gen3first2ep, gen3s1 and gen4 4-6 each; top-level shape, mostly no or off-schema `relation`). No other model or
+  scaffold has it (0 of 44,848). Source: `results/pairs-v1/eval-val/verdict-in-reasoning-reach-v5.3-20261216.json`.
+- The regex counter `eval.analysis.verdict_in_reasoning` counts 2 more on the smoke (9). In those 2 the reasoning
+  document is broken: prose ends it before `verdict:`, or it does not load. They stay no_verdict.
+
 ### O87 · 2026-12-16 · The M48 "zero decisive counterparts" label does not reproduce on a re-run for about one in four train pairs
 - Found in M72 (gen5). The 82 train not_governed pairs in gen4 (random 51, lookalike 31) were all far in both samples
   in M48 (`results/governs-check/m48/placed.jsonl`). The same pairs, re-judged with the same prompt, role
