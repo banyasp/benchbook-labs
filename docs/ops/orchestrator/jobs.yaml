@@ -26,6 +26,7 @@ jobs:
       gpus:
       - 0
     reserve_until_et: 2026-12-17 09:00
+    note: v3 (pinned IP), pid 1023946 (wrapper 1023941), started 7:21 PM ET
 - id: trk-box-smoke
   priority: 4
   owner: box-prompt agent
@@ -75,6 +76,44 @@ jobs:
       gpus:
       - 3
     reserve_until_et: 2026-12-16 21:00
+- id: olmo-smoke-r69h
+  priority: 8
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - 'mkdir -p results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g && echo ''Sampling label: the one shared setting for every open model, temperature 1.0, top_p 0.95 (role policy; Peter R148 2026-12-16).
+    Olmo card T 0.6 NOT used. Served with REASONING_PARSER=none (serve.sh opt-out, 2026-12-16).'' > results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g/SAMPLING-LABEL.txt'
+  - K=2 CONC=8 bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g olmoraw v4 results/olmo3/cells-val-smoke20.r69g.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.format_smoke --run results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g --out results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g/format-smoke.json
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 0.3
+  max_retries: 1
+  progress:
+  - results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g/samples.jsonl
+  note: 'Olmo smoke rerun (M75 smoke failed at server start: Granite reasoning parser); 20 val cells x k 2, base, v4, mode B, T 1.0/top_p 0.95'
+- id: test-train-runner
+  priority: 9
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/train_on_box.sh
+  args: []
+  env:
+    CONFIG: results/orchestrator-smoke/train/sft_lora.runner-test.yaml
+    DATA: results/orchestrator-smoke/train/golden16.jsonl
+    EVAL_DATA: results/orchestrator-smoke/train/val4.jsonl
+    OUT: results/orchestrator-smoke/train/run-test
+    EXTRA: --no-wandb
+  est_hours: 0.2
+  max_retries: 0
+  progress:
+  - logs/orch/test-train-runner.remote.log
+  note: 'train_on_box.sh test: 3 steps on 16 gen5 rows (Granite), checkpoints synced back read-only'
 - id: basepatch
   priority: 10
   owner: orchestrator
@@ -229,16 +268,17 @@ jobs:
   env: &id004
     MODEL: allenai/Olmo-3-7B-Instruct
     NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
   est_hours: 3.5
   max_retries: 2
   deps:
     jobs:
-    - trk-olmo-smoke
+    - olmo-smoke-r69h
     files:
     - logs/GO-olmo
   progress:
   - results/pairs-v1/eval-val/olmoraw-v4B-r69h*/samples.jsonl
-  note: 'Olmo queue v2 stage baseval on .r69h; gate logs/GO-olmo = smoke format checked (executor/main) | BLOCKED: serve.sh needs a no-reasoning-parser option for Olmo first'
+  note: Olmo queue v2 stage baseval on .r69h, T 1.0/top_p 0.95; gate logs/GO-olmo = executor checked format-smoke.json
 - id: olmo-refs-targets
   priority: 26
   owner: orchestrator
@@ -301,6 +341,7 @@ jobs:
     NAME: olmo-3-7b-instruct
     LORA: results/sft/run-gen5-olmo3/adapter
     LORA_NAME: olmosft
+    REASONING_PARSER: none
   est_hours: 4.0
   max_retries: 2
   deps:

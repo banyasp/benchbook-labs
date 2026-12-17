@@ -1,0 +1,10 @@
+# serve.sh REASONING_PARSER opt-out: byte-identity check (executor, 2026-12-16 7:39 PM EST)
+# old = code/inference/versions/serve.v3-before-reasoning-parser-optout.sh, new = code/inference/serve.sh; both run from one scratch dir with tmux/date stubbed (tmux new-session's command captured), same env per case.
+granite-default: IDENTICAL (677 bytes)
+granite-lora-dp2: IDENTICAL (898 bytes)
+qwen: IDENTICAL (662 bytes)
+olmo-default: IDENTICAL (859 bytes)
+## granite default (old = new):
+env HF_HOME=/data/hf VLLM_USE_FLASHINFER_SAMPLER=0 /x/.venv/bin/vllm serve ibm-granite/granite-4.2-8b   --served-model-name granite-4.2-8b --dtype bfloat16 --port 8000   --max-model-len 32768 --gpu-memory-utilization 0.90   --reasoning-parser granite_thinking_parser --reasoning-parser-plugin /tmp/claude-1000/-home-ubuntu-benchbook-labs/2d7d1900-9171-4809-b325-41b0de4e6e6f/scratchpad/servecheck/inference/granite_thinking_parser.py   --tool-call-parser qwen3_coder --enable-auto-tool-choice   --enable-prefix-caching    2>&1 | tee /tmp/claude-1000/-home-ubuntu-benchbook-labs/2d7d1900-9171-4809-b325-41b0de4e6e6f/scratchpad/servecheck/inference/logs/vllm-20261216-000000.log
+## olmo REASONING_PARSER=none (new):
+env HF_HOME=/data/hf VLLM_USE_FLASHINFER_SAMPLER=0 /x/.venv/bin/vllm serve allenai/Olmo-3-7B-Instruct   --served-model-name olmo-3-7b-instruct --dtype bfloat16 --port 8000   --max-model-len 32768 --gpu-memory-utilization 0.90      --tool-call-parser qwen3_coder --enable-auto-tool-choice   --enable-prefix-caching    2>&1 | tee /tmp/claude-1000/-home-ubuntu-benchbook-labs/2d7d1900-9171-4809-b325-41b0de4e6e6f/scratchpad/servecheck/inference/logs/vllm-20261216-000000.log

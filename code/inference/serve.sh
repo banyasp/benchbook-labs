@@ -6,7 +6,8 @@
 #   bash code/inference/serve.sh --status   is it up? (GET /v1/models)
 #
 # Uses the Benchbook venv (Python 3.12, Firo Labs pins; see requirements-gpu.in).
-# Override with env vars: MODEL, PORT, MAX_LEN, GPU_UTIL, VENV, SESSION, EXTRA (more vllm serve flags).
+# Override with env vars: MODEL, PORT, MAX_LEN, GPU_UTIL, VENV, SESSION, EXTRA (more vllm serve flags),
+# REASONING_PARSER=none (drop the Granite thinking parser; Olmo).
 # Olmo 3 7B Instruct (2026-12-16): MODEL=allenai/Olmo-3-7B-Instruct NAME=olmo-3-7b-instruct [LORA=<adapter> LORA_NAME=olmosft].
 #
 # Prefix caching is always on (--enable-prefix-caching): eval/rejection sampling send the same 15-20k-token prompt
@@ -66,13 +67,17 @@ mkdir -p logs
 log="logs/vllm-$(date +%Y%m%d-%H%M%S).log"
 # granite_thinking_parser.py is IBM's plugin from the model repo (reviewed copy): it splits <think>...</think>
 # into `reasoning_content` and strips the leading newline from `content`.
+# REASONING_PARSER=none (2026-12-16, GPU-queue executor; main's instruction): no reasoning parser, for models whose tokenizer
+# has no <think> tokens (Olmo 3 7B Instruct: the Granite parser makes vLLM refuse to start). Default unchanged.
+if [ "${REASONING_PARSER:-granite_thinking_parser}" = none ]; then RP_FLAGS=""
+else RP_FLAGS="--reasoning-parser granite_thinking_parser --reasoning-parser-plugin $PWD/granite_thinking_parser.py"; fi
 # Pass the environment explicitly: a tmux server that is already running gives new sessions ITS environment, not ours.
 ENVS="HF_HOME=$HF_HOME VLLM_USE_FLASHINFER_SAMPLER=0"
 [ -n "${CUDA_VISIBLE_DEVICES:-}" ] && ENVS="$ENVS CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
 tmux new-session -d -s "$SESSION" "env $ENVS $VENV/bin/vllm serve $MODEL \
   --served-model-name $NAME --dtype bfloat16 --port $PORT \
   --max-model-len $MAX_LEN --gpu-memory-utilization $GPU_UTIL \
-  --reasoning-parser granite_thinking_parser --reasoning-parser-plugin $PWD/granite_thinking_parser.py \
+  $RP_FLAGS \
   --tool-call-parser qwen3_coder --enable-auto-tool-choice \
   --enable-prefix-caching $DP_FLAGS $LORA_FLAGS ${EXTRA:-} 2>&1 | tee $PWD/$log"
 echo "started $SESSION  DP=$DP GPUs=${CUDA_VISIBLE_DEVICES:-all}  log: code/inference/$log"

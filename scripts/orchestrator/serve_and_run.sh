@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
+# EDIT ONLY BY ATOMIC REPLACE (write a copy, then mv): running jobs are executing this file.
 # Generic GPU job for the orchestrator (scripts/orchestrator/orchestrator.py). Serves ONE model with vLLM on the given
 # GPUs of ONE named box (DP = number of GPUs), opens an SSH tunnel to firo, runs the client commands on firo in order
 # (Jev keys and outputs stay on firo), then stops the server. Exit code = number of failed commands (0 = all ok).
 #   env: BOXNAME (docs/ops/boxes.json name), GPUS (e.g. 2 or 0,1), RPORT (box), LPORT (firo), JOB,
-#        MODEL (HF id), NAME (served name), [LORA=<adapter dir on firo> LORA_NAME=sft], [CONC]
+#        MODEL (HF id), NAME (served name), [LORA=<adapter dir on firo> LORA_NAME=sft], [CONC],
+#        [REASONING_PARSER=none] (Olmo: serve.sh without the Granite thinking parser)
 #   args: client commands, each run with `bash -c` from the repo root with URL, CONC and
 #         BENCHBOOK_MODEL_POLICY__BASE_URL exported.
 # Before serving it rsyncs code/, scripts/, config/ from firo into its own box dir /home/ubuntu/benchbook-gpuq (main
@@ -41,7 +43,7 @@ cleanup() { [ -n "$TUN" ] && kill $TUN 2>/dev/null; $S "cd $WT && SESSION=$SESSI
 trap cleanup EXIT
 $S "cd $WT && SESSION=$SESSION PORT=$RPORT bash code/inference/serve.sh --stop" >/dev/null 2>&1
 $S "cd $WT && CUDA_VISIBLE_DEVICES=$GPUS DP=$NG SESSION=$SESSION PORT=$RPORT VENV=$MAIN/.venv MODEL=$MODEL NAME=$NAME \
-    $LF HF_HUB_OFFLINE=1 bash code/inference/serve.sh" || { say "!! serve"; exit 94; }
+    $LF ${REASONING_PARSER:+REASONING_PARSER=$REASONING_PARSER} HF_HUB_OFFLINE=1 bash code/inference/serve.sh" || { say "!! serve"; exit 94; }
 ssh -i $KEY -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -N -L $LPORT:localhost:$RPORT ubuntu@$BOX & TUN=$!
 export URL=http://localhost:$LPORT/v1 BENCHBOOK_MODEL_POLICY__BASE_URL=http://localhost:$LPORT/v1
 export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1
