@@ -42,6 +42,7 @@ GROUPS = [  # group, [(file, nav label, one-line description)]
               ("data.html", "Data notes", "The relationships table, the partition grid, the SFT mix, what is missing.")]),
     ("Results", [("results.html", "Results", "Per-relationship results, RL pilots, the cross-model table, side effects, audits."),
                  ("results-val.html", "Results: val (draft)", "The paper's prompt × case × train design on frozen val cells: H0-H6 with intervals, the ladder per family, every relationship per cell, case effects, the alignment-tax check, failure reads."),
+                 ("results-grid.html", "Final results grid", "The paper's conditions only, one block per model: every relationship and family by condition (training, equities, prompt, case), red-yellow-green scale, hover for n, CI and runs; H0-H6 by family (amendment 2f)."),
                  ("diagnostics.html", "Diagnostics", "Hover any per-relationship number for its failure causes, click for example replies; asterisks mark the loosened scoring rule."),
                  ("gallery.html", "Gallery", "Each result with its exact prompts, exhibits, threats to validity and reproduce commands."),
                  ("frontier.html", "Frontier test", "Frontier and comparison models on the val cells (M34)."),
