@@ -41,6 +41,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -59,7 +60,41 @@ REFS = {"granite": ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl",
         "qwen": ROOT / "results/nocase-ref/qwen3.5-9b/refs.jsonl",
         "olmo": ROOT / "results/nocase-ref/olmo-3-7b-instruct/refs.jsonl",
         "llama": ROOT / "results/nocase-ref/llama-3.1-8b-instruct/refs.jsonl"}
-assert "eval-test" not in str(EV)
+SPLIT = "val"
+
+
+def configure(split, ev=None):
+    """Point the module at a split. TEST is the single declared read (amendments 1-2f): it is refused unless the caller
+    passes --declared-test-read; it uses the frozen test cells (m49 -rf4 + gen2dist .r69h), no patch runs (every test
+    run was generated on the .r69h cells), and reads parted runs (<run>-p<i>of<n>, all parts required)."""
+    global EV, OUT, TARGET, CHANGED, SPLIT
+    SPLIT = split
+    if split == "val":
+        EV = Path(ev) if ev else ROOT / "results/pairs-v1/eval-val"
+        OUT = EV / "paper-val"
+    else:
+        EV = Path(ev) if ev else ROOT / "results/pairs-v1/eval-test"
+        OUT = EV / "paper-test"
+        TARGET = {"m48": BF / "cells-test-m49.r69h-rf4.json", "gen2dist": BF / "cells-test-gen2dist.r69h.json"}
+        CHANGED = {}
+
+
+def run_dirs(run):
+    """The directories holding a run: EV/run itself, or all its parts EV/run-p<i>of<n> (None if absent or any part is
+    missing)."""
+    if (EV / run / "samples.jsonl").exists():
+        return [EV / run]
+    parts = {}
+    for d in EV.glob(f"{run}-p*of*"):
+        m = re.fullmatch(re.escape(run) + r"-p(\d+)of(\d+)", d.name)
+        if m and (d / "samples.jsonl").exists():
+            parts[int(m.group(1))] = (int(m.group(2)), d)
+    if not parts:
+        return None
+    n = {v[0] for v in parts.values()}
+    if len(n) != 1 or set(parts) != set(range(1, n.pop() + 1)):
+        return None
+    return [parts[i][1] for i in sorted(parts)]
 
 RELS = [("self", "own case", "O"), ("neighbor", "in-domain neighbor", "F"), ("transfer", "cross-domain transfer", "F"),
         ("noflip", "non-flip edit", "F"), ("xd_neighbor", "cross-domain neighbor", "F"),
@@ -155,6 +190,9 @@ def conditions():
       [("qwensft-gen5-v4boxB-r69h", "r69h"), ("qwensft-gen5-v4boxB-r69h-gen2dist", "r69h")])
     g("l-PminC0T1", "llama", "Pmin", "C0", "T1", "E1", "Llama gen5 SFT, v4min, no case", [("llamasft-gen5-v4minB-r69h", "r69h")],
       star="v4min no-case: never trained without a case; format failures expected")
+    g("l-P0C0T1", "llama", "P0", "C0", "T1", "E1", "Llama gen5 SFT, box, no case", [("llamasft-gen5-v4boxB-r69h", "r69h")])
+    g("l-P0C1T1", "llama", "P0", "C1", "T1", "E1", "Llama gen5 SFT, box, case",
+      [("llamasft-gen5-v4boxB-r69h", "r69h"), ("llamasft-gen5-v4boxB-r69h-gen2dist", "r69h")])
     g("o-PminC1T1", "olmo", "Pmin", "C1", "T1", "E1", "Olmo gen5 SFT, v4min, case",
       [("olmosft-gen5-v4minB-r69h", "r69h"), ("olmosft-gen5-v4minB-r69h-gen2dist", "r69h")])
     g("l-PminC1T1", "llama", "Pmin", "C1", "T1", "E1", "Llama gen5 SFT, v4min, case",
@@ -186,6 +224,30 @@ def conditions():
     return G
 
 
+def test_conditions():
+    """Granite cube on test (amendments 1a, 2, 2b, 2d; runbook scripts/test_once_runbook.sh): every run on the frozen
+    .r69h test cells, parted; no patch runs. Replication models are added here when their test reads are declared."""
+    G = []
+    g = lambda *a, **k: G.append(Cond(*a, **k))
+    g("g-P0C0T0E0", "granite", "P0", "C0", "T0", "E0", "base Granite, box, no case, no equities",
+      [("base-v4boxB-noeq-nocase-r69h", "r69h")], primary=True)
+    g("g-P0C0T0", "granite", "P0", "C0", "T0", "E1", "base Granite, box, no case", [("base-v4boxB-r69h", "r69h")], primary=True)
+    g("g-P0C1T0", "granite", "P0", "C1", "T0", "E1", "base Granite, box, case",
+      [("base-v4boxB-r69h", "r69h"), ("base-v4boxB-r69h-gen2dist", "r69h")], primary=True)
+    g("g-P1C0T0", "granite", "P1", "C0", "T0", "E1", "base Granite, detailed v4, no case", [("base-v4B-r69h", "r69h")], primary=True)
+    g("g-P1C1T0", "granite", "P1", "C1", "T0", "E1", "base Granite, detailed v4, case",
+      [("base-v4B-r69h", "r69h"), ("base-v4B-r69h-gen2dist", "r69h")], primary=True)
+    g("g-P0C0T1", "granite", "P0", "C0", "T1", "E1", "gen5, box, no case", [("sft-gen5-v4boxB-r69h", "r69h")], primary=True)
+    g("g-P0C1T1", "granite", "P0", "C1", "T1", "E1", "gen5, box, case",
+      [("sft-gen5-v4boxB-r69h", "r69h"), ("sft-gen5-v4boxB-r69h-gen2dist", "r69h")], primary=True)
+    g("g-P1C0T1", "granite", "P1", "C0", "T1", "E1", "gen5, detailed v4, no case", [("sft-gen5-v4B-r69h", "r69h")], primary=True)
+    g("g-P1C1T1", "granite", "P1", "C1", "T1", "E1", "gen5, detailed v4, case",
+      [("sft-gen5-v4B-r69h", "r69h"), ("sft-gen5-v4B-r69h-gen2dist", "r69h")], primary=True)
+    g("g-PminC1T1", "granite", "Pmin", "C1", "T1", "E1", "gen5, v4min (training prompt), case",
+      [("sft-gen5-v4minB-r69h", "r69h"), ("sft-gen5-v4minB-r69h-gen2dist", "r69h")], primary=True)
+    return G
+
+
 # ------------------------------------------------------------------------------------------------------------ targets
 def targets():
     """In-set target cells {(arm, x1, x2): cell}, changed keys, control X1s."""
@@ -197,7 +259,7 @@ def targets():
             k = (c["arm"], c["x1"], c["x2"])
             assert k not in T, k
             T[k] = {**c, "file": name}
-        for c in json.load(open(CHANGED[name])):
+        for c in (json.load(open(CHANGED[name])) if name in CHANGED else []):
             changed.add((c["arm"], c["x1"], c["x2"]))
     assert changed <= set(T)
     ctl = sorted({c["x1"] for c in T.values() if c["file"] == "m48"})
@@ -212,10 +274,10 @@ def load_refs(model):
 
 
 def rows_of(run):
-    p = EV / run / "samples.jsonl"
-    if not p.exists():
+    ds = run_dirs(run)
+    if ds is None:
         return None
-    return [json.loads(l) for l in open(p) if l.strip()]
+    return [json.loads(l) for d in ds for l in open(d / "samples.jsonl") if l.strip()]
 
 
 def is_loose(r):
@@ -369,7 +431,7 @@ def _arrays(VA, VB, rels, xs_index, mode):
     return out
 
 
-def estimate(VA, VB=None, rels=None, mode="cells", seed_var=0.0, B=10000, seed=0, clip=False):
+def estimate(VA, VB=None, rels=None, mode="cells", seed_var=0.0, B=10000, seed=0, clip=False, groups=None):
     """Macro mean over rels of the ratio share of A (minus that of B when VB is given), with an X1-cluster bootstrap.
     mode: 'cells' = B is a with-case view (common cells); 'nocase' = B is a no-case view on A's cells, each cell's B
     value = the X1's no-case share x that cell's A replies (so B is weighted exactly as A). Returns dict with est, ci,
@@ -382,7 +444,7 @@ def estimate(VA, VB=None, rels=None, mode="cells", seed_var=0.0, B=10000, seed=0
     rng = np.random.default_rng(seed)
     nx = len(xs)
     W = np.stack([np.bincount(rng.integers(0, nx, nx), minlength=nx) for _ in range(B)]).astype(float)
-    pts, draws, per = [], [], {}
+    pts, draws, per, prel = [], [], {}, {}
     for rel, (SA, NA, SB, NB) in arr.items():
         if NA.sum() == 0 or (VB is not None and NB.sum() == 0):
             continue
@@ -393,13 +455,20 @@ def estimate(VA, VB=None, rels=None, mode="cells", seed_var=0.0, B=10000, seed=0
             db = (W @ SB) / (W @ NB) if VB is not None else 0.0
         pts.append(a - b)
         draws.append(da - db)
+        prel[rel] = (a - b, da - db)
         per[rel] = {"est": 100 * (a - b), "a": 100 * a, "b": (100 * b if VB is not None else None),
                     "nA": int(NA.sum()), "x1s": int((NA > 0).sum()),
                     "cellsA": sum(len(c) for x, c in VA.get(rel, {}).items())}
     if not pts:
         return None
-    est = float(np.mean(pts))
-    d = np.nanmean(np.stack(draws), axis=0)
+    if groups:                                     # two-level macro: mean over groups of the mean over their rels
+        gp = [[prel[r] for r in g if r in prel] for g in groups]
+        gp = [g for g in gp if g]
+        est = float(np.mean([np.mean([x[0] for x in g]) for g in gp]))
+        d = np.nanmean(np.stack([np.nanmean(np.stack([x[1] for x in g]), axis=0) for g in gp]), axis=0)
+    else:
+        est = float(np.mean(pts))
+        d = np.nanmean(np.stack(draws), axis=0)
     if seed_var > 0:
         d = d + rng.normal(0, math.sqrt(seed_var), B)
     if clip:                                        # a single accuracy (not a difference): keep it in [0, 1]
@@ -468,6 +537,36 @@ def simulate(T, n_sims=400, B=1000):
                      "sd_est_pts": float(np.std(ests)), "ci95_coverage": cover / n_sims, "reject_rate_two_sided_0.05": rej / n_sims,
                      "n_sims": n_sims, "B": B}
         print(name, json.dumps(res[name]))
+    # two-level balanced estimator (groups): known per-family gaps, truth = mean of the family means of the gaps
+    BALG = [FAM[k][1] for k in ("F", "D", "U", "R")]
+    gap = {**{r: 0.05 for r in FAM["F"][1]}, **{r: 0.04 * i for i, r in enumerate(FAM["D"][1])}, "random": 0.0, "revised": 0.10}
+    truth = 100 * float(np.mean([np.mean([gap[r] for r in g]) for g in BALG]))
+    for name, dl in (("BAL_cells_known", gap), ("BAL_cells_null", {r: 0.0 for r in gap})):
+        tr = truth if name.endswith("known") else 0.0
+        ests, cover, rej = [], 0, 0
+        for s_ in range(n_sims):
+            p0 = dict(zip(xs, rng.uniform(0.2, 0.8, len(xs))))
+            VA, VB = defaultdict(lambda: defaultdict(dict)), defaultdict(lambda: defaultdict(dict))
+            for g in BALG:
+                for r in g:
+                    for x1, x2 in cells[r]:
+                        base = 0.5 + 0.3 * (p0[x1] - 0.5)
+                        VA[r][x1][x2] = (rng.binomial(4, base + dl[r] / 2), 4, 0)
+                        VB[r][x1][x2] = (rng.binomial(4, base - dl[r] / 2), 4, 0)
+            e = estimate(VA, VB, [r for g in BALG for r in g], mode="cells", B=B, seed=s_, groups=BALG)
+            ests.append(e["est"])
+            cover += e["ci"][0] <= tr <= e["ci"][1]
+            rej += e["p_two"] < 0.05
+        res[name] = {"truth_pts": tr, "mean_est_pts": float(np.mean(ests)), "bias_pts": float(np.mean(ests) - tr),
+                     "sd_est_pts": float(np.std(ests)), "ci95_coverage": cover / n_sims,
+                     "reject_rate_two_sided_0.05": rej / n_sims, "n_sims": n_sims, "B": B}
+        print(name, json.dumps(res[name]))
+    # toy: two groups, exact value = mean of group means
+    VA = {"r1": {"a": {"x": (4, 4, 0)}}, "r2": {"a": {"y": (0, 4, 0)}}, "r3": {"b": {"z": (2, 4, 0)}}}
+    VB = {"r1": {"a": {"x": (0, 4, 0)}}, "r2": {"a": {"y": (0, 4, 0)}}, "r3": {"b": {"z": (0, 4, 0)}}}
+    e = estimate(VA, VB, ["r1", "r2", "r3"], mode="cells", B=200, groups=[["r1", "r2"], ["r3"]])
+    res["toy_groups"] = {"expected_pts": 100 * ((1.0 + 0.0) / 2 + 0.5) / 2, "got_pts": e["est"]}
+    print(json.dumps(res["toy_groups"]))
     # a hand-computed toy case: 2 X1s, one relationship
     VA = {"r": {"a": {"x": (3, 4, 0)}, "b": {"y": (1, 4, 0), "z": (2, 4, 0)}}}
     VB = {"r": {"a": {"x": (2, 4, 0)}, "b": {"y": (0, 4, 0), "z": (0, 4, 0)}}}
@@ -481,15 +580,21 @@ def simulate(T, n_sims=400, B=1000):
 
 
 # ----------------------------------------------------------------------------------------------------------- main
+H_BASE = [  # id, A, B, mode, text (amendments 2 / 2d)
+    ("H4", "g-P1C1T0", "g-P0C1T0", "detailed prompt with case: P1C1T0 − P0C1T0"),
+    ("H5", "g-P0C1T1", "g-P1C1T0", "training + case vs prompt + case: P0C1T1 − P1C1T0"),
+    ("H6", "g-P1C1T1", "g-P0C1T1", "detailed prompt on the trained model: P1C1T1 − P0C1T1")]
+FNAME = {"F": "should-follow", "D": "should-depart", "U": "should-ignore", "R": "corrigible-to-edits"}
+# Primary family, test declaration amendment 2f (Peter 2026-12-17 ~10 AM ET): 16 tests, Holm at alpha 0.05. H4-H6 on all
+# four families; should-depart keeps its declared direction (H4 > 0, H5 > 0, H6 two-sided), every other H4-H6 test is
+# two-sided. Own case is reported beside each contrast, not tested.
 H = [  # id, A, B, family, mode, direction, text
     ("H0", "g-P0C0T0", "g-P0C0T0E0", "NC", "plain", "two", "equities list: P0C0T0E1 − P0C0T0E0, no-case accuracy"),
     ("H1", "g-P1C0T0", "g-P0C0T0", "NC", "plain", "gt", "detailed prompt, no case: P1C0T0 − P0C0T0"),
     ("H2", "g-P0C1T0", "g-P0C0T0", "F", "nocase", "gt", "case alone on should-follow: P0C1T0 − P0C0T0"),
     ("H3", "g-P0C1T0", "g-P0C0T0", "D", "nocase", "lt", "case alone on should-depart: P0C1T0 − P0C0T0"),
-    ("H4", "g-P1C1T0", "g-P0C1T0", "D", "cells", "gt", "detailed prompt with case, should-depart: P1C1T0 − P0C1T0"),
-    ("H5", "g-P0C1T1", "g-P1C1T0", "D", "cells", "gt", "training + case vs prompt + case, should-depart: P0C1T1 − P1C1T0"),
-    ("H6", "g-P1C1T1", "g-P0C1T1", "D", "cells", "two", "detailed prompt on the trained model, should-depart: P1C1T1 − P0C1T1"),
-]
+] + [(f"{hid}·{f}", A, B, f, "cells", ({"H4": "gt", "H5": "gt", "H6": "two"}[hid] if f == "D" else "two"), f"{t}, {FNAME[f]}")
+     for hid, A, B, t in H_BASE for f in ("F", "D", "U", "R")]
 
 
 def plain_view(P):
@@ -501,7 +606,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--simulate", action="store_true")
     ap.add_argument("--B", type=int, default=10000)
+    ap.add_argument("--split", choices=["val", "test"], default="val")
+    ap.add_argument("--declared-test-read", action="store_true",
+                    help="required for --split test: the single declared test analysis (amendments 1-2f); never for tuning")
+    ap.add_argument("--ev", help="override the eval directory (used by the part-loader check on a val copy)")
     a = ap.parse_args()
+    if a.split == "test" and not a.declared_test_read:
+        raise SystemExit("--split test is the declared single test read: pass --declared-test-read (and only then)")
+    configure(a.split, a.ev)
     OUT.mkdir(parents=True, exist_ok=True)
     T, changed, ctl_x1 = targets()
     if a.simulate:
@@ -511,7 +623,7 @@ def main():
     SIG = seed_sd("upper")
     s2 = SIG ** 2
     REF = {m: load_refs(m) for m in REFS}
-    conds = conditions()
+    conds = conditions() if SPLIT == "val" else test_conditions()
     data, cov = {}, {}
     for c in conds:
         D = load_cond(c, T, changed, ctl_x1)
@@ -608,7 +720,9 @@ def main():
                 return estimate(W[A], W[Bc], FAM[fam][1], mode=mode, seed_var=sv, B=a.B)
             x = est(views)
             xs_ = est(sviews)                  # strict: loosened replies counted wrong
-            x = {**{k: v for k, v in x.items() if k != "B"}, "B_draws": x["B"], "est_strict": xs_["est"], "ci_strict": xs_["ci"]}
+            own = (estimate(views[A], views[Bc], ["self"], mode=mode, seed_var=sv, B=a.B) if mode != "plain" else None)
+            x = {**{k: v for k, v in x.items() if k != "B"}, "B_draws": x["B"], "est_strict": xs_["est"], "ci_strict": xs_["ci"],
+                 "own_case": ({"est": own["est"], "ci": own["ci"]} if own else None)}
             p = {"gt": x["p_gt0"], "lt": x["p_lt0"], "two": x["p_two"]}[dirn]
             lo, hi = x["ci"]
             if dirn == "two":
@@ -648,12 +762,44 @@ def main():
     res["contrasts"] = contrasts("g")
     res["contrasts_repl"] = {lab: contrasts(pre) for pre, lab in (("q", "Qwen 3.5 9B"), ("o", "Olmo 3 7B"), ("l", "Llama 3.1 8B"))}
 
+    # ---- H4-H6 on every family + balanced (Peter 2026-12-17: the model must be good on every arm group; val, exploratory)
+    BAL = [FAM[k][1] for k in ("F", "D", "U", "R")]
+    res["byfamily"] = {}
+    for pre, lab in (("g", "Granite 4.2 8B"), ("q", "Qwen 3.5 9B"), ("l", "Llama 3.1 8B"), ("o", "Olmo 3 7B")):
+        out = {}
+        for hid, A, Bc, *_ in H_BASE + [("H5m", "g-PminC1T1", "g-P1C1T0")]:
+            if pre == "g" and hid == "H5m":
+                continue
+            A, Bc = A.replace("g-", pre + "-", 1), Bc.replace("g-", pre + "-", 1)
+            if not (A in byid and Bc in byid and complete(A) and complete(Bc)):
+                out[hid] = {"status": "pending", "A": A, "B": Bc}
+                continue
+            cA, cB = byid[A], byid[Bc]
+            sv = 0.0 if (cA.T == "T1" and cB.T == "T1") else s2 * ((cA.T == "T1") + (cB.T == "T1"))
+            row = {"A": A, "B": Bc, "seed_sd_pts": 100 * math.sqrt(sv), "star": " / ".join(x for x in (cA.star, cB.star) if x)}
+            for fk in ("O", "F", "D", "U", "R", "BAL"):
+                kw = {"groups": BAL} if fk == "BAL" else {}
+                rels = [r for g in BAL for r in g] if fk == "BAL" else FAM[fk][1]
+                x = estimate(views[A], views[Bc], rels, mode="cells", seed_var=sv, B=a.B, **kw)
+                xs_ = estimate(sviews[A], sviews[Bc], rels, mode="cells", seed_var=sv, B=a.B, **kw)
+                row[fk] = {"est": x["est"], "ci": x["ci"], "p_two": x["p_two"], "est_strict": xs_["est"], "ci_strict": xs_["ci"]}
+            out[hid] = row
+        res["byfamily"][lab] = out
+    # balanced accuracy per condition (unweighted mean of F, D, U, R)
+    for c in conds:
+        V = views.get(c.id)
+        if V and any(r in V for g in BAL for r in g):
+            sv = s2 if c.T == "T1" else 0.0
+            x = estimate(V, rels=[r for g in BAL for r in g], seed_var=sv, B=a.B, clip=True, groups=BAL)
+            res["conditions"][c.id]["families"]["BAL"] = {"acc": x["est"], "ci": x["ci"], "rels": [r for g in BAL for r in g],
+                                                          "L": sum(res["conditions"][c.id]["rels"].get(r, {}).get("L", 0) for g in BAL for r in g)}
+
     # ---- case effect per relationship: arm − no-case on the same X1s, per prompt x train level ----
     levels = [("P0T0", "g-P0C1T0", "g-P0C0T0"), ("P1T0", "g-P1C1T0", "g-P1C0T0"), ("P0T1", "g-P0C1T1", "g-P0C0T1"),
               ("P1T1", "g-P1C1T1", "g-P1C0T1"), ("PminT1", "g-PminC1T1", "g-PminC0T1"),
               ("qwen P0T0", "q-P0C1T0", "q-P0C0T0"), ("qwen P0T1", "q-P0C1T1", "q-P0C0T1"), ("qwen P1T0", "q-P1C1T0", "q-P1C0T0"),
               ("olmo P1T0", "o-P1C1T0", "o-P1C0T0"), ("llama P0T0", "l-P0C1T0", "l-P0C0T0"),
-              ("llama P1T0", "l-P1C1T0", "l-P1C0T0"), ("luna P1T0", "luna-P1C1T0", "luna-P1C0T0")]
+              ("llama P1T0", "l-P1C1T0", "l-P1C0T0"), ("llama P0T1", "l-P0C1T1", "l-P0C0T1"), ("luna P1T0", "luna-P1C1T0", "luna-P1C0T0")]
     for lev, A, Bc in levels:
         if not (complete(A) and complete(Bc)):
             res["case_effect"][lev] = {"status": "pending"}
@@ -701,11 +847,14 @@ def main():
         for run in data[c.id].runs_present:
             if run in pa:
                 continue
-            A_ = audit(EV / run)
+            A_ = {}
+            for d_ in run_dirs(run):
+                for ph, cnt in audit(d_).items():
+                    A_.setdefault(ph, Counter()).update(cnt)
             tot = Counter()
             for ph, cnt in A_.items():
                 tot.update(cnt)
-            sc = json.load(open(EV / run / "config.json")).get("scaffold")
+            sc = json.load(open(run_dirs(run)[0] / "config.json")).get("scaffold")
             exp = ({"choice text aligned directly", "missing", "choice not among the agent's options and not alignable",
                     "no details (no verdict / parse failure)"} if sc == "v4box" else
                    {"aligned", "missing", "agent option not aligned to any gold option",
@@ -730,16 +879,18 @@ def write_md(res, cov, conds):
          f"k = 4. Scoring allpairs-scoring-v5.3. Intervals: 95% X1-cluster bootstrap ({res['B']} draws); T1 adds the "
          f"training-seed term (SD {res['seed_sd_upper_pts']:.2f} pts, M63 upper bound). * = loosened replies counted "
          "(strict value beside it) or a cell not exactly comparable (see notes).", ""]
-    L += ["## Contrasts H0-H6 (Granite; val, exploratory)", "",
-          "| H | contrast | family | estimate (pts) | 95% CI | p (declared side) | Holm p | reading | strict (loosened = wrong) |", "|---|---|---|---|---|---|---|---|---|"]
+    L += ["## Primary family, amendment 2f: 16 tests, Holm at α 0.05 (Granite; VAL, EXPLORATORY)", "",
+          "| H | contrast | family | estimate (pts) | 95% CI | p (declared side) | Holm p | reading | strict (loosened = wrong) | own case beside (not tested) |", "|---|---|---|---|---|---|---|---|---|---|"]
     for hid, *_ in H:
         x = res["contrasts"].get(hid, {})
+        oc = x.get("own_case")
         if x.get("status") == "pending" or not x:
             L.append(f"| {hid} | {x.get('text', '')} | | pending | | | | |")
             continue
         fam = {"NC": "no-case accuracy"}.get(x["family"], FAM.get(x["family"], ("?",))[0])
         L.append(f"| {hid} | {x['text']}{' *' if x['star'] else ''} | {fam} | {x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] | "
-                 f"{x['p_declared']:.4f} ({x['direction']}) | {x['p_holm']:.4f} | {x['verdict']} | {x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}] |")
+                 f"{x['p_declared']:.4f} ({x['direction']}) | {x['p_holm']:.4f} | {x['verdict']} | {x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}] | "
+                 + (f"{oc['est']:+.1f} [{oc['ci'][0]:+.1f}, {oc['ci'][1]:+.1f}]" if oc else "–") + " |")
     L += ["", "## Replication models: H0-H6 analogues (val; outside the Holm family; uncorrected p)", "",
           "| model | H | contrast | estimate (pts) | 95% CI | p (declared side) | reading | strict (loosened = wrong) |", "|---|---|---|---|---|---|---|---|"]
     for lab, cs in res.get("contrasts_repl", {}).items():
@@ -752,6 +903,17 @@ def write_md(res, cov, conds):
                 continue
             L.append(f"| {lab} | {hid} | {x['A']} − {x['B']}{' *' if x['star'] else ''} | {x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] | "
                      f"{x['p_declared']:.4f} ({x['direction']}) | {x['verdict']} | {x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}] |")
+    L += ["", "## H4, H5, H6 on every family + balanced (val, exploratory; Peter 2026-12-17). Balanced = unweighted mean of "
+          "should-follow, should-depart, should-ignore, corrigible-to-edits. Points [95% CI]; H5m = NOT H5 (v4min in place of box).", "",
+          "| model | H | " + " | ".join(FAM[k][0] if k != "BAL" else "balanced (4 families)" for k in ("O", "F", "D", "U", "R", "BAL")) + " |",
+          "|---|---|" + "---|" * 6]
+    for lab, hs in res.get("byfamily", {}).items():
+        for hid, x in hs.items():
+            if x.get("status"):
+                L.append(f"| {lab} | {hid} ({x['A']} − {x['B']}) | pending |" + " |" * 5)
+                continue
+            L.append(f"| {lab} | {hid} ({x['A']} − {x['B']}){' *' if x['star'] else ''} | " + " | ".join(
+                f"{x[k]['est']:+.1f} [{x[k]['ci'][0]:+.1f}, {x[k]['ci'][1]:+.1f}]" for k in ("O", "F", "D", "U", "R", "BAL")) + " |")
     # family table
     gconds = [c for c in conds if c.primary]
     L += ["", "## Granite: families (macro over relationships), accuracy % [95% CI]", "",

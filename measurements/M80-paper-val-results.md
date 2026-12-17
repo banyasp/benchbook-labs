@@ -115,3 +115,24 @@ Llama gen5 SFT val finished 6:32 AM ET (RECORD: main; orchestrator `llama-sft-va
 [+22.9, +40.8]; H3 −52.4 [−61.4, −43.3]; H4 −0.9 [−4.2, +2.3]; H5 / H6 / box tax pending (no box or v4 SFT run);
 H5m +72.4 [+63.1, +81.1]; Llama gen5 v4min should-depart 82.2%, no case 0/300. Qwen H5m +45.1 [+36.0, +54.6]
 (strict +65.1). Olmo SFT: running, pending.
+
+## Update 2026-12-17, 10:11-10:30 AM ET (amendment 2f: 16-test primary family; per-family H4-H6 + balanced; Llama box SFT)
+- `eval.analysis.paper_val`: the primary family is now amendment 2f's 16 tests (H0, H1, H2·F, H3·D, H4/H5/H6 x F, D, U, R;
+  should-depart keeps its declared side, every other H4-H6 test two-sided; Holm over 16), with own case beside each.
+  Secondary: H4-H6 per family plus a balanced score (unweighted mean of F, D, U, R; two-level macro in `estimate(groups=)`).
+  Known-answer test of the balanced estimator (`--simulate`, 400 sims): bias −0.05 pts, CI coverage 0.933, null rejection
+  0.055 at 5%; toy two-group case exact (50.0). VERIFIED (`paper-val/simulate.json`).
+- Test-ready but not run on test: `--split test --declared-test-read` (refused without the flag) reads parted runs
+  `<run>-p<i>of<n>` (all parts required) on the frozen test cells (m49 -rf4 + gen2dist .r69h), Granite cube only. The part
+  loader was checked on a val copy split into 2 parts: 2,176 = 2,176 replies, identical sample ids; a missing part gives None.
+  No test file was opened.
+- Llama gen5 SFT box (`llamasft-gen5-v4boxB-r69h` + `-gen2dist`, finished 9:55 AM ET, RECORD: main): configs checked, v5.3,
+  0 `score_error` in 2,664 replies, no errors.jsonl; path audit normal. Added `l-P0C0T1`, `l-P0C1T1`.
+- VERIFIED (`paper-val/paper-val.md`, 10:21 AM ET), Granite, Holm over 16: significant H2 +38.3, H3 −29.3, H4·R +15.8
+  [+6.0, +26.5] (Holm 0.0096), H5·F +9.6 [+3.9, +15.7] (0.011), H5·D +75.1, H6·D −5.7; H1 +7.7 Holm 0.149; H4·D −5.0
+  (opposite). Balanced: H4 +1.7 [−2.3, +5.5], H5 +21.9 [+16.6, +27.3], H6 −2.3 [−4.9, +0.0]. Llama H5 per family F +10.4,
+  D +70.4, U +15.8, R +0.0, balanced +24.2; Llama box tax +1.3 [−6.4, +9.1].
+- Schema change in `paper-val.json` (told main): `contrasts` keys are now the 16 ids (`H0`..`H3`, `H4·F` .. `H6·R`; the
+  old `H4`/`H5`/`H6` should-depart entries are `H4·D`/`H5·D`/`H6·D`); new keys `byfamily`, `contrasts_repl`,
+  `families.BAL` per condition, per-contrast `own_case`, `est_strict`/`ci_strict`, `B_draws` (the old `B` key held the draw
+  count and overwrote the B-side id; `B` is now the B condition id).

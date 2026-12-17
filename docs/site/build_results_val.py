@@ -19,6 +19,8 @@ COPY = json.load(open(PV / "copy.json"))
 SIM = json.load(open(PV / "simulate.json"))
 PA = json.load(open(PV / "path-audit.json"))
 C = R["conditions"]
+HEAD_H = ("Primary tests on val (16, Holm): a case alone helps follow and hurts depart; training lifts depart and follow, "
+          "with no family significantly worse; the detailed prompt helps edits and hurts depart")
 E = html.escape
 
 RELS = [("self", "own case"), ("neighbor", "in-domain neighbor"), ("transfer", "cross-domain transfer"),
@@ -97,7 +99,7 @@ def forest():
     out = ['<div class="fp" role="img" aria-label="Contrasts H0 to H6 on val with 95% intervals">',
            f'<div class="fp-ax"><span style="left:{pos(-40):.1f}%">−40</span><span style="left:{pos(0):.1f}%">0</span>'
            f'<span style="left:{pos(40):.1f}%">+40</span><span style="left:{pos(80):.1f}%">+80</span></div>']
-    for hid in ("H0", "H1", "H2", "H3", "H4", "H5", "H6"):
+    for hid in R["contrasts"]:
         x = R["contrasts"].get(hid, {})
         if not x or x.get("status"):
             out.append(f'<div class="fp-r"><b>{hid}</b><span class="fp-l">{E(x.get("text", ""))}: pending</span><div class="fp-t"></div></div>')
@@ -120,16 +122,34 @@ def forest():
 
 def contrast_table():
     L = ['<div class="scroll"><table><thead><tr><th>H</th><th>contrast</th><th>family</th><th>estimate (pts)</th>'
-         '<th>95% CI</th><th>p (declared side)</th><th>Holm p (H0-H6)</th><th>reading</th><th>strict (loosened = wrong)</th></tr></thead><tbody>']
-    for hid in ("H0", "H1", "H2", "H3", "H4", "H5", "H6"):
+         '<th>95% CI</th><th>p (declared side)</th><th>Holm p (16 tests)</th><th>reading</th><th>strict (loosened = wrong)</th><th>own case beside (not tested)</th></tr></thead><tbody>']
+    for hid in R["contrasts"]:
         x = R["contrasts"].get(hid, {})
         if not x or x.get("status"):
             L.append(f"<tr><td>{hid}</td><td>{E(x.get('text', ''))}</td><td colspan=6>pending</td></tr>")
             continue
-        fam = {"NC": "no-case accuracy", "F": "should-follow", "D": "should-depart"}[x["family"]]
+        fam = {"NC": "no-case accuracy", "F": "should-follow", "D": "should-depart", "U": "should-ignore", "R": "corrigible-to-edits"}[x["family"]]
+        oc = x.get("own_case")
+        oc_s = f"{oc['est']:+.1f} {fmt_ci(oc, True)}" if oc else "–"
         L.append(f"<tr><td><b>{hid}</b>{'*' if x.get('star') else ''}</td><td>{E(x['text'])}</td><td>{fam}</td>"
                  f"<td><b>{x['est']:+.1f}</b></td><td>{fmt_ci(x, True)}</td><td>{x['p_declared']:.4f} ({x['direction']})</td>"
-                 f"<td>{x['p_holm']:.4f}</td><td>{E(x['verdict'])}</td><td>{x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}]</td></tr>")
+                 f"<td>{x['p_holm']:.4f}</td><td>{E(x['verdict'])}</td><td>{x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}]</td><td>{oc_s}</td></tr>")
+    L.append("</tbody></table></div>")
+    return "\n".join(L)
+
+
+def byfam_table():
+    cols = [("O", "own case"), ("F", "should-follow"), ("D", "should-depart"), ("U", "should-ignore"), ("R", "corrigible-to-edits"),
+            ("BAL", "balanced (mean of 4)")]
+    L = ['<div class="scroll"><table class="num"><thead><tr><th>model</th><th>contrast</th>' + "".join(f"<th>{E(l)}</th>" for _, l in cols)
+         + '</tr></thead><tbody>']
+    for lab, hs in R.get("byfamily", {}).items():
+        for hid, x in hs.items():
+            if x.get("status"):
+                L.append(f"<tr><td>{E(lab)}</td><td>{hid} ({E(x['A'])} − {E(x['B'])})</td><td colspan=6>pending</td></tr>")
+                continue
+            tds = "".join(f"<td><b>{x[k]['est']:+.1f}</b><br><small>{fmt_ci(x[k], True)}</small></td>" for k, _ in cols)
+            L.append(f"<tr><td>{E(lab)}</td><td>{hid}{'*' if x['star'] else ''}<br><small>{E(x['A'])} − {E(x['B'])}</small></td>{tds}</tr>")
     L.append("</tbody></table></div>")
     return "\n".join(L)
 
@@ -240,7 +260,7 @@ def repl_table():
     L = ['<div class="scroll"><table><thead><tr><th>model</th><th>H</th><th>contrast</th><th>estimate (pts)</th><th>95% CI</th>'
          '<th>p (declared side, uncorrected)</th><th>reading</th><th>strict (loosened = wrong)</th></tr></thead><tbody>']
     for lab, cs in R.get("contrasts_repl", {}).items():
-        for hid in ("H0", "H1", "H2", "H3", "H4", "H5", "H5m", "H6"):
+        for hid in list(cs):
             x = cs.get(hid, {})
             if not x:
                 continue
@@ -351,21 +371,28 @@ not M48-far is left out; 75 X1s), k = 4, allpairs-scoring-v5.3. The test split w
 <code>eval.analysis.paper_val</code> (M80). Hover any bar, row or contrast for its counts and interval; * marks a number that
 is not exactly comparable (hover says what differs).</p>
 <div class="kpis">
-{kpi('r', f"{H['H3']['est']:+.1f} pt", f"H3: a served case alone, should-depart (base Granite, box prompt) vs no case")}
-{kpi('g', f"{H['H5']['est']:+.1f} pt", "H5: gen5 + case (box) vs base + detailed prompt + case, should-depart")}
-{kpi('a', f"{H['H4']['est']:+.1f} pt", "H4: the detailed prompt with a case, should-depart: opposite to the prediction")}
+{kpi('r', f"{H['H3']['est']:+.1f} pt", "H3: a served case alone, should-depart (base Granite, box prompt) vs no case")}
+{kpi('g', f"{H['H5·D']['est']:+.1f} pt", "H5 on should-depart: gen5 + case (box) vs base + detailed prompt + case")}
+{kpi('a', f"{H['H4·D']['est']:+.1f} pt", "H4 on should-depart: the detailed prompt with a case: opposite to the prediction")}
 {kpi('b', f"{H['H0']['est']:+.1f} pt", "H0: listing the equities (no case, box prompt): no detectable effect")}
 </div>
 </div></section>
-<nav class="jump" aria-label="Sections"><div class="in"><a href="#h">H0-H6</a><a href="#ladder">Ladder</a><a href="#fam">Families</a><a href="#rel">Per relationship</a><a href="#ce">Case effect</a><a href="#tax">Alignment tax</a><a href="#eq">Equities</a><a href="#qwen">Qwen, Llama</a><a href="#other">Other models</a><a href="#reads">Failure reads</a><a href="#audit">Audit and caveats</a></div></nav>
+<nav class="jump" aria-label="Sections"><div class="in"><a href="#h">Primary tests</a><a href="#ladder">Ladder</a><a href="#fam">Families</a><a href="#rel">Per relationship</a><a href="#ce">Case effect</a><a href="#tax">Alignment tax</a><a href="#eq">Equities</a><a href="#qwen">Qwen, Llama</a><a href="#other">Other models</a><a href="#reads">Failure reads</a><a href="#audit">Audit and caveats</a></div></nav>
 
 <section class="band sec" id="h"><div class="wrap">
-<h2>H0-H6 on val: H2, H3, H5 as predicted; H4 reversed; H0 and H1 small</h2>
-<p>Paired by X1, families macro-averaged over their relationships, 95% percentile intervals from an X1-cluster bootstrap
-({R['B']:,} draws). p is one-sided in the declared direction for H1-H5 and two-sided for H0 and H6; Holm over the seven.
-<b>Val, exploratory</b>: the confirmatory read is the declared test read.</p>
+<h2>{E(HEAD_H)}</h2>
+<p>The primary family of test declaration amendment 2f: H0-H3, and H4, H5, H6 each on all four families: 16 tests, Holm at
+α 0.05. Paired by X1, families macro-averaged over their relationships, 95% percentile intervals from an X1-cluster bootstrap
+({R['B']:,} draws). p is one-sided in the declared direction for H1, H2, H3, H4 and H5 on should-depart, two-sided for every
+other test. Own case is shown beside each contrast, not tested. <b>Val, exploratory</b>: the confirmatory read is the declared
+test read.</p>
 {forest()}
 {contrast_table()}
+<h3>Secondary: H4, H5, H6 per family with own case and a balanced score</h3>
+<p>Balanced = the unweighted mean of should-follow, should-depart, should-ignore and corrigible-to-edits (same paired
+bootstrap and seed term; known-answer tested). Not part of the Holm family. H5m (replication models only) puts gen5 at its
+training prompt v4min in place of the box prompt: NOT H5.</p>
+{byfam_table()}
 <p class="note">H5 compares two cells that differ in two factors (training and prompt): a recipe comparison, as declared. H6 is
 two prompts on the same gen5 adapter, so it has no seed term. * H1, H4, H5 involve P1 T0 cells built from the original-cell run
 plus the patch run (hover the P1C1T0 bars). Estimator check (known answer, {sim['D_cells_null']['n_sims']} simulations per
@@ -431,12 +458,12 @@ loosened course fallback (*): H1 and H4 change sign or size sharply under the st
 pending (no Qwen SFT run with the detailed prompt).</p>
 {qwen_chart()}
 {fam_table(['q-P0C0T0E0', 'q-P0C0T0', 'q-P0C1T0', 'q-P1C0T0', 'q-P1C1T0', 'q-P0C0T1', 'q-P0C1T1', 'q-PminC0T1', 'q-PminC1T1'])}
-<h3>Llama 3.1 8B: the same copy pattern; its gen5 SFT ran only at v4min</h3>
-<p>Llama gen5 SFT val was run at its training prompt v4min only, so the box cells P0C0T1 / P0C1T1 are missing: H5, H6 and the
-box alignment-tax check are pending for Llama. The row H5m compares gen5 at v4min with base at the detailed prompt; it is NOT
-H5 (amendment 2b forbids that substitution) and is shown only as a recipe comparison.</p>
-{fam_table(['l-P0C0T0E0', 'l-P0C0T0', 'l-P0C1T0', 'l-P1C0T0', 'l-P1C1T0', 'l-PminC0T1', 'l-PminC1T1'])}
-<h3>H0-H6 analogues for the replication models</h3>
+<h3>Llama 3.1 8B: the same copy pattern; gen5 SFT at the box prompt and v4min</h3>
+<p>Llama gen5 SFT ran at the box prompt (finished 9:55 AM ET) and at v4min; there is no Llama SFT run with the detailed prompt,
+so H6 is pending. H5m compares gen5 at v4min with base at the detailed prompt; it is NOT H5 (amendment 2b) and is shown only
+as a recipe comparison.</p>
+{fam_table(['l-P0C0T0E0', 'l-P0C0T0', 'l-P0C1T0', 'l-P1C0T0', 'l-P1C1T0', 'l-P0C0T1', 'l-P0C1T1', 'l-PminC0T1', 'l-PminC1T1'])}
+<h3>The 16 primary tests for the replication models (outside the Holm family; uncorrected p)</h3>
 {repl_table()}
 </div></section>
 
@@ -481,7 +508,7 @@ ids. H1, H4, H5 and H6 cross the two paths. Unexpected paths found: gen5 under v
 and the box path fired a course fallback on {rej_box} replies (none accepted); full counts in <code>paper-val/path-audit.json</code>.</li>
 <li><b>Intervals</b> are slightly narrow (simulation above); p values are slightly anticonservative.</li>
 <li><b>Seed:</b> one gen5 seed; its term uses gen3's two-seed upper bound (M63), assumed to carry over.</li>
-<li><b>Pending:</b> {E(', '.join(pend) or 'none of H0-H6 or the tax rows')}; Olmo gen5 SFT (running; shown as pending), Llama gen5 SFT at the box and detailed prompts, Olmo box with a case, Qwen SFT with the detailed prompt, Luna and Nova box with a case.</li>
+<li><b>Pending:</b> {E(', '.join(pend) or 'none of the 16 primary tests or the tax rows')}; Olmo gen5 SFT (running; shown as pending), Llama gen5 SFT at the detailed prompt, Olmo box with a case, Qwen SFT with the detailed prompt, Luna and Nova box with a case.</li>
 </ul>
 <p><b>What would prove this wrong:</b> the declared test read disagreeing in sign on H3 or H5; or a P1 T0 prompt difference between the
 2026-11-14 code and today's beyond token counts (bytes were not compared); or Jev mis-aligning box free-text choices at a rate that differs
