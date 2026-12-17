@@ -1734,3 +1734,14 @@ runs:
     command: "orchestrator jobs qp1-val-*, lp1-val-*, t-qp1-v4-*, t-lp1-v4-* (runbook v7 reads qwensftp1-v4, llamasftp1-v4)"
     status: "queued 2026-12-17 ~11:20 AM ET at priority >= 90 (TEST: never read by the writer)"
     measurement: M82
+  # 2026-12-17 11:27 AM ET (Claude subagent; Peter approved interrupting, relayed by main). M82.
+  - run: "results/pairs-v1/eval-test/sft-gen5-v4boxB-r69h-p{1..7}of8 (STOPPED, partial; records only)"
+    policy: granite-4.2-8b + gen5 LoRA (sft); v4box with case cells + control (amendment 2i withdrew trained-model box case reads)
+    command: "jobs.yaml cancel: true on the running t-g5-v4box-m49-p1..7of8 at 11:27 AM ET; the daemon's cancel-kill (SIGTERM to each job's process group) 11:28:42-11:29:47 AM ET, all 7 cancelled by 11:30:54 AM ET (events.jsonl)"
+    status: "stopped 2026-12-17 ~11:29 AM ET; partial samples kept on disk (665, 643, 657, 575, 504, 483, 282 lines; not used: their no-case items are not reused); never read"
+  - run: "results/pairs-v1/eval-test/sft-gen5-v4boxB-nocase-r69h (parts -p1of8 .. -p8of8, all 8 X1 slices: 374 X1 x 4 = 1,496 no-case items, run fresh)"
+    policy: granite-4.2-8b + gen5 LoRA (sft); T 1.0 / top_p 0.95
+    scaffold: "v4box, NO case (--control-only); the gen5 T1·P0 no-case row (Peter's exception to amendment 2i)"
+    command: "orchestrator jobs t-g5-v4box-nocase-p{1..8}of8 (PART=i/8 bash scripts/test_once_runbook.sh gen5-v4box-nocase), priority 34"
+    status: "p8 queued 11:18 AM ET; p1-p7 queued 11:27 AM ET and started 11:29-11:30 AM ET on the 7 freed GPUs (TEST: never read by the writer). Supersedes the 11:15 AM ET entry's 'part -p8of8 only'"
+    measurement: M82

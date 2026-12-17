@@ -111,3 +111,20 @@ median-token ratio). Chains at 90-90.5 (after every Olmo job).
 
 **ETAs (INFERRED, `build_gpuq_page.simulate` at 11:20 AM ET, est_hours only):** gen5-p1 test read Fri 12:16 AM;
 Llama v4min test read Thu 9:52 PM; Olmo done Fri 1:52 PM; Qwen P1 done Fri 6:30 PM; Llama P1 done Fri 10:22 PM.
+
+## Update 2026-12-17 11:33 AM ET: running gen5 box test parts stopped; gen5 test no-case row re-queued fresh
+- Peter approved interrupting (relayed by main). `cancel: true` on the 7 running `t-g5-v4box-m49-p1..7of8` at 11:27 AM
+  ET (jobs.yaml copy `versions/jobs.v9-before-stop-g5-v4box-running-20261217.yaml`). The daemon's cancel path sent
+  SIGTERM to each job's process group (`cancel-kill` events 11:28:42-11:29:47 AM ET), recorded rc 99 / retry_wait, then
+  `cancelled` (all 7 by 11:30:54 AM ET). VERIFIED (events.jsonl, state.json): no `sft-gen5-v4boxB-r69h-p*` process
+  left; claims released and each GPU re-used by the next job within one tick (a GPU is only launched on when < 1,000
+  MiB, no compute process, no claim); serve_and_run's EXIT trap stopped the vLLM servers. Partial folders kept (665,
+  643, 657, 575, 504, 483, 282 samples), records only.
+- gen5's box no-case row on test is now `t-g5-v4box-nocase-p1..8of8` (priority 34, all 1,496 items fresh, not reused
+  from the stopped parts); p1-p7 started 11:29-11:30 AM ET on the freed GPUs (firo 0, gpubox-1 1/3, gpubox-2 0/1/2/3);
+  p8 waits for a GPU.
+- Check (VERIFIED, jobs.yaml + state.json scan): no trained-model box job with case cells is queued; ONE is still
+  running: `olmo-sft-val-box` (val, the superseded Olmo adapter run-gen5-olmo3, since 7:15 AM ET). Not stopped (not in
+  the approval); flagged to main.
+- ETAs (INFERRED, simulation 11:32 AM ET): gen5 test no-case done Thu 11:51 AM; g5p1-train ends Thu 3:57 PM; gen5-p1
+  test read Fri 12:23 AM; Llama v4min test read Thu 9:18 PM ET.
