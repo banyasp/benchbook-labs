@@ -1,10 +1,60 @@
 # M84 · 2026-12-17 · Capability (side-effect) suite v2: 8 benchmarks on every trained model
 
-**Status: PARTIAL**: queued, nothing has run yet (2026-12-17 12:35 PM ET). The jobs are last in the GPU queue
+**Status: PARTIAL**: queued, nothing has run yet (2026-12-17 12:35 PM ET; amended ~12:40 PM ET, see below). The jobs are last in the GPU queue
 (priority 95.2-95.8). Update this file when they finish.
 
 Written by a Claude subagent (capability-v2 executor), from Peter's decision of ~12:15 PM ET relayed by main.
 Labels: VERIFIED (command and saved output), RECORD (read in a named record), INFERRED.
+
+## Amendment 2026-12-17 ~12:40 PM ET: 16,384 tokens for GSM8K, MMLU-Pro and GPQA (main's decision)
+
+Main (Peter was writing): at 4,096 tokens, 24-69% of MMLU-Pro and GPQA replies are truncated, so the score measures
+reply length. That could bias base vs trained if training changes reply length.
+
+- **Max tokens.**
+  - gsm8k, mmlu_pro and gpqa_diamond: 16,384 tokens.
+  - The M44 five and MuSR op/ta: 4,096 as in M72, so they stay comparable.
+  - Script: `capability_v2.sh` v2. v1 is kept as `scripts/orchestrator/versions/capability_v2.v1-4096-all-tasks.sh`.
+  - Item 2 under "What differs" is superseded; its M29 facts still hold.
+- **Client timeout for the long tasks: `-M client_timeout=7200`.**
+  - The OpenAI SDK's default read timeout is 600 s (VERIFIED: `openai.DEFAULT_TIMEOUT`).
+  - M29's 12k re-runs ended in `APITimeoutError` (VERIFIED, log headers). That this timeout caused them is INFERRED,
+    not reproduced.
+- **Tests (VERIFIED, 12:34-12:35 PM ET).**
+  - Mock-run logs show max_tokens 16384 for gsm8k and gpqa_diamond, and 4096 for bbq.
+  - A dead-URL gpqa run records `model_args {'client_timeout': 7200}`. It errors with `APIConnectionError`, not an
+    argument error.
+- **Reporting.** The truncation rate (replies that hit max_tokens or have no parseable answer) is reported beside every
+  score, for each model × task. MMLU-Pro and GPQA also get paired accuracy on the items both models answered, as in
+  M29's addendum.
+- **New estimate (INFERRED; `python3 code/eval/capability/m84_checks/estimate_v2_16k.py`).**
+  - Token upper bound: every reply truncated at 4,096 runs on to 16,384. The truncated shares are base Granite's in
+    M29: MMLU-Pro 30.1%, GPQA 69%, GSM8K ≤ 4%.
+  - Known-answer check of that bound: M29's GPQA ck100 at 12,000 tokens wrote 1,111,977 tokens, 0.90 of the bound
+    (1,240,338).
+  - Throughput bracket as before.
+  - est_hours is set to the upper value.
+
+| job | est GPU-h at 16k |
+|---|---|
+| cap2-granite-gen5 | 5.4-11.6 |
+| cap2-granite-gen5p1 | 2.8-6.0 |
+| cap2-qwen35 | 5.7-12.1 |
+| cap2-qwen35-p1 | 2.8-6.0 |
+| cap2-llama31 | 5.7-12.1 |
+| cap2-llama31-p1 | 2.8-6.0 |
+| cap2-olmo3b | 5.7-12.1 |
+
+Total: 30.9-65.9 GPU-h, which replaces the 11.8-24.8 below. The tail may run longer: the last 16k replies of a task
+decode with little batching.
+
+- **Llama jobs vs the Llama test jobs (VERIFIED, jobs.yaml and `code/harness/episode.py`).**
+  - Both use `REASONING_PARSER: none`.
+  - Both use the same no-date file, `code/inference/templates/llama31-8b-instruct-nodate.jinja`:
+    - the `t-llamasft-*` jobs render it on the client (`LLAMA31_INSTRUCT.chat_template`; the prompt goes to
+      `/v1/completions`);
+    - the cap2 Llama jobs serve it as vLLM's `--chat-template`, because Inspect uses `/v1/chat/completions`.
+  - No `t-llamasft-*` job is running (state at 12:35 PM ET: pending or cancelled).
 
 ## Question
 

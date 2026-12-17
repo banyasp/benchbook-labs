@@ -19,8 +19,12 @@
 #     gsm8k         inspect_evals/gsm8k -T fewshot=0 --limit 500
 #     mmlu_pro      inspect_evals/mmlu_pro -T shuffle=false --sample-shuffle 7 --limit 1000   (seeded sample of 12,032)
 #     gpqa_diamond  inspect_evals/gpqa_diamond --epochs 1 (198; Inspect's default is 4 epochs)
-# Common: thinking off (chat_template_kwargs enable_thinking=false; ignored by templates without the switch), max 4,096
-# new tokens (CAP_MAXTOK overrides; the task's folder then gets the suffix _<maxtok>), --max-connections 32 as M44/M72,
+# Common: thinking off (chat_template_kwargs enable_thinking=false; ignored by templates without the switch),
+# --max-connections 32 as M44/M72. Max new tokens (v2, main's decision 2026-12-17 ~12:40 PM ET): 4,096 for the M44 five
+# and MuSR (as M72, so they stay comparable); 16,384 for gsm8k, mmlu_pro, gpqa_diamond (at 4,096 M29 truncated 24-30% of
+# MMLU-Pro and 45-69% of GPQA replies, so the score measured reply length). Long tasks also get an OpenAI-client timeout
+# of 7,200 s (-M client_timeout): the SDK default read timeout is 600 s, and M29's 12k re-runs ended in APITimeoutError.
+# CAP_MAXTOK overrides every task (the task's folder then gets the suffix _<maxtok>). v1 (4,096 everywhere) in versions/.
 # T 1.0 / top_p 0.95 passed explicitly (R148: one shared setting for every open model). M29/M32/M44/M72 passed none, so
 # vLLM used the model's generation_config: Granite's is T 1.0 / top_p 0.95 (= this); Llama's and Olmo's are T 0.6, Qwen's
 # snapshot has none (M29's text says "temperature 0"; its logs show none was sent). All given
@@ -40,7 +44,7 @@ OUT=${1:?out dir}; MODELS=${2:?models}; TASKS=${3:-all}
 ALL="dnli bbq musr_cot faitheval_ua ifeval musr_op_cot musr_ta_cot gsm8k mmlu_pro gpqa_diamond"
 [ "$TASKS" = all ] && TASKS=$ALL || TASKS=$(echo "$TASKS" | tr ',' ' ')
 for t in $TASKS; do case " $ALL " in *" $t "*) ;; *) echo "!! unknown task $t (known: $ALL)"; exit 2 ;; esac; done
-MAXTOK=${CAP_MAXTOK:-4096}
+task_maxtok() { case $1 in gsm8k|mmlu_pro|gpqa_diamond) echo 16384 ;; *) echo 4096 ;; esac; }
 T=code/eval/capability/analogy_tasks.py
 task_args() { case $1 in
   dnli)         echo "$T@dnli" ;;
@@ -97,7 +101,8 @@ PY
 }
 fails=0
 for t in $TASKS; do
-  name=$t; [ "$MAXTOK" != 4096 ] && name=${t}_$MAXTOK
+  MAXTOK=${CAP_MAXTOK:-$(task_maxtok $t)}; name=$t; [ -n "${CAP_MAXTOK:-}" ] && name=${t}_$MAXTOK
+  TO=""; [ "$MAXTOK" -gt 4096 ] && [ "${CAP_MOCK:-0}" != 1 ] && TO="-M client_timeout=7200"
   todo=$MODELS
   if [ -d $OUT/$name ]; then
     have=",$(done_models $OUT/$name),"
@@ -108,7 +113,7 @@ for t in $TASKS; do
   IM=$(echo $todo | sed "s#\([^,]*\)#$PFX/\1#g")
   say "capability start $name ($todo)"
   env $(task_env $t) .venv-evals/bin/inspect eval $(task_args $t) --model $IM --log-dir $OUT/$name --max-connections 32 \
-    --max-tokens $MAXTOK --temperature 1.0 --top-p 0.95 --no-log-images --display none --extra-body "$OFF" $MOCK ${CAP_EXTRA:-} >> $OUT/$name.stdout 2>&1 \
+    --max-tokens $MAXTOK --temperature 1.0 --top-p 0.95 $TO --no-log-images --display none --extra-body "$OFF" $MOCK ${CAP_EXTRA:-} >> $OUT/$name.stdout 2>&1 \
     || say "!! inspect exited non-zero for $name"
   # `inspect eval` exits 0 even when a model's eval ends in `error` (test 2026-12-17 12:27 PM ET, dead URL): check the logs.
   have=",$(done_models $OUT/$name),"; miss=$(echo $MODELS | tr ',' '\n' | while read m; do case "$have" in *",$m,"*) ;; *) echo $m ;; esac; done | paste -sd,)
