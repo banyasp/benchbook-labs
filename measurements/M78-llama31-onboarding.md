@@ -24,6 +24,10 @@ M77 (`M77-verdict-in-reasoning-v5.3.md`), so on main's instruction this entry is
 - `code/harness/episode.py`: `LLAMA31_INSTRUCT = TemplateSpec(gen_mark "<|start_header_id|>assistant<|end_header_id|>\n\n",
   think False, stops ("<|eot_id|>", "<|eom_id|>", "<|end_of_text|>"))` in `TEMPLATES`; no sampling of its own (R148).
   The template's date header is kept as written (no `date_string` passed), as vLLM's chat endpoint renders it.
+  **Superseded 8:53 PM ET (a70fbf199, Peter ~8:55 PM ET via main: a fixed date could conflict with the scenarios' own
+  dates):** the entry now carries `chat_template = code/inference/templates/llama31-8b-instruct-nodate.jinja`, the
+  tokenizer's template (saved beside it as `-original.jinja`) with exactly the two lines `Cutting Knowledge Date:
+  December 2023` and `Today Date: ...` deleted; everything else unchanged. See "Date lines removed" below.
 - `code/harness/client.py`: unchanged (stops and strip already come from the table).
 - `code/training/sft_data.py`: unchanged. It appends `eos_token_id` = `<|eot_id|>`, the token Llama's template closes
   the final assistant turn with (test `test_llama_sft_end_token`).
@@ -105,9 +109,27 @@ and 11:59 PM ET (test parts p1/p2), and the Qwen/Olmo follow-on jobs (priority 2
 smoke should run around midnight ET (INFERRED). Read `results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/format-smoke.json`
 (parseable verdicts, options_missing, refusals, median completion tokens, finish_reason `length` = truncation at 8,000).
 
+## Date lines removed (2026-12-16, 8:53 PM ET; Peter's decision relayed by main)
+- `harness.episode.TemplateSpec` gained `chat_template` (a repo-relative Jinja file; None = the tokenizer's own). Only
+  the Llama entry sets it. Versions: `code/harness/versions/episode.v-before-llama-nodate.py`,
+  `code/harness/tests/versions/test_llama_templates.v1-with-date-header.py`.
+- **Which endpoint (VERIFIED):** `llamaraw`/`llamasft` are not in `API_ROLES`/`LOCAL_CHAT`, so `eval.allpairs` uses the
+  raw harness; the offline run of the real path posted to `http://localhost:8000/v1/completions` with our rendered
+  prompt, no date text, 6,153 prompt tokens (was 6,173) (`results/llama31/offline-episode-nodate.txt`).
+  `eval.nocase_ref` and `pipeline.sft.gen3_ng` call `harness.client.continue_episode`, also `/v1/completions`. vLLM's
+  chat template is never applied, so no `--chat-template` serve flag is needed (none added).
+- **Tests (VERIFIED):** 50 passed (llama, olmo, harness) on the branch; on main after the fast-forward 31 passed. New:
+  real-row renders contain no "Today Date"/"Cutting Knowledge" and equal the tokenizer-template render with the date
+  block removed; the template file equals the tokenizer's minus exactly the two lines.
+- **Granite / Qwen / Olmo unchanged (VERIFIED):** digests of main 56122598f vs a70fbf199 equal for render, request, SFT,
+  registry and template_record (`results/llama31/equiv-nodate-compare.txt`), and equal to the 7282d1258 digests.
+- **gen5 retemplate again (VERIFIED, `results/llama31/retemplate-nodate-20261216.log`):** 2,183 rows, 0 rejects; 2,183
+  examples, 0 `check_example` failures, 0 prompts with date text; every prompt equals the v1 dry-run prompt minus the
+  date block (2,183 of 2,183); mean prompt 3,859 tokens (was 3,879), max total 8,668. gen2 val: 299 rows, 0 rejects, 299
+  of 299 equal minus the date block. The v1 dry runs are kept in `results/llama31/versions/`.
+- `llama-smoke` released (`hold: false`, 7a8432dd2, 8:55 PM ET; previous jobs.yaml in `docs/ops/orchestrator/versions/`).
+
 ## Open points
-- The date header ("Today Date: 26 Jul 2024") is in every Llama prompt; traces carry their own dates. Kept because it is
-  the template's default; a `date_string` choice would be Peter's.
 - `sft_lora.v11-olmo3-7b.yaml` still has num_decay_steps 28 (from the 2,194-row v10); gen5 is now 2,183 rows (273
   steps, v10 says 27). Not changed here (Olmo's config).
 
