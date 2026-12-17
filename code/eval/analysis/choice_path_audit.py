@@ -8,6 +8,8 @@ Paths, in the scorer's priority order (scorers.rows._resolve_choice, eval.allpai
   choice text aligned directly     free-text choice (box prompt) or unknown id, one Jev Choice call, p > 0.5
   choice not ... alignable         that call stayed <= 0.5
   + course_fallback:unparsed/omitted(*) if still untranslated and the option list failed to parse / was omitted
+  [verdict in reasoning block] prefix: allpairs-scoring-v5.3 read the verdict from the reasoning document (no
+                                   `kind: verdict` document; notes.verdict_source = "reasoning_block"; NOT loosened)
 Usage: PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.choice_path_audit <run dir> [...]
 """
 import collections as C, json, sys
@@ -23,6 +25,8 @@ def audit(run: Path) -> dict:
         if det.exists():
             n = (json.load(open(det)).get("notes") or {})
             how = ((n.get("choice") or {}).get("how")) or "no choice note"
+            if n.get("verdict_source") == "reasoning_block":     # v5.3 (Peter 2026-12-16)
+                how = "[verdict in reasoning block] " + how
             cf = n.get("course_fallback")
             if cf:
                 how += f" -> course_fallback:{cf.get('rule')}:{'accepted' if cf.get('accepted') else 'rejected'}"

@@ -147,7 +147,13 @@ SECONDARY = ("facts_enum", "facts_enum.found", "facts_enum.n_gold", "options_enu
 # loosened = ["course_fallback_omitted_options"]; `correct_without_loosened` is its v5 score (off-menu, 0). Every table
 # that counts such replies marks the number with "*" and footnotes how many (M57/M59 asterisk convention). Applies to
 # every model (base Qwen omits the list in about half its replies, O65 / R124). v5.1 = v5 for every other reply.
-SCORING = {"version": "allpairs-scoring-v5.2", "threshold": 0.5, "option_threshold": 0.5, "judge_prompts": "v2 (option instruction tuned 2026-11-09)",
+# v5.3 (2026-12-16, Peter ~8:10 PM ET: "I'm okay accepting the verdict, even if the verdict is inside the reasoning
+# block ... as long as it's structured properly"): ONLY when a reply wrote no `kind: verdict` document and its kept
+# reasoning document holds a well-formed `choice`, the verdict step is built from that document's verdict fields
+# (bench.schema.reply._verdict_from_reasoning; base Olmo 3 7B Instruct). Recorded as notes.verdict_source =
+# "reasoning_block" and the sample's `verdict_source`; NOT loosened (no asterisk). Every model and scaffold; v5.3 = v5.2
+# for every other reply.
+SCORING = {"version": "allpairs-scoring-v5.3", "threshold": 0.5, "option_threshold": 0.5, "judge_prompts": "v2 (option instruction tuned 2026-11-09)",
            "option_exact_text": "all-or-nothing pre-pass (R98, Peter 2026-11-15)",
            "judge_cache": "label-order (R122 fix, 2026-12-14)",
            "parse": "eval lint (parse_reply lint=True; Peter 2026-12-14)",
@@ -156,6 +162,8 @@ SCORING = {"version": "allpairs-scoring-v5.2", "threshold": 0.5, "option_thresho
            "via": "v5.2 (R138 fix, Peter 2026-12-15): via_match / via_consistent scored with the served case(s) and a key "
                   "carrying the lineage option map X1->X2 and, on flip arms, X2's back-flip item(s) as via; every other "
                   "row as v5.1 (served=None, X1's key)",
+           "verdict_source": "v5.3 (Peter 2026-12-16): with no kind: verdict document, the verdict is read from the "
+                             "reasoning block's verdict fields when it holds a well-formed choice (not loosened)",
            "weights": "alignment.py defaults"}   # v4 = v5 with the caller-order cache, strict parse, no course fallback;
                                                 # v3 = v4 without the pre-pass; v2 had option_threshold 0.7, judge prompts v1
 COURSE_FALLBACK_P = 0.9
@@ -164,8 +172,9 @@ LOOSENED_OMITTED = "course_fallback_omitted_options"
 
 
 def parse_eval(raw: str, noref: bool):
-    """Eval parse (allpairs-scoring-v5): tolerant of tiny YAML quote slips. Training never uses this."""
-    return parse_reply(raw, noref=noref, lint=True)
+    """Eval parse (allpairs-scoring-v5): tolerant of tiny YAML quote slips; v5.3: a verdict written inside the reasoning
+    block is read when the reply has no verdict document. Training never uses this."""
+    return parse_reply(raw, noref=noref, lint=True, verdict_from_reasoning=True)
 
 
 def parse_status(parsed) -> dict:
@@ -295,6 +304,8 @@ def score_full(parsed, key, judge, served=None, via_key=None) -> tuple[dict, dic
         r.details.setdefault("notes", {})["course_fallback"] = cf
     rows["course_fallback"] = cf
     rows["offmenu_cause"] = offmenu_cause(parsed, rows, r.details)
+    if getattr(parsed, "verdict_source", None):                  # v5.3: the verdict was read from the reasoning block
+        r.details.setdefault("notes", {})["verdict_source"] = parsed.verdict_source
     return rows, r.details
 
 
@@ -312,6 +323,7 @@ def score_fields(parsed, key, rows: dict | None, err: str | None) -> dict:
             "correct_without_loosened": (0.0 if loosened else correct),
             "off_menu": bool(choice is not None and tc is None), "model_relation": verdict.get("relation"),
             "course_fallback": s.get("course_fallback"), "offmenu_cause": s.get("offmenu_cause"),
+            "verdict_source": getattr(parsed, "verdict_source", None),
             "parse_status": parse_status(parsed),
             "eval_lint": sorted(k for k, v in (parsed.repairs or {}).items() if any(str(x).startswith("eval lint") for x in v or [])),
             "secondary": {k: s.get(k) for k in SECONDARY}, "scores": {k: v for k, v in s.items() if k not in ("course_fallback", "offmenu_cause", "loosened")},

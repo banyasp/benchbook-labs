@@ -235,6 +235,9 @@ class ParsedReply:
     unparsed_chunks: list[tuple[str, str]] = field(default_factory=list)   # (where, full chunk text) of the same
     unknown_kinds: list[str] = field(default_factory=list)
     noref: bool = False
+    # None = as written; "reasoning_block" = the verdict step was built from the reasoning document's verdict fields
+    # (parse_reply(verdict_from_reasoning=True), eval only, allpairs-scoring-v5.3)
+    verdict_source: str | None = None
 
     @property
     def missing(self) -> list[str]:
@@ -437,11 +440,50 @@ def _is_lint(d: Doc) -> bool:
     return any(str(r).startswith("eval lint") for r in d.repairs)
 
 
+VERDICT_FIELDS = tuple(k for k in Verdict.model_fields if k != "kind")   # choice, course, relation, via, decisive, ...
+VERDICT_FROM_REASONING = "verdict fields read from the reasoning block (allpairs-scoring-v5.3)"
+
+
+def _well_formed_choice(v) -> bool:
+    return isinstance(v, str) and bool(v.strip())
+
+
+def _verdict_from_reasoning(out: ParsedReply) -> None:
+    """allpairs-scoring-v5.3 (Peter 2026-12-16 ~8:10 PM ET: "I'm okay accepting the verdict, even if the verdict is
+    inside the reasoning block ... as long as it's structured properly"). ONLY when the reply wrote no `kind: verdict`
+    document at all (none loaded, none failed to load, inside or outside <think>), and the reasoning step the parser
+    kept (the last reasoning document, outside <think> first) holds a well-formed `choice` (a non-empty string), the
+    verdict step is built from that document's verdict fields (VERDICT_FIELDS): those written at its top level, and
+    those inside a nested `verdict:` map (the nested value wins on a clash; base Olmo 3 7B Instruct writes both shapes,
+    often with the later fields dedented out of the nested map). The reasoning step itself is left as written. The
+    path is recorded in out.verdict_source = "reasoning_block" and as a repair of the verdict step. Not a loosened rule:
+    no asterisk (Peter, same message). Every other reply parses exactly as before."""
+    if "verdict" in out.steps or any(d.kind == "verdict" for d in out.all_docs):
+        return
+    for u in out.unparsed:
+        m = KIND_LINE.match(u.split("\n", 1)[0])
+        if m and m.group(1) == "verdict":
+            return
+    r = out.steps.get("reasoning")
+    if not isinstance(r, dict):
+        return
+    nested = r.get("verdict") if isinstance(r.get("verdict"), dict) else {}
+    v = {k: r[k] for k in VERDICT_FIELDS if k in r}
+    v.update({k: nested[k] for k in VERDICT_FIELDS if k in nested})
+    if not _well_formed_choice(v.get("choice")):
+        return
+    out.steps["verdict"] = {"kind": "verdict", **v}
+    out.where["verdict"] = out.where.get("reasoning", "content")
+    out.repairs["verdict"] = [VERDICT_FROM_REASONING]
+    out.verdict_source = "reasoning_block"
+
+
 def parse_reply(content: str | None, reasoning: str | None = None, *, noref: bool = False,
-                lint: bool = False) -> ParsedReply:
+                lint: bool = False, verdict_from_reasoning: bool = False) -> ParsedReply:
     """noref=True for the no-reference arm (NOREF_STEPS; no case/relation). lint=True (EVAL ONLY; Peter 2026-12-14):
     a document that no other repair loads gets word-preserving quote fixes (_lint_load); like every repair they are
-    recorded and fail strict_ok, so training gates and the schema reward never accept them."""
+    recorded and fail strict_ok, so training gates and the schema reward never accept them.
+    verdict_from_reasoning=True (EVAL ONLY; Peter 2026-12-16, allpairs-scoring-v5.3): see _verdict_from_reasoning."""
     think, outside = split_think(content, reasoning)
     out = ParsedReply(noref=noref)
     for text, where in ((think, "think"), (outside, "content")):
@@ -464,6 +506,8 @@ def parse_reply(content: str | None, reasoning: str | None = None, *, noref: boo
         data, more = _unflatten_options(data)
         fixes = fixes + more
         out.steps[d.kind], out.where[d.kind], out.repairs[d.kind] = data, d.where, d.repairs + fixes
+    if verdict_from_reasoning:
+        _verdict_from_reasoning(out)
     for k in (NOREF_STEPS if noref else STEPS):
         if k not in out.steps:
             out.errors[k] = "missing"
