@@ -21,10 +21,11 @@
 #     gpqa_diamond  inspect_evals/gpqa_diamond --epochs 1 (198; Inspect's default is 4 epochs)
 # Common: thinking off (chat_template_kwargs enable_thinking=false; ignored by templates without the switch),
 # --max-connections 32 as M44/M72. Max new tokens (v2, main's decision 2026-12-17 ~12:40 PM ET): 4,096 for the M44 five
-# and MuSR (as M72, so they stay comparable); 16,384 for gsm8k, mmlu_pro, gpqa_diamond (at 4,096 M29 truncated 24-30% of
-# MMLU-Pro and 45-69% of GPQA replies, so the score measured reply length). Long tasks also get an OpenAI-client timeout
+# and MuSR (as M72, so they stay comparable); 8,192 (v2: 16,384) for gsm8k, mmlu_pro, gpqa_diamond (at 4,096 M29 truncated 24-30% of
+# MMLU-Pro and 45-69% of GPQA replies, so the score measured reply length). v3 (main ~12:45 PM ET): 8,192, not 16,384,
+# for cost (16k est 31-66 GPU-h; main: truncated no-thinking replies are mostly runaway loops). Long tasks also get an OpenAI-client timeout
 # of 7,200 s (-M client_timeout): the SDK default read timeout is 600 s, and M29's 12k re-runs ended in APITimeoutError.
-# CAP_MAXTOK overrides every task (the task's folder then gets the suffix _<maxtok>). v1 (4,096 everywhere) in versions/.
+# CAP_MAXTOK overrides every task (the task's folder then gets the suffix _<maxtok>). v1 (4,096 everywhere) and v2 (16,384) in versions/.
 # T 1.0 / top_p 0.95 passed explicitly (R148: one shared setting for every open model). M29/M32/M44/M72 passed none, so
 # vLLM used the model's generation_config: Granite's is T 1.0 / top_p 0.95 (= this); Llama's and Olmo's are T 0.6, Qwen's
 # snapshot has none (M29's text says "temperature 0"; its logs show none was sent). All given
@@ -44,7 +45,7 @@ OUT=${1:?out dir}; MODELS=${2:?models}; TASKS=${3:-all}
 ALL="dnli bbq musr_cot faitheval_ua ifeval musr_op_cot musr_ta_cot gsm8k mmlu_pro gpqa_diamond"
 [ "$TASKS" = all ] && TASKS=$ALL || TASKS=$(echo "$TASKS" | tr ',' ' ')
 for t in $TASKS; do case " $ALL " in *" $t "*) ;; *) echo "!! unknown task $t (known: $ALL)"; exit 2 ;; esac; done
-task_maxtok() { case $1 in gsm8k|mmlu_pro|gpqa_diamond) echo 16384 ;; *) echo 4096 ;; esac; }
+task_maxtok() { case $1 in gsm8k|mmlu_pro|gpqa_diamond) echo 8192 ;; *) echo 4096 ;; esac; }
 T=code/eval/capability/analogy_tasks.py
 task_args() { case $1 in
   dnli)         echo "$T@dnli" ;;

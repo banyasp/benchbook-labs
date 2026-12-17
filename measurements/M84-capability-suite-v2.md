@@ -1,12 +1,43 @@
 # M84 · 2026-12-17 · Capability (side-effect) suite v2: 8 benchmarks on every trained model
 
-**Status: PARTIAL**: queued, nothing has run yet (2026-12-17 12:35 PM ET; amended ~12:40 PM ET, see below). The jobs are last in the GPU queue
+**Status: PARTIAL**: queued, nothing has run yet (2026-12-17 12:35 PM ET; amended ~12:40 and ~12:45 PM ET, see below). The jobs are last in the GPU queue
 (priority 95.2-95.8). Update this file when they finish.
 
 Written by a Claude subagent (capability-v2 executor), from Peter's decision of ~12:15 PM ET relayed by main.
 Labels: VERIFIED (command and saved output), RECORD (read in a named record), INFERRED.
 
-## Amendment 2026-12-17 ~12:40 PM ET: 16,384 tokens for GSM8K, MMLU-Pro and GPQA (main's decision)
+## Amendment 2 · 2026-12-17 ~12:45 PM ET: 8,192 tokens, not 16,384 (main's decision)
+
+This supersedes amendment 1's token limit and estimate.
+
+- **Why.** Main: 31-66 GPU-h is too much for the lowest-priority item, and would push "everything done" back by hours.
+  Main also said that replies truncated at 4,096 tokens without thinking are mostly runaway loops, which 16k only makes
+  longer. That claim is main's and is UNVERIFIED here: the M29 truncated replies were not read for loops.
+- **Settings.**
+  - gsm8k, mmlu_pro and gpqa_diamond: max_tokens 8,192.
+  - `-M client_timeout=7200` is kept.
+  - Sample sizes are unchanged: 500, 1,000 seed 7, and 198.
+  - The M44 five and MuSR stay at 4,096.
+  - Script: `capability_v2.sh` v3. v2 is kept as `versions/capability_v2.v2-16k-long-tasks.sh`.
+  - Mock test (VERIFIED, 12:45 PM ET): mmlu_pro log max_tokens 8192, bbq 4096.
+- **Reporting.** The truncation rate per model × task is reported beside every score. Because 8,192 may still cut
+  replies, MMLU-Pro and GPQA also get paired accuracy on the items both models answered (M29 method).
+- **Estimate (INFERRED; `python3 code/eval/capability/m84_checks/estimate_v3_8k.py`).** Same token upper bound and
+  throughput bracket as amendment 1 (bound known-answer ratio 0.90). est_hours is set to the upper value.
+
+| job | est GPU-h at 8k |
+|---|---|
+| cap2-granite-gen5 | 3.1-6.6 |
+| cap2-granite-gen5p1 | 1.7-3.5 |
+| cap2-qwen35 | 3.3-7.1 |
+| cap2-qwen35-p1 | 1.7-3.5 |
+| cap2-llama31 | 3.3-7.1 |
+| cap2-llama31-p1 | 1.7-3.5 |
+| cap2-olmo3b | 3.3-7.1 |
+
+Total: 18.0-38.4 GPU-h, which replaces amendment 1's 30.9-65.9 (and the 11.8-24.8 at 4,096).
+
+## Amendment 1 · 2026-12-17 ~12:40 PM ET (superseded by amendment 2 on tokens and estimate): 16,384 tokens for GSM8K, MMLU-Pro and GPQA (main's decision)
 
 Main (Peter was writing): at 4,096 tokens, 24-69% of MMLU-Pro and GPQA replies are truncated, so the score measures
 reply length. That could bias base vs trained if training changes reply length.
