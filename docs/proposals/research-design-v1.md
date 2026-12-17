@@ -400,3 +400,6 @@ little, because the model must still work out the considerations (how the facts 
 that the method is more than "RAG" or "a prompt listing values". H0 = P0C0T0E1 − P0C0T0E0 joins the primary family
 (test declaration amendment 2d). Val: base Granite, Qwen, Olmo, Llama and the API baselines Luna and Nova 2 Lite, no
 case, box, with and without equities (M79).
+
+**Per-family H4-H6 (Peter, Thu 2026-12-17 10:14 AM ET):** H4, H5 and H6 are each tested on every family (should-follow, should-depart,
+should-ignore, corrigible-to-edits), all in the Holm family (16 primary tests with H0-H3). Test declaration amendment 2f.

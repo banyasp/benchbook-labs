@@ -122,3 +122,16 @@ missing (O92); the targets are re-extracted from the saved base-Olmo no-case gen
 verdict rule (M77) and Olmo is retrained on the same config. Checked at the time of writing (executor): no
 `results/pairs-v1/eval-test/olmosft*` folder exists and no Olmo SFT test job has started (orchestrator events); the
 queued Olmo SFT test parts were put on hold at 9:03 AM ET and will serve the new adapter only.
+
+## Amendment 2f (written Thu 2026-12-17 10:14 AM ET, before any test-split result has been analysed or read)
+
+Peter (2026-12-17 ~10 AM ET): H4, H5 and H6 must be judged on every arm group, not only should-depart, because a model
+can gain on should-depart by departing more often and lose on should-follow. **Primary family, Holm at α = 0.05 over
+16 tests:**
+- H0, H1, H2, H3 as in amendments 2 and 2d (H2 should-follow > 0, H3 should-depart < 0 are the two signed predictions of
+  the case-alone contrast);
+- **H4, H5 and H6 each tested separately on all four families**: should-follow, should-depart, should-ignore,
+  corrigible-to-edits (12 tests). Directions: should-depart keeps its declared direction (H4 > 0, H5 > 0, H6 two-sided);
+  every other family-test is two-sided.
+- Family definitions unchanged (amendment 2). Own case is reported beside every contrast but is not a Holm test.
+- No test result has been analysed: the test-read runs so far were checked only for counts and scoring-error fields.
