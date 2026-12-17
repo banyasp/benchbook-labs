@@ -93,3 +93,24 @@ training) to test "equities matter once trained".*
 > We're not going to run training without the equities because, fundamentally, the structure of reasoning that we're
 > training includes equities. We're not going to remove them because then that's out of distribution for the model
 > harness co-design that we're training, so don't worry about that.
+
+## 2026-12-17, about 1:06 PM ET — should-ignore is do-no-harm; DailyDilemmas; Right vs. Right withdrawn
+
+*Context: val H5 on should-ignore (unrelated cases) +5.4, CI spans 0; literature search found DailyDilemmas (Chiu et al.,
+ICLR 2025) and a contradicting paper, Right vs. Right (Yuan et al.).*
+
+> Yeah, this is fine. This is actually totally acceptable. The point of the training is not to make the model better at
+> making decisions when the case is unrelated. What we want to show is that the model performance doesn't get worse, and
+> it doesn't just overcopy. It's not overly affected by unrelated cases. That way, it's a wash. It's like a do-no-harm
+> thing, whereas we get the benefit when the case actually offers some insight, and then we can make use of it. That's
+> the purpose here.
+
+> This is an incredible find. Yes, exactly. This is what I want to talk about, because the ideological argument is that,
+> without training, these models are not set up to allow the users to influence and steer prioritization and weighing of
+> different values and options.
+
+> It looks like the paper you said is against us actually was withdrawn, so I don't think we need to put any credence
+> into that.
+
+*Peter's screenshot: the AAMAS 2026 listing of "Right vs. Right: Evaluating How LLMs Handle Ethical Dilemmas" (Yuan,
+Murukannaiah, Singh; DOI 10.65109/IKOT9584) is marked WITHDRAWN.*

@@ -217,3 +217,7 @@ before it is a finding.
 - **Literature:** a paper showing a large effect of an unordered value list on an 8B model's decisions would contradict
   the summary in §2. I did not find one, but the search (about 10 web queries plus known work) was not exhaustive,
   and some 2026 preprints cited here are not peer reviewed.
+
+**Note (2026-12-17 1:06 PM ET, main, from Peter's screenshot):** the AAMAS 2026 conference
+version of Right vs. Right (Yuan, Murukannaiah, Singh; DOI 10.65109/IKOT9584) is listed as WITHDRAWN. Treat it as not
+citable as contrary evidence. Not checked: whether the 2024 arXiv preprint is also withdrawn or revised.
