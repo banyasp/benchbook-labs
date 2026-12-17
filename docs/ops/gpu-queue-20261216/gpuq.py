@@ -51,10 +51,10 @@ def jobs(kernels=True, optB=False):
     add("TRAIN", "gen5 SFT training (273 steps)", "Granite", "T1 adapter", "train", 3.20,
         "VERIFIED estimator: gen4 fit, known answer gen3-first-1ep ratio 1.004; ends ~9:49 PM ET", pin=["F"], fixed=0.0 - 0.38, status="running")
     add("BOXSMOKE", "v4box smoke (base case+no case, gen4 no case; 120 replies)", "Granite", "P0 smoke", "val", 0.35,
-        "INFERRED: 120 replies + model sync", pin=["G1"], release=0.25, status="armed")
-    add("OLMOSMOKE", "Olmo smoke (20 cells x k 2)", "Olmo", "P1C1T0 smoke", "val", 0.35, "INFERRED: 40 replies + sync", pin=["G2"], release=0.25, status="armed")
+        "INFERRED: 120 replies + model sync", pin=["G1"], release=0.2, status="armed")
+    add("OLMOSMOKE", "Olmo smoke (20 cells x k 2)", "Olmo", "P1C1T0 smoke", "val", 0.35, "INFERRED: 40 replies + sync", pin=["G2"], release=0.2, status="armed")
     add("QKERN", "Qwen fast-kernel test (parity, 3 x 10-step SFT, SDPA probe)", "Qwen", "-", "bench", 1.0,
-        "INFERRED: 10 steps at 114 s (M74) + 2 shorter timings + parity + venv rsync", pin=["G3"], release=0.25, status="armed")
+        "INFERRED: 10 steps at 114 s (M74) + 2 shorter timings + parity + venv rsync", pin=["G3"], release=0.2, status="armed")
     # ---- A: Granite val for the draft (main's gen5 order)
     add("G5V4", "gen5 v4 m48 .r69h + control", "Granite", "P1C1T1, P1C0T1", "val", h((1876, "g_v4"), (VAL_NC, "g_nc")), RATE_SRC["g_v4"], deps=["TRAIN"], pin=["G0"], status="launched: gen5_evals_gpubox (v4 first), waits for the adapter")
     add("BASEBOX", "base Granite v4box + control (.r69h)", "Granite", "P0C1T0, P0C0T0", "val", h((VAL_CASE, "g_base"), (VAL_NC, "g_base_nc")),
@@ -120,8 +120,10 @@ def jobs(kernels=True, optB=False):
     return J
 
 
-def schedule(J, gpus, avail, tiers):
-    """gpus: list of names; avail: name -> first free hour. Backfill list scheduling in list order."""
+def schedule(J, gpus, avail, tiers, nostart=None):
+    """gpus: list of names; avail: name -> first free hour; nostart: name -> no job may start after this hour (drain).
+    Backfill list scheduling in list order."""
+    nostart = nostart or {}
     busy = {g: [] for g in gpus}
     end = {}
     out = []
@@ -150,6 +152,8 @@ def schedule(J, gpus, avail, tiers):
                     if t + d <= a + 1e-9:
                         break
                     t = max(t, b)
+                if t > nostart.get(g, 1e9) + 1e-9:
+                    continue
                 if best is None or t < best[0] - 1e-9:
                     best = (t, g)
             t, g = best
@@ -176,54 +180,99 @@ def selftest():
     want = {"A": [("g1", 0, 2)], "B": [("g2", 0, 1)], "C": [("g1", 2, 5)], "D": [("g2", 1, 2)], "E": [("g2", 2, 4), ("g2", 4, 6)]}
     print("selftest", "PASS" if got == want else "FAIL", got)
     assert got == want
+    out, end = schedule([dict(id="X", hours=1, deps=[], pin=None, tier="A", shards=3, release=0, fixed=None)], ["g1", "g2"], {"g1": 0, "g2": 0}, {"A"}, {"g2": 0.5})
+    got2 = [(s["gpu"], s["start"]) for s in out[0]["segs"]]
+    print("selftest nostart", "PASS" if got2 == [("g1", 0), ("g2", 0), ("g1", 0.33)] else "FAIL", got2)
+    assert got2 == [("g1", 0), ("g2", 0), ("g1", 0.33)]
     assert h((700, "g_v4min")) == 1.1 and h((1189, "g_nc")) == 1.1
 
 
+HREADY = 1.0     # gpubox-2 ready 8:00 PM ET (INFERRED: fill from gpubox-1 started 7:19 PM; gpubox-1's fill from firo took 42 min)
+GREADY = 0.2     # gpubox-1 GPUBOX_READY 7:12:23 PM ET (RECORD logs/launch-gpubox-20261216.log)
+IDLE = 20 / 60   # the queue executor stops a box after 20 min with nothing running or queued
+LAUNCH = {"gpubox-1": -0.55, "gpubox-2": 0.263}  # 6:27 PM; 7:15:47 PM ET
+RATE = {"firo": 2.24208, "gpubox-1": 10.49264, "gpubox-2": 10.49264}
+GP9 = ["F", "G0", "G1", "G2", "G3", "H0", "H1", "H2", "H3"]
+GP5 = ["F", "G0", "G1", "G2", "G3"]
+
+
+def run(kernels, optB, tiers, gpus, nostart=None):
+    J = jobs(kernels, optB)
+    avail = {g: (0 if g == "F" else GREADY if g[0] == "G" else HREADY) for g in gpus}
+    out, end = schedule(J, gpus, avail, tiers, nostart)
+    ms = {}
+    ms["granite_val"] = max(end[i] for i in ["G5MAIN", "G5G2D", "G5BOXNC", "G5V4", "G5V4G2D", "G5CHG", "BASEBOX", "BASEPATCH", "G5CAP"])
+    ms["qwen_val"] = max(end.get(i, -1) for i in ["QSFTVAL", "QBASEBOX", "QSFTBOX", "QPATCH"])
+    ms["olmo_val"] = end.get("OSFTVAL", -1)
+    ms["optionB_decision"] = end["G5BOXC"]
+    ms["granite_test_H1_H5"] = max(end[i] for i in ["T_BASEV4", "T_G5MIN", "T_BASEBOX", "T_G5BOX"])
+    ms["test_H6"] = end.get("T_G5V4", -1)
+    ms["qwen_test"] = max(end.get("T_QBASE", -1), end.get("T_QSFT", -1))
+    ms["olmo_test"] = max(end.get("T_OBASE", -1), end.get("T_OSFT", -1))
+    ms["all"] = max(end.values())
+    for o in out:
+        o["jev"] = jev(o["id"], optB); o["replies"] = (1496 if (o["id"] == "T_G5BOX" and optB) else REPLIES.get(o["id"], 0))
+    segs = [sg for o in out for sg in (o.get("segs") or [])]
+    box = lambda g: "firo" if g == "F" else ("gpubox-1" if g[0] == "G" else "gpubox-2")
+    last = {}
+    for sg in segs:
+        last[box(sg["gpu"])] = max(last.get(box(sg["gpu"]), 0), sg["end"])
+    aws = {}
+    for b in ("gpubox-1", "gpubox-2"):
+        if b in last:
+            stop = last[b] + IDLE
+            aws[b] = dict(last_job=et(last[b]), stop=et(stop), stop_t=round(stop, 2), hours=round(stop - LAUNCH[b], 1), usd=round((stop - LAUNCH[b]) * RATE[b]))
+    # busy-GPU count over time: the last moment all GPUs are busy
+    pts = sorted({sg["start"] for sg in segs} | {sg["end"] for sg in segs})
+    full_until = None
+    for t in pts:
+        n = sum(1 for sg in segs if sg["start"] <= t + 1e-9 < sg["end"] - 1e-9)
+        if n >= len(gpus) and t >= HREADY:
+            full_until = t
+    first_idle = None
+    if full_until is not None:
+        nxt = [sg["end"] for sg in segs if sg["start"] <= full_until + 1e-9 < sg["end"]]
+        first_idle = min(nxt) if nxt else full_until
+    tierh = {}
+    for o in out:
+        for sg in o.get("segs") or []:
+            tierh[o["tier"]] = round(tierh.get(o["tier"], 0) + sg["end"] - sg["start"], 1)
+    return dict(replies=sum(o["replies"] for o in out if o.get("segs")), jev_usd=round(sum(o["jev"] for o in out if o.get("segs")), 1),
+                aws=aws, aws_total=sum(v["usd"] for v in aws.values()), tier_hours=tierh, gpus=gpus,
+                gpu_hours=round(sum(sg["end"] - sg["start"] for sg in segs), 1),
+                first_idle=(round(first_idle, 2), et(first_idle)) if first_idle is not None else None,
+                milestones={k: (round(v, 2), et(v)) for k, v in ms.items() if v >= 0},
+                jobs=[{k: o.get(k) for k in ("id", "name", "model", "cond", "split", "hours", "src", "deps", "tier", "segs", "skipped", "status", "jev", "replies")} for o in out])
+
+
 def plan(path):
-    res = {}
-    TI = dict(full=set("ABCDEFGH"), five=set("ABCDE"))
-    for scen, gpus, avail in [("5gpu", ["F", "G0", "G1", "G2", "G3"], dict(F=0, G0=0.25, G1=0.25, G2=0.25, G3=0.25)),
-                              ("9gpu", ["F", "G0", "G1", "G2", "G3", "H0", "H1", "H2", "H3"], dict(F=0, G0=0.25, G1=0.25, G2=0.25, G3=0.25, H0=3.0, H1=3.0, H2=3.0, H3=3.0))]:
-        for kernels in (True, False):
-            for optB in (False, True):
-              for tset in (["full", "five"] if scen == "9gpu" else ["five"]):
-                tiers = TI[tset]
-                key = f"{scen}|k{int(kernels)}|B{int(optB)}" + ("|AE" if (scen == "9gpu" and tset == "five") else "")
-                J = jobs(kernels, optB)
-                out, end = schedule(J, gpus, avail, tiers)
-                gh = sum(sg["end"] - sg["start"] for o in out for sg in (o.get("segs") or []))
-                ms = {}
-                draftA = ["G5MAIN", "G5G2D", "G5BOXNC", "G5V4", "G5V4G2D", "G5CHG", "BASEBOX", "BASEPATCH", "G5CAP"]
-                ms["granite_val"] = max(end[i] for i in draftA)
-                ms["qwen_val"] = max(end.get(i, -1) for i in ["QSFTVAL", "QBASEBOX", "QSFTBOX", "QPATCH"])
-                ms["olmo_val"] = end.get("OSFTVAL", -1)
-                ms["optionB_decision"] = end["G5BOXC"]
-                ms["granite_test_H1_H5"] = max(end[i] for i in ["T_BASEV4", "T_G5MIN", "T_BASEBOX", "T_G5BOX"])
-                ms["test_H6"] = end.get("T_G5V4", -1)
-                ms["qwen_test"] = max(end.get("T_QBASE", -1), end.get("T_QSFT", -1))
-                ms["olmo_test"] = max(end.get("T_OBASE", -1), end.get("T_OSFT", -1))
-                ms["all"] = max(end.values())
-                rep = sum(REPLIES.get(o["id"], 0) if not (o["id"] == "T_G5BOX" and optB) else 1496 for o in out if "segs" in o)
-                jev_usd = round(sum(jev(o["id"], optB) for o in out if "segs" in o), 1)
-                for o in out: o["jev"] = jev(o["id"], optB); o["replies"] = (1496 if (o["id"] == "T_G5BOX" and optB) else REPLIES.get(o["id"], 0))
-                boxes = {}
-                for o in out:
-                    for sg in o.get("segs") or []:
-                        b = "firo" if sg["gpu"] == "F" else ("gpubox-1" if sg["gpu"].startswith("G") else "gpubox-2")
-                        boxes[b] = max(boxes.get(b, 0), sg["end"])
-                up = {"firo": (-0.38, boxes.get("firo", 0)), "gpubox-1": (-0.55, boxes.get("gpubox-1", 0))}
-                if "gpubox-2" in boxes: up["gpubox-2"] = (2.0, boxes["gpubox-2"])
-                rate = {"firo": 2.24208, "gpubox-1": 10.49264, "gpubox-2": 10.49264}
-                aws = {b: dict(hours=round(e - s0, 1), usd=round((e - s0) * rate[b]), until=et(e)) for b, (s0, e) in up.items()}
-                tierh = {}
-                for o in out:
-                    for sg in o.get("segs") or []:
-                        tierh[o["tier"]] = round(tierh.get(o["tier"], 0) + sg["end"] - sg["start"], 1)
-                res[key] = dict(replies=rep, jev_usd=jev_usd, aws=aws, tier_hours=tierh, gpus=gpus, gpu_hours=round(gh, 1), milestones={k: (round(v, 2), et(v)) for k, v in ms.items() if v >= 0},
-                                jobs=[{k: o.get(k) for k in ("id", "name", "model", "cond", "split", "hours", "src", "deps", "tier", "segs", "skipped", "status", "jev", "replies")} for o in out])
-    json.dump(dict(t0="Wed 2026-12-16 7:00 PM ET", rates=R, rate_src=RATE_SRC, scen=res), open(path, "w"), indent=1)
+    res, sweep = {}, []
+    FULL, FIVE = set("ABCDEFGH"), set("ABCDE")
+    for kernels in (True, False):
+        for optB in (False, True):
+            res[f"9gpu|k{int(kernels)}|B{int(optB)}"] = run(kernels, optB, FULL, GP9)
+    res["5gpu|k1|B1"] = run(True, True, FIVE, GP5)
+    res["5gpu|k1|B1|full"] = run(True, True, FULL, GP5)
+    # drain sweep: gpubox-2 takes no new job after X (it then idles 20 min and is stopped); everything else unchanged
+    base = res["9gpu|k1|B0"]
+    for X in [x / 2 for x in range(8, 2 * int(base["milestones"]["all"][0]) + 2)]:
+        r = run(True, False, FULL, GP9, nostart={g: X for g in GP9 if g[0] == "H"})
+        sweep.append(dict(X=X, X_et=et(X), stop2=r["aws"].get("gpubox-2", {}).get("stop"), stop1=r["aws"]["gpubox-1"]["stop"],
+                          aws=r["aws_total"], all=r["milestones"]["all"][1], all_t=r["milestones"]["all"][0],
+                          h6=r["milestones"]["test_H6"][1], h15=r["milestones"]["granite_test_H1_H5"][1],
+                          qt=r["milestones"]["qwen_test"][1], ot=r["milestones"].get("olmo_test", (0, "-"))[1]))
+    # cheapest drain that leaves the paper's milestones (H1-H5, H6, Qwen test) where the no-drain plan has them
+    keep = [z for z in sweep if z["h6"] == base["milestones"]["test_H6"][1] and z["h15"] == base["milestones"]["granite_test_H1_H5"][1]
+            and z["qt"] == base["milestones"]["qwen_test"][1]]
+    best = min(keep, key=lambda z: (z["aws"], z["all_t"]))
+    res["9gpu|k1|B0|drain"] = run(True, False, FULL, GP9, nostart={g: best["X"] for g in GP9 if g[0] == "H"})
+    json.dump(dict(t0="Wed 2026-12-16 7:00 PM ET", hready=HREADY, rates=R, rate_src=RATE_SRC, scen=res, drain_sweep=sweep, drain_best=best), open(path, "w"), indent=1)
     for k, v in res.items():
-        print(k, "GPU-h", v["gpu_hours"], "replies", v["replies"], "jev$", v["jev_usd"], v["aws"], v["tier_hours"], {m: x[1] for m, x in v["milestones"].items()})
+        print(k, "GPU-h", v["gpu_hours"], "jev$", v["jev_usd"], "aws$", v["aws_total"], {b: (x["last_job"], x["stop"], x["usd"]) for b, x in v["aws"].items()},
+              "first idle", v["first_idle"], {m: x[1] for m, x in v["milestones"].items()})
+    for z in sweep:
+        print("drain X", z["X_et"], "stop2", z["stop2"], "stop1", z["stop1"], "aws", z["aws"], "all", z["all"], "H6", z["h6"], "H1-5", z["h15"], "Qt", z["qt"], "Ot", z["ot"])
+    print("best", best)
 
 
 if __name__ == "__main__":
