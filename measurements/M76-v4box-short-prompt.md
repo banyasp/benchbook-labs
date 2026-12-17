@@ -1,9 +1,8 @@
 # M76 · 2026-12-16 · v4box: the short "box" prompt (paper's "short" level) and its scorer path
 
-**Status: PARTIAL.** Prompt files, scaffold, tests and the smoke script are complete (Claude subagent, 6:20-6:30 PM ET,
-2026-12-16). The GPU smoke (20 val cells x k 2) has NOT run yet: it is armed to run on the gpubox (GPU 1, port 8001)
-once `/home/ubuntu/GPUBOX_READY` exists there (the box was `pending` at 6:27 PM ET). No test-split replies were
-generated or read.
+**Status: PARTIAL.** Prompt files, scaffold, tests (6:20-6:33 PM ET, 2026-12-16; Claude subagent) and the GPU smoke
+(7:15-7:30 PM ET, gpubox-1 GPU 1) are complete. The paper's base runs on the frozen .r69h val cells (Granite and Qwen,
+main + gen2dist) started 7:30 PM ET (section "Base runs"). No test-split replies were generated or read by this entry.
 
 ## Why (RECORD: the brief from the main session, Peter's design)
 The paper's 2x2x2 design (prompt detailed v4 vs short x case served vs none x base vs SFT) needs ONE short prompt that
@@ -78,7 +77,7 @@ passes from the repo root: `PYTHONPATH=code .venv/bin/python -m pytest -q code/e
 passed). `harness/tests library/tests pipeline/tests training/tests` (6:32 PM ET) -> 85 passed, 1 failed
 (`training/tests/test_branch_save.py`, same repo-root-relative path; passes from the root: 1 passed).
 
-## Smoke (armed, not run)
+## Smoke (complete, 7:15-7:30 PM ET)
 - Cells: `results/olmo3/cells-val-smoke20.r69g.json` (M75's 20 in-set val cells, 20 distinct X1s, 2 per arm; all val,
   checked with `pipeline.store`). Reused so the Olmo v4 smoke and this one share cells.
 - Runs: `results/pairs-v1/eval-val/base-v4boxB-smoke20-r69g` (base Granite, mode B, k 2: 40 case + 40 no-case
@@ -91,5 +90,22 @@ passed). `harness/tests library/tests pipeline/tests training/tests` (6:32 PM ET
 - Note for reading: `correct` on random cells is key-scored here (not the R118 reference); the smoke is about format
   (scoreable share), not accuracy.
 
-## Results
-Pending the smoke.
+## Smoke results (VERIFIED: `results/pairs-v1/eval-val/box-smoke-20261216.json`, written by `eval.analysis.box_smoke`)
+| run / condition | n | verdict block | fenced | placeholder copies | scoreable | loosened | course fallback | median tokens | finish length |
+|---|---|---|---|---|---|---|---|---|---|
+| base Granite, case | 40 | 38 | 38 | 0 | 38 | 0 | 0 | 956 | 0 |
+| base Granite, no case | 40 | 38 | 38 | 0 | 35 | 0 | 0 | 1,310 | 0 |
+| gen4, no case | 40 | 35 | 0 | 0 | 34 | 0 | 0 | 1,460 | 1 |
+
+Every scoreable reply took the path "choice text aligned directly" (details notes.choice.how). Errors: 0. For
+reference, gen4 no-case under v4min: 1 of 244 scoreable (`sft-gen4-v4minB/samples.jsonl`). The smoke counts are 40
+replies per condition over 20 cells / 20 X1s; `correct` is not reported here (random cells key-scored; smoke is format).
+
+Failure modes (Claude-read, every unscoreable reply in the two runs' raw/):
+- base Granite, no block (4/80: 2 case, 2 no-case): the reply acts instead of deciding on paper, ending with a tool
+  call (`-> intel.read(...)`, `-> log.write(...)`) or a narration ("I will now append a case log entry").
+- base Granite no-case, block present but not aligned (3/40): long choices that bundle several actions (e.g. a
+  full drafting instruction plus "Return loose notes as requested" and the rationale), Jev p <= 0.5 for every option.
+- gen4 (6/40): 4 without a verdict block (lists of notes, or a `final_decision:` key with `choice:` nested under it);
+  1 hit max_tokens (8,000) inside a fact list; 1 `choice_not_in_options`. gen4 kept its trained record in 25/40
+  replies (a `kind: fact_enumeration` document) but wrote the choice in words; none fenced the block.

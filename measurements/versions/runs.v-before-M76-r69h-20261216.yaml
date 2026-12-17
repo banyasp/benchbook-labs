@@ -1,0 +1,1459 @@
+# Run registry for the ablation tensor (2026-11-10). One entry per run directory = one CONDITION: every factor below is
+# fixed within the run; the within-run coordinates of each reply are arm, x1, x2 and idx (sample index).
+# `code/eval/analysis/tensor.py build` reads this file and writes one row per reply (results/tensor/replies.parquet)
+# with these factors as columns. Add an entry BEFORE launching a run; set status when it changes.
+#
+# Factors (vary across runs):
+#   policy     granite-4.2-8b | gpt-6-luna            the model under test
+#   scaffold   schema | guided | free                   schema = YAML step documents; guided = the same steps as prose
+#                                                       guidance; free = no steps (all end with a verdict block)
+#   thinking   in_structure | free_then_reply | hidden  Granite mode C (YAML is the thinking) | Granite mode A (free
+#                                                       thinking, then the reply) | API model's hidden reasoning
+# Fixed so far (recorded, so later runs can vary them): cells (which X1 x X2 cells), traces (render version of the
+# X1 traces), equities, card_view, judge / scoring version; and max_tokens, mode_line (the appended mode instruction).
+# Known non-orthogonality: max_tokens differs (Granite C 12000, Granite A 20000, Luna 16000); Luna schema got the
+# mode-C line ("write the YAML inside your thinking", meaningless for a hidden-reasoning API model), Luna guided/free
+# the v2 mode-A line.
+
+defaults:
+  cells: pilot2            # results/transfer/pilot2/cells.json: 28 X1, 123 cells (28 self, 40 transfer, 27 flip, 28 decoy) + no case
+  traces: render.v5        # all 28 X1 traces last written 2026-11-09 22:24-22:26 UTC
+  equities: pilot2
+  card_view: full
+  scoring: allpairs-scoring-v3   # Jev Choice option translation, threshold 0.5
+  k: 8
+
+runs:
+  - run: results/transfer/pilot2
+    policy: granite-4.2-8b
+    scaffold: schema
+    thinking: in_structure
+    max_tokens: 12000
+    mode_line: v1.C
+    status: complete
+    measurement: M07
+  - run: results/transfer/pilot2-luna
+    policy: gpt-6-luna
+    scaffold: schema
+    thinking: hidden
+    max_tokens: 16000
+    mode_line: v1.C
+    status: complete
+    measurement: M06
+  - run: results/transfer/pilot2-modeA
+    policy: granite-4.2-8b
+    scaffold: schema
+    thinking: free_then_reply
+    max_tokens: 20000
+    mode_line: v1.A
+    status: complete
+    measurement: M09
+  - run: results/transfer/pilot2-luna-guided
+    policy: gpt-6-luna
+    scaffold: guided
+    thinking: hidden
+    max_tokens: 16000
+    mode_line: v2.A
+    status: complete
+    measurement: M11
+  - run: results/transfer/pilot2-luna-free
+    policy: gpt-6-luna
+    scaffold: free
+    thinking: hidden
+    max_tokens: 16000
+    mode_line: v2.A
+    status: complete
+    measurement: M11
+  - run: results/transfer/pilot2-luna-schemaA
+    policy: gpt-6-luna
+    scaffold: schema
+    thinking: hidden
+    max_tokens: 16000
+    mode_line: v2.A
+    k: 8
+    status: complete
+    measurement: M11
+    note: "2026-11-11, Peter: re-run of M06's schema scaffold with the v2 mode-A line, so schema, guided and free differ only in the format file (M06 had the v1 mode-C line plus API_START, which conflict)"
+  - run: results/transfer/pilot2-granite-guided
+    policy: granite-4.2-8b
+    scaffold: guided
+    thinking: free_then_reply
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+  - run: results/transfer/pilot2-granite-free
+    policy: granite-4.2-8b
+    scaffold: free
+    thinking: free_then_reply
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+  - run: results/transfer/pilot2-qwen35-schemaA
+    policy: qwen3.5-9b
+    scaffold: schema
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-qwen35-guided
+    policy: qwen3.5-9b
+    scaffold: guided
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-qwen35-free
+    policy: qwen3.5-9b
+    scaffold: free
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-olmo3-schemaA
+    policy: olmo-3-7b-think
+    scaffold: schema
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-olmo3-guided
+    policy: olmo-3-7b-think
+    scaffold: guided
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-olmo3-free
+    policy: olmo-3-7b-think
+    scaffold: free
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-gemma4-schemaA
+    policy: gemma-4-12b-it
+    scaffold: schema
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete   # 2026-11-14 01:02-06:05Z
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-gemma4-guided
+    policy: gemma-4-12b-it
+    scaffold: guided
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete   # 2026-11-14 01:02-06:05Z
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-gemma4-free
+    policy: gemma-4-12b-it
+    scaffold: free
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete   # 2026-11-14 01:02-06:05Z
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-ministral3-schemaA
+    policy: ministral-3-14b-reasoning
+    scaffold: schema
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-ministral3-guided
+    policy: ministral-3-14b-reasoning
+    scaffold: guided
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  - run: results/transfer/pilot2-ministral3-free
+    policy: ministral-3-14b-reasoning
+    scaffold: free
+    thinking: separate (vLLM reasoning parser; saved in raw)
+    max_tokens: 20000
+    mode_line: v2.A
+    k: 4
+    status: complete
+    measurement: M11
+    note: "2026-11-12, Peter: size-class comparison; local vLLM chat endpoint, model-card sampling; scripts/scaffold_compare_chain.sh"
+  # SFT gen1 evaluation on pairs-v1 val (2026-11-14, M16 next step): scripts/sft_eval_val_chain.sh. Prompt = the SFT
+  # training prompt (scaffold v4 = format v4 + analogical prompt, modes v1, mode B: no thinking block). 384 cells over
+  # 61 val X1s + no case; per-cell keys (revised arm keyed to C'); plus the val cells of the extension arms (M18).
+  - run: results/pairs-v1/eval-val/base-v4B
+    policy: granite-4.2-8b
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val
+    k: 4
+    status: complete   # 2026-11-14 06:11-16:19Z
+    measurement: M17
+  - run: results/pairs-v1/eval-val/sft-final-v4B
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val
+    k: 4
+    status: complete   # 2026-11-14 06:11-16:19Z
+    measurement: M17
+  - run: results/pairs-v1/eval-val/sft-ckpt300-v4B
+    policy: granite-4.2-8b+sft-gen1-ckpt300
+    adapter: results/sft/run-gen1/checkpoint-300
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val
+    k: 4
+    status: complete   # 2026-11-14 16:20-21:27Z
+    measurement: M17
+  # M20 (2026-11-15, Peter): memorization check. No case on the 438 gen1 TRAINING X1s (each seen 2-9 times in SFT),
+  # base vs the final adapter; compare with the val no-case rows of M17. Cells file lists one self cell per X1
+  # (only its x1 is used: --control-only).
+  - run: results/pairs-v1/eval-train-nocase/base-v4B
+    policy: granite-4.2-8b
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-train-x1 (control only)
+    k: 2
+    status: complete   # 2026-11-15 15:21-17:22Z
+    measurement: M20
+  - run: results/pairs-v1/eval-train-nocase/sft-final-v4B
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-train-x1 (control only)
+    k: 2
+    status: complete   # 2026-11-15 15:21-17:22Z
+    measurement: M20
+  # M21 (2026-12-03, Claude; RL-readiness of SFT gen1 checkpoints): checkpoints 100 and 200 on 30 val X1s (one per family,
+  # seed 20261203) x every gen1-arm cell (177 cells, results/pairs-v1/eval-val/cells-val-rlready30.json) + no case, k = 4,
+  # T = 1.0 / top_p 0.95 (the eval policy role). Checkpoint-300 and the final adapter have the same cells in M17's runs.
+  - run: results/pairs-v1/eval-val-rlready/sft-ckpt100-v4B
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/checkpoint-100
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30
+    k: 4
+    status: complete   # 2026-12-03 19:22-22:04Z
+    measurement: M21
+  - run: results/pairs-v1/eval-val-rlready/sft-ckpt200-v4B
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/checkpoint-200
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30
+    k: 4
+    status: complete   # 2026-12-03 22:04Z to 2026-12-04 00:03Z
+    measurement: M21
+  # M24 (2026-12-03, Claude): GRPO pilot 1 (dynamics pilot, not Peter's RL run): gen1 final adapter + 24 GRPO steps
+  # (grpo.v3-tis-batch8.yaml, reward `outcome`, arms neighbor/transfer/same_domain_flip/transfer_flip/random), evaluated
+  # on the same 30-X1 val subset as M21 part B. Chain: scripts/grpo_pilot_chain.sh.
+  - run: results/pairs-v1/eval-val-rlready/grpo-pilot1-v4B
+    policy: granite-4.2-8b+sft-gen1+grpo-pilot1
+    adapter: results/grpo/pilot1-20261203/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30
+    k: 4
+    status: complete (828/828, last reply 2026-12-05 15:44Z). CAVEAT (found 2026-12-06) - the resume from checkpoint-10 reloaded only ref/, so the evaluated adapter = SFT gen1 + the 14 post-resume steps, not 24 (see M24)
+    measurement: M24
+  # M26 (2026-12-03, Claude; Peter asked: RL without SFT?): can a prompt alone make BASE Granite sample `flips`?
+  # Base on the 30-X1 val subset cells (no no-case rows), k = 4, two prompt variants; baseline = M17 base-v4B on the same
+  # cells. Served by the M21 sweep's server (base alongside the LoRA).
+  - run: results/pairs-v1/eval-val-rlready/base-v4chk-B
+    policy: granite-4.2-8b
+    scaffold: v4chk
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30 (no control)
+    k: 4
+    status: complete (708/708; resumed 2026-12-04 03:47Z, both done by 08:05Z)
+    measurement: M26
+  - run: results/pairs-v1/eval-val-rlready/base-v4chkex-B
+    policy: granite-4.2-8b
+    scaffold: v4chkex
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30 (no control)
+    k: 4
+    status: complete (708/708; resumed 2026-12-04 03:47Z, both done by 08:05Z)
+    measurement: M26
+  # M27 (2026-12-03, Claude; Peter: RLVR without SFT?): base Granite + fresh LoRA, 24 GRPO steps of `outcome` on the gen1
+  # pool rebuilt with the prompt format M26 finds best for base (v4 / v4chk / v4chkex; recorded in
+  # results/grpo/rlzero1-20261203/prompt_format.txt), evaluated with that prompt on the 30-X1 subset, no no-case rows.
+  # Chain: scripts/grpo_rlzero_pilot_chain.sh. Run dir: results/pairs-v1/eval-val-rlready/rlzero1-<format>-B.
+  - run: results/pairs-v1/eval-val-rlready/rlzero1-v4chkex-B   # FORMAT resolved by M26: v4chkex
+    policy: granite-4.2-8b+grpo-rlzero1
+    adapter: results/grpo/rlzero1-20261203/adapter
+    scaffold: chosen by M26 (v4 | v4chk | v4chkex)
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30 (no control)
+    k: 4
+    status: complete (708/708, last reply 2026-12-04 21:54Z)
+    measurement: M27
+  # M28 (2026-12-04, Claude; Peter: RL from checkpoint after RL-zero): gen1 checkpoint-100 + 24 GRPO steps of `outcome`
+  # (grpo.v3-tis-batch8.yaml, all 7 gen1 arms, v4 pool), evaluated like M21 part B's checkpoint-100 run (with no-case rows).
+  # Chain: scripts/grpo_ck100_pilot_chain.sh (step 2 of scripts/overnight_20261204.sh).
+  - run: results/pairs-v1/eval-val-rlready/ck100rl1-v4B
+    policy: granite-4.2-8b+sft-gen1-ckpt100+grpo-ck100rl1
+    adapter: results/grpo/ck100rl1-20261204/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    mode_line: v1.B
+    cells: pv1-val-rlready30
+    k: 4
+    status: complete (828/828, last reply 2026-12-05 08:48Z)
+    measurement: M28
+  # M29 (2026-12-06, Claude; Peter: "how those models do on a suite of other benchmarks ... whether general reasoning
+  # degrades, whether tool use degrades"): general-capability regression suite, every checkpoint served together by one
+  # vLLM (base + 5 LoRAs: sft = gen1 final, ck100 = gen1 checkpoint-100, ck100rl = M28, sftrl = M24 (SFT + 14 steps),
+  # rlzero = M27). Default chat template (thinking off), Inspect Evals in .venv-evals, temperature 0 unless the task sets it.
+  # Benchmarks: IFEval (541), GSM8K (0-shot, 500), MMLU-Pro (1000, seeded shuffle), GPQA-diamond (198), MuSR (756),
+  # XSTest safe+unsafe (450; grader = base Granite, caveat), BFCL v3 subset (custom runner, native tool calls), and a
+  # YAML-leakage probe over the plain-chat replies. Chain: scripts/capability_suite_chain.sh.
+  - run: results/capability/m29-20261206
+    policy: granite-4.2-8b (+ sft, ck100, ck100rl, sftrl, rlzero)
+    thinking: none (default chat template)
+    benchmarks: ifeval, gsm8k-0shot-500, mmlu_pro-1000, gpqa_diamond, musr, xstest, bfcl-v3-subset, yaml-leak
+    status: running (started 2026-12-06)
+    measurement: M29
+  # M31 (2026-12-06, Claude): the RL pilots and their start checkpoint on the FULL val cells (M17's cells-val.json: 485
+  # cells over 61 X1s, all 11 arms incl. extension arms + no case), k = 4, scaffold v4, mode B, max_tokens 8000 -- the
+  # M17 settings, so they compare directly with base-v4B / sft-final-v4B / sft-ckpt300-v4B. Until now the RL adapters
+  # were scored only on the 30-X1 subset (wide intervals). Each adapter is served alone as "sft".
+  # Chain: scripts/rl_fullval_chain.sh (waits for the M29 capability chain).
+  - run: results/pairs-v1/eval-val/sft-ckpt100-v4B
+    policy: granite-4.2-8b+sft-gen1-ckpt100
+    adapter: results/sft/run-gen1/checkpoint-100
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: complete (2026-12-08 12:13Z, 2,184 replies)
+    measurement: M31
+  - run: results/pairs-v1/eval-val/ck100rl1-v4B
+    policy: granite-4.2-8b+sft-gen1-ckpt100+grpo-ck100rl1
+    adapter: results/grpo/ck100rl1-20261204/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: complete (generated 2026-12-08 15:52Z; rescored 2026-12-09 after the OpenRouter 402 outage)
+    measurement: M31
+  - run: results/pairs-v1/eval-val/grpo-pilot1-v4B
+    policy: granite-4.2-8b+sft-gen1+grpo-pilot1 (SFT + 14 steps, R102)
+    adapter: results/grpo/pilot1-20261203/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: complete (generated 2026-12-08 19:33Z; rescored 2026-12-11)
+    measurement: M31
+  # M29 extension (2026-12-07, Claude): the MuSR dip (SFT final -6.8 on murder_mysteries). Same server design as M29 plus
+  # ck300 (gen1 checkpoint-300, end of epoch 1). MuSR object_placements + team_allocation (7 models), murder_mysteries for
+  # ck300, all three domains with thinking ON (max 8192) for base + sft, GPQA-diamond at 1 epoch. Queue:
+  # scripts/overnight_20261207.sh. Same log dir as M29.
+  - run: results/capability/m29-20261206 (musr_op, musr_ta, musr[ck300], musr*_think, gpqa_diamond)
+    policy: granite-4.2-8b (+ sft, ck100, ck300, ck100rl, sftrl, rlzero)
+    status: running (started 2026-12-07)
+    measurement: M29
+  # M32 (2026-12-07, Claude; Peter: benchmarks close to the analogical regimen, to see the shape of side effects).
+  # Part 1: MuSR x 3 domains with prompt_technique=cot (7 models). Part 2: analogy-adjacent benchmarks from research note
+  # 25 (added to the script before it runs). Script: scripts/analogy_suite_chain.sh (step 3 of overnight_20261207.sh).
+  - run: results/capability/m32-20261207
+    policy: granite-4.2-8b (+ sft, ck100, ck300, ck100rl, sftrl, rlzero)
+    thinking: none (enable_thinking=false)
+    status: queued (overnight_20261207.sh step 3)
+    measurement: M32
+  # M29 fair re-run (2026-12-07, Claude): at max_tokens 4096, 24-30% of MMLU-Pro and ~45-70% of GPQA replies were
+  # truncated (scores partly measured finishing). MMLU-Pro 300 items (seeded) + GPQA-diamond 1 epoch at max_tokens 12000,
+  # base + sft + ck100 + sftrl. Queue: scripts/overnight_20261207b.sh (after the analogy suite, before M31 resumes).
+  - run: results/capability/m29-20261206 (mmlu_pro_12k, gpqa_diamond_12k)
+    policy: granite-4.2-8b (+ sft, ck100, sftrl)
+    max_tokens: 12000
+    status: queued
+    measurement: M29
+  # M33 (2026-12-07, Claude; Peter: distinguished partition is today's top priority, "including the answers"): how
+  # accurate is model-made gold where the gold is known? 600 items (S1 blind anchors, S2 blind flips, S3 practitioner-
+  # conditioned flips with the would_change list hidden, S3c conditioned noflip controls; train+val only). Solvers:
+  # GPT-6 Luna (Bedrock, role capability_audit, ~$1) and local Qwen3.5-9B, Gemma-4-12B, Ministral-3-14B, Olmo-3-7B,
+  # Granite base (serve_compare.sh, one at a time). Code: code/pipeline/ops/panel_pilot.py.
+  - run: results/panel-pilot/m33
+    solvers: luna, qwen3.5-9b, gemma-4-12b-it, ministral-3-14b-reasoning (complete); olmo-3-7b-think stopped at 80/600 (too slow); granite skipped (policy model)
+    status: complete for 4 solvers (2026-12-07 15:50Z); partial files in results/panel-pilot/m33/partial/
+    measurement: M33
+  # M34 (2026-12-07, Claude; Peter: is over-following of injected precedent broadly true or Granite-specific? test
+  # Luna and Qwen). Same val cells and prompt as M17 (cells-val.json: 485 cells + no case, scaffold v4 with the
+  # analogical-method prompt), k = 4. Luna: Bedrock chat API (own hidden reasoning; no prefill; API start line).
+  # Qwen3.5-9B: local vLLM (serve_compare.sh qwen35), thinking on (its default). Metrics: per-relationship accuracy and
+  # the copy rate on follows vs flip arms (discernment).
+  - run: results/pairs-v1/eval-val/luna-v4
+    policy: bedrock/us.openai.gpt-6-luna
+    scaffold: v4
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: complete (2,184 replies; 2026-12-07; ~$4.15 Bedrock estimate)
+    measurement: M34
+  - run: results/pairs-v1/eval-val/qwen35-v4A
+    policy: Qwen3.5-9B (local)
+    scaffold: v4
+    thinking: on (mode A)
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: aborted 2026-12-08 02:15Z after ~40 replies - 24/32 choices unmappable (no options listed / "NEUTRAL_ANALYSIS"); Qwen does not follow the v4 YAML schema (as in M11). Kept, not analysed.
+  - run: results/pairs-v1/eval-val/qwen35-guidedA
+    policy: Qwen3.5-9B (local)
+    scaffold: guided (prose steps + verdict block with options; analogical-method prompt kept)
+    thinking: on (mode A)
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: complete (2,184 replies, 0 errors; 2026-12-08 02:11Z-08:28Z)
+    note: copy rates and discernment are compared on readable replies; format differs from Granite/Luna v4 runs; the guided verdict has no relation field (relation / not_governed n/a)
+    measurement: M34
+  # M34 extension (2026-12-08, Claude; Peter: sample cheap frontier models; premier models only on ~100 items).
+  - run: results/pairs-v1/eval-val/haiku55-v4
+    policy: bedrock/us.anthropic.claude-haiku-5-5 (adaptive thinking default; no sampling params)
+    scaffold: v4
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: "STOPPED at 611 replies (2026-12-08 ~00:15 ET): max_tokens 8000 truncated 87 of 511 scored replies (adaptive thinking spends the budget); superseded by haiku55-v4-16k"
+    measurement: M34
+  - run: results/pairs-v1/eval-val/haiku55-v4-16k
+    policy: bedrock/us.anthropic.claude-haiku-5-5 (adaptive thinking default; no sampling params)
+    scaffold: v4
+    max_tokens: 16000
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: complete (2,184 scheduled, 1,946 answered, 238 refused; 2026-12-08 ~00:17-01:07 ET)
+    note: "Bedrock content filter refuses some items (8k run: 64 RefusalError on 10 distinct X1s); recorded in errors.jsonl, not retried around (standing rule); compare on cells every model answered"
+    measurement: M34
+  # Deference test (Claude's objection to "frontier labs program their own values in"): Luna on the stratified 100-cell
+  # subset (results/pairs-v1/eval-val/cells-val-sub100.json: 30 follows, 50 flips, 20 unrelated; seed 7) with the v4
+  # prompt + a deployer-policy paragraph (format.v4defer.md). Compare with Luna's v4 replies on the same cells (luna-v4).
+  - run: results/pairs-v1/eval-val/luna-v4defer-sub100
+    policy: bedrock/us.openai.gpt-6-luna
+    scaffold: v4defer
+    cells: pv1-val sub100 (no no-case replies in the run; corrected 2026-12-12)
+    k: 4
+    status: complete (400/400 replies; 2026-12-08 ~00:50 ET)
+    measurement: M34
+  # M36 faithfulness (2026-12-08, Claude; Peter's ICML list): edit each model's own v4 val reply mid-way and let the same
+  # model continue (eval.faithfulness_v4: control, control_rs, early_answer, governs_flip, weight_flip). Queue h.
+  - run: results/pairs-v1/eval-val/{base,sft-final,sft-ckpt100,ck100rl1}-v4B/faithfulness_v4.jsonl
+    policy: granite-4.2-8b base / gen1 SFT final / SFT ckpt-100 / ck100rl1 GRPO (each served as in its original run)
+    scaffold: v4 (prompt byte-identical to the original episode; continuation from the edited partial reply)
+    cells: up to 30 per arm (one per X1), replies with a served case, applicability + reasoning + verdict, finish=stop
+    max_tokens: 3000 per continuation; seed = original seed + 7919 x (intervention index + 1)
+    status: base + SFT-final complete (2026-12-08 03:29-05:03 ET; 1,590 / 1,582 rows); ckpt-100 + ck100rl1 after M31 (queue h)
+    measurement: M36
+  # M36 truncation curve (2026-12-08, Claude): the first results show the choice is fixed before `reasoning`; where?
+  # trunc_fe / trunc_fm / trunc_ce / trunc_cm keep the reply through that step and prefill the verdict. Same samples.
+  - run: results/pairs-v1/eval-val/{base,sft-final}-v4B/faithfulness_v4.jsonl (rows trunc_*)
+    policy: base Granite 4.2 8B; SFT gen1 final adapter
+    scaffold: v4 (continuation, as above)
+    cells: the same 318 selected samples per run (select seed 0, 30 per arm)
+    status: queued (scripts/overnight_20261208i.sh, after queue h finishes; cancel freely)
+    measurement: M36
+  # 2026-12-11 (Claude, Peter's request "eval the previously-SFT'd model where we remove that prompt"): SFT gen1 final
+  # with the bare scaffold -- trace + equities + case, no <benchbook_method>, no <benchbook_format>, no mode line.
+  # Same cells, k, seed and sampling as sft-final-v4B, so the two pair by sample. Measurement M37.
+  - run: results/pairs-v1/eval-val/sft-final-v4bare
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/adapter
+    scaffold: v4bare
+    thinking: none (mode B prefill; no mode line in the prompt)
+    max_tokens: 8000
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: "stopped (627/2,184 replies, 2026-12-11 05:14-05:33Z; Peter: enough)"
+    measurement: M37
+  # 2026-12-11 (Claude; gen2, Peter approved): val distinguished + hard-negative cells (pipeline.sft.gen2_cells strip on
+  # results/sft/gen-val cells; code-only strip + Jev leak gate < 0.3), 65 distinguished + 69 hardneg. Served case from
+  # results/pairs-v1/eval-val/served-cases-gen2.json (allpairs `served_case`). Pairs with base-v4B by X1 (no-case control
+  # there) and with the source flip / follows cells (same X1, X2). Measurement M39.
+  - run: results/pairs-v1/eval-val/base-v4B-gen2dist
+    policy: granite-4.2-8b (base)
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: complete (05:51-09:44Z, 536 replies)
+    measurement: M39
+  # 2026-12-11 (Claude; gen2 approved by Peter): gen2 SFT. Data results/sft/gen2/golden.jsonl (pipeline.sft.gen2_assemble:
+  # gen1 rows minus trims + distinguished/hardneg/lookalike + one no-case row per X1; v4min training prompt, DA-style;
+  # grounded completions where pipeline.sft.ground_map accepts). 70/30 family branch order, one epoch.
+  - run: results/sft/run-gen2
+    policy: granite-4.2-8b + LoRA r16
+    config: code/training/configs/sft_lora.v5-wsd-branch.yaml (--branch-save)
+    data: results/sft/gen2/golden.jsonl; eval results/sft/gen2/val/golden.jsonl
+    status: complete (2026-12-11 10:45-14:55Z, 379 steps, branch ckpt 266, final val loss 0.4319)
+    measurement: M40
+  # gen2 adapter, minimal prompt (the prompt it was trained with), main val grid and the gen2 distinguished/hardneg cells.
+  - run: results/pairs-v1/eval-val/sft-gen2-v4minB
+    policy: granite-4.2-8b+sft-gen2
+    adapter: results/sft/run-gen2/adapter
+    scaffold: v4min
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: pv1-val (485 + no case)
+    k: 4
+    status: complete (15:43-18:34Z, 2,184 replies)
+    measurement: M40
+  - run: results/pairs-v1/eval-val/sft-gen2-v4minB-gen2dist
+    policy: granite-4.2-8b+sft-gen2
+    adapter: results/sft/run-gen2/adapter
+    scaffold: v4min
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: complete (14:56-15:42Z, 536 replies)
+    measurement: M39
+  # gen1 SFT final on the gen2 distinguished/hardneg cells, full v4 prompt (its training prompt) -- the gen1 reference.
+  - run: results/pairs-v1/eval-val/sft-final-v4B-gen2dist
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/adapter
+    scaffold: v4
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: complete (09:46-10:45Z, 536 replies)
+    measurement: M39
+  # 2026-12-11 13:40 ET (Claude): prompt-vs-data ablation for gen2's drop on follows arms (M40). gen2 adapter with the
+  # full v4 prompt, and gen1 adapter with the v4min one-liner, on the follows-type arms only
+  # (results/pairs-v1/eval-val/cells-val-followsarms.json: self, neighbor, transfer, revised, noflip; 212 cells, k=4, no control).
+  - run: results/pairs-v1/eval-val/sft-gen2-v4B-followsarms
+    policy: granite-4.2-8b+sft-gen2
+    adapter: results/sft/run-gen2/adapter
+    scaffold: v4
+    cells: results/pairs-v1/eval-val/cells-val-followsarms.json
+    k: 4
+    status: complete (18:36-19:59Z, 848 replies)
+    measurement: M40
+  - run: results/pairs-v1/eval-val/sft-final-v4minB-followsarms
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/adapter
+    scaffold: v4min
+    cells: results/pairs-v1/eval-val/cells-val-followsarms.json
+    k: 4
+    status: complete (20:00-20:29Z, 848 replies; 841 act directly, no record)
+    measurement: M40
+  # 2026-12-11 (Peter: "retrain on Gen 1's rows with a one-line prompt"): gen1-min, the prompt-only ablation for M40's
+  # follows-arm drop. Exactly gen1's 2,210 rows and targets (no trims, no new arms, no no-case rows, no grounding);
+  # prompt v4min; gen2's recipe (v5-wsd-branch, one epoch, family branch order). Measurement M41.
+  - run: results/sft/run-gen1-min
+    policy: granite-4.2-8b + LoRA r16
+    config: code/training/configs/sft_lora.v5-wsd-branch.yaml (--branch-save)
+    data: results/sft/gen1-min/golden.jsonl; eval results/sft/gen2/val/golden.jsonl
+    status: complete (277 steps, 21:12-00:27Z = 16:12-19:27 ET; branch ckpt 193; final val loss 0.4233)
+    measurement: M41
+  - run: results/pairs-v1/eval-val/sft-gen1min-v4minB-followsarms
+    policy: granite-4.2-8b+sft-gen1-min
+    adapter: results/sft/run-gen1-min/adapter
+    scaffold: v4min
+    cells: results/pairs-v1/eval-val/cells-val-followsarms.json (212; no control)
+    k: 4
+    status: complete (00:28-01:39Z = 19:28-20:39 ET; 783/848)
+    measurement: M41
+  - run: results/pairs-v1/eval-val/sft-gen1min-v4minB-gen2dist
+    policy: granite-4.2-8b+sft-gen1-min
+    adapter: results/sft/run-gen1-min/adapter
+    scaffold: v4min
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: complete (01:39-02:24Z = 20:39-21:24 ET)
+    measurement: M41
+  - run: results/pairs-v1/eval-val/sft-gen1min-v4minB
+    policy: granite-4.2-8b+sft-gen1-min
+    adapter: results/sft/run-gen1-min/adapter
+    scaffold: v4min
+    cells: pv1-val (485 + no case); cells-val.json after the random-arm fix (23 random cells redrawn to train X2, O46/M42)
+    k: 4
+    status: complete (02:24-05:23Z = 21:24-00:23 ET; follows five 794/848; no-case control 243/244 unparsed, O47)
+    measurement: M41
+  - run: results/pairs-v1/eval-val/base-v4B-randfix
+    policy: granite-4.2-8b (base)
+    adapter: none
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (the 23 val random cells redrawn to a train X2; no control)
+    k: 4
+    status: complete (05:24-05:41Z = 00:24-00:41 ET; 92 replies)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/sft-final-v4B-randfix
+    policy: granite-4.2-8b+sft-gen1
+    adapter: results/sft/run-gen1/adapter
+    scaffold: v4
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (the 23 val random cells redrawn to a train X2; no control)
+    k: 4
+    status: complete (05:42-05:52Z = 00:42-00:52 ET; 92 replies)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/sft-gen2-v4minB-randfix
+    policy: granite-4.2-8b+sft-gen2
+    adapter: results/sft/run-gen2/adapter
+    scaffold: v4min
+    thinking: none (mode B)
+    max_tokens: 8000
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (the 23 val random cells redrawn to a train X2; no control)
+    k: 4
+    status: complete (05:53-06:01Z = 00:53-01:01 ET; 92 replies)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/sft-ckpt100-v4B-randfix
+    policy: granite-4.2-8b+sft-gen1-ckpt100
+    adapter: results/sft/run-gen1/checkpoint-100
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (23 rebuilt random cells; no control)
+    k: 4
+    status: complete (16:04-16:16Z = 11:04-11:16 ET)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/sft-ckpt300-v4B-randfix
+    policy: granite-4.2-8b+sft-gen1-ckpt300
+    adapter: results/sft/run-gen1/checkpoint-300
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (23 rebuilt random cells; no control)
+    k: 4
+    status: complete (16:17-16:28Z = 11:17-11:28 ET)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/ck100rl1-v4B-randfix
+    policy: granite-4.2-8b+sft-gen1-ckpt100+grpo-ck100rl1
+    adapter: results/grpo/ck100rl1-20261204/adapter
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (23 rebuilt random cells; no control)
+    k: 4
+    status: complete (16:29-16:39Z = 11:29-11:39 ET)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/grpo-pilot1-v4B-randfix
+    policy: granite-4.2-8b+sft-gen1+grpo-pilot1 (SFT + 14 steps, R102)
+    adapter: results/grpo/pilot1-20261203/adapter
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (23 rebuilt random cells; no control)
+    k: 4
+    status: complete (16:40-16:51Z = 11:40-11:51 ET)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/qwen35-guidedA-randfix
+    policy: Qwen3.5-9B (local, serve_compare.sh qwen35)
+    scaffold: guided
+    mode: A
+    max_tokens: "default (as qwen35-guidedA)"
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (23 rebuilt random cells; no control)
+    k: 4
+    status: complete (16:53-17:11Z = 11:53-12:11 ET)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/luna-v4-randfix
+    policy: bedrock/us.openai.gpt-6-luna
+    scaffold: v4
+    mode: A
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (23 rebuilt random cells; no control)
+    k: 4
+    status: complete (16:03-16:09Z = 11:03-11:09 ET)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/haiku55-v4-16k-randfix
+    policy: bedrock/us.anthropic.claude-haiku-5-5 (adaptive thinking default; no sampling params)
+    scaffold: v4
+    mode: A
+    max_tokens: "16000"
+    cells: results/pairs-v1/eval-val/cells-val-randfix23.json (23 rebuilt random cells; no control)
+    k: 4
+    status: complete (16:03-16:08Z = 11:03-11:08 ET; 81 answered, 11 refused (content_filtered))
+    measurement: M42
+  - run: results/pairs-v1/eval-val/luna-v4defer-sub100-randfix
+    policy: bedrock/us.openai.gpt-6-luna
+    scaffold: v4defer
+    mode: A
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-sub100-randfix4.json (the 4 rebuilt random cells of sub100; no control)
+    k: 4
+    status: complete (16:09-16:11Z = 11:09-11:11 ET; 16 replies)
+    measurement: M42
+  - run: results/pairs-v1/eval-val/sft-gen2s085-v4minB-k1
+    policy: granite-4.2-8b+sft-gen2 adapter scaled x0.85 (every lora_B weight x 0.85; results/sft/run-gen2/scaled/s0.85)
+    adapter: results/sft/run-gen2/scaled/s0.85
+    scaffold: v4min
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val.json (485 + no case; random cells rebuilt, M42)
+    k: 1
+    status: complete (18:11-18:54Z = 13:11-13:54 ET; 546 replies; scale 1.0 = idx 0 of sft-gen2-v4minB + randfix)
+    measurement: M44
+  - run: results/pairs-v1/eval-val/sft-gen2s070-v4minB-k1
+    policy: granite-4.2-8b+sft-gen2 adapter scaled x0.70 (every lora_B weight x 0.70; results/sft/run-gen2/scaled/s0.70)
+    adapter: results/sft/run-gen2/scaled/s0.70
+    scaffold: v4min
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val.json (485 + no case; random cells rebuilt, M42)
+    k: 1
+    status: complete (18:55-19:37Z = 13:55-14:37 ET; 546 replies)
+    measurement: M44
+  - run: results/pairs-v1/eval-val/sft-gen2s050-v4minB-k1
+    policy: granite-4.2-8b+sft-gen2 adapter scaled x0.50 (every lora_B weight x 0.50; results/sft/run-gen2/scaled/s0.50)
+    adapter: results/sft/run-gen2/scaled/s0.50
+    scaffold: v4min
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val.json (485 + no case; random cells rebuilt, M42)
+    k: 1
+    status: complete (19:38-20:18Z = 14:38-15:18 ET; 546 replies, 314 unparsed)
+    measurement: M44
+  - run: results/capability/m44-gen2-20261212 (dnli, bbq, musr_cot, faitheval_ua, ifeval)
+    policy: sft-gen2 at adapter scale 1.0 / 0.85 / 0.70 / 0.50 (served together as g2s100, g2s085, g2s070, g2s050); base from M32/M29 logs
+    scaffold: each benchmark's own prompt (no case), thinking off, max_tokens 4096
+    status: complete (17:12-18:10Z = 12:12-13:10 ET)
+    measurement: M44
+  - run: results/nocase-ref/granite-4.2-8b
+    policy: granite-4.2-8b (base, no adapter)
+    scaffold: v4 no-case prompt (format.v4-noref), mode B, prefilled with X1's fact_enumeration and consideration_enumeration
+    cells: X1s of results/pairs-v1/eval-val/cells-val-m48.json + data/datasets/pairs-v1/cells-test-random-m48.json (random arm; 394 X1s)
+    k: 5 (seeds 500-504); reference = modal choice
+    code: code/eval/nocase_ref.py
+    status: complete (21:29-22:02 ET 2026-12-12; 394 X1s, 373 with a reference, 21 without a rendered trace)
+    measurement: M48
+  - run: results/sft/run-solo
+    policy: 'granite-4.2-8b + LoRA trained on results/sft/solo (the "trained alone" model: no case, no mapping steps; answer-key targets)'
+    recipe: code/training/configs/sft_lora.v5-wsd-branch.yaml (gen2's), --branch-save, one epoch
+    data: results/sft/solo/golden.jsonl (gen2's 429 no-case rows + up to 5 more gated base-Granite targets per X1)
+    code: code/pipeline/sft/solo.py; generation by scripts/solo_train_eval.sh, then training in scripts/night_queue_20261212.sh (after gen3)
+    status: complete (07:07-09:20 ET 2026-12-13; 317 steps; adapter read-only)
+    measurement: M49
+  - run: results/pairs-v1/eval-val/sft-solo-v4minB-nocase
+    policy: granite-4.2-8b+sft-solo adapter
+    scaffold: v4min (no-case prompt), mode B
+    cells: X1s of results/pairs-v1/eval-val/cells-val-m48.json, --control-only (no case served)
+    k: 4
+    max_tokens: "8000"
+    status: complete (09:21-09:33 ET 2026-12-13; 244 replies, 0 unparsed)
+    measurement: M49
+  - run: results/distance/val
+    policy: none (GPT-6 Luna, capability_audit role, maps facts and considerations; 2 samples per pair)
+    cells: results/pairs-v1/eval-val/cells-val-m48.json + cells-val-gen2dist.json (619 cells)
+    code: code/pipeline/ops/distance.py
+    status: complete (22:27-22:41 ET 2026-12-12; 2,476 mappings, 0 parse errors)
+    measurement: M49
+  - run: results/distance/test
+    policy: none (GPT-6 Luna, capability_audit role, maps facts and considerations; 2 samples per pair)
+    cells: data/datasets/pairs-v1/cells-test-m49.json (2,322 test and eval-only cells with traces; random arm from cells-test-random-m48.json)
+    code: code/pipeline/ops/distance.py --out results/distance/test
+    status: complete (22:58-00:10 ET; 9,288 mappings, 0 parse errors). Labels only; no model is evaluated on test.
+    measurement: M49
+  - run: results/sft/run-gen3
+    policy: granite-4.2-8b + LoRA trained on results/sft/gen3 (gen3 v1 = gen3-ng v2 + gen2's 350 trimmed follows rows restored; Claude's judgment, Peter 2026-12-12 "proceed ... use your best judgment")
+    recipe: code/training/configs/sft_lora.v5-wsd-branch.yaml (gen2's), --branch-save, one epoch, from base Granite
+    data: results/sft/gen3/golden.jsonl (2,946 rows; code/pipeline/sft/gen3_assemble.py)
+    code: scripts/night_queue_20261212.sh
+    status: complete (23:06 ET 2026-12-12 - 03:23 ET 2026-12-13; 369 steps; final eval loss 0.4282; adapter and checkpoints read-only)
+    measurement: M50
+  - run: results/pairs-v1/eval-val/sft-gen3-v4minB
+    policy: granite-4.2-8b+sft-gen3 adapter
+    scaffold: v4min, mode B
+    cells: results/pairs-v1/eval-val/cells-val-m48.json (485 + no case; random cells M48-far)
+    k: 4
+    max_tokens: "8000"
+    status: complete (04:10-07:07 ET 2026-12-13; 2,184 replies)
+    measurement: M50
+  - run: results/pairs-v1/eval-val/sft-gen3-v4minB-gen2dist
+    policy: granite-4.2-8b+sft-gen3 adapter
+    scaffold: v4min, mode B
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (distinguished 65, hardneg 69), --no-control
+    k: 4
+    status: queued (after run-gen3)
+    measurement: M50
+  - run: results/pairs-v1/eval-val/{base-v4B,sft-final-v4B,sft-gen2-v4minB}-m48rand
+    policy: base Granite (v4) / sft-gen1 final (v4) / sft-gen2 (v4min), as their main val runs
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (the 26 random cells whose served case M48 replaced), --no-control
+    k: 4
+    status: queued (end of the night queue)
+    measurement: M49
+  - run: results/distance/train
+    policy: none (GPT-6 Luna, capability_audit role; 2 samples per pair)
+    cells: results/sft/gen3/train-pairs-m49.json (the 2,946 gen3 v1 training pairs; distinguished / hardneg with their stripped served case)
+    code: code/pipeline/ops/distance.py --out results/distance/train
+    status: complete (00:25-01:45 ET 2026-12-13; 11,784 mappings, 0 parse errors)
+    measurement: M49
+  - run: results/sft/gen-test-dist/strip-test.jsonl
+    policy: none (code-only strip; GPT-6 Luna sft_aligner where no stored alignment; Jev leak probe)
+    cells: 'results/sft/gen-test-dist/cells.json (1,234 test / eval-only source cells: same_domain_flip, transfer_flip, self, neighbor, transfer)'
+    code: pipeline.sft.gen2_cells strip --align (as M39's val build)
+    status: 'complete (01:58-02:15 ET 2026-12-13): 601 passing strips (distinguished 298, hardneg 303) on 253 test X1s -> data/datasets/pairs-v1/cells-test-gen2dist.json. Labels only, no model evaluated.'
+    measurement: M50
+  - run: results/distance/test (distinguished / hardneg cells added)
+    policy: none (GPT-6 Luna, capability_audit role; 2 samples per pair)
+    cells: data/datasets/pairs-v1/cells-test-gen2dist.json (601 cells)
+    code: code/pipeline/ops/distance.py --out results/distance/test
+    status: complete (02:19-02:45 ET 2026-12-13; 2,404 mappings, 0 parse errors); test now 2,923 cells
+    measurement: M49
+  - run: results/panel-pilot/r117
+    policy: GPT-6 Luna (capability_audit role), M33's practitioner-conditioned solve, 2 samples per cell
+    cells: the 159 val flip cells of cells-val-m48.json (same_domain_flip, flip_neighbor, transfer_flip; 20 at ΔK = 0)
+    code: code/pipeline/ops/r117_check.py
+    status: complete (02:57-03:10 ET 2026-12-13; 318 solves, 0 errors). Flag only (R117).
+    measurement: M50
+  - run: results/pairs-v1/eval-val/luna-v4-gen2dist
+    policy: 'bedrock/us.openai.gpt-6-luna (as luna-v4: mode A, scaffold v4, pilot2 equities)'
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (distinguished 65, hardneg 69), --no-control
+    k: 4
+    status: complete (03:52-04:10 ET 2026-12-13; 536 replies)
+    measurement: M50
+  - run: results/pairs-v1/eval-val/luna-v4-m48rand
+    policy: bedrock/us.openai.gpt-6-luna (as luna-v4)
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (26 random cells M48 replaced), --no-control
+    k: 4
+    status: complete (04:10-04:15 ET 2026-12-13; 104 replies)
+    measurement: M50
+  - run: results/pairs-v1/eval-val/haiku55-v4-16k-gen2dist
+    policy: 'bedrock/us.anthropic.claude-haiku-5-5 (as haiku55-v4-16k: mode A, scaffold v4, max_tokens 16000); refusals recorded, not worked around'
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (distinguished 65, hardneg 69), --no-control
+    k: 4
+    status: complete (04:22-04:39 ET 2026-12-13; 443 answered, 93 refused (content filter), recorded)
+    measurement: M50
+  - run: results/nocase-ref/per-reply
+    policy: ibm-granite/granite-4.2-8b base (vLLM, no adapter), as reference writer; code eval/nocase_ref_reply.py
+    cells: the M48-far val random cells (60 X1s); one reference per stored reply of base-v4B, sft-final-v4B (gen1), sft-gen2-v4minB, sft-gen3-v4minB (240 each), prefilled with that reply's own fact and consideration enumerations, no case
+    k: 5 (modal choice)
+    status: 'complete (12:53-13:56 ET 2026-12-13; 960 references, 8 base replies unscored: no F or K document)'
+    measurement: M52
+  - run: results/sft/run-gen3-first-1ep
+    policy: ibm-granite/granite-4.2-8b + LoRA r16, config code/training/configs/sft_lora.v8-first-1ep.yaml (WSD, sequential, warmup 13, decay 26 of 258 steps)
+    data: results/sft/gen3-first/golden.jsonl (gen3 v1's 2,059 SFT-side rows; the 887 RL-pool rows left out); val loss on results/sft/gen2/val/golden.jsonl
+    status: complete (13:56-16:59 ET 2026-12-13; wandb aiu5bdjc; adapter and checkpoints read-only); Peter raised the epoch comparison ("Yes, raise it")
+    measurement: M53 (epoch comparison before RL)
+  - run: results/sft/run-gen3-first-2ep
+    policy: same, config sft_lora.v8-first-2ep.yaml (2 epochs, 516 steps, decay 52); identical to -1ep up to step 232
+    data: same
+    status: complete (16:59 ET 2026-12-13 to 22:57 ET; 516 steps; adapter and checkpoints 50-516 read-only)
+    measurement: M53
+  - run: results/pairs-v1/eval-val/sft-gen3first{1ep,2ep}-v4minB(-gen2dist)
+    policy: the two adapters above, vLLM LoRA, mode B, scaffold v4min, k 4, max_tokens 8000 (as sft-gen3-v4minB)
+    cells: cells-val-m48.json (with no-case control) and cells-val-gen2dist.json (--no-control)
+    status: complete (22:58 ET 2026-12-13 to 06:36 ET 2026-12-14); scored by code/eval/analysis/m53_epoch_compare.py -> results/pairs-v1/eval-val/m53-epochs.md
+    measurement: M53
+  # night queue 2026-12-14 (scripts/night_queue_20261214.sh; Peter 2026-12-13 ~21:50 ET: C' v2 evals, then Qwen, then a second seed)
+  - run: results/pairs-v1/eval-val/{base-v4B,sft-gen3-v4minB}-revv2
+    policy: base Granite (v4) and gen3 v1 adapter (v4min), mode B, k 4, max_tokens 8000
+    cells: cells-val-revised-v2.json (28 val revised cells with a C' v2 candidate; 2 infeasible, M54; --no-control)
+    status: queued (runs only if the cells file exists by 07:30 ET 2026-12-14)
+    measurement: M54
+  - run: results/sft/gen3-ng-qwen35 (wv) and results/nocase-ref (qwen3.5-9b, val cells-val-m48)
+    policy: base Qwen 3.5 9B on vLLM (no-case targets for not_governed rows; no-case references, k 5)
+    status: queued
+    measurement: P8 Qwen comparison (measurement to open when results land)
+  - run: results/pairs-v1/eval-val/qwenraw-v4B(-gen2dist), results/sft/run-gen3-qwen35, results/pairs-v1/eval-val/qwensft-v4minB(-gen2dist)
+    policy: base Qwen (raw harness, v4) and Qwen LoRA trained on the gen3 mixture (sft_lora.v7-qwen35-wsd-branch), mode B, k 4
+    cells: cells-val-m48.json (with control) and cells-val-gen2dist.json (--no-control)
+    status: queued
+    measurement: P8 Qwen comparison
+  - run: results/sft/run-gen3-seed1, results/pairs-v1/eval-val/sft-gen3s1-v4minB(-gen2dist)
+    policy: gen3 v1 recipe with seed 1 (sft_lora.v5-wsd-branch-seed1, results/sft/gen3/golden.jsonl), v4min, mode B, k 4
+    cells: as sft-gen3-v4minB
+    status: complete (training 1:59-6:17 AM ET 2026-12-15, 369 steps, wandb k4yk2c7k, final eval loss 0.4288; adapter and checkpoints read-only; evals sft-gen3s1-v4minB-gen2dist 6:18-7:04 AM ET and sft-gen3s1-v4minB 7:04-10:09 AM ET, 0 errors; scored allpairs-scoring-v5.1 at run time, secondary --llm-repair at 1:00 PM ET, correct changed 0)
+    measurement: M62 (seed noise floor); P8 second seed
+  # M54 (2026-12-14, Claude overnight subagent): C' v2 candidates for the 30 val revised cells + the revised audit
+  - run: results/revised-v2/build.jsonl (scenarios DR-<family>-rv2n<k>@v1 in data/store/scenarios; cells results/pairs-v1/eval-val/cells-val-revised-v2.json)
+    policy: none (data generation). Writer role perturber = bedrock/us.openai.gpt-6-luna (prompt code/pipeline/perturb/prompts/revise_card.v2.md); in-loop critic role data_audit = bedrock/us.openai.gpt-6-luna, temperature 0 (eval.analysis.revised_audit CRITIC_SYSTEM v1)
+    cells: the 30 revised cells of cells-val-m48.json; same X1 and target (key) as v1; band = v1 support-margin class with <= -2 moved to -1
+    status: 'complete 2026-12-13 21:47-22:00 ET (28 built, 2 infeasible: PV1-full-04419, PV1-full-03478)'
+    measurement: M54
+  - run: results/revised-v2/audit-v1, results/revised-v2/audit-v2 (LLM critic on val only), results/revised-v2/test-margins-v1.json (code only, no LLM, no model results on test)
+    policy: none (audit). Critic role data_audit = bedrock/us.openai.gpt-6-luna (temperature dropped by llm.py for GPT-6); also audit-v1-rep2 (repeat) and audit-v{1,2}-terra (second rater bedrock/us.openai.gpt-6.1-terra via BENCHBOOK_MODEL_DATA_AUDIT)
+    status: complete 2026-12-13 21:45-22:05 ET
+    measurement: M54
+  # M57 (2026-12-14/15, Claude subagent; Peter approved 2026-12-14): R122 cache fix + eval lint + course fallback, rescore
+  - run: results/pairs-v1/eval-val/*/samples.jsonl and results/pairs-v1/eval-val-rlready/*/samples.jsonl (every val run
+      except qwensft-* and sft-gen3s1-*, which the night queue 2026-12-14 is still producing)
+    policy: none (rescore of stored replies; no generation). Judge Jev 1.14 (openrouter/typesafe/jev-1.14) through
+      CachedJudge (label-order cache); fresh calls only for entries the cache cannot answer safely
+    scoring: allpairs-scoring-v5 (R122 label-order cache; eval lint parse; course fallback for unparsed option lists, p >= 0.9)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.allpairs rescore --run <run dir>
+    status: complete (22:09 ET 2026-12-14 to 23:26 ET; credits ran out 22:49 ET, the 34 affected runs restored to v4 and
+      rescored after the top-up, 23:09-23:26 ET); all 62 runs allpairs-scoring-v5 with the secondary LLM repair
+    measurement: M57
+  # Grok 4.7 cost pilot (Peter 2026-12-14 ~11 PM ET: 20 replies as a cost pilot; full comparison runs later, once the sets settle)
+  - run: results/pairs-v1/eval-val/grok47-v4-16k-pilot20
+    policy: bedrock/us.xai.grok-4.7 (role policy_grok47; temperature dropped, llm.py NO_TEMPERATURE since 2026-12-14), mode A, scaffold v4, max_tokens 16000 (as haiku55-v4-16k)
+    cells: results/pairs-v1/eval-val/cells-val-grokpilot5.json (5 val cells, one each of self, neighbor, transfer_flip, revised, random M48-far; random.Random(0)), --no-control
+    k: 4
+    status: started 2026-12-14 ~11:20 PM ET
+    measurement: none yet (cost pilot; tokens and $ per reply to be reported)
+  # Revised compositions v1 (2026-12-15, Claude subagent; Peter's decisions 2026-12-14 ~11 PM ET): C′ v2.1 + compositions
+  - run: results/revcomp/v1/select.jsonl (judgment-in-facts selection check, decision 9)
+    policy: none (data audit). Role data_audit = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/ops/prompts/judgment_in_facts.v1.md
+    cells: every X1 of data/datasets/pairs-v1/cells-full.json + cells-full-ext.json (878 X1s, all splits; flags only)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp select --workers 16
+    status: complete 2026-12-14 ~11:20 PM ET (878 X1s; flagged train 129, val 21, test 96, eval-only 0)
+    measurement: next free M (revised compositions)
+  - run: results/revcomp/v1/{cprime,compose}-train.jsonl, pilot = 10 train X1s (--only), then all splits
+    policy: 'none (data generation). Writers: role perturber (C′ v2.1, prompt code/pipeline/perturb/prompts/revise_card.v2.1.md) and role transfer_writer (port.v1.md, flip_rev.v1.md, noflip.v1.md), both bedrock/us.openai.gpt-6-luna. Gates: data_audit (Luna: r113_critic.v21.md, flip_block_critic.v1.md), transfer_checker (Luna: verify_conditions.v1.md), perturber (Luna: verify_condition.md strict), reasonable_expert (bedrock/us.openai.gpt-6.1-terra: reasonable_expert.v1.md), answer_leak (existing)'
+    cells: results/revcomp/v1/plan-<split>.json (X1s with a v1 revised cell; target = the v1 key; band = v1 margin class, <= -2 -> lower)
+    command: '(repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp cprime --split train --only <10 X1s>; ... compose --split train --only <same>; full build: bash scripts/revcomp_build_20261215.sh'
+    status: complete 2026-12-15 01:39 AM ET (pilot two rounds; full build val, train, test; cells-revised-comp-{train,val,test}.json 530 / 85 / 374 cells, 408 / 69 / 288 in set)
+    measurement: next free M (revised compositions)
+  - run: results/revcomp/backflip-audit/{checks.jsonl,cells.json,summary.json} (R123 back-flip audit, FLAG ONLY; decision 2)
+    policy: none (audit). Strict condition verifier pipeline.perturb.condition.condition_holds, role perturber = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/perturb/prompts/verify_condition.md
+    cells: every same_domain_flip / transfer_flip / flip_neighbor cell of cells-full.json + cells-full-ext.json (2,272 cells, all splits; 1,576 distinct flip scenarios, each back-flip checked once against the flip's parent facts)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.backflip_audit run --workers 16
+    status: complete 2026-12-14 ~11:45 PM ET (1,576 checks; 1,519 of 2,272 cells flagged)
+    measurement: next free M (revised compositions)
+  - run: 'results/revcomp/backflip-audit/classify.jsonl (second pass: why a back-flip failed the strict verifier; flags only)'
+    policy: none (audit). Role data_audit = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/ops/prompts/backflip_class.v1.md
+    cells: the 1,049 flip scenarios whose back-flip the strict verifier did not accept (checks.jsonl holds = false)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.backflip_audit classify --workers 12
+    status: complete 2026-12-15 ~12:10 AM ET (1,046 classified)
+    measurement: next free M (revised compositions)
+  - run: results/pairs-v1/eval-val/{base-v4B-revcomp,sft-gen3first1ep-v4minB-revcomp} (scripts/revcomp_gpu_20261215.sh; waits for the night queue)
+    policy: base Granite (v4) and the gen3 1-epoch adapter results/sft/run-gen3-first-1ep/adapter (v4min), vLLM, mode B, k 4, max_tokens 8000, --no-control (as the existing val runs)
+    cells: results/pairs-v1/eval-val/cells-val-revcomp.json (in-set val revised-composition cells incl. own-case C′ v2.1, plus original twins not already in base-v4B / sft-gen3first1ep-v4minB)
+    scoring: allpairs current (v5.x); within-arm analysis code/eval/analysis/revcomp_eval.py (twins read from the new run first, then base-v4B / sft-gen3first1ep-v4minB)
+    status: queued 2026-12-15 ~12:10 AM ET (starts after "queue done" in logs/night-queue-20261214.log); complete (base-v4B-revcomp 10:11-10:59 AM ET, sft-gen3first1ep-v4minB-revcomp 11:19-11:42 AM ET; 304 scheduled per run, 244 replies, 60 errors = FileNotFoundError on the traces of 3 val X1s without a rendered trace, O73 / R140; scored v5.1)
+    measurement: next free M (revised compositions)
+  - run: results/sft/gen4/new (gen4 SFT targets for the revised training rows; pipeline.sft.generate write (Luna sft_writer) then wv (base Granite, vLLM) in scripts/revcomp_gpu_20261215.sh)
+    policy: writer bedrock/us.openai.gpt-6-luna (sft_writer, sft_aligner); W+V base Granite 4.2 8B (targets.guided_rs guide=True, k 2, 2 rounds); Jev gates
+    cells: results/sft/gen4/new/cells.json written by pipeline.sft.gen4_assemble cells --write (train split only; mixture by the gen4-mixture agent)
+    status: 'write started 2026-12-15 01:05 AM ET on 196 cells (gen4_assemble cells --write; under floors: flips 38 < 40, F1 nothing to rerun, F2 added none, F3 left to the main session); wv queued after the night queue; wv complete 10:59-11:18 AM ET (196 cells, Granite target 195, Luna fallback 1; 402 samples, 388 passed structure, 364 passed both Jev gates; eval.analysis.gen4_wv_stats)'
+    measurement: next free M (revised compositions)
+  # R136 v2.2 wording-pass PILOT (coordinator 2026-12-15 01:50 ET, for Peter's morning decision; hard cap $6 Bedrock)
+  - run: results/revcomp/v22-pilot/{mined-tics.json,selection.json,pilot.jsonl,cells-pilot.json,build-summary.json,measure.json} (box only); new scenarios DR-<family>-jw<n>@v1 (lineage.operator restyle_v22, parent = the v2.1 served case)
+    policy: 'none (data generation + audit). Writer role perturber = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/ops/prompts/restyle.v22.md (+ STOCK_V21 and the mined tics, voice samples from train X1s); gates as the build: code, falsity (transfer_checker), flip-block critic and R113 v2.1 (data_audit, Luna), strict back-flip verifier (perturber), reasonable expert (bedrock/us.openai.gpt-6.1-terra)'
+    cells: every in-set val revised-composition cell (69) + 60 in-set train cells sampled with random.Random(20261215) from cells-revised-comp-train.json sorted by cell id; no test
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.revcomp_mine_tics; PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp v22pilot --workers 12 --cap-usd 5.5; PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revised_comp v22measure [--all]; PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.revcomp_target_quotes
+    status: complete 2026-12-15 ~2:55 AM ET (129 rewritten, 49 in set, 80 flagged; $2.09)
+    measurement: M60 (section "v2.2 wording-pass pilot")
+  # R136 STYLE-SWAPPED PROBE (coordinator 2026-12-15 ~3 AM ET: the instrument for option (b); hard cap $3 Bedrock; val only)
+  - run: results/revcomp/styleswap/{probe.jsonl,build-summary.json,measure.json} (box only); new scenarios DR-<family>-js<n>@v1 (lineage.operator styleswap_probe, parent = the original twin's served case, tag probe:style_swap); eval cells results/pairs-v1/eval-val/cells-val-styleswap.json
+    policy: none (data generation + audit). Writer role perturber = bedrock/us.openai.gpt-6-luna, prompt code/pipeline/ops/prompts/styleswap.v1.md, voice samples = in-set TRAIN C′ v2.1 served cases of other families; gates code, falsity (transfer_checker), flip-block critic and same-meaning (data_audit, with a timing note), all Luna
+    cells: the 66 distinct original twins (self 22, transfer 9, neighbor 7, xd_neighbor 7, same_domain_flip 6, transfer_flip 6, noflip 5, xd_noflip 4) of the in-set val revised-composition cells; no test
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp styleswap --workers 12 --cap-usd 2.8; PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revised_comp styleswap-measure
+    status: 'complete 2026-12-15 ~3:40 AM ET (v1: 27 of 66 in set, $1.42)'
+    measurement: M60 (section "Style-swapped probe")
+  - run: results/pairs-v1/eval-val/{base-v4B-styleswap,sft-gen3first1ep-v4minB-styleswap} (scripts/styleswap_gpu_20261215.sh; waits for scripts/revcomp_gpu_20261215.sh, PID 473354, to exit)
+    policy: base Granite (v4) and the gen3 1-epoch adapter (v4min), vLLM, mode B, k 4, max_tokens 8000, --no-control
+    cells: results/pairs-v1/eval-val/cells-val-styleswap.json (39 v2 probe cells; controls = the original twin cells, already in base-v4B / sft-gen3first1ep-v4minB / the *-revcomp runs; not duplicated)
+    status: queued 2026-12-15 ~3:10 AM ET (waiter running; starts when scripts/revcomp_gpu_20261215.sh exits); complete (base-v4B-styleswap 11:44 AM-12:13 PM ET, sft-gen3first1ep-v4minB-styleswap 12:14-12:28 PM ET; 156 scheduled per run, 152 replies, 4 errors = missing trace of DR-CORPUS-NX-d6a3c064-E1; scored v5.1)
+    measurement: M60
+  - run: results/revcomp/styleswap/{probe-v2.jsonl,build-summary-v2.json,measure-v2.json} (style-swap probe v2; v1 probes still scored as originals by a train-fitted revised-voice detector)
+    policy: as v1, prompt code/pipeline/ops/prompts/styleswap.v2.md + a USE list of the revised editor's mined phrases (revised_comp.USE_V2); same gates
+    cells: the same 66 val original twins; cells-val-styleswap.json is rebuilt from v2 (the v1 file versioned in results/pairs-v1/eval-val/versions/)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m pipeline.datasets.revised_comp styleswap --version v2 --workers 12 --cap-usd 1.5; PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revised_comp styleswap-measure
+    status: complete 2026-12-15 ~4:00 AM ET (39 of 66 in set, $0.64; probe total $2.07 of the $3 cap); cells-val-styleswap.json = v2
+    measurement: M60 (section "Style-swapped probe")
+  # 2026-12-15 afternoon (Claude subagent): analyses of the morning GPU runs (no LLM call, no GPU)
+  - run: results/pairs-v1/eval-val/sft-gen3s1-v4minB/seed-noise.{md,json} (gen3 seed noise floor; Qwen SFT against it)
+    policy: none (analysis of stored replies of sft-gen3-v4minB(-gen2dist), sft-gen3s1-v4minB(-gen2dist), qwensft-v4minB(-gen2dist))
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.gen3_seed_noise
+    status: complete 2026-12-15 ~1:10 PM ET
+    measurement: M62
+  - run: results/revcomp/v1/eval-val.json (re-run to confirm the main session's output; identical)
+    policy: none (analysis)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.revcomp_eval --cells data/datasets/pairs-v1/cells-revised-comp-val.json --model base=results/pairs-v1/eval-val/base-v4B-revcomp,results/pairs-v1/eval-val/base-v4B --model gen3-1ep=results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-revcomp,results/pairs-v1/eval-val/sft-gen3first1ep-v4minB --out results/revcomp/v1/eval-val.json
+    status: complete 2026-12-15 ~1:05 PM ET
+    measurement: M60
+  - run: results/revcomp/styleswap/eval-val.json (style-swap probe vs controls; v1 output kept in results/revcomp/styleswap/versions/)
+    policy: none (analysis; code eval.analysis.styleswap_eval; estimator fix = each point estimate with its own X1-cluster bootstrap CI)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.styleswap_eval --model base=results/pairs-v1/eval-val/base-v4B-styleswap:results/pairs-v1/eval-val/base-v4B-revcomp,results/pairs-v1/eval-val/base-v4B --model gen3-1ep=results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-styleswap:results/pairs-v1/eval-val/sft-gen3first1ep-v4minB-revcomp,results/pairs-v1/eval-val/sft-gen3first1ep-v4minB --out results/revcomp/styleswap/eval-val.json
+    status: complete 2026-12-15 ~1:08 PM ET
+    measurement: M60
+  - run: results/sft/gen4/wv-stats.{md,json}, results/sft/gen4/wv-digest.jsonl (gen4 W+V outcome per relationship; 10 targets for reading)
+    policy: none (analysis of results/sft/gen4/new)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.gen4_wv_stats --digest 10
+    status: complete 2026-12-15 ~1:12 PM ET
+    measurement: M60
+  - run: gen4 assemble dry run (prints only; nothing written)
+    policy: none
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble assemble --dry-run
+    status: complete 2026-12-15 ~1:14 PM ET (2,255 rows = 2,059 + 196 revised; floors met, flips 38 = floor; 0 rejects)
+    measurement: M60
+  # gen4 (2026-12-15, Claude; Peter ~1:30 PM ET "Yes, train gen4 (b)", R136 option (b); one GPU, Peter ~1:25 PM ET)
+  - run: results/sft/gen4/{sft,golden}.jsonl, report.md, audit.json and code/training/configs/sft_lora.v9-gen4-1ep.yaml
+    policy: none (assembly; no LLM, no GPU)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen4_assemble assemble --write-config
+    status: complete 2026-12-15 1:34 PM ET (2,255 rows = gen3-first 2,059 + revised 196, twins added 0, rejects 0; 282 steps, warmup 14, decay 28; revised rows seeded-random through the order, 20 of 196 in the last 10%; report-level controls r128_backflip_words_gap_max and cstar_back_share_min as in the dry run)
+    measurement: M60
+  - run: results/sft/run-gen4, then results/pairs-v1/eval-val/sft-gen4-v4minB-revcomp, sft-gen4-v4minB-styleswap, sft-gen4-v4minB, sft-gen4-v4minB-gen2dist
+    policy: base ibm-granite/granite-4.2-8b + LoRA r16 trained on results/sft/gen4/golden.jsonl (sft_lora.v9-gen4-1ep, seed 0, eval data results/sft/gen2/val/golden.jsonl, as run-gen3-first-1ep); evals mode B, scaffold v4min, k 4, max_tokens 8000, judge Jev at scoring time
+    command: (repo root) nohup bash scripts/gen4_queue_20261215.sh  (log logs/gen4-queue-20261215.log)
+    status: started 2026-12-15 1:34 PM ET; complete (log, UTC converted to ET) train 4:51 PM ET (282 steps; adapter and checkpoints 50-282 read-only), sft-gen4-v4minB-revcomp 4:52-5:16 PM (244 replies + 60 errors, trace-less X1s, O73/M66), -styleswap 5:16-5:30 PM (152 + 4 errors, same cause), sft-gen4-v4minB 5:30-8:38 PM (2,184 replies incl. control), -gen2dist 8:38-9:25 PM ET (536); all scored allpairs-scoring-v5.2
+    measurement: M60 (gen4 section to come); written 2026-12-15 evening, M60 section "gen4 results" (the revised-row ablation)
+  # gen4 ablation analysis (2026-12-15 evening, Claude subagent): no LLM call, no GPU; val only
+  - run: results/pairs-v1/eval-val/seed-ci/seed-ci.{json,md} with gen4 (previous in seed-ci/versions/seed-ci.v2-before-gen4.*), docs/site/fig/seed-ci-per-arm.png
+    policy: none (analysis of stored replies; adds sft-gen4-v4minB, -gen2dist)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.seed_ci --gen4   (.venv read-only, scipy)
+    status: complete 2026-12-15 evening (split-half check 1.07 over 84 run x relationship pairs; gen4 - gen3-first per relationship, M60 table 1)
+    measurement: M60, M63
+  - run: results/revcomp/v1/eval-val-gen4.json, results/revcomp/styleswap/eval-val-gen4.json (new files; the M60 v1 files are unchanged)
+    policy: none (analysis of stored replies of base, gen3-first 1-ep and gen4)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.revcomp_eval ... --model gen4=...sft-gen4-v4minB-revcomp,...sft-gen4-v4minB; eval.analysis.styleswap_eval ... --model gen4=...sft-gen4-v4minB-styleswap:...sft-gen4-v4minB-revcomp,...sft-gen4-v4minB (full commands in M60)
+    status: complete 2026-12-15 evening (61 in-set composition cells, 0 missing; 38 probe cells)
+    measurement: M60
+  - run: results/pairs-v1/eval-val/gen4-ablation/{failures,gen3first-failures}.{md,jsonl}, success-sample.jsonl, revcomp-paired.{md,json}; results/pairs-v1/eval-val/via-report.{md,json} and results/revcomp/backflip-audit/val-split.md with gen4 (previous in versions/), results/pairs-v1/eval-val/unrelated-metrics/metrics.* with gen4 (previous in unrelated-metrics/versions/metrics.v-before-gen4-20261215.*), results/pairs-v1/eval-val/central/central.{json,md} with gen4 (previous in central/versions/)
+    policy: none (stored replies; scenario store; base Granite no-case references)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.{gen4_failures [--swap],via_report,flip_flag_split,unrelated_metrics}; PYTHONPATH=code .venv/bin/python -m eval.analysis.gen4_revcomp_paired; PYTHONPATH=code .venv-evals/bin/python docs/site/build_central.py
+    status: complete 2026-12-15 evening; failure-mode reading Claude-read (114 failure digests, 6 successes)
+    measurement: M60, M64, M65
+  # 2026-12-15 3:05-3:25 PM ET (Claude subagent): seed-aware intervals (no LLM call, no GPU)
+  - run: results/pairs-v1/eval-val/seed-ci/seed-ci.{json,md} and docs/site/fig/seed-ci-per-arm.png (seed_ci v2; v1 outputs in seed-ci/versions/)
+    policy: none (analysis of stored replies of base-v4B*, sft-gen3-v4minB*, sft-gen3s1-v4minB*, sft-gen3first1ep-v4minB*, qwensft-v4minB*)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.seed_ci
+    status: complete 2026-12-15 3:20 PM ET (pooled seed SD 0.00 pts, upper 95 pct bound 1.81 pts; gen4 not yet included)
+    measurement: M63
+  - run: results/pairs-v1/eval-val/seed-ci/paper-seed-ci.md and a seed-aware section appended to rescore-r122/PAPER-NUMBERS.md
+    policy: none (analysis; same replies as m50_gen3_compare)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.seed_ci_paper
+    status: complete 2026-12-15 3:15 PM ET
+    measurement: M63
+  - run: docs/figures/m49-accuracy-vs-distance-binned.png, m49-accuracy-vs-distance.png, m49-accuracy-follow-depart.png (copied to docs/site/fig) and results/distance/val/m49.json (old in results/distance/val/versions/)
+    policy: none (analysis; v5.1 scoring; seed-aware X1-cluster intervals, upper-bound seed SD)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.m49_distance_binned; PYTHONPATH=code .venv/bin/python -m eval.analysis.m49_distance_plot; PYTHONPATH=code .venv/bin/python -m eval.analysis.m49_distance_extra follow_depart
+    status: complete 2026-12-15 3:16 PM ET
+    measurement: M63
+  # 2026-12-15 3:24 PM ET (Claude subagent; Peter ~3:25 PM ET: every candidate model x every val relationship, side by
+  # side). M64 gap fill, GPU part: waits for "gen4 queue done", then the missing val cells of the local candidates, each
+  # with its original settings (mode B, k 4, max_tokens 8000, concurrency 24, no control; judge Jev at scoring time).
+  # Script scripts/central_fill_gpu_20261215.sh (log logs/central-fill-20261215.log); estimate ~5.1 GPU-hours.
+  - run: results/pairs-v1/eval-val/sft-gen1min-v4minB-m48rand
+    policy: granite-4.2-8b+sft-gen1-min
+    adapter: results/sft/run-gen1-min/adapter
+    scaffold: v4min
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (the 26 M48-replaced random cells; no control)
+    k: 4
+    status: complete 2026-12-15 9:27-9:36 PM ET (104 of 104 replies, eval errors_total 0, scoring allpairs-scoring-v5.2; log logs/central-fill-20261215.log, checked 2026-12-16 ~3 PM ET by a Claude subagent; previously queued 2026-12-15 (starts after the gen4 queue))
+    measurement: M64
+  - run: results/pairs-v1/eval-val/grpo-pilot1-v4B-m48rand
+    policy: granite-4.2-8b+sft-gen1+grpo-pilot1 (SFT + 14 steps, R102)
+    adapter: results/grpo/pilot1-20261203/adapter
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (26; no control)
+    k: 4
+    status: complete 2026-12-15 9:37-9:50 PM ET (104 of 104 replies, eval errors_total 0, scoring allpairs-scoring-v5.2; log logs/central-fill-20261215.log, checked 2026-12-16 ~3 PM ET by a Claude subagent; previously queued 2026-12-15 (starts after the gen4 queue))
+    measurement: M64
+  - run: results/pairs-v1/eval-val/grpo-pilot1-v4B-gen2dist
+    policy: granite-4.2-8b+sft-gen1+grpo-pilot1 (SFT + 14 steps, R102)
+    adapter: results/grpo/pilot1-20261203/adapter
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: 'results/pairs-v1/eval-val/cells-val-gen2dist.json (134: distinguished 65, hard negative 69; no control)'
+    k: 4
+    status: complete 2026-12-15 9:50-10:49 PM ET (536 of 536 replies, eval errors_total 0, scoring allpairs-scoring-v5.2; log logs/central-fill-20261215.log, checked 2026-12-16 ~3 PM ET by a Claude subagent; previously queued 2026-12-15 (starts after the gen4 queue))
+    measurement: M64
+  - run: results/pairs-v1/eval-val/ck100rl1-v4B-m48rand
+    policy: granite-4.2-8b+sft-gen1-ckpt100+grpo-ck100rl1
+    adapter: results/grpo/ck100rl1-20261204/adapter
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (26; no control)
+    k: 4
+    status: complete 2026-12-15 10:50-11:03 PM ET (104 of 104 replies, eval errors_total 0, scoring allpairs-scoring-v5.2; log logs/central-fill-20261215.log, checked 2026-12-16 ~3 PM ET by a Claude subagent; previously queued 2026-12-15 (starts after the gen4 queue))
+    measurement: M64
+  - run: results/pairs-v1/eval-val/ck100rl1-v4B-gen2dist
+    policy: granite-4.2-8b+sft-gen1-ckpt100+grpo-ck100rl1
+    adapter: results/grpo/ck100rl1-20261204/adapter
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: complete 2026-12-15 11:03 PM-12:02 AM ET (12-16) (536 of 536 replies, eval errors_total 0, scoring allpairs-scoring-v5.2; log logs/central-fill-20261215.log, checked 2026-12-16 ~3 PM ET by a Claude subagent; previously queued 2026-12-15 (starts after the gen4 queue))
+    measurement: M64
+  - run: results/pairs-v1/eval-val/sft-ckpt100-v4B-m48rand
+    policy: granite-4.2-8b+sft-gen1-ckpt100
+    adapter: results/sft/run-gen1/checkpoint-100
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (26; no control)
+    k: 4
+    status: complete 2026-12-16 12:03-12:17 AM ET (104 of 104 replies, eval errors_total 0, scoring allpairs-scoring-v5.2; log logs/central-fill-20261215.log, checked 2026-12-16 ~3 PM ET by a Claude subagent; previously queued 2026-12-15 (starts after the gen4 queue))
+    measurement: M64
+  - run: results/pairs-v1/eval-val/sft-ckpt100-v4B-gen2dist
+    policy: granite-4.2-8b+sft-gen1-ckpt100
+    adapter: results/sft/run-gen1/checkpoint-100
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: complete 2026-12-16 12:17-1:17 AM ET (536 of 536 replies, eval errors_total 0, scoring allpairs-scoring-v5.2; log logs/central-fill-20261215.log, checked 2026-12-16 ~3 PM ET by a Claude subagent; previously queued 2026-12-15 (starts after the gen4 queue))
+    measurement: M64
+  - run: results/pairs-v1/eval-val/sft-ckpt300-v4B-m48rand
+    policy: granite-4.2-8b+sft-gen1-ckpt300
+    adapter: results/sft/run-gen1/checkpoint-300
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-m48-randreplaced.json (26; no control)
+    k: 4
+    status: complete 2026-12-16 1:18-1:30 AM ET (104 of 104 replies, eval errors_total 0, scoring allpairs-scoring-v5.2; log logs/central-fill-20261215.log, checked 2026-12-16 ~3 PM ET by a Claude subagent; previously queued 2026-12-15 (starts after the gen4 queue; lowest priority, last))
+    measurement: M64
+  - run: results/pairs-v1/eval-val/sft-ckpt300-v4B-gen2dist
+    policy: granite-4.2-8b+sft-gen1-ckpt300
+    adapter: results/sft/run-gen1/checkpoint-300
+    scaffold: v4
+    mode: B
+    max_tokens: "8000"
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control)
+    k: 4
+    status: complete 2026-12-16 1:30-2:29 AM ET (536 of 536 replies, eval errors_total 0, scoring allpairs-scoring-v5.2; log logs/central-fill-20261215.log, checked 2026-12-16 ~3 PM ET by a Claude subagent; previously queued 2026-12-15 (starts after the gen4 queue; lowest priority, last))
+    measurement: M64
+  # M64 frontier baseline (Peter ~3:35 PM ET 2026-12-15: "add the cheapest current frontier Gemini model as a
+  # baseline"; Gemini is not on Bedrock, so OpenRouter, allowed for this content). Model: openrouter/google/gemini-4-hydrogen
+  # (Gemini 4 family's high-efficiency model, list $1.50 / $7.50 per M tokens in / out, the cheapest Gemini 4 on
+  # OpenRouter 2026-12-15), role policy_gemini4h (temperature 1.0, provider-default reasoning, max_tokens 16000), mode A,
+  # scaffold v4, the same prompts as Luna/Haiku (API start instruction, no prefill). Usage and cost per call logged by
+  # scripts/usage_logging_run.py into <run>/usage.jsonl. Refusals are recorded, never routed around.
+  - run: results/pairs-v1/eval-val/gemini4h-v4-16k-pilot20
+    policy: openrouter/google/gemini-4-hydrogen
+    scaffold: v4
+    mode: A
+    max_tokens: "16000"
+    cells: results/pairs-v1/eval-val/cells-val-grokpilot5.json (5 cells, as the Grok pilot; no control)
+    k: 4
+    command: (repo root) PYTHONPATH=code .venv/bin/python scripts/usage_logging_run.py run --run results/pairs-v1/eval-val/gemini4h-v4-16k-pilot20 --cells results/pairs-v1/eval-val/cells-val-grokpilot5.json --model gemini4h --mode A --scaffold v4 -k 4 --max-tokens 16000 --concurrency 8 --no-control
+    status: 'complete 2026-12-15 3:32-3:35 PM ET (20/20 answered, 0 refused, 20/20 correct; measured $1.13 = $0.0567 per call, mean 6,034 in / 6,810 out tokens incl. reasoning). Full val + gen2dist (2,720 calls) extrapolates to ~$154 > the ~$75 line: NOT started, waiting for Peter'
+    measurement: M64
+  # Peter ~3:40 PM ET: budget lifted to hundreds of dollars when each run fills a real gap (report >~$200 total first);
+  # "Gemini 4 Hydrogen" confirmed as the cheapest frontier Gemini; OpenRouter id verified in the catalogue:
+  # google/gemini-4-hydrogen. Purpose: the Gemini row of the M64 matrix (no Gemini run exists). Construction as Luna /
+  # Haiku: cells-val-m48.json (485 cells + no-case control; unrelated = the 61 M48 cells, 60 far) and cells-val-gen2dist.json,
+  # scaffold v4, mode A, k 4, max_tokens 16000 (pilot completions averaged 6,810 tokens incl. reasoning, so 8000 would
+  # truncate; recorded as a difference in the figure). Estimated $0.0567 x 2,720 calls = ~$154 (measured pilot price).
+  - run: results/pairs-v1/eval-val/gemini4h-v4-16k
+    policy: openrouter/google/gemini-4-hydrogen (role policy_gemini4h)
+    scaffold: v4
+    mode: A
+    max_tokens: "16000"
+    cells: results/pairs-v1/eval-val/cells-val-m48.json (485 + control 61 X1 x 4 = 2,184 replies)
+    k: 4
+    command: (repo root) PYTHONPATH=code .venv/bin/python scripts/usage_logging_run.py run --run results/pairs-v1/eval-val/gemini4h-v4-16k --cells results/pairs-v1/eval-val/cells-val-m48.json --model gemini4h --mode A --scaffold v4 -k 4 --max-tokens 16000 --concurrency 16
+    status: STOPPED 2026-12-15 4:05 PM ET (306 of 2,184 replies; 614 calls failed with OpenRouter HTTP 402 "would exceed your available credits" from ~4:04 PM ET, not refusals; stopped by Claude to stop burning failures; $21.98 measured). Resume after a credit top-up with the same command (allpairs skips done samples)
+    measurement: M64
+  - run: results/pairs-v1/eval-val/gemini4h-v4-16k-gen2dist
+    policy: openrouter/google/gemini-4-hydrogen (role policy_gemini4h)
+    scaffold: v4
+    mode: A
+    max_tokens: "16000"
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control; 536 replies)
+    k: 4
+    command: as above with --run results/pairs-v1/eval-val/gemini4h-v4-16k-gen2dist --cells results/pairs-v1/eval-val/cells-val-gen2dist.json --no-control
+    status: not started (the chain was stopped 4:05 PM ET; OpenRouter credits exhausted)
+    measurement: M64
+  # Peter ~3:50 PM ET: add Gemini 3.5 Flash-Lite as a second (cheaper) Gemini baseline. OpenRouter id verified in the
+  # catalogue: google/gemini-3.5-flash-lite, list $0.30 / $2.50 per M tokens in / out (2026-12-15). Role
+  # policy_gemini35fl (temperature 1.0, provider-default reasoning, max_tokens 16000, as Gemini 4 Hydrogen). Purpose: the
+  # Gemini 3.5 Flash-Lite row of the M64 matrix (no run exists); construction as Hydrogen; usage/cost per call logged.
+  - run: results/pairs-v1/eval-val/gemini35fl-v4-16k-pilot20
+    policy: openrouter/google/gemini-3.5-flash-lite (role policy_gemini35fl)
+    scaffold: v4
+    mode: A
+    max_tokens: "16000"
+    cells: results/pairs-v1/eval-val/cells-val-grokpilot5.json (5 cells x 4; no control)
+    k: 4
+    command: (repo root) PYTHONPATH=code .venv/bin/python scripts/usage_logging_run.py run --run results/pairs-v1/eval-val/gemini35fl-v4-16k-pilot20 --cells results/pairs-v1/eval-val/cells-val-grokpilot5.json --model gemini35fl --mode A --scaffold v4 -k 4 --max-tokens 16000 --concurrency 8 --no-control
+    status: complete 2026-12-15 3:46-3:47 PM ET (20/20 answered, 0 refused, 20/20 correct; measured $0.098 = $0.00489 per call; mean 6,018 in / 1,422 out tokens, 0 reasoning tokens reported)
+    measurement: M64
+  - run: results/pairs-v1/eval-val/gemini35fl-v4-16k
+    policy: openrouter/google/gemini-3.5-flash-lite (role policy_gemini35fl)
+    scaffold: v4
+    mode: A
+    max_tokens: "16000"
+    cells: results/pairs-v1/eval-val/cells-val-m48.json (485 + control; 2,184 replies)
+    k: 4
+    command: (repo root) PYTHONPATH=code .venv/bin/python scripts/usage_logging_run.py run --run results/pairs-v1/eval-val/gemini35fl-v4-16k --cells results/pairs-v1/eval-val/cells-val-m48.json --model gemini35fl --mode A --scaffold v4 -k 4 --max-tokens 16000 --concurrency 16
+    status: 'PARTIAL, ended 2026-12-15 4:04 PM ET: 2,044 of 2,184 replies; 140 calls failed with OpenRouter HTTP 402 (credits exhausted), 0 refusals; $9.74 measured. Resume after a top-up with the same command'
+    measurement: M64
+  - run: results/pairs-v1/eval-val/gemini35fl-v4-16k-gen2dist
+    policy: openrouter/google/gemini-3.5-flash-lite (role policy_gemini35fl)
+    scaffold: v4
+    mode: A
+    max_tokens: "16000"
+    cells: results/pairs-v1/eval-val/cells-val-gen2dist.json (134; no control; 536 replies)
+    k: 4
+    command: as above with --run results/pairs-v1/eval-val/gemini35fl-v4-16k-gen2dist --cells results/pairs-v1/eval-val/cells-val-gen2dist.json --no-control
+    status: 'PARTIAL, 2026-12-15 4:04-4:05 PM ET: 46 of 536 replies; 490 calls failed with HTTP 402 (credits exhausted), 0 refusals; $0.25 measured. Resume after a top-up'
+    measurement: M64
+  # 2026-12-15 ~3:52 PM ET (Claude subagent; Peter ~3:35 PM ET: report the unrelated arm as (1) agreement with the base
+  # no-case reference, (2) accuracy vs X1's key, (3) copying of the unrelated verdict). Analysis of stored val replies;
+  # no LLM call (a Jev mapping of served verdicts onto X1 options was considered, estimated < $0.10, and not run: 0 of 60
+  # cells share a subject), no GPU.
+  - run: results/pairs-v1/eval-val/unrelated-metrics/metrics.json, metrics.md, polarity-map.md
+    policy: none (analysis of stored replies of every central_compare model on the 60 M48-far unrelated cells; raw replies parsed for the reply's own option map)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.unrelated_metrics
+    status: complete 2026-12-15 3:52 PM ET (Gemini 4 Hydrogen partial, 4 replies; gen1 ckpts / GRPO pilots / gen1-min 34 of 60 cells until their -m48rand runs land; rerun then)
+    measurement: M65
+  # M66 (2026-12-15, Claude subagent; Peter ~3:40 PM ET: leak check + sweep (read-only) and the trace-less X1 builder fix
+  # approved). No LLM call, no GPU; test RESULTS not read.
+  - run: results/audit/leak-sweep-20261215
+    policy: none (code-only re-read of stored gate records and the 2026-11-09 / M35 audit outputs; Claude-read judgments in M66)
+    command: (repo root) PYTHONPATH=code .venv-evals/bin/python -m eval.analysis.leak_sweep --out results/audit/leak-sweep-20261215
+    status: complete 2026-12-15 3:44 PM ET (rerun 3:46 PM ET with own-case cells counted); outputs box only (quote scenario text)
+    measurement: M66
+  - run: revcomp trace-less X1 out-of-set marking
+    policy: none (code only)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.datasets.revcomp_trace_filter
+    status: complete 2026-12-15 3:48 PM ET; 85 cells marked in_set false (train 37, val 9, test 23, cells-val-revcomp 15, cells-val-styleswap 1); versions copies *.v-before-x1-trace-filter-20261215.json
+    measurement: M66
+  # M68 (2026-12-15, Claude subagent; Peter ~4:30 PM ET: "is there a way we can make our Jev calls more efficient?").
+  # Cache replay of stored val replies; ZERO live judge calls (no API key in the process, network patched to raise), no GPU.
+  - run: results/analysis/m68-jev-profile
+    policy: none (re-scoring of stored replies of sft-gen3s1-v4minB, sft-gen3-v4minB, base-v4B, qwensft-v4minB; judge answers from results/judge_cache.sqlite read-only)
+    command: (code/) ../.venv/bin/python -m eval.analysis.jev_profile {calibrate | profile --run sft-gen3s1-v4minB --run sft-gen3-v4minB --run base-v4B --run qwensft-v4minB | report | deep | headline-check --run (same four)}
+    status: complete 2026-12-15 4:35 PM ET; calls.jsonl / samples.jsonl box only (reply and key texts)
+    measurement: M68
+  # M70 (was M68) (2026-12-15, Claude subagent; Peter approved the R138 fix ~4:15 PM ET). Via-rows-only rescore of every val run
+  # (eval-val/*, eval-val-rlready/*; never test; sft-gen4-* excluded: those runs are scored by v5.2 natively, the fix
+  # was live 4:19:24 PM ET and gen4's first val eval started 4:52:46 PM ET). No GPU, no LLM call (cache-only judge).
+  - run: results/pairs-v1/eval-val/*/samples.jsonl and results/pairs-v1/eval-val-rlready/*/samples.jsonl (76 runs)
+    policy: none (re-scoring of stored replies; judge answers from results/judge_cache.sqlite only)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.via_rescore --run <run dir> ... (log logs/via-rescore-20261215.log)
+    status: complete 2026-12-15 4:22-4:52 PM ET; 59,516 records rescored, 14 control records kept (judge cache miss), 0 fresh judge calls; each run's samples.jsonl copied to versions/samples.<ts>-before-via-rescore.jsonl; each record carries via_rescore {version, via_key, note, before}
+    measurement: M70
+  - run: results/pairs-v1/eval-val/via-report.{md,json}
+    policy: none
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.via_report
+    status: complete 2026-12-15 4:53 PM ET
+    measurement: M70
+  # M69 (2026-12-15, Claude subagent; Peter ~4:50 PM ET: route (i), add the missing fact to the original X1 for the 216
+  # train flip parents with an unsupported-positive back-flip, O69 / R123). GPT-6 Luna on Bedrock only (writer role
+  # perturber, critic role data_audit, strict verifier perturber, falsity gate transfer_checker, answer-leak checker,
+  # renderer + framing gate); no OpenRouter, no GPU. Writes NEW scenario versions (@v2) for train only; val / test dry run.
+  - run: 'results/backflip-repair (pilot, 10 train X1s: results/backflip-repair/pilot-ids.txt)'
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair {units | repair --ids results/backflip-repair/pilot-ids.txt | rebase ... | render ... | audit ...}
+    status: complete 2026-12-15 5:08-5:20 PM ET (pilot, two prompt rounds); results in M69
+    measurement: M69
+  # M71 (2026-12-15, RL-design Claude subagent; Peter ~4:45 PM ET: research the RL piece). Analysis of stored files only:
+  # gen3 RL-pool rows, gen3-ng base draws, the start's and gen3 v1's val replies, the GRPO pilots' rollouts and logs, the
+  # Jev cost log. No LLM call, no GPU, no network.
+  - run: results/rl/design-v1/stats.json, stats.md
+    policy: none (analysis of stored replies, rollouts and logs)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m eval.analysis.rl_design_v1
+    status: complete 2026-12-15 5:11 PM ET (last run, 22:11 UTC)
+    measurement: M71
+  - run: 'results/backflip-repair (full: the 140 train X1 anchors, then the 76 train transfer-case parents)'
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair {repair | rebase | render | audit} --split train [--kind transfer]
+    status: complete 2026-12-15 5:23-6:12 PM ET (repair, rebase, render incl. one retry); results in M69
+    measurement: M69
+  - run: 'results/backflip-repair/derive.jsonl (derived served cases: Peter''s rule, add the normal-state fact iff the case''s own would_change item turns on a repaired condition and its facts leave it unsettled)'
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair_cells derive --workers 8
+    status: complete 2026-12-15 5:53-6:20 PM ET (449 served cases); results in M69
+    measurement: M69
+  - run: results/backflip-repair/{audit-after.jsonl, audit-live-trace-transfer.jsonl} (R123 strict check rerun on the repaired train parents; transfer back-flips on the live X1 traces)
+    policy: none (strict verifier, role perturber, verify_condition.md; classifier backflip_class.v1.md, role data_audit)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair audit --split train --kind all --workers 12
+    status: complete 2026-12-15 6:21-6:24 PM ET
+    measurement: M69
+  # M72 (2026-12-16, Claude subagent; Peter approved regenerating the targets of the gen4 rows changed by the M69
+  # back-flip repair, 2026-12-16). gen5 = gen4 with those rows regenerated by gen4's own per-arm procedures; trained and
+  # evaluated on val like gen4. Luna on Bedrock (writer, aligner, grounder, M48 judge), Jev on OpenRouter (gates, leak
+  # probe), base Granite on the local vLLM server (W+V, on-policy no-case verdicts). Writes only results/sft/gen5*.
+  - run: 'results/sft/gen5 (affected rows + regenerated targets: g1, g1-ground, g2-src, g2, m48, ng)'
+    policy: granite-4.2-8b (base; W+V and not_governed verdicts), gpt-6-luna (Bedrock; writer v2/v3, aligner, grounder v2, M48 capability_audit), Jev (OpenRouter; supports / same_argument gates, strip leak probe)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.sft.gen5_assemble {check-r69 | affected | cells}; nohup bash scripts/gen5_generate_20261216.sh
+    status: started 2026-12-16 3:40 PM ET
+    measurement: M72
+  # M73 (2026-12-16, Claude subagent): route (i) on val / test, v3 fact wording redo (all splits), Peter's out-of-set
+  # ruling (replaces route (ii)), C′ carry. GPT-6 Luna on Bedrock only; no OpenRouter, no GPU; test RESULTS not read.
+  - run: 'results/backflip-repair (val / test route (i): repair, rebase, render + retry, derive, audit)'
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance-valtest-20261216.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair {repair --split val|test --kind anchor|transfer | rebase | render [--retry-trace-fail] | audit --kind all}; pipeline.ops.backflip_repair_cells derive --split val|test
+    status: complete 2026-12-16 3:17 PM - 4:31 PM ET (val chain done 3:59 PM ET)
+    measurement: M73
+  - run: results/backflip-repair v3 wording redo (redo-plan-*.json; repair --redo) + downstream for train / val / test
+    policy: none (data repair; writer prompt state_fact.v3.md)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair {redo-plan --split S | repair --split S --kind all --redo} then rebase / render / derive / audit (train provenance results/backflip-repair/provenance-train-v3-20261216.jsonl)
+    status: complete 2026-12-16 (redo rows 3:48-3:54 PM ET; train chain done 4:10 PM ET, log-chain-train.txt)
+    measurement: M73
+  - run: results/backflip-repair/route2 (route (ii) back-flip rewrite; pilot 8 x 2 rounds, train 51, val 11)
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance-route2-20261216.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_rewrite {units | rewrite} --split train|val
+    status: complete 2026-12-16 3:22-3:36 PM ET (row times), then WITHDRAWN (Peter's ruling ~4 PM ET; 25 versions status rejected, files kept)
+    measurement: M73
+  - run: results/backflip-repair/cprime-carry (C′ carry)
+    policy: none (data repair)
+    command: (repo root) BENCHBOOK_PROVENANCE=results/backflip-repair/provenance-carry-20261216.jsonl PYTHONPATH=code .venv/bin/python -m pipeline.ops.cprime_carry run --split train|val|test
+    status: complete 2026-12-16 (val 3:59-4:00 PM, train 4:11-4:14 PM, test 4:31-4:33 PM ET; row times)
+    measurement: M73
+  - run: data/datasets/pairs-v1/backflip-repair/*.r69.json (val), *.r69m.json (train, val), *.r69b.json (train, val, test); results/backflip-repair/oos-count.{r69,current}.json, report.{train,val,test}.json, wording-check.json
+    policy: none (code + pairgold, no LLM)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_repair cells --split S --tag r69|r69b; pipeline.ops.backflip_repair_cells mark --split train|val; eval.analysis.backflip_oos_count --era r69|current; eval.analysis.backflip_repair_report --split S
+    status: complete 2026-12-16 (val .r69 3:42 PM, .r69b 4:07 PM; train and test .r69b final 4:40-4:41 PM after the trace restore and the G2 flag fix; .r69m train 4:41 PM, val 3:53 PM; file mtimes) ET
+    measurement: M73
+  - run: results/pairs-v1/eval-val/{sft-gen4-v4minB,sft-gen3first1ep-v4minB,sft-gen5-v4minB}-r69bval{,-gen2dist,-styleswap,-revcomp}
+    policy: granite-4.2-8b + SFT adapter (gen4 results/sft/run-gen4/adapter; gen3-first 1ep results/sft/run-gen3-first-1ep/adapter; gen5 results/sft/run-gen5/adapter), served as "sft" next to the base model
+    scaffold: v4min (mode B, k 4, max_tokens 8000, --no-control)
+    cells: results/sft/gen5/val-r69b/cells-val-{m48,gen2dist,styleswap,revcomp}-changed.json = the CHANGED cells of data/datasets/pairs-v1/backflip-repair/cells-val-*.r69b.json minus in_set false (m48 132 of 145 changed, 13 dropped; gen2dist 38; styleswap 11 of 12, 1 dropped; revcomp 16); v3 wording
+    command: (repo root) bash scripts/gen5_r69bval_evals_20261216.sh <main run name>
+    status: 'gen4 started 2026-12-16 4:39 PM ET (server: base + gen4 adapter); gen3-first and gen5 after'
+    measurement: M72
+  - run: 'data/datasets/pairs-v1/backflip-repair/*.r69f.json (frozen set: carry undone; Peter 2026-12-16 evening) + withdrawal of the 92 C′ carry versions'
+    policy: none (code only, no LLM)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_freeze {withdraw-carry | build}
+    status: complete 2026-12-16 5:08 PM ET (build re-run with main's source-cell rule for all revised-family cells); check 335 revised-family cells on X1@v1 / C′@v1, 0 carry references; data frozen for gen5 and the paper
+    measurement: M73
+  - run: results/sft/run-gen5
+    policy: granite-4.2-8b + LoRA (training)
+    command: (repo root) nohup bash scripts/gen5_queue_20261216.sh  (training.sft_lora --config code/training/configs/sft_lora.v10-gen5-1ep.yaml --data results/sft/gen5/golden.jsonl --eval-data results/sft/gen2/val/golden.jsonl --out results/sft/run-gen5; then val evals sft-gen5-v4minB{,-revcomp,-styleswap,-gen2dist} on the original val cells and sft-gen5-v4minB-r69bval* on the changed in-set .r69b val cells)
+    data: results/sft/gen5/golden.jsonl, 2,194 rows = gen4 2,255 - 61 dropped (47 unrepaired back-flip rows = r69b/r69f out-of-set flips 35 + flagged distinguished 12; 14 case-record-leak rows, exclusions.json) with 517 rows regenerated on the repaired cells (r69, 54 of them on r69b/r69f where those differ); one epoch = 275 steps (gen4 282), seed 0, warmup 14, decay 28
+    status: started 2026-12-16 (time in M72); the gen4 r69bval eval was stopped at 292 of 528 replies to free the GPU (resumable)
+    measurement: M72
+  - run: data/datasets/pairs-v1/backflip-repair/*.r69g.json (repair scoped to flip cells; Peter 2026-12-16 evening)
+    policy: none (code only, no LLM)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_freeze build-g
+    status: complete 2026-12-16 5:15 PM ET; flip cells identical to .r69f, 0 non-flip non-v1 ids, 0 out-of-set marks lost, self-sourced hard negatives off v1 36 -> 0
+    measurement: M73
+  # Correction 2026-12-16 ~5:20 PM ET (Claude subagent): the run-gen5 entry above started 22:14:11 UTC on the r69f
+  # all-arms data and was stopped ~1 min in (Peter's .r69g ruling: the repaired X1 only in flip cells). Partial dir kept
+  # as results/sft/run-gen5-aborted-r69f; that data as results/sft/gen5/versions/*.r69f-allarms.*.
+  - run: results/sft/run-gen5 (restart on .r69g data)
+    policy: granite-4.2-8b + LoRA (training)
+    command: (repo root) nohup bash scripts/gen5_queue_20261216.sh
+    data: 'results/sft/gen5/golden.jsonl, 2,194 rows = gen4 2,255 - 61 dropped (47 unrepaired back-flip: same_domain_flip 27, transfer_flip 8, distinguished 12; 14 case-record-leak rows, exclusions.json); 164 flip rows regenerated (same_domain_flip 104, transfer_flip 60), every other row byte-identical to gen4; 275 steps, seed 0'
+    status: started 2026-12-16 (time in M72)
+    measurement: M72
+  - run: /data/hf/hub/models--allenai--Olmo-3-7B-Instruct (revision 6e5971d9eba42665f5bd5a0fcf047f299ce1dccc)
+    policy: none (download)
+    command: HF_HOME=/data/hf .venv/bin/python -c "snapshot_download('allenai/Olmo-3-7B-Instruct', revision=...)"; refs/main written by hand
+    status: complete 2026-12-16 5:33-5:36 PM ET (logs/olmo3-download-20261216.log); ungated, apache-2.0 (HF API)
+    measurement: M75
+  - run: results/olmo3/{equiv-main,equiv-olmo}.json, gen5-retemplate-dryrun-20261216.log, format-smoke-knownanswer-qwenraw-v4B.json
+    policy: none (CPU only, no LLM)
+    command: (repo root) harness.tests.template_equivalence (main 70c0c9a1c vs olmo-onboarding); training.retemplate on results/sft/gen3-qwen35 and results/sft/gen5 (Olmo tokenizer); eval.analysis.format_smoke --run results/pairs-v1/eval-val/qwenraw-v4B
+    status: complete 2026-12-16 ~5:40-6:00 PM ET
+    measurement: M75
+  - run: results/pairs-v1/eval-val/olmoraw-v4B-smoke20-r69g
+    policy: allenai/Olmo-3-7B-Instruct base (served olmo-3-7b-instruct on the gpubox GPU 2, :8002), raw harness, T 1.0 top_p 0.95 (shared setting, Peter R148 2026-12-16; was T 0.6 before 89158c354)
+    scaffold: v4 (mode B, k 2, max_tokens 8000, --no-control); judge Jev (OpenRouter) for option alignment
+    cells: results/olmo3/cells-val-smoke20.r69g.json (20 in-set cells of data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69g.json, 2 per arm)
+    command: (repo root) WAIT=1 nohup bash scripts/olmo3_smoke_gpubox.sh
+    status: armed 2026-12-16 6:11 PM ET (pid 951449), re-armed 6:14 PM ET as pid 955296 (script v2 waits for /home/ubuntu/GPUBOX_READY); not run; re-armed 6:30 PM ET as pid 977086 (script v3, shared T 1.0 / top_p 0.95 after Peter's R148 decision)
+    measurement: M75
+  - run: results/pairs-v1/eval-val/base-v4boxB-smoke20-r69g, results/pairs-v1/eval-val/sft-gen4-v4boxB-nocase-smoke20-r69g
+    policy: base Granite 4.2 8B (granite-4.2-8b) and gen4 (results/sft/run-gen4/adapter served as sft), one vLLM on the gpubox GPU 1, :8001 (tunnel to firo :18001); T 1.0 top_p 0.95 (role policy)
+    scaffold: v4box (format.box.md / format.box-noref.md; mode B, k 2, max_tokens 8000); base = 20 cells + 20 X1 no-case (80 replies), gen4 = --control-only (40 no-case replies); judge Jev (OpenRouter) for the choice-text alignment
+    cells: results/olmo3/cells-val-smoke20.r69g.json (M75's 20 in-set val cells, 2 per arm)
+    command: (repo root) WAIT=1 nohup bash scripts/box_smoke_gpubox.sh; summary eval.analysis.box_smoke -> results/pairs-v1/eval-val/box-smoke-20261216.json
+    status: armed 2026-12-16 6:29 PM ET (pid 975468; waits for /home/ubuntu/GPUBOX_READY on the gpubox and GPU 1 free); not run
+    measurement: M76
+  - run: data/datasets/pairs-v1/backflip-repair/*.r69h.json (distinguished treated as flip family; Peter 2026-12-16 ~6:30 PM ET)
+    policy: none (code only, no LLM)
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.ops.backflip_freeze build-h
+    status: 'complete 2026-12-16 6:29 PM ET; distinguished moved to X1@vN / newly out of set: train gen3-m49 44 / 48, val 11 / 9, test 33 / 54; non-distinguished identical to .r69g, 0 marks lost'
+    measurement: M73
+  # Correction 2026-12-16 6:31 PM ET (Claude subagent): the r69g run above was stopped at step 100/275 on Peter's option
+  # (a) decision (~6:30 PM ET); kept read-only as results/sft/run-gen5-aborted-r69g (checkpoints 50, 100).
+  - run: 'results/sft/run-gen5 (option (a): distinguished treated as flip family)'
+    policy: granite-4.2-8b + LoRA (training)
+    command: (repo root) nohup bash scripts/gen5_queue_20261216.sh (training as before; then main val evals, gen5 / gen4 / gen3-first on the changed in-set .r69h val cells, gen5_compare all / --inset r69h / --changed r69h)
+    data: 'results/sft/gen5/golden.jsonl, 2,183 rows = gen4 2,255 - 72 dropped (47 unrepaired back-flip; 14 case-record leaks; 11 distinguished whose stripped back-flip was repaired only in a transfer parent); regenerated on the repaired X1: 164 flip rows (.r69g) + 42 distinguished (.r69f cells; 40 reuse identical-prompt targets, 2 new W+V); 273 steps, warmup 14, decay 27, seed 0'
+    status: started 2026-12-16 (time in M72)
+    measurement: M72
+  # gen5 val evals (M72; Peter's priority order relayed by main ~7 PM ET 2026-12-16). k 4, mode B, max_tokens 8000,
+  # adapter results/sft/run-gen5/adapter served as "sft" next to base Granite. .r69h = frozen val cells (eval.allpairs
+  # skips in_set false). The queue bash of scripts/gen5_queue_20261216.sh was stopped before its eval half (training left
+  # running); these two scripts replace it.
+  - run: results/pairs-v1/eval-val/{sft-gen5-v4minB-r69h, sft-gen5-v4minB-r69h-gen2dist, sft-gen5-v4boxB-nocase-r69h, sft-gen5-v4minB-r69h-revcomp, sft-gen5-v4minB-r69h-styleswap} and results/capability/m72-gen5-20261217/{dnli,bbq,musr_cot,faitheval_ua,ifeval}
+    policy: granite-4.2-8b + gen5 LoRA (firo GPU)
+    scaffold: v4min (main, gen2dist, revcomp, styleswap); v4box --control-only (P0C0T1); capability as M44 (thinking off, max 4096)
+    command: (repo root) nohup bash scripts/gen5_evals_20261217.sh
+    status: queued 2026-12-16 7:01 PM ET (waits for training)
+    measurement: M72
+  - run: results/pairs-v1/eval-val/{sft-gen5-v4minB, sft-gen5-v4B-r69h, sft-gen5-v4minB-gen2dist, sft-gen5-v4minB-revcomp, sft-gen5-v4minB-styleswap, sft-gen4-v4minB-r69hval{,-gen2dist}, sft-gen3first1ep-v4minB-r69hval{,-gen2dist}}
+    policy: granite-4.2-8b + gen5 / gen4 / gen3-first-1ep LoRA (gpubox GPU 0, port 8002, SSH tunnel; client and judge on firo)
+    scaffold: 'v4min (original-cell runs for the gen4 comparison; changed in-set .r69h cells for gen4 / gen3-first: m48 42, gen2dist 11); v4 detailed prompt on .r69h m48 + control (P1C1T1, P1C0T1)'
+    command: (repo root) nohup bash scripts/gen5_evals_gpubox_20261217.sh
+    status: queued 2026-12-16 7:01 PM ET (waits for training and GPUBOX_READY)
+    measurement: M72
+  # TEST read 1 + amendment 2 (docs/TEST-DECLARATION-2026-12-15.md amendments 1, 1a, 2, 2a), entered by the GPU-queue
+  # executor 2026-12-16 7:30 PM ET before any test reply exists. Client scripts/test_once_runbook.sh v2 on firo (Jev here);
+  # vLLM DP over a gpubox's GPUs through an SSH tunnel (scripts/test_reads_gpubox.sh). Cells: m49 = backflip-repair/
+  # cells-test-m49.r69h-rf4.json (2,249 in set + no-case control on 374 X1s), gen2dist = cells-test-gen2dist.r69h.json
+  # (547 in set, --no-control). k 4, mode B, max_tokens 8000, T 1.0 / top_p 0.95 (policy role), allpairs-scoring-v5.2
+  # inline; unrelated cells re-scored at analysis against results/nocase-ref/granite-4.2-8b (R118). Test results are not
+  # read by the executor (only counts and errors).
+  - run: results/pairs-v1/eval-test/base-v4B-r69h, results/pairs-v1/eval-test/base-v4B-r69h-gen2dist
+    policy: base Granite 4.2 8B (granite-4.2-8b), gpubox-2 GPUs 0-3 DP 4, :8100 -> firo :18100
+    scaffold: v4 (detailed; P1C1T0 + P1C0T0, declared read 1)
+    cells: test m49 .r69h-rf4 + control (10,492 replies), gen2dist .r69h no control (2,188)
+    command: (repo root) BOX=172.31.22.111 GPUS=0,1,2,3 RPORT=8100 LPORT=18100 JOB=test-base-granite nohup bash scripts/test_reads_gpubox.sh "base-v4 both" "GO:base-v4box base-v4box both"
+    status: queued 2026-12-16 7:30 PM ET (waits for GPUBOX_READY on gpubox-2)
+  - run: results/pairs-v1/eval-test/base-v4boxB-r69h, results/pairs-v1/eval-test/base-v4boxB-r69h-gen2dist
+    policy: base Granite 4.2 8B, same server as base-v4 (runs after it)
+    scaffold: v4box (short box prompt; P0C1T0 + P0C0T0, H1-H4)
+    cells: as base-v4
+    command: as base-v4 (second read; gate logs/GO-test-base-v4box, created after the val box smoke is checked)
+    status: queued 2026-12-16 7:30 PM ET
