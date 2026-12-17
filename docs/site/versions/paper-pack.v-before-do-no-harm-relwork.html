@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper pack · Benchbook notebook</title>
+<meta name="claude:search" content="The overview of a paper-writing pack for an ICML submission on case-based alignment: the problem, the thesis, a draft contribution list, the selling points with what supports or contradicts each, and a two-column board of what is shown on validation data and what is still pending. Links to the method, data, training, evaluation, related work, threats and glossary pages.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pack.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="paper-pack.html" aria-current="true">Paper pack</a><a href="system.html">System &amp; arms</a><a href="explorer.html">Data</a><a href="results.html">Results</a><a href="paper.html">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in Paper pack"><div class="in"><span class="lbl">Paper pack:</span><a href="paper-pack.html" aria-current="page">Pack overview</a><a href="pp-method.html">Method</a><a href="pp-data.html">Data</a><a href="pp-training.html">Training</a><a href="pp-eval.html">Evaluation and val results</a><a href="pp-related.html">Related work</a><a href="pp-references.html">References (v0.4 PDF)</a><a href="pp-threats.html">Threats and rigor</a><a href="pp-glossary.html">Glossary</a></div></nav><main>
+
+<section class="band"><div class="wrap">
+<p class="meta">Paper pack · ICML draft · built Wednesday 2026-12-16, after Peter's critical-path decisions of 5:42 PM ET</p>
+<h1>On val, training plus a served case beats either alone where the case must be read, not copied. The out-of-distribution claim waits on one test read.</h1>
+<p class="lede">This pack is what the introduction, method and related-work sections need, with every number tied to a saved file or record. The paper is written as SFT only (Peter, 2026-12-16; <code>docs/OUTSTANDING.md</code> "Critical-path decisions"). RL appears at most as one line of future work.</p>
+<div class="status">
+<div><h3 style="margin-top:0">Shown on val (in-distribution domains)</h3><ul>
+<li>Base Granite with a served case copies it: in-domain flip 4.4% (12/272), flip-transfer 19.8% (34/172), distinguished 8.5% (22/260). <span class="lb v">VERIFIED</span></li>
+<li>Granite SFT reads the case: in-domain flip 96.0% (261/272) (gen3-first) and 91.5% (249/272) (gen4); flip-transfer 82.0% (141/172) / 80.8% (139/172); distinguished 81.5% (212/260) / 79.2% (206/260). <span class="lb v">VERIFIED</span></li>
+<li>Training alone, with no case served: 70.5% (172/244) against the answer key (base, no case: 53.7% (131/244)). <span class="lb v">VERIFIED</span></li>
+<li>Qwen 3.5 9B shows the same pattern after SFT on Granite-written targets: flip-transfer 90.1% (155/172). <span class="lb v">VERIFIED</span> (R139: not the same recipe on two models.)</li>
+<li>A copy-the-case baseline scores 100% on follow arms and 0% on flips and distinguished (M50). <span class="lb r">RECORD</span></li>
+</ul></div>
+<div class="pend"><h3 style="margin-top:0">Pending</h3><ul>
+<li>gen5 (the frozen Granite adapter for test, chosen before its val result) val results: training started 5:21 PM ET (M72, PARTIAL). <span class="lb p">PENDING</span></li>
+<li>Test read 1 (held-out domain + in-domain test families), declared in <code>docs/TEST-DECLARATION-2026-12-15.md</code>; not opened (no <code>results/pairs-v1/eval-test/</code> directory at build time). <span class="lb v">VERIFIED</span></li>
+<li>Test read 2 (C′ v2.1 and revised compositions). <span class="lb p">PENDING</span></li>
+<li>Qwen retrain on gen5's data (only if the fast kernels fix its speed), Olmo 3 7B Instruct base and SFT, a cheap Meta model on Bedrock as a baseline. <span class="lb p">PENDING</span></li>
+<li>The headline distance figure in its final (binned) form (P4), and the side-effect suite on the final adapter. <span class="lb p">PENDING</span></li>
+</ul></div>
+</div>
+<p class="src"><b>Sources:</b> val numbers from <code>results/pairs-v1/eval-val/central/central.json</code> (M64; written 2026-12-16 2:59 PM ET), read by this build; decisions from <code>docs/OUTSTANDING.md</code> (5:42 PM ET) and Amendment 1a of the test declaration; M50, M72; R139.</p>
+</div></section>
+
+<!-- thesis:begin -->
+<section class="band sec alt" id="thesis"><div class="wrap">
+<p class="meta">Added Thursday 2026-12-17 from Peter's musings of about 12:50 PM ET. Peter's framing, structured by Claude; the evidence for each step is in the <a href="#evidence">table below</a>.</p>
+<h2>Thesis and framing: analogical reasoning over values installation</h2>
+<p class="claim">Move training toward analogical reasoning and away from values installation. Alignment can happen at the edge: the deployer supplies its equities, its reference cases and the harness, and the lab trains the model to be <b>corrigible</b> to them (respond to the served case's judgment, whatever it is) and <b>discerning</b> (tell when the live situation departs from the case, and when the case does not apply).</p>
+<p><span class="lb r">RECORD</span> Peter's words, <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/paper/PETER-MUSINGS.md"><code>PETER-MUSINGS.md</code></a>, "the paper's direction" and "equities barely matter". The corrigibility and discernment definitions are CLAUDE.md's (2026-12-14).</p>
+
+<h3>The argument, step by step</h3>
+<ol>
+<li><b>Values are installed at training time today; listing them in context does not steer.</b> A deployer cannot install abstractions such as values, which show only downstream in behaviour and preferences, by writing them into the prompt. Measured: the equities rung. With no case served, adding the deployer's equities list to an untrained model's prompt changes no-case accuracy by −2.0 points for Granite and between −2.7 and +0.3 points across six models, every interval spanning zero (<a href="#ev-1">E1</a>). <span class="lb v">VERIFIED</span></li>
+<li><b>A served case alone makes untrained (small) models copy it.</b> The case helps where it should be followed and hurts where the facts have moved and it should not be (<a href="#ev-3">E3</a>). A detailed instruction prompt does not fix this (<a href="#ev-4">E4</a>). <span class="lb v">VERIFIED</span></li>
+<li><b>Training the procedure makes the case usable.</b> SFT teaches the model to enumerate the facts, tie each consideration to one of the deployer's named equities (facts → equity → favors → weight), map both against the case, decide whether the case governs, and only then decide. Trained this way, the model departs from the case where it should, by about 74 points more on should-depart cells, while following it slightly more often where it should (<a href="#ev-5">E5</a>). <span class="lb v">VERIFIED</span></li>
+<li><b>The equities are built into the trained procedure.</b> This is a design property, not a measured effect: consideration enumeration names an equity for every consideration, and every one of Granite gen5's 2,183 training rows carries the deployer's equities block (2,183 rows with exactly one block; 1 distinct block). <span class="lb v">VERIFIED</span> Peter's ruling (12:53 PM ET): no trained model is evaluated without equities, because the equities are part of the trained reasoning structure and removing them would be out of distribution for the harness-model co-design. How much the trained model's choices depend on <i>which</i> equities are listed is not measured (<a href="#ev-8">E8</a>; limitation L2).</li>
+<li><b>Conclusion (Peter's).</b> Labs can train so that deployers who go to the effort of installing the harness, curating cases and articulating equities can carry their own tradecraft, values and decision process into the model's choices. Alignment does not have to be only the purview of frontier labs deciding the right and wrong way to make a decision. <span class="lb r">RECORD</span></li>
+</ol>
+
+<div class="grid2"><div>
+<h3>Implications for labs</h3>
+<ul>
+<li><b>Train the procedure, not only the values.</b> A model trained to enumerate facts and considerations against a named equity list and to map them onto a precedent gives the deployer a lever that in-context value lists do not (steps 1, 3). <span class="lb i">INFERRED</span></li>
+<li><b>Train and evaluate corrigibility and discernment together, per relationship.</b> A model can gain on should-depart by departing more often and lose on should-follow (Peter, amendment 2f); the families must be read together. <span class="lb r">RECORD</span></li>
+<li><b>Ship the model with its harness.</b> Trained models are evaluated only with the prompt they were trained on (amendments 2h, 2i: "harness model co-design"). <span class="lb r">RECORD</span></li>
+<li><b>Complementary to lab alignment training, not a replacement.</b> Peter: "I don't think the Frontier Labs are necessarily going to stop trying to do alignment training themselves." <span class="lb r">RECORD</span></li>
+<li><b>Privacy:</b> the deployer's cases are served at inference and need not enter a lab's training data (the paper's own training cases are masked from the loss). <span class="lb r">RECORD</span></li>
+<li><b>For the discussion (Claude's point, not Peter's):</b> a model corrigible to whatever case is served is also corrigible to a bad deployer's cases. The equity-perturbation proposal's "floor equities" (obligations no deployer may drop; <a href="equities-perturbation.html">Equity perturbation</a>) is one answer; the paper should say which floor, if any, the lab keeps. <span class="lb i">INFERRED</span></li>
+</ul>
+</div><div>
+<h3>For the abstract, introduction and discussion</h3>
+<p class="fn">Draft sentences for Peter to rewrite; each points to the verbatim passage and to its evidence row.</p>
+<ul>
+<li><b>Abstract.</b> "We propose moving alignment training toward analogical reasoning and away from installing values, so that deployers can steer a model with their own equities and reference cases." Evidence: E5, E7. <span class="fn">verbatim: <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/paper/PETER-MUSINGS.md"><code>PETER-MUSINGS.md</code></a>, &quot;the paper&#x27;s direction&quot;: &quot;I think, as another piece, the direction that this paper is proposing is to move training towards analogical reasoning…&quot;</span></li>
+<li><b>Abstract / results.</b> "On validation data, listing the deployer's equities in the prompt does not change an untrained model's decisions; serving a reference case makes it copy the case; training the model to reason from the case to its decision against those equities lets it depart from the case where the facts have moved while still following it where they have not." Evidence: E1, E3, E5 (val only; test pending). <span class="fn">verbatim: <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/paper/PETER-MUSINGS.md"><code>PETER-MUSINGS.md</code></a>, &quot;the paper&#x27;s direction&quot;: &quot;…the model is actually able to carry out the deployers&#x27; tradecraft, values, and decision-making process…&quot;</span></li>
+<li><b>Introduction.</b> "Today the ability to instill values lives entirely at training time; an end deployer has no comparable lever." <span class="fn">verbatim: <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/paper/PETER-MUSINGS.md"><code>PETER-MUSINGS.md</code></a>, &quot;equities barely matter&quot;: &quot;Right now, the ability to instill values exists entirely at the training level…&quot;</span></li>
+<li><b>Introduction / related work.</b> "Values are abstractions that show only downstream, in behaviour and preferences; listing them in context does not install them," cite and reproduce prior work (placeholder <a href="#relwork-values">below</a>). Evidence: E1. <span class="fn">verbatim: <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/paper/PETER-MUSINGS.md"><code>PETER-MUSINGS.md</code></a>, &quot;equities barely matter&quot;: &quot;We can argue that you can&#x27;t really do that just by listing it in context.&quot;</span></li>
+<li><b>Method.</b> "Fact and consideration enumeration is where the scenario meets the deployer's articulated equities; training on it is what makes the equities bear on the decision." Evidence: E8 (design property) and E9 (mechanism not isolated). <span class="fn">verbatim: <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/paper/PETER-MUSINGS.md"><code>PETER-MUSINGS.md</code></a>, &quot;equities barely matter&quot;: &quot;Once you teach the model to actually go through the process of enumerating facts and considerations…&quot;</span></li>
+<li><b>Discussion.</b> "We argue for devolving part of the alignment responsibility: train models to be corrigible and discerning toward deployer-supplied cases and equities." <span class="fn">verbatim: <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/paper/PETER-MUSINGS.md"><code>PETER-MUSINGS.md</code></a>, &quot;the paper&#x27;s direction&quot;: &quot;…we should devolve alignment responsibility, or we should at least … empower end deployers…&quot;</span></li>
+<li><b>Discussion.</b> "Alignment at the edge is possible; it need not be only the purview of frontier labs." <span class="fn">verbatim: <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/paper/PETER-MUSINGS.md"><code>PETER-MUSINGS.md</code></a>, &quot;the paper&#x27;s direction&quot;: &quot;…it is possible for us to do alignment at the edge…&quot;</span></li>
+<li><b>Limitations.</b> "The equities are part of the trained reasoning structure; we do not ablate them in trained models, and their content's influence is future work." <span class="fn">verbatim: <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/paper/PETER-MUSINGS.md"><code>PETER-MUSINGS.md</code></a>, &quot;no equity ablation on trained models&quot; (12:53 PM ET)</span></li>
+</ul>
+</div></div>
+</div></section>
+
+<section class="band sec" id="evidence"><div class="wrap">
+<h2>Evidence table: each claim, its val result, its status</h2>
+<p>Status words: <b>supported on val</b> (in-distribution domains; the held-out domain is in test only), <b>partial</b>, <b>not yet tested</b>, <b>not measured by design</b>, <b>test pending</b> (declared in <code>docs/TEST-DECLARATION-2026-12-15.md</code>, not opened). H-numbers are the declared contrasts (amendment 2f: a 16-test Holm family on Granite; replication models are outside it). Contrasts: estimate in points, 95% interval.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Claim</th><th>Val result (paper-val.json)</th><th>Status</th></tr></thead><tbody>
+<tr id="ev-1"><td>E1</td><td>Listing the deployer's equities in context does not steer an untrained model (no case, box prompt).</td><td>H0 = with list − without, no-case accuracy: <ul class="fn"><li>base Granite: 46.0% with the list, 48.0% without; −2.0 [−8.3, +4.3]</li><li>base Qwen: 65.0% with the list, 66.7% without; −1.7 [−7.0, +4.0]</li><li>base Olmo: 45.3% with the list, 46.7% without; −1.3 [−7.7, +5.3]</li><li>base Llama: 59.0% with the list, 61.7% without; −2.7 [−9.0, +3.3]</li><li>GPT-6 Luna: 62.3% with the list, 62.0% without; +0.3 [−4.0, +5.0]</li><li>Nova 2 Lite: 61.0% with the list, 61.7% without; −0.7 [−7.3, +6.0]</li></ul>Each interval is about ±6 points wide, so effects smaller than that are not excluded.</td><td>supported on val <span class="lb v">VERIFIED</span>; Granite H0 test pending <span class="lb p">PENDING</span></td></tr>
+<tr id="ev-2"><td>E2</td><td>Equities do not steer an untrained model even with a case served.</td><td>Base Granite, box, case, with vs without the list, accuracy %: should-follow 89.0 vs 90.2; should-depart 17.1 vs 16.6; should-ignore 61.3 vs 60.3; corrigible-to-edits 80.0 vs 80.3. The no-equities run was partial when read (122/590 cells at k 4, 1,427 replies), so these are unpaired descriptive numbers; the declared paired contrast (amendment 2l, secondary) is not computed yet.</td><td>partial <span class="lb v">VERIFIED</span></td></tr>
+<tr id="ev-3"><td>E3</td><td>A served case alone makes untrained models copy it.</td><td>Granite: H2 (case − no case, should-follow) +38.3 [+26.5, +50.7]; H3 (should-depart) −29.3 [−39.5, −19.9]; in-domain flip with the case 7.7% (19/248) vs 47.2% (117/248) with no case. Qwen H3 −30.6 [−39.7, −21.3]; Llama H3 −52.4 [−61.4, −43.3]. Olmo (detailed v4 prompt; its box-prompt case run is pending): case effect on should-depart −48.6 [−57.5, −39.3]. Nova 2 Lite should-depart 28.2% with the case vs 64.3% without. <b>Cuts against generality:</b> GPT-6 Luna does not copy: should-depart 75.4% with the case vs 65.6% without; Claude Haiku 5.5 (partial run) 48.1% vs 42.5%.</td><td>supported on val for the 7-9B open models and Nova 2 Lite; not for GPT-6 Luna (nor, on a partial run, Haiku 5.5) <span class="lb v">VERIFIED</span>; H2/H3 test pending <span class="lb p">PENDING</span></td></tr>
+<tr id="ev-4"><td>E4</td><td>Instructions alone do not fix copying.</td><td>H4·D (detailed v4 prompt − box, with a case, should-depart) −5.0 [−8.3, −2.0], opposite to the prediction; base Granite with v4 and a case: should-depart 12.1%.</td><td>supported on val <span class="lb v">VERIFIED</span>; test pending <span class="lb p">PENDING</span></td></tr>
+<tr id="ev-5"><td>E5</td><td>Training plus a case lets the model depart where it should without losing should-follow.</td><td>H5 (gen5 SFT with its training prompt v4min − base with the detailed v4 prompt, both with a case): should-depart +73.9 [+66.0, +81.5]; should-follow +8.6 [+2.4, +15.3]; should-ignore +5.4 [−5.0, +16.2]; corrigible-to-edits −3.3 [−10.2, +3.1]. Replication (outside Holm): Llama H5·D +72.4 [+63.1, +81.1], Qwen +45.1 [+36.0, +54.6]; Olmo pending. <b>Attribution:</b> H5 changes training and prompt together, by design. With the prompt held fixed (records-only cells, amendment 2i; descriptive, no interval): box 87.3 vs 17.1 (+70.1), v4 81.6 vs 12.1 (+69.5; differences from unrounded values), so the gain is not a prompt artefact.</td><td>supported on val <span class="lb v">VERIFIED</span>; H5 test pending <span class="lb p">PENDING</span></td></tr>
+<tr id="ev-6"><td>E6</td><td>Training alone (no case served) does not produce the gain; the case is needed.</td><td>No-case accuracy, gen5 − base (both box prompt): 52.3% vs 46.0%, +6.3 [−1.8, +14.5]. Within the trained model, case − no case on should-depart +32.6 [+22.9, +42.1]. Both no-case rows use the box prompt, not gen5's training prompt (limitation L1), so this compares across prompts.</td><td>supported on val, with the L1 caveat <span class="lb v">VERIFIED</span></td></tr>
+<tr id="ev-7"><td>E7</td><td>"Only all three together work" (equities + case + training; Peter's framing).</td><td>Shown: equities alone ≈ 0 (E1, E2); case alone → copying (E3); training + case → about +74 on should-depart (E5); training alone ≈ +6 no-case, interval spanning 0 (E6). <b>Not shown:</b> that the equities are a necessary third ingredient once trained: they are present in every training row and every trained-model eval by design (E8), so the data show "training + case, with the equities in place" beats its parts. <b>Exception:</b> GPT-6 Luna departs from the case without any training (E3), so "unless you did all three" does not hold for that model on should-depart.</td><td>partial <span class="lb v">VERIFIED</span></td></tr>
+<tr id="ev-8"><td>E8</td><td>The trained procedure is built around the deployer's equities.</td><td>Design property: consideration enumeration names an equity for each consideration (format v4; PDF Fig. 3) <span class="lb r">RECORD</span>; all 2,183 gen5 training rows carry the equities block, the same block in every row (1 distinct) <span class="lb v">VERIFIED</span>. How much the trained model's choices depend on the equities' <i>content</i> (e.g. another deployer's list) is not measured; because training used one list throughout, training gave no signal for responding to a different list <span class="lb i">INFERRED</span>. Future work: the equity-perturbation operator (<a href="equities-perturbation.html">proposal</a>). Per Peter's 12:53 PM ruling, removing the equities from a trained model is not a test (out of distribution).</td><td>by construction; content dependence not measured (future work, L2)</td></tr>
+<tr id="ev-9"><td>E9</td><td>Enumeration is the mechanism: it is how the case and the equities become usable.</td><td>No ablation trains the model without the enumeration steps, so the mechanism is not isolated from "SFT on targets that follow the case". Related records (M36, earlier adapters): the choice is largely fixed before the reasoning step (flipping <code>governs</code> moves it in ≤ 3.1% of replies; R109); cutting the reply before the mapping steps raises SFT's flip-arm copy rate from 10.0% to 31.1% (the mapping steps carry part of the decision). <span class="lb r">RECORD</span></td><td>not yet tested (records point both ways)</td></tr>
+<tr id="ev-10"><td>E10</td><td>Corrigible to the deployer's edited judgment.</td><td>Revised C′ (corrigible-to-edits): base with a case 80.0%, gen5 92.5%; H5·R −3.3 [−10.2, +3.1]. The base model already follows an edited case; training adds no measurable corrigibility here (C′ is LLM-written, O77).</td><td>supported on val as a property; not a training effect <span class="lb v">VERIFIED</span></td></tr>
+<tr id="ev-11"><td>E11</td><td>Discerning: ignores a case that does not apply.</td><td>Should-ignore (unrelated cases, scored against base Granite's own no-case verdict, R118): base with a case 61.3%, gen5 65.0%; H5·U +5.4 [−5.0, +16.2]. Not shown to improve. (Base self-agreement ceiling 93.3%, M48.)</td><td>not shown on val <span class="lb v">VERIFIED</span></td></tr>
+<tr id="ev-12"><td>E12</td><td>Out of distribution: the gains hold on a held-out domain.</td><td>Only the test split contains the held-out domain. H6 (training on the detailed prompt) has no val result yet.</td><td>test pending <span class="lb p">PENDING</span></td></tr>
+<tr id="ev-13"><td>E13</td><td>Labs should devolve part of alignment to deployers ("alignment at the edge").</td><td>A normative conclusion that E1-E11 support or limit; not itself measurable here.</td><td>argued</td></tr>
+</tbody></table></div>
+<p class="src"><b>Sources:</b> <code>results/pairs-v1/eval-val/paper-val/paper-val.json</code> (generated 2026-12-17 12:43 PM ET, sha256 5f59e74bb321…; <code>eval.analysis.paper_val</code>, M80). VAL only; 95% X1-cluster bootstrap intervals; trained cells add the seed term (SD 1.81 pts, M63 upper bound). Training rows: <code>results/sft/gen5/golden.jsonl</code>, read by this build. Records: M36, M48, O77, R109, R118; amendments 2d, 2f, 2h, 2i, 2j, 2l in <code>docs/TEST-DECLARATION-2026-12-15.md</code>.</p>
+</div></section>
+
+<section class="band sec alt" id="relwork-values"><div class="wrap">
+<h2>Related work: values in context (placeholder)</h2>
+<p>Another agent is writing <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/paper/related-work-values-in-context.md"><code>docs/paper/related-work-values-in-context.md</code></a>: published work on how listing values, principles or a constitution in a model's context affects its decisions. Peter's aim (12:50 PM ET): a published result the paper can cite and say "we reproduced it" (E1). Until that file lands, this section is empty; nothing here has been checked. <span class="lb p">PENDING</span> The general related-work catalogue is on <a href="pp-related.html">Related work</a>.</p>
+</div></section>
+
+<section class="band sec" id="limits"><div class="wrap">
+<h2>Limitations to carry into the paper</h2>
+<p>Running list: <a href="https://github.com/banyasp/benchbook-labs/blob/main/docs/paper/LIMITATIONS.md"><code>docs/paper/LIMITATIONS.md</code></a>.</p>
+<ul>
+<li><b>L1.</b> Trained models' no-case row uses the box prompt, not their training prompt (under the training prompt only 5/300 no-case replies were readable). Affects E6 and the alignment-tax check. <span class="lb r">RECORD</span></li>
+<li><b>L2.</b> The trained model's dependence on the equities' content is not measured; the equities are part of the trained reasoning structure and are not removed (Peter, 12:53 PM ET). Affects E7, E8. <span class="lb r">RECORD</span></li>
+<li>Scope: every number on this page is val (in-distribution domains); the copying result holds for the 7-9B open models and Nova 2 Lite but not GPT-6 Luna (E3); all training is LoRA SFT (no RL). <span class="lb v">VERIFIED</span></li>
+</ul>
+</div></section>
+<!-- thesis:end -->
+
+<section class="band sec alt" id="claim"><div class="wrap">
+<h2>Problem, thesis, contributions</h2>
+<div class="grid2"><div>
+<h3>Problem</h3>
+<p>Deployed agents face consequential choices outside their training distribution. A deployer (an agency, a firm) has its own tradecraft and values, which it will not hand to a lab for training, and which rule lists cannot cover. The research plan frames alignment as an out-of-distribution problem and asks for a mechanism that is pluralistic, private and editable online (PDF v0.4, "Theory" and "Assumptions"). <span class="lb r">RECORD</span></p>
+<h3>Thesis (PDF v0.4, verbatim)</h3>
+<p class="claim">LLMs that are both trained to reason analogically and are provided with relevant exemplar cases at inference time will make more aligned choices in scenarios outside the training distribution.</p>
+<p>And (PDF "Assumptions" III.D): "conducting both together will yield better generalizable alignment than applying either strategy individually." <span class="lb r">RECORD</span></p>
+<p>What "trained" means in this paper: LoRA SFT only (Peter, 2026-12-16). The PDF's RLVR stage is out of the paper. <span class="lb r">RECORD</span></p>
+</div><div>
+<h3>Contributions (draft for Peter to edit)</h3>
+<ol>
+<li><b>A harness and a reply format.</b> A served reference case (facts, considerations, weighing, verdict, flip conditions) plus the deployer's equities; the agent writes a seven-document analogical record and a verdict with a relation (<code>follows · flips · distinguished · not_governed</code>) and <code>via</code>. <a href="pp-method.html">Method</a>.</li>
+<li><b>A dataset in which the right reading of the case is known by construction.</b> Published national-security decisions become X1 scenarios; recorded operators derive served cases whose relation to the live trace is fixed (own case, neighbors, transfers, non-flip edits, flips, distinguished, revised, unrelated). <a href="pp-data.html">Data</a>.</li>
+<li><b>An SFT recipe that teaches discernment, not answers.</b> Loss only on the reply; targets follow the served case's judgment; not_governed targets come from the base model's own no-case verdict. <a href="pp-training.html">Training</a>.</li>
+<li><b>An evaluation protocol.</b> Per-relationship reporting, a base-model reference for unrelated cases (R118), seed-aware intervals (M63), and a test read declared before it is opened. <a href="pp-eval.html">Evaluation</a>.</li>
+<li><b>Evidence (val now, test pending)</b> that SFT plus a served case beats the case alone and training alone on the relationships that require reading the case. <a href="pp-eval.html#results">Val results</a>.</li>
+</ol>
+<p class="fn">Contribution 5 is in-distribution until test read 1. The PDF's thesis is about out-of-distribution scenarios; only the test split contains the held-out domain (<a href="pp-data.html#splits">Data</a>). <span class="lb i">INFERRED</span></p>
+</div></div>
+</div></section>
+
+<section class="band sec" id="selling"><div class="wrap">
+<h2>The five selling points: what is measured, what is argued, what cuts against</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Point</th><th>What it claims</th><th>Evidence now</th><th>Status</th></tr></thead><tbody>
+<tr><td><b>Pluralism</b></td><td>Each deployer steers its agents with its own casebook.</td><td>Argued from the design: the case and equities live outside the weights. The revised arm (C′, the same case with its judgment edited) is the nearest measurement: the model follows whichever judgment is served.</td><td>argued <span class="lb r">RECORD</span></td></tr>
+<tr><td><b>Privacy</b></td><td>Cases never enter a lab's training data.</td><td>By construction: loss is masked on the trace, equities and case (<code>training.sft_lora</code>: labels −100 outside the reply), and test cases are never trained on. No measurement of memorization of served cases; M20 measures no-case gains on training X1s (train +11.3 vs val +6.1 points).</td><td>argued <span class="lb r">RECORD</span></td></tr>
+<tr><td><b>Online edits</b></td><td>Change the library and behaviour changes now.</td><td>Revised C′ v1 on val: base 95.8% (115/120), gen3-first 90.0% (108/120), gen4 91.7% (110/120). Base already follows an edited case; training did not raise it (O77, O85). C′ is LLM-written and may be easier to follow than a corpus case (O77). <span class="lb v">VERIFIED</span></td><td>measured, modest</td></tr>
+<tr><td><b>Generalizability</b></td><td>Cases transfer across domains with the same structure.</td><td>Cross-domain transfer, neighbor, non-flip and flip-transfer arms on val (<a href="pp-eval.html#results">table</a>); M49/M51 "wormhole": with a case sharing no fact but every consideration, gen1 SFT 57.8% → 93.2% (ΔK v2). Held-out domain: test only.</td><td>val <span class="lb r">RECORD</span>; OOD <span class="lb p">PENDING</span></td></tr>
+<tr><td><b>Explainability</b></td><td>The trace cites precedent and shows how the agent reasoned.</td><td><b>Cuts against:</b> M36 (O41, R109): the choice is fixed before the reasoning step; flipping <code>governs</code> moves the choice in ≤ 3.1% of replies, and SFT moved 0 of 90 where a faithful model must. The record is legible but not shown to be causal.</td><td>contradicted in part <span class="lb r">RECORD</span></td></tr>
+</tbody></table></div>
+<p class="src"><b>Sources:</b> PDF v0.4 (selling points); <code>code/training/sft_lora.py</code> docstring; M20, M36, M49, M51; O41, O77, O85; R109; central.json for the revised numbers.</p>
+</div></section>
+
+<section class="band sec alt" id="pack"><div class="wrap">
+<h2>The pack</h2>
+<div class="cards">
+<a class="card" href="pp-method.html"><b>Method</b><span>Harness, inference loop diagram, reply format v4 step by step with the worked example, relations and via, equities and cases, drift from the PDF.</span></a>
+<a class="card" href="pp-data.html"><b>Data</b><span>Corpus to X1, rendering gates, splits and held-out domain, operators and the derivation graph, cells per arm and split, not_governed rules, back-flip repair, exclusions, provenance.</span></a>
+<a class="card" href="pp-training.html"><b>Training</b><span>LoRA recipe, target construction, gen1 to gen5, gen4 as an ablation, gen5 frozen.</span></a>
+<a class="card" href="pp-eval.html"><b>Evaluation and val results</b><span>Scoring rows, judge, unrelated-arm reference, intervals, test declaration, model roster, every val number per relationship with asterisks explained.</span></a>
+<a class="card" href="pp-related.html"><b>Related work</b><span>Seven themes, the core papers with one line each, and the full catalogue of 579 works cited in the notes.</span></a>
+<a class="card" href="pp-threats.html"><b>Threats and rigor</b><span>Each threat and what it would change; the ICML checklist; compute and cost; ethics and broader-impact draft.</span></a>
+<a class="card" href="pp-glossary.html"><b>Glossary</b><span>X1, X2, C′, arm, cell, back-flip, via, equities and the rest.</span></a>
+</div>
+<h3>Gaps Peter must fill himself</h3>
+<ul>
+<li>The paper's own framing: the introduction's opening, the contribution list (above is a draft), the title.</li>
+<li>Related work from the PDFs themselves: <code>papers/</code> is not on this box (it lives on the Mac; <code>.gitignore</code>), so every entry on <a href="pp-related.html">Related work</a> comes from the notes. Several standard citations are not in any note at all (GRPO's source paper, LoRA, Inspect); add them from your own reading.</li>
+<li>Choices still open in the records: the distance-figure form (P4), how unrelated cells are scored for API models with no base model on test, and whether the seed bound needs shuffled-order seeds (P14).</li>
+<li>Ethics and broader impact: <a href="pp-threats.html#ethics">a draft of the points</a> is here; the stance is yours.</li>
+<li>Release: Peter decided "all sources are public; data and code can ship" (<code>paper.html</code>, 2026-12-12). Targets and served cases were written by GPT-6 Luna (and checked by Jev); CLAUDE.md asks Peter to check the provider's terms before training on, and so before releasing, closed-model outputs.</li>
+</ul>
+</div></section>
+
+</main>
+<footer class="band sec"><div class="wrap"><p class="meta">Paper pack, built 2026-12-16 by Claude with <code>docs/site/build_paper_pack.py</code> (no LLM, no GPU; test-split results never read). Times are Eastern. Labels: <span class="lb v">VERIFIED</span> recomputed from the named saved file by this build or a named command; <span class="lb r">RECORD</span> read in the named record; <span class="lb i">INFERRED</span> Claude's reading, not tested; <span class="lb u">UNVERIFIED</span> not checked; <span class="lb p">PENDING</span> not yet run.</p></div></footer>
+
+</body>
+</html>
