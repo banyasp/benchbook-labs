@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Test split, opened ONCE. v2 (Claude, GPU-queue executor, 2026-12-16 7:25 PM ET): amendment-2 cells and runs (audit RF1,
-# RF4). v3 (7:50 PM ET): runs.yaml check on the run stem (parts), non-zero exit if any read fails. v4 (9:06 PM ET,
+# RF4). v4 (2026-12-17 ~9 AM ET): Olmo/Llama base+SFT v4box reads (amendment 2e). v3 (7:50 PM ET): runs.yaml check on the run stem (parts), non-zero exit if any read fails. v4 (9:06 PM ET,
 # amendment 2d): read base-v4box-noeq-nocase (H0's E0 arm: no case, --equities none); v3 in scripts/versions/. v1 (pre-amendment cells, one local DP=3 server) is scripts/versions/test_once_runbook.v1-pre-amendment-cells.sh.
 #
 # Declared in docs/TEST-DECLARATION-2026-12-15.md (amendments 1, 1a, 1b, 2, 2a, 2d):
@@ -102,6 +102,11 @@ case "${1:-}" in
   qwensft-v4min)     both qwensft-v4minB qwensft v4min $W ;;
   qwensft-v4box)     both qwensft-v4boxB qwensft v4box $W ;;
   qwensft-v4)        both qwensft-v4B qwensft v4 $W ;;
-  *) echo "usage: URL=... $0 base-v4|base-v4box|base-v4box-noeq-nocase|gen5-v4min|gen5-v4box|gen5-v4box-nocase|gen5-v4|qwenbase-v4|qwenbase-v4box|qwensft-v4min|qwensft-v4box|qwensft-v4 [m49|gen2dist|both]"; exit 2 ;;
+  # v4 (2026-12-17 ~9 AM ET): amendment 2e replication reads (outside Holm), served with REASONING_PARSER=none
+  olmobase-v4box)    both olmoraw-v4boxB olmoraw v4box $W ;;
+  olmosft-v4box)     both olmosft-gen5-v4boxB olmosft v4box $W ;;
+  llamabase-v4box)   both llamaraw-v4boxB llamaraw v4box $W ;;
+  llamasft-v4box)    both llamasft-gen5-v4boxB llamasft v4box $W ;;
+  *) echo "usage: URL=... $0 base-v4|base-v4box|base-v4box-noeq-nocase|gen5-v4min|gen5-v4box|gen5-v4box-nocase|gen5-v4|qwenbase-v4|qwenbase-v4box|qwensft-v4min|qwensft-v4box|qwensft-v4|olmobase-v4box|olmosft-v4box|llamabase-v4box|llamasft-v4box [m49|gen2dist|both]"; exit 2 ;;
 esac
 exit $FAIL

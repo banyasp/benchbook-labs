@@ -1654,7 +1654,7 @@ jobs:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-gen2dist-p2of2/samples.jsonl
   note: H6 (last)
 - id: t-qwenbase-v4box-m49-p1of4
-  priority: 50
+  priority: 41.2
   owner: orchestrator
   gpus: 1
   box: any
@@ -1668,10 +1668,9 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p1of4/samples.jsonl
-  hold: true
-  note: tier H replication; HOLD until main releases it
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET)'
 - id: t-qwenbase-v4box-m49-p2of4
-  priority: 50
+  priority: 41.2
   owner: orchestrator
   gpus: 1
   box: any
@@ -1685,10 +1684,9 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p2of4/samples.jsonl
-  hold: true
-  note: tier H replication; HOLD until main releases it
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET)'
 - id: t-qwenbase-v4box-m49-p3of4
-  priority: 50
+  priority: 41.2
   owner: orchestrator
   gpus: 1
   box: any
@@ -1702,10 +1700,9 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p3of4/samples.jsonl
-  hold: true
-  note: tier H replication; HOLD until main releases it
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET)'
 - id: t-qwenbase-v4box-m49-p4of4
-  priority: 50
+  priority: 41.2
   owner: orchestrator
   gpus: 1
   box: any
@@ -1719,10 +1716,9 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p4of4/samples.jsonl
-  hold: true
-  note: tier H replication; HOLD until main releases it
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET)'
 - id: t-qwenbase-v4box-gen2dist-p1of1
-  priority: 50
+  priority: 41.2
   owner: orchestrator
   gpus: 1
   box: any
@@ -1736,8 +1732,7 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-gen2dist-p1of1/samples.jsonl
-  hold: true
-  note: tier H replication; HOLD until main releases it
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET)'
 - id: olmo-test
   priority: 52
   owner: orchestrator
@@ -1763,17 +1758,41 @@ jobs:
   hold: true
   note: 'tier G: Olmo base v4box, SFT v4box, SFT v4 val'
 - id: qwen-sft-v4-val
-  priority: 55
+  priority: 14
   owner: orchestrator
   gpus: 1
   box: any
   script: scripts/orchestrator/serve_and_run.sh
-  args: []
-  env: {}
-  est_hours: 1.0
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/qwensft-gen5-v4B-r69h qwensft v4 data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35/adapter
+    LORA_NAME: qwensft
+  est_hours: 3.1
   max_retries: 2
-  hold: true
-  note: 'tier G: Qwen SFT v4 + control val'
+  progress:
+  - results/pairs-v1/eval-val/qwensft-gen5-v4B-r69h/samples.jsonl
+  note: 'Peter 2026-12-17 decision 1: Qwen SFT with the detailed prompt on val (H6 replication), with control'
+- id: qwen-sft-v4-val-gen2dist
+  priority: 14
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/qwensft-gen5-v4B-r69h-gen2dist qwensft v4 data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35/adapter
+    LORA_NAME: qwensft
+  est_hours: 0.7
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/qwensft-gen5-v4B-r69h-gen2dist/samples.jsonl
+  note: Peter decision 1 (gen2dist part)
 - id: qwen-own-sampling
   priority: 56
   owner: orchestrator
@@ -1797,7 +1816,8 @@ jobs:
   est_hours: 1.0
   max_retries: 2
   hold: true
-  note: 'tier B: capability suite, base + SFT Qwen and Olmo'
+  note: replaced by cap-qwen35 and cap-olmo3 (2026-12-17)
+  cancel: true
 - id: llama31-8b
   priority: 90
   owner: orchestrator
@@ -1857,7 +1877,8 @@ jobs:
   max_retries: 1
   progress:
   - results/pairs-v1/eval-val/llamaraw-v4B-smoke20-r69g/samples.jsonl
-  note: 'M78 Llama 3.1 8B Instruct smoke: 20 val cells (the Olmo smoke cells) x k 2, base, v4, mode B, T 1.0/top_p 0.95, prompts without the template date lines (Peter ~8:55 PM ET); gate for everything below = logs/GO-llama (created after format-smoke.json is checked)'
+  note: 'M78 Llama 3.1 8B Instruct smoke: 20 val cells (the Olmo smoke cells) x k 2, base, v4, mode B, T 1.0/top_p 0.95, prompts without the template date lines (Peter ~8:55 PM ET); gate for everything below = logs/GO-llama (created after format-smoke.json
+    is checked)'
   hold: false
 - id: llama-baseval-v4
   priority: 29.2
@@ -2218,7 +2239,8 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-val/olmoraw-v4boxB-noeq-nocase-r69h/samples.jsonl
-  note: 'M79 rung E0 (Peter 2026-12-16 ~9 PM ET): base model, v4box, NO case, NO equities block (--equities none); 75 val X1s x k 4 = 300 replies; E1 = the same model''s v4box no-case control; Olmo had none, so its E1 run (olmoraw-v4boxB-nocase-r69h, pilot2) is the second command'
+  note: 'M79 rung E0 (Peter 2026-12-16 ~9 PM ET): base model, v4box, NO case, NO equities block (--equities none); 75 val X1s x k 4 = 300 replies; E1 = the same model''s v4box no-case control; Olmo had none, so its E1 run (olmoraw-v4boxB-nocase-r69h, pilot2)
+    is the second command'
 - id: e0-llama-val
   priority: 15
   owner: orchestrator
@@ -2355,3 +2377,779 @@ jobs:
   - results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h/samples.jsonl
   - results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h-gen2dist/samples.jsonl
   note: 'added by main 2026-12-17 ~6:55 AM ET: olmosft SFT with the short box prompt (P0C1T1 + P0C0T1 control, and gen2dist) for H5 / alignment-tax replication; the SFT val job ran v4min only'
+- id: jr-llamasft-gen5-v4boxB-r69h
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-val/llamasft-gen5-v4boxB-r69h
+      expected: 2176
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-olmosft-gen5-v4boxB-r69h
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-val/olmosft-gen5-v4boxB-r69h
+      expected: 2176
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-olmosft-gen5-v4minB-r69h
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h
+      expected: 2176
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-base-v4B-r69h-gen2dist-p2of2
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/base-v4B-r69h-gen2dist-p2of2
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/base-v4B-r69h-gen2dist-p2of2
+      expected: 1092
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-base-v4boxB-r69h-p1of8
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/base-v4boxB-r69h-p1of8
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/base-v4boxB-r69h-p1of8
+      expected: 1336
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-base-v4boxB-r69h-p2of8
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/base-v4boxB-r69h-p2of8
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/base-v4boxB-r69h-p2of8
+      expected: 1236
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-base-v4boxB-r69h-p3of8
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/base-v4boxB-r69h-p3of8
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/base-v4boxB-r69h-p3of8
+      expected: 1372
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-base-v4boxB-r69h-p4of8
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/base-v4boxB-r69h-p4of8
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/base-v4boxB-r69h-p4of8
+      expected: 1328
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-sft-gen5-v4minB-r69h-gen2dist-p1of2
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-gen2dist-p1of2
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-gen2dist-p1of2
+      expected: 1096
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-sft-gen5-v4minB-r69h-gen2dist-p2of2
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-gen2dist-p2of2
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-gen2dist-p2of2
+      expected: 1092
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-sft-gen5-v4minB-r69h-p2of8
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p2of8
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p2of8
+      expected: 1236
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-sft-gen5-v4minB-r69h-p3of8
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p3of8
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p3of8
+      expected: 1372
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-sft-gen5-v4minB-r69h-p4of8
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p4of8
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p4of8
+      expected: 1328
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-sft-gen5-v4minB-r69h-p5of8
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p5of8
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p5of8
+      expected: 1180
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-sft-gen5-v4minB-r69h-p6of8
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p6of8
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p6of8
+      expected: 1280
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-sft-gen5-v4minB-r69h-p7of8
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p7of8
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p7of8
+      expected: 1328
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: jr-sft-gen5-v4minB-r69h-p8of8
+  priority: 5
+  owner: orchestrator
+  gpus: 0
+  command: PYTHONPATH=code .venv/bin/python -m eval.rescore_judge_errors run results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p8of8
+  deps:
+    run_complete:
+    - run: results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p8of8
+      expected: 1432
+  max_retries: 6
+  est_hours: 0.5
+  note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
+- id: judge-error-sweep
+  priority: 6
+  owner: orchestrator
+  gpus: 0
+  every_min: 15
+  command: 'export PYTHONPATH=code; .venv/bin/python -m eval.rescore_judge_errors probe || { echo "Jev not available: skip"; exit 0; }; .venv/bin/python -m eval.rescore_judge_errors sweep'
+  max_retries: 0
+  est_hours: 0.2
+  note: 'every 15 min: if a tiny Jev call works, rescore judge-error samples of every complete, non-live run (eval-val, eval-test); counts error fields only'
+- id: t-olmobase-v4box-m49-p1of8
+  priority: 41.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 2.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p1of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); est at Olmo v4 rate 556/h (box rate unmeasured)
+- id: t-olmobase-v4box-m49-p2of8
+  priority: 41.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 2.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p2of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); est at Olmo v4 rate 556/h (box rate unmeasured)
+- id: t-olmobase-v4box-m49-p3of8
+  priority: 41.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 2.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p3of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); est at Olmo v4 rate 556/h (box rate unmeasured)
+- id: t-olmobase-v4box-m49-p4of8
+  priority: 41.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 2.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p4of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); est at Olmo v4 rate 556/h (box rate unmeasured)
+- id: t-olmobase-v4box-m49-p5of8
+  priority: 41.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 2.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p5of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); est at Olmo v4 rate 556/h (box rate unmeasured)
+- id: t-olmobase-v4box-m49-p6of8
+  priority: 41.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 2.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p6of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); est at Olmo v4 rate 556/h (box rate unmeasured)
+- id: t-olmobase-v4box-m49-p7of8
+  priority: 41.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 2.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p7of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); est at Olmo v4 rate 556/h (box rate unmeasured)
+- id: t-olmobase-v4box-m49-p8of8
+  priority: 41.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 2.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p8of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); est at Olmo v4 rate 556/h (box rate unmeasured)
+- id: t-olmobase-v4box-gen2dist-p1of2
+  priority: 41.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/2 bash scripts/test_once_runbook.sh olmobase-v4box gen2dist
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 2.0
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-gen2dist-p1of2/samples.jsonl
+  note: amendment 2e replication (outside Holm); est at Olmo v4 rate 556/h (box rate unmeasured)
+- id: t-olmobase-v4box-gen2dist-p2of2
+  priority: 41.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/2 bash scripts/test_once_runbook.sh olmobase-v4box gen2dist
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  est_hours: 2.0
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-gen2dist-p2of2/samples.jsonl
+  note: amendment 2e replication (outside Holm); est at Olmo v4 rate 556/h (box rate unmeasured)
+- id: t-olmosft-v4box-m49-p1of8
+  priority: 41.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/8 bash scripts/test_once_runbook.sh olmosft-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h-p1of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); O92 caveat; est 376/h (val box, last hour)
+- id: t-olmosft-v4box-m49-p2of8
+  priority: 41.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/8 bash scripts/test_once_runbook.sh olmosft-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h-p2of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); O92 caveat; est 376/h (val box, last hour)
+- id: t-olmosft-v4box-m49-p3of8
+  priority: 41.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/8 bash scripts/test_once_runbook.sh olmosft-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h-p3of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); O92 caveat; est 376/h (val box, last hour)
+- id: t-olmosft-v4box-m49-p4of8
+  priority: 41.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/8 bash scripts/test_once_runbook.sh olmosft-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h-p4of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); O92 caveat; est 376/h (val box, last hour)
+- id: t-olmosft-v4box-m49-p5of8
+  priority: 41.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/8 bash scripts/test_once_runbook.sh olmosft-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h-p5of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); O92 caveat; est 376/h (val box, last hour)
+- id: t-olmosft-v4box-m49-p6of8
+  priority: 41.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/8 bash scripts/test_once_runbook.sh olmosft-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h-p6of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); O92 caveat; est 376/h (val box, last hour)
+- id: t-olmosft-v4box-m49-p7of8
+  priority: 41.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/8 bash scripts/test_once_runbook.sh olmosft-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h-p7of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); O92 caveat; est 376/h (val box, last hour)
+- id: t-olmosft-v4box-m49-p8of8
+  priority: 41.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/8 bash scripts/test_once_runbook.sh olmosft-v4box m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+  est_hours: 3.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h-p8of8/samples.jsonl
+  note: amendment 2e replication (outside Holm); O92 caveat; est 376/h (val box, last hour)
+- id: t-olmosft-v4box-gen2dist-p1of2
+  priority: 41.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/2 bash scripts/test_once_runbook.sh olmosft-v4box gen2dist
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+  est_hours: 2.9
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h-gen2dist-p1of2/samples.jsonl
+  note: amendment 2e replication (outside Holm); O92 caveat; est 376/h (val box, last hour)
+- id: t-olmosft-v4box-gen2dist-p2of2
+  priority: 41.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/2 bash scripts/test_once_runbook.sh olmosft-v4box gen2dist
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+  est_hours: 2.9
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h-gen2dist-p2of2/samples.jsonl
+  note: amendment 2e replication (outside Holm); O92 caveat; est 376/h (val box, last hour)
+- id: t-llamabase-v4box-m49-p1of2
+  priority: 41.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/2 bash scripts/test_once_runbook.sh llamabase-v4box m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamaraw-v4boxB-r69h-p1of2/samples.jsonl
+  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test (template date lines removed first); est 4232/h
+- id: t-llamabase-v4box-m49-p2of2
+  priority: 41.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/2 bash scripts/test_once_runbook.sh llamabase-v4box m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamaraw-v4boxB-r69h-p2of2/samples.jsonl
+  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test (template date lines removed first); est 4232/h
+- id: t-llamabase-v4box-gen2dist-p1of1
+  priority: 41.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/1 bash scripts/test_once_runbook.sh llamabase-v4box gen2dist
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+  est_hours: 0.6
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamaraw-v4boxB-r69h-gen2dist-p1of1/samples.jsonl
+  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test (template date lines removed first); est 4232/h
+- id: t-llamasft-v4box-m49-p1of4
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/4 bash scripts/test_once_runbook.sh llamasft-v4box m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 2.9
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-p1of4/samples.jsonl
+  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h
+- id: t-llamasft-v4box-m49-p2of4
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/4 bash scripts/test_once_runbook.sh llamasft-v4box m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 2.9
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-p2of4/samples.jsonl
+  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h
+- id: t-llamasft-v4box-m49-p3of4
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/4 bash scripts/test_once_runbook.sh llamasft-v4box m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 2.9
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-p3of4/samples.jsonl
+  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h
+- id: t-llamasft-v4box-m49-p4of4
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/4 bash scripts/test_once_runbook.sh llamasft-v4box m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 2.9
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-p4of4/samples.jsonl
+  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h
+- id: t-llamasft-v4box-gen2dist-p1of1
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/1 bash scripts/test_once_runbook.sh llamasft-v4box gen2dist
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 2.4
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-gen2dist-p1of1/samples.jsonl
+  note: amendment 2e replication (outside Holm); gate logs/GO-llama-test; est 933/h
+- id: cap-qwen35
+  priority: 41.9
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/capability_m44.sh results/capability/repl-qwen35-20261217 qwen3.5-9b,qwensft
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35/adapter
+    LORA_NAME: qwensft
+  est_hours: 1.5
+  max_retries: 2
+  note: 'Peter decision 3: M44 capability set (as gen5 M72), base + SFT Qwen'
+- id: cap-olmo3
+  priority: 41.9
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/capability_m44.sh results/capability/repl-olmo3-20261217 olmo-3-7b-instruct,olmosft
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.5
+  max_retries: 2
+  note: 'Peter decision 3: M44 capability set, base + SFT Olmo (REASONING_PARSER=none)'

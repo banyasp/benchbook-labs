@@ -377,6 +377,12 @@ class Orchestrator:
                 s["status"] = "hold"
             elif s["status"] == "hold" and not j.get("hold"):
                 s["status"] = "pending"
+        # periodic jobs (v4, 2026-12-17): `every_min: N` puts a finished (done or failed) job back to pending N min after it ended
+        for j in self.jobs:
+            s = self.js(j["id"])
+            if j.get("every_min") and not j.get("cancel") and s["status"] in ("done", "failed") \
+                    and now() - (s.get("ended") or 0) >= 60 * float(j["every_min"]):
+                s.update(status="pending", attempts=0)
         # launch
         resv = self.reservations()
         free = {b: self.free_gpus(b, boxes[b], resv) for b in SCHED}
@@ -392,6 +398,10 @@ class Orchestrator:
             s["status"], s["why"] = "pending", ""
             n = int(j.get("gpus", 1))
             if n == 0:
+                # v4 (2026-12-17): at most --max-local CPU jobs at once (judge rescores hit OpenRouter in parallel)
+                n_local = sum(1 for x in self.state["jobs"].values() if x.get("status") == "running" and x.get("box") == "local")
+                if n_local >= self.a.max_local:
+                    s["why"] = f"waiting for a local slot ({n_local}/{self.a.max_local})"; continue
                 self.launch(j, "local", []); continue
             cands = [j["box"]] if j.get("box", "any") not in ("any", None) else SCHED
             for b in cands:
@@ -498,6 +508,7 @@ def main():
     ap.add_argument("--interval", type=int, default=60)
     ap.add_argument("--idle-min", type=float, default=20)
     ap.add_argument("--hung-min", type=float, default=30)
+    ap.add_argument("--max-local", type=int, default=3, help="max concurrent CPU (gpus: 0) jobs")
     ap.add_argument("--backoff-scale", type=float, default=1.0, help="tests: shrink the retry backoff")
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="decide and log, but launch nothing and stop nothing")

@@ -1614,3 +1614,33 @@ runs:
     command: "orchestrator jobs llama-sft-val-box, olmo-sft-val-box"
     status: "queued 2026-12-17 6:52 AM ET by the main session (the SFT val jobs ran v4min only; these complete H5 / alignment-tax for Llama and Olmo)"
     measurement: M80
+  # 2026-12-17 ~9:05 AM ET (GPU-queue executor; Peter's decisions ~8:45 AM ET, relayed by main). Orchestrator jobs.
+  - run: results/pairs-v1/eval-val/qwensft-gen5-v4B-r69h, results/pairs-v1/eval-val/qwensft-gen5-v4B-r69h-gen2dist
+    policy: Qwen 3.5 9B + gen5 LoRA (results/sft/run-gen5-qwen35/adapter served as qwensft); T 1.0 / top_p 0.95
+    scaffold: v4 (detailed prompt; H6 replication, P1C1T1 + P1C0T1)
+    cells: data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json with no-case control (2,176) + cells-val-gen2dist.r69h.json --no-control (488)
+    command: orchestrator job qwen-sft-v4-val
+    status: queued 2026-12-17 9:05 AM ET
+  - run: "results/pairs-v1/eval-test/qwenraw-v4boxB-r69h, results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-gen2dist (parts -p<i>of<n>)"
+    policy: base Qwen 3.5 9B; scaffold v4box with no-case control (amendment 2e)
+    cells: test m49 .r69h-rf4 + control, gen2dist .r69h no control; k 4, mode B, T 1.0 / top_p 0.95
+    command: orchestrator jobs t-qwenbase-v4box-* (4 + 1 parts; released from hold)
+    status: queued 2026-12-17 9:05 AM ET
+  - run: "results/pairs-v1/eval-test/olmoraw-v4boxB-r69h, results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-gen2dist, results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h, results/pairs-v1/eval-test/olmosft-gen5-v4boxB-r69h-gen2dist (parts)"
+    policy: Olmo 3 7B Instruct base and + gen5 LoRA (results/sft/run-gen5-olmo3/adapter as olmosft; O92 caveat - trained on 2,043 of 2,183 rows); served with REASONING_PARSER=none
+    scaffold: v4box with no-case control (amendment 2e); same cells, k, sampling as above
+    command: orchestrator jobs t-olmobase-v4box-*, t-olmosft-v4box-* (8 + 2 parts each)
+    status: queued 2026-12-17 9:05 AM ET
+  - run: "results/pairs-v1/eval-test/llamaraw-v4boxB-r69h, results/pairs-v1/eval-test/llamaraw-v4boxB-r69h-gen2dist, results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h, results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-gen2dist (parts)"
+    policy: Llama 3.1 8B Instruct base and + gen5 LoRA (results/sft/run-gen5-llama31/adapter as llamasft); REASONING_PARSER=none
+    scaffold: v4box with no-case control (amendment 2e); same cells, k, sampling as above
+    command: orchestrator jobs t-llamabase-v4box-* (2 + 1 parts), t-llamasft-v4box-* (4 + 1 parts); gate logs/GO-llama-test (template date lines removed first, Peter 2026-12-17)
+    status: queued 2026-12-17 9:05 AM ET (waits for the gate)
+  - run: results/capability/repl-qwen35-20261217, results/capability/repl-olmo3-20261217
+    policy: base + gen5 SFT of Qwen 3.5 9B (qwen3.5-9b, qwensft) and of Olmo 3 7B Instruct (olmo-3-7b-instruct, olmosft), one vLLM per model family with the LoRA
+    command: orchestrator jobs cap-qwen35, cap-olmo3 (scripts/orchestrator/capability_m44.sh - M44 task set as gen5's M72 run - dnli, bbq 2000, musr cot, faitheval_ua, ifeval; thinking off; max 4096)
+    status: queued 2026-12-17 9:05 AM ET
+  - run: judge-error rescores (OpenRouter credits at $0 overnight, HTTP 402 on Jev; 17 runs, 11,107 samples at 8:56 AM ET)
+    policy: none generated; eval.rescore_judge_errors re-scores only samples with a judge score_error from their saved raw replies (cache-first CachedJudge), every other sample line byte-identical; samples.jsonl backed up in <run>/versions/; report <run>/judge-error-rescore.<ts>.json
+    command: orchestrator jobs jr-<run> (after run_complete) + periodic judge-error-sweep (every 15 min, after a successful Jev probe)
+    status: started 2026-12-17 8:55 AM ET (Jev probe ok 8:50 AM ET)
