@@ -35,3 +35,30 @@ revert it before read 1 starts. `results/pairs-v1/eval-test/` is empty at the ti
 - **Read 2:** unchanged in purpose; its revised-family cells are the original v1 cells (the C′ carry was undone, M73).
 - **Amendment 1a (5:42 PM ET, Peter):** the frozen Granite SFT adapter for test is **gen5** (`results/sft/run-gen5/adapter`), chosen before its val result. Haiku is dropped from test for now.
 - **Amendment 1b (6:33 PM ET):** Gemini 3.5 Flash-Lite is NOT approved for test (Peter, 2026-12-16: about $56-63 per read from his own OpenRouter funds; revisit only if he approves). Baselines on test for now: GPT-6 Luna and Amazon Nova 2 Lite (Bedrock). Llama 3.1 8B only as a locally served open model, once Hugging Face access is granted. Shared sampling for every open model: T 1.0 / top_p 0.95 (R148).
+
+## Amendment 2 (written Wed 2026-12-16 7:16 PM ET, before any test-split reply has been generated or read)
+
+Written by Claude from the design Peter approved (`docs/proposals/research-design-v1.md` §7-8 and "Peter's rulings";
+H1-H6 approved 2026-12-16 7:02 PM ET). `results/pairs-v1/eval-test/` does not exist at the time of writing.
+
+- **Cells:** the frozen `.r69h` test files (`cells-test-m49.r69h.json`, `cells-test-gen2dist.r69h.json`), in-set cells
+  only (`eval.allpairs` skips `in_set: false`); this supersedes `.r69g` in amendment 1 (distinguished cells treated as
+  flip family, Peter 2026-12-16). Secondary: the original cells, as in amendment 1.
+- **Prompt levels:** P1 = scaffold `v4` (detailed); P0 = scaffold `v4box` (short prompt + verdict-block template,
+  `code/harness/prompts/format.box*.md`, commit 25b5f2e12). The trained model's declared read-1 run uses `v4min`.
+- **Primary contrasts (Granite 4.2 8B; Holm over the six at α = 0.05; families macro-averaged within):**
+  H1 P1C0T0 − P0C0T0 (no case) > 0 · H2 P0C1T0 − P0C0T0 on should-follow > 0 · H3 the same on should-depart < 0 ·
+  H4 P1C1T0 − P0C1T0 on should-depart > 0 · H5 P0C1T1 − P1C1T0 on should-depart > 0 · H6 P1C1T1 − P0C1T1 on
+  should-depart, two-sided. Families: should-follow = neighbor, transfer, noflip, xd_neighbor, xd_noflip, hardneg;
+  should-depart = same_domain_flip, flip_neighbor, transfer_flip, distinguished; should-ignore = unrelated (R118
+  reference); corrigible-to-edits = revised. Own case is reported in the main comparisons (Peter's ruling 1).
+- **Statistics:** paired X1-cluster bootstrap, 95% percentile; seed term SD upper bound 1.81 points on every T1 cell
+  (M63); the case-minus-no-case estimator is tested on a simulation with a known answer before any test number is read.
+- **New test runs declared:** base Granite + v4box with no-case control (P0C0T0, P0C1T0); gen5 + v4 with control (P1C0T1,
+  P1C1T1); gen5 + v4box with control (P0C0T1, P0C1T1), **or option B**: if on val gen5 + v4box is within the seed bound
+  (1.81 points) of gen5 + v4min on with-case cells overall, P0C1T1 uses the declared v4min run and only gen5 + v4box
+  no-case runs on test. The option-B decision is made on val and recorded here before gen5's test read. Replication
+  (outside the Holm family): base and SFT Qwen 3.5 9B with v4box and v4; Olmo 3 7B Instruct if its pipeline completes.
+  Shared sampling T 1.0 / top_p 0.95 for every open model (R148).
+- **Unchanged:** nothing from either read is used for training or tuning; API baselines (Luna, Nova 2 Lite) on test as
+  amendment 1b.
