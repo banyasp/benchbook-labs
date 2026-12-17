@@ -9,6 +9,9 @@ preempt:
   max_per_hour: 12
   note: 'orchestrator v5 preemption (Peter ~11:45 AM ET via main; 2026-12-17 11:54 AM ET): a ready job with priority < 40 and no free GPU stops one running EVAL job with priority >= 40 (never training,
     never within 20 min of est_end); the victim goes back to pending and resumes (allpairs skips done samples)'
+local_client:   # v7 (eval-box subagent 2026-12-17): serve_and_run.sh jobs on these boxes run serve_and_run_local.sh
+  enabled: true
+  boxes: [gpubox-8]
 jobs:
 - owner: orchestrator
   gpus: 1
@@ -2578,6 +2581,7 @@ jobs:
   est_hours: 0.5
   note: 'judge-error rescore (OpenRouter 402, 2026-12-17): only samples with a judge score_error, cache-first; generation not redone'
 - id: jr-olmosft-gen5-v4boxB-r69h
+  cancel: true    # main 2026-12-17 12:20 PM ET: waits on olmo-sft-val-box, which was cancelled (amendment 2i)
   priority: 5
   owner: orchestrator
   gpus: 0
@@ -7303,3 +7307,23 @@ jobs:
   progress:
   - results/pairs-v1/eval-test/base-v4boxB-noeq-r69h-gen2dist-p2of2/samples.jsonl
   note: TEST, amendment 2l (E0 with case, secondary declared contrast); est from t-base-v4box parts (0.8-1.14 h); never read here; queued 2026-12-17 11:57 AM ET
+- id: test-local-client-g8
+  priority: 0
+  owner: orchestrator
+  gpus: 1
+  box: gpubox-8
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - K=4 bash scripts/orchestrator/ev.sh results/orchestrator-smoke/run-evalbox-local-gpubox-8 sft v4 results/orchestrator-smoke/cells-2.json --no-control
+  - wc -l results/orchestrator-smoke/run-evalbox-local-gpubox-8/samples.jsonl
+  - K=4 bash scripts/orchestrator/ev.sh results/orchestrator-smoke/run-evalbox-local-gpubox-8 sft v4 results/orchestrator-smoke/cells-2.json --no-control
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5/adapter
+    LORA_NAME: sft
+  est_hours: 0.2
+  max_retries: 0
+  progress:
+  - results/orchestrator-smoke/run-evalbox-local-gpubox-8/samples.jsonl
+  note: end-to-end test of serve_and_run_local.sh (box-local eval client; local_client boxes [gpubox-8]); eval-box subagent 2026-12-17 12:13 PM ET
