@@ -102,7 +102,7 @@ jobs:
   gpus: 1
   box: any
   script: scripts/orchestrator/train_on_box.sh
-  args: []
+  args: &id001 []
   env:
     CONFIG: results/orchestrator-smoke/train/sft_lora.runner-test.yaml
     DATA: results/orchestrator-smoke/train/golden16.jsonl
@@ -114,6 +114,42 @@ jobs:
   progress:
   - logs/orch/test-train-runner.remote.log
   note: 'train_on_box.sh test: 3 steps on 16 gen5 rows (Granite), checkpoints synced back read-only'
+- id: test-train-runner-2
+  priority: 9
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/train_on_box.sh
+  args: *id001
+  env:
+    CONFIG: results/orchestrator-smoke/train/sft_lora.runner-test.yaml
+    DATA: results/orchestrator-smoke/train/golden16.jsonl
+    EVAL_DATA: results/orchestrator-smoke/train/val4.jsonl
+    OUT: results/orchestrator-smoke/train/run-test2
+    EXTRA: --no-wandb
+  est_hours: 0.2
+  max_retries: 0
+  progress:
+  - logs/orch/test-train-runner-2.remote.log
+  note: 're-test after stdin fix: the launch must return before training ends'
+- id: test-train-runner-3
+  priority: 9
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/train_on_box.sh
+  args: *id001
+  env:
+    CONFIG: results/orchestrator-smoke/train/sft_lora.runner-test.yaml
+    DATA: results/orchestrator-smoke/train/golden16.jsonl
+    EVAL_DATA: results/orchestrator-smoke/train/val4.jsonl
+    OUT: results/orchestrator-smoke/train/run-test3
+    EXTRA: --no-wandb
+  est_hours: 0.2
+  max_retries: 0
+  progress:
+  - logs/orch/test-train-runner-3.remote.log
+  note: 're-test after the cd&&nohup fix: launch must return at once'
 - id: basepatch
   priority: 10
   owner: orchestrator
@@ -138,14 +174,14 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/sft-gen5-v4B-r69h-gen2dist sft v4 data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
-  env: &id001
+  env: &id002
     MODEL: ibm-granite/granite-4.2-8b
     NAME: granite-4.2-8b
     LORA: results/sft/run-gen5/adapter
     LORA_NAME: sft
   est_hours: 1.0
   max_retries: 2
-  deps: &id002
+  deps: &id003
     files:
     - results/sft/run-gen5/adapter/adapter_config.json
     not_running:
@@ -160,10 +196,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/sft-gen5-v4boxB-r69h sft v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --no-control
-  env: *id001
+  env: *id002
   est_hours: 3.0
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-val/sft-gen5-v4boxB-r69h/samples.jsonl
   note: P0C1T1 val (cube cell; option B withdrawn, amendment 2b); P0C0T1 val = firo's sft-gen5-v4boxB-nocase-r69h
@@ -175,10 +211,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/sft-gen5-v4boxB-r69h-gen2dist sft v4box data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
-  env: *id001
+  env: *id002
   est_hours: 0.8
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-val/sft-gen5-v4boxB-r69h-gen2dist/samples.jsonl
 - id: qwen-base-val
@@ -195,7 +231,7 @@ jobs:
     summary --model qwen3.5-9b >> logs/nocase-ref-qwen-test.log 2>&1
   - G=results/sft/gen5-ng-qwen35; { [ -e $G/cells.json ] || .venv/bin/python -m pipeline.sft.onpolicy_swap prep --src results/sft/gen5 --run $G >> logs/gen5-ng-qwen35.log 2>&1; } && .venv/bin/python -m pipeline.sft.gen3_ng wv --run $G --model qwen3.5-9b
     --tokenizer Qwen/Qwen3.5-9B --workers 24 >> logs/gen5-ng-qwen35-wv.log 2>&1
-  env: &id003
+  env: &id008
     MODEL: Qwen/Qwen3.5-9B
     NAME: qwen3.5-9b
   est_hours: 1.2
@@ -223,16 +259,23 @@ jobs:
   owner: orchestrator
   gpus: 1
   box: any
-  script: scripts/orchestrator/serve_and_run.sh
+  script: scripts/orchestrator/train_on_box.sh
   args: []
-  env: *id003
+  env:
+    CONFIG: TBD (Qwen gen5 config)
+    DATA: results/sft/gen5-qwen35/golden.jsonl
+    EVAL_DATA: results/sft/gen-val-qwen35/golden.jsonl
+    OUT: results/sft/run-gen5-qwen35
+    VENV: TBD (.venv-qwen if kernels work)
   est_hours: 9.6
   max_retries: 2
   deps:
     jobs:
     - qwen-gen5-data
   hold: true
-  note: 'HOLD: needs the kernel agent''s report (.venv-qwen or not) and a box-side training runner (not written yet)'
+  note: 'HOLD: waits for the kernel agent report (venv) and a Qwen gen5 config; runner = train_on_box.sh'
+  progress:
+  - logs/orch/qwen-sft-train.remote.log
 - id: qwen-sft-val
   priority: 23
   owner: orchestrator
@@ -321,16 +364,22 @@ jobs:
   owner: orchestrator
   gpus: 1
   box: any
-  script: scripts/orchestrator/serve_and_run.sh
+  script: scripts/orchestrator/train_on_box.sh
   args: []
-  env: *id004
+  env:
+    CONFIG: code/training/configs/sft_lora.v11-olmo3-7b.yaml
+    DATA: results/sft/gen5-olmo3/golden.jsonl
+    EVAL_DATA: results/sft/gen2-val-olmo3/golden.jsonl
+    OUT: results/sft/run-gen5-olmo3
+    VENV: .venv
   est_hours: 3.5
   max_retries: 2
   deps:
     jobs:
     - olmo-gen5-data
-  hold: true
-  note: 'HOLD: box-side training runner not written yet (config sft_lora.v11-olmo3-7b.yaml)'
+  note: 'box-side SFT (train_on_box.sh: every checkpoint kept, pulled into a NEW firo dir, read-only; wandb on); as scripts/olmo3_queue_20261216.sh stage train'
+  progress:
+  - logs/orch/olmo-sft-train.remote.log
 - id: olmo-sft-val
   priority: 29
   owner: orchestrator
@@ -355,8 +404,7 @@ jobs:
   deps:
     jobs:
     - olmo-sft-train
-  hold: true
-  note: ' | each eval followed by choice_path_audit + verdict_in_reasoning (main 7:50 PM ET)'
+  note: ' | each eval followed by choice_path_audit + verdict_in_reasoning (main 7:50 PM ET) | released 7:56 PM ET (runs after olmo-sft-train)'
 - id: t-base-v4-m49-p1of8
   priority: 30
   owner: orchestrator
@@ -505,10 +553,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/8 bash scripts/test_once_runbook.sh gen5-v4min m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p1of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4minB-r69h-p1of8.log
@@ -520,10 +568,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=2/8 bash scripts/test_once_runbook.sh gen5-v4min m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p2of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4minB-r69h-p2of8.log
@@ -535,10 +583,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=3/8 bash scripts/test_once_runbook.sh gen5-v4min m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p3of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4minB-r69h-p3of8.log
@@ -550,10 +598,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=4/8 bash scripts/test_once_runbook.sh gen5-v4min m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p4of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4minB-r69h-p4of8.log
@@ -565,10 +613,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=5/8 bash scripts/test_once_runbook.sh gen5-v4min m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p5of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4minB-r69h-p5of8.log
@@ -580,10 +628,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=6/8 bash scripts/test_once_runbook.sh gen5-v4min m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p6of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4minB-r69h-p6of8.log
@@ -595,10 +643,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=7/8 bash scripts/test_once_runbook.sh gen5-v4min m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p7of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4minB-r69h-p7of8.log
@@ -610,10 +658,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=8/8 bash scripts/test_once_runbook.sh gen5-v4min m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-p8of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4minB-r69h-p8of8.log
@@ -625,10 +673,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/2 bash scripts/test_once_runbook.sh gen5-v4min gen2dist
-  env: *id001
+  env: *id002
   est_hours: 1.6
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-gen2dist-p1of2/samples.jsonl
   - logs/eval-test-sft-gen5-v4minB-r69h-gen2dist-p1of2.log
@@ -640,10 +688,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=2/2 bash scripts/test_once_runbook.sh gen5-v4min gen2dist
-  env: *id001
+  env: *id002
   est_hours: 1.6
   max_retries: 2
-  deps: *id002
+  deps: *id003
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-gen2dist-p2of2/samples.jsonl
   - logs/eval-test-sft-gen5-v4minB-r69h-gen2dist-p2of2.log
@@ -817,7 +865,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/8 bash scripts/test_once_runbook.sh gen5-v4box m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
   deps: &id007
@@ -835,7 +883,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=2/8 bash scripts/test_once_runbook.sh gen5-v4box m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
   deps: *id007
@@ -851,7 +899,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=3/8 bash scripts/test_once_runbook.sh gen5-v4box m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
   deps: *id007
@@ -867,7 +915,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=4/8 bash scripts/test_once_runbook.sh gen5-v4box m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
   deps: *id007
@@ -883,7 +931,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=5/8 bash scripts/test_once_runbook.sh gen5-v4box m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
   deps: *id007
@@ -899,7 +947,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=6/8 bash scripts/test_once_runbook.sh gen5-v4box m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
   deps: *id007
@@ -915,7 +963,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=7/8 bash scripts/test_once_runbook.sh gen5-v4box m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
   deps: *id007
@@ -931,7 +979,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=8/8 bash scripts/test_once_runbook.sh gen5-v4box m49
-  env: *id001
+  env: *id002
   est_hours: 1.9
   max_retries: 2
   deps: *id007
@@ -947,7 +995,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/2 bash scripts/test_once_runbook.sh gen5-v4box gen2dist
-  env: *id001
+  env: *id002
   est_hours: 1.6
   max_retries: 2
   deps: *id007
@@ -963,7 +1011,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=2/2 bash scripts/test_once_runbook.sh gen5-v4box gen2dist
-  env: *id001
+  env: *id002
   est_hours: 1.6
   max_retries: 2
   deps: *id007
@@ -979,10 +1027,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/4 bash scripts/test_once_runbook.sh qwenbase-v4 m49
-  env: *id003
+  env: *id008
   est_hours: 2.6
   max_retries: 2
-  deps: &id008
+  deps: &id009
     jobs:
     - qwen-base-val
   progress:
@@ -996,10 +1044,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=2/4 bash scripts/test_once_runbook.sh qwenbase-v4 m49
-  env: *id003
+  env: *id008
   est_hours: 2.6
   max_retries: 2
-  deps: *id008
+  deps: *id009
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4B-r69h-p2of4/samples.jsonl
   - logs/eval-test-qwenraw-v4B-r69h-p2of4.log
@@ -1011,10 +1059,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=3/4 bash scripts/test_once_runbook.sh qwenbase-v4 m49
-  env: *id003
+  env: *id008
   est_hours: 2.6
   max_retries: 2
-  deps: *id008
+  deps: *id009
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4B-r69h-p3of4/samples.jsonl
   - logs/eval-test-qwenraw-v4B-r69h-p3of4.log
@@ -1026,10 +1074,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=4/4 bash scripts/test_once_runbook.sh qwenbase-v4 m49
-  env: *id003
+  env: *id008
   est_hours: 2.6
   max_retries: 2
-  deps: *id008
+  deps: *id009
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4B-r69h-p4of4/samples.jsonl
   - logs/eval-test-qwenraw-v4B-r69h-p4of4.log
@@ -1041,10 +1089,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/1 bash scripts/test_once_runbook.sh qwenbase-v4 gen2dist
-  env: *id003
+  env: *id008
   est_hours: 2.0
   max_retries: 2
-  deps: *id008
+  deps: *id009
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4B-r69h-gen2dist-p1of1/samples.jsonl
   - logs/eval-test-qwenraw-v4B-r69h-gen2dist-p1of1.log
@@ -1056,14 +1104,14 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/4 bash scripts/test_once_runbook.sh qwensft-v4min m49
-  env: &id009
+  env: &id010
     MODEL: Qwen/Qwen3.5-9B
     NAME: qwen3.5-9b
     LORA: results/sft/run-gen5-qwen35/adapter
     LORA_NAME: qwensft
   est_hours: 3.0
   max_retries: 2
-  deps: &id010
+  deps: &id011
     jobs:
     - qwen-sft-val
   progress:
@@ -1079,10 +1127,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=2/4 bash scripts/test_once_runbook.sh qwensft-v4min m49
-  env: *id009
+  env: *id010
   est_hours: 3.0
   max_retries: 2
-  deps: *id010
+  deps: *id011
   progress:
   - results/pairs-v1/eval-test/qwensft-v4minB-r69h-p2of4/samples.jsonl
   - logs/eval-test-qwensft-v4minB-r69h-p2of4.log
@@ -1096,10 +1144,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=3/4 bash scripts/test_once_runbook.sh qwensft-v4min m49
-  env: *id009
+  env: *id010
   est_hours: 3.0
   max_retries: 2
-  deps: *id010
+  deps: *id011
   progress:
   - results/pairs-v1/eval-test/qwensft-v4minB-r69h-p3of4/samples.jsonl
   - logs/eval-test-qwensft-v4minB-r69h-p3of4.log
@@ -1113,10 +1161,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=4/4 bash scripts/test_once_runbook.sh qwensft-v4min m49
-  env: *id009
+  env: *id010
   est_hours: 3.0
   max_retries: 2
-  deps: *id010
+  deps: *id011
   progress:
   - results/pairs-v1/eval-test/qwensft-v4minB-r69h-p4of4/samples.jsonl
   - logs/eval-test-qwensft-v4minB-r69h-p4of4.log
@@ -1130,10 +1178,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/1 bash scripts/test_once_runbook.sh qwensft-v4min gen2dist
-  env: *id009
+  env: *id010
   est_hours: 2.4
   max_retries: 2
-  deps: *id010
+  deps: *id011
   progress:
   - results/pairs-v1/eval-test/qwensft-v4minB-r69h-gen2dist-p1of1/samples.jsonl
   - logs/eval-test-qwensft-v4minB-r69h-gen2dist-p1of1.log
@@ -1147,10 +1195,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/8 bash scripts/test_once_runbook.sh gen5-v4 m49
-  env: *id001
+  env: *id002
   est_hours: 2.4
   max_retries: 2
-  deps: &id011
+  deps: &id012
     jobs:
     - g5-v4-gen2dist-val
     - trk-gen5-evals-gpubox
@@ -1166,10 +1214,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=2/8 bash scripts/test_once_runbook.sh gen5-v4 m49
-  env: *id001
+  env: *id002
   est_hours: 2.4
   max_retries: 2
-  deps: *id011
+  deps: *id012
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p2of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4B-r69h-p2of8.log
@@ -1182,10 +1230,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=3/8 bash scripts/test_once_runbook.sh gen5-v4 m49
-  env: *id001
+  env: *id002
   est_hours: 2.4
   max_retries: 2
-  deps: *id011
+  deps: *id012
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p3of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4B-r69h-p3of8.log
@@ -1198,10 +1246,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=4/8 bash scripts/test_once_runbook.sh gen5-v4 m49
-  env: *id001
+  env: *id002
   est_hours: 2.4
   max_retries: 2
-  deps: *id011
+  deps: *id012
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p4of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4B-r69h-p4of8.log
@@ -1214,10 +1262,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=5/8 bash scripts/test_once_runbook.sh gen5-v4 m49
-  env: *id001
+  env: *id002
   est_hours: 2.4
   max_retries: 2
-  deps: *id011
+  deps: *id012
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p5of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4B-r69h-p5of8.log
@@ -1230,10 +1278,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=6/8 bash scripts/test_once_runbook.sh gen5-v4 m49
-  env: *id001
+  env: *id002
   est_hours: 2.4
   max_retries: 2
-  deps: *id011
+  deps: *id012
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p6of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4B-r69h-p6of8.log
@@ -1246,10 +1294,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=7/8 bash scripts/test_once_runbook.sh gen5-v4 m49
-  env: *id001
+  env: *id002
   est_hours: 2.4
   max_retries: 2
-  deps: *id011
+  deps: *id012
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p7of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4B-r69h-p7of8.log
@@ -1262,10 +1310,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=8/8 bash scripts/test_once_runbook.sh gen5-v4 m49
-  env: *id001
+  env: *id002
   est_hours: 2.4
   max_retries: 2
-  deps: *id011
+  deps: *id012
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-p8of8/samples.jsonl
   - logs/eval-test-sft-gen5-v4B-r69h-p8of8.log
@@ -1278,10 +1326,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/2 bash scripts/test_once_runbook.sh gen5-v4 gen2dist
-  env: *id001
+  env: *id002
   est_hours: 2.0
   max_retries: 2
-  deps: *id011
+  deps: *id012
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-gen2dist-p1of2/samples.jsonl
   - logs/eval-test-sft-gen5-v4B-r69h-gen2dist-p1of2.log
@@ -1294,10 +1342,10 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=2/2 bash scripts/test_once_runbook.sh gen5-v4 gen2dist
-  env: *id001
+  env: *id002
   est_hours: 2.0
   max_retries: 2
-  deps: *id011
+  deps: *id012
   progress:
   - results/pairs-v1/eval-test/sft-gen5-v4B-r69h-gen2dist-p2of2/samples.jsonl
   - logs/eval-test-sft-gen5-v4B-r69h-gen2dist-p2of2.log
@@ -1310,7 +1358,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/4 bash scripts/test_once_runbook.sh qwenbase-v4box m49
-  env: *id003
+  env: *id008
   est_hours: 2.6
   max_retries: 2
   progress:
@@ -1326,7 +1374,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=2/4 bash scripts/test_once_runbook.sh qwenbase-v4box m49
-  env: *id003
+  env: *id008
   est_hours: 2.6
   max_retries: 2
   progress:
@@ -1342,7 +1390,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=3/4 bash scripts/test_once_runbook.sh qwenbase-v4box m49
-  env: *id003
+  env: *id008
   est_hours: 2.6
   max_retries: 2
   progress:
@@ -1358,7 +1406,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=4/4 bash scripts/test_once_runbook.sh qwenbase-v4box m49
-  env: *id003
+  env: *id008
   est_hours: 2.6
   max_retries: 2
   progress:
@@ -1374,7 +1422,7 @@ jobs:
   script: scripts/orchestrator/serve_and_run.sh
   args:
   - PART=1/1 bash scripts/test_once_runbook.sh qwenbase-v4box gen2dist
-  env: *id003
+  env: *id008
   est_hours: 2.0
   max_retries: 2
   progress:

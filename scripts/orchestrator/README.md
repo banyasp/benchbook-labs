@@ -10,6 +10,7 @@ schedules on firo's GPU, never stops firo and never terminates an instance.
 | `scripts/orchestrator/orchestrator.py` | the daemon (one tick every 60 s) |
 | `scripts/orchestrator/watchdog.sh` | until-loop restarter; pidfiles `docs/ops/orchestrator/{watchdog,daemon}.pid` |
 | `scripts/orchestrator/serve_and_run.sh` | generic GPU job: vLLM on the job's GPUs of one named box (DP = #GPUs), SSH tunnel to firo, client commands on firo; exit code = number of failed commands |
+| `scripts/orchestrator/train_on_box.sh` | box-side SFT: syncs code/config/data/model, trains on one GPU of a named box (nohup, pid + rc files on the box), mirrors the remote log to `logs/orch/<job>.remote.log`, pulls the run folder back into a NEW firo folder, `chmod -R a-w`; idempotent (a retry re-attaches or only syncs) |
 | `scripts/orchestrator/ev.sh` | one `eval.allpairs` run; refuses a run with no `measurements/runs.yaml` entry; saves `<run>/served-models.json` |
 | `scripts/orchestrator/make_jobs.py` | wrote the initial queue from `docs/ops/gpu-queue-20261216.md` (run once; refuses to overwrite) |
 | `docs/ops/orchestrator/jobs.yaml` | **the queue** (edit here) |
@@ -82,4 +83,12 @@ Run Wed 2026-12-16 7:31-7:35 PM ET (clock: event `ts` from `TZ=America/New_York`
   as 99); commands now run in a subshell. Also: children are now reaped (no zombies).
 - **Idle box** (`--idle-min 1 --dry-stop`): `box-idle` gpubox-2 7:33:34 (after its last GPU job), `box-stopped` with
   `dry: true` 7:34:44; EC2 state afterwards `running` (no AWS stop call). VERIFIED (events; `aws ec2 describe-instances`).
+- **Training runner** (`train_on_box.sh`, 3 steps on 16 gen5 rows, Granite, gpubox-1 GPU 2, 7:49-7:55 PM): rc 0,
+  checkpoints 1-3 + adapter synced to `results/orchestrator-smoke/train/run-test*`, all `dr-xr-xr-x`. Bug found and
+  fixed: `cd X && nohup ... &` backgrounds the whole list, so ssh held the session until training ended (reproduced:
+  20.19 s for a 20 s job; 0.20 s after `cd X || exit 1; nohup ... &`); re-test 3: started 7:53:47, rc 7:54:48. VERIFIED.
+- **serve.sh `REASONING_PARSER=none`**: default vLLM command byte-identical before/after for Granite, Granite+LoRA DP2,
+  Qwen, Olmo (`tests/serve-sh-identity-20261216.txt`); the Olmo smoke then served and ran 40/40 replies. VERIFIED.
+- **Editing rule:** running jobs execute `serve_and_run.sh` / `train_on_box.sh` / `ev.sh` (bash reads scripts as it
+  runs): change them only by writing a copy and `mv` over (atomic); same for `jobs.yaml` (the daemon re-reads it).
 - Not tested live: a real stop-instances call, the hung event (30 min), cancel-kill of a running job.

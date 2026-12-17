@@ -38,9 +38,11 @@ else
   $S "test -e $WT/$OUT" && { say "!! $WT/$OUT exists on the box without a pid/rc: inspect by hand"; exit 71; }
   $S "mkdir -p $RT" || exit 92
   ED=""; [ -n "$EVAL_DATA" ] && ED="--eval-data $EVAL_DATA"
-  $S "cd $WT && nohup bash -c 'CUDA_VISIBLE_DEVICES=$GPUS PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false \
+  # `cd X && nohup ... &` would background the whole list and hold the ssh session until training ends (reproduced
+  # 2026-12-16: 20.19 s for a 20 s job vs 0.20 s with `cd X || exit 1; nohup ... &`).
+  $S "cd $WT || exit 1; nohup bash -c 'CUDA_VISIBLE_DEVICES=$GPUS PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false \
       $MAIN/$VENV/bin/python -m training.sft_lora --config $CONFIG --data $DATA $ED --out $OUT $EXTRA > $RLOG 2>&1; echo \$? > $RCF' \
-      > /dev/null 2>&1 & echo \$! > $PIDF" || { say "!! launch"; exit 93; }
+      > /dev/null 2>&1 < /dev/null & echo \$! > $PIDF" || { say "!! launch"; exit 93; }
   say "training started on $BOXNAME GPU $GPUS (box pid $($S cat $PIDF)), out $WT/$OUT, venv $VENV"
 fi
 until $S "test -f $RCF" 2>/dev/null; do
