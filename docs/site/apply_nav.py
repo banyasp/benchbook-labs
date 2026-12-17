@@ -29,6 +29,7 @@ GROUPS = [  # group, [(file, nav label, one-line description)]
                     ("pp-training.html", "Training", "The SFT recipe, how targets are built, gen1 to gen5, gen4 as an ablation, gen5 as the frozen adapter."),
                     ("pp-eval.html", "Evaluation and val results", "Scoring, the unrelated-arm reference, intervals, the test declaration, the model roster, and every val number by relationship."),
                     ("pp-related.html", "Related work", "Themes, core papers with one line each, and the full catalogue from the research notes (579 works, filterable)."),
+                    ("pp-references.html", "References (v0.4 PDF)", "Every work the v0.4 plan PDF cites, with corrected citation, summary, role and PDF page, BibTeX (copy or download), and suggested additions."),
                     ("pp-threats.html", "Threats and rigor", "Threats to validity and what each would change, the ICML rigor checklist, compute and cost, ethics draft."),
                     ("pp-glossary.html", "Glossary", "Every project term: X1, X2, C′, arm, cell, back-flip, via, equities and the rest.")]),
     ("System & arms", [("system.html", "System", "Diagrams: the runtime harness, the data pipeline, training, evaluation."),
