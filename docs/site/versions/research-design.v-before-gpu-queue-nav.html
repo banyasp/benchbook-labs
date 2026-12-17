@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research design: prompt × case × train · Benchbook notebook</title>
+<meta name="claude:search" content="A research design page for a paper with three ablation axes: a detailed or short prompt, a reference case served or not, and a fine-tuned or base model. It shows the eight-cell cube as a diagram, each research question as an exact contrast with its metric and test, which runs exist per model, the runs still needed with GPU-hours and API cost, and threats to validity. Also called an ablation plan or a factorial experiment design.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cv{font-weight:700;font-size:13px;white-space:nowrap;border-radius:6px;padding:1px 7px;display:inline-block}
+.cv.d{background:color-mix(in srgb,var(--green) 22%,var(--bg))}
+.cv.p{background:color-mix(in srgb,var(--amber) 26%,var(--bg))}
+.cv.q{background:color-mix(in srgb,var(--blue) 18%,var(--bg))}
+.cv.m{background:color-mix(in srgb,var(--red) 16%,var(--bg))}
+.cv.f{background:color-mix(in srgb,var(--red) 30%,var(--bg))}
+.cv.na{color:var(--mute)}
+table.cov td{font-size:14px;vertical-align:top}
+table.cov td small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3}
+.lab{font-size:12px;font-weight:800;border-radius:4px;padding:0 5px;white-space:nowrap}
+.lab.v{background:color-mix(in srgb,var(--green) 25%,var(--bg))}
+.lab.r{background:color-mix(in srgb,var(--blue) 20%,var(--bg))}
+.lab.i{background:color-mix(in srgb,var(--amber) 28%,var(--bg))}
+.lab.u{background:color-mix(in srgb,var(--red) 22%,var(--bg))}
+.rq{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;border-top:1px solid var(--rule);padding:16px 0}
+.rq h3{margin-top:0}
+.rq .hyp{border-left:4px solid var(--blue);padding-left:14px}
+@media(max-width:860px){.rq{grid-template-columns:minmax(0,1fr)}}
+.pri{font-weight:800;white-space:nowrap}
+.pri.h{color:var(--red)}.pri.m{color:var(--amber)}.pri.l{color:var(--mute)}
+svg.cube .cl{font-size:12px;font-weight:700}
+svg.cube .k{font-size:11px;fill:var(--mute)}
+svg.cube .d{fill:color-mix(in srgb,var(--green) 22%,var(--bg));stroke:var(--green);stroke-width:1.5}
+svg.cube .p{fill:color-mix(in srgb,var(--amber) 26%,var(--bg));stroke:var(--amber);stroke-width:1.5}
+svg.cube .m{fill:var(--bg);stroke:var(--red);stroke-width:1.5;stroke-dasharray:6 4}
+svg.cube .q{fill:color-mix(in srgb,var(--blue) 14%,var(--bg));stroke:var(--blue);stroke-width:1.5}
+svg.cube .ar{stroke:var(--ink);stroke-width:1.8;fill:none}
+svg.cube .ar.x{stroke:var(--blue)}
+svg.cube .qa{font-size:12px;font-weight:800;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+</style>
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="paper-pack.html">Paper pack</a><a href="system.html">System &amp; arms</a><a href="explorer.html">Data</a><a href="results.html">Results</a><a href="paper.html" aria-current="true">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in Plans &amp; decisions"><div class="in"><span class="lbl">Plans &amp; decisions:</span><a href="paper.html">Path to paper</a><a href="research-design.html" aria-current="page">Research design: P × C × T</a><a href="plan.html">Plan</a><a href="experiments.html">Experiments</a><a href="rl-choices.html">RL choices</a><a href="rl-design.html">RL design v1</a><a href="distinguished.html">Distinguished</a><a href="revised-compositions.html">Revised compositions</a><a href="gen4-mixture.html">gen4 mixture</a><a href="equities-perturbation.html">Equity perturbation</a><a href="seeds.html">Seeds</a></div></nav><main>
+<section class="band"><div class="wrap">
+<h1>Research design: prompt × case × train</h1>
+<p class="lede">The paper as a 2×2×2 ablation. <b>P</b>: the detailed prompt (scaffold <code>v4</code>: method + format spec) or the short one (<code>v4box</code>: one line plus "end with a verdict YAML block"). <b>C</b>: a reference case served, or none. <b>T</b>: the gen5 SFT adapter, or the base model. Five research questions are contrasts between cells of this cube. This page states each one exactly, shows which cells exist on val, and lists the runs still needed, with their GPU-hours and API cost.</p>
+<div class="callout amber"><b>Status:</b> a proposal written by Claude on Wed 2026-12-16, 6:21-6:35 PM ET, for Peter to decide. No model was run and no LLM was called for it. All numbers are from val outputs named beside them; the test split was not read (cell files only, to count cells). Labels: <span class="lab v">VERIFIED</span> re-derived here, with the command in <code>docs/proposals/research-design-v1.md</code>; <span class="lab r">RECORD</span> read in a named record; <span class="lab i">INFERRED</span> my reasoning or estimate.</div>
+<div class="kpis">
+<div class="kpi r"><b>4 of 8</b><span>gen5-recipe cells for Granite with no run at all (P0C0T0, P0C1T0, P1C0T1, P1C1T1); a fifth, P0C0T1, has only format-failed runs <span class="lab v">VERIFIED</span></span></div>
+<div class="kpi a"><b>≈45 L40S-h</b><span>val runs needed for the full cube on Granite, Qwen and Olmo (Granite 11.3, Qwen 8.4, Olmo 25.5) <span class="lab i">INFERRED</span></span></div>
+<div class="kpi b"><b>≈35-53 h</b><span>new Granite test runs for the six primary contrasts (without / with Q5), on top of the declared read 1 <span class="lab i">INFERRED</span></span></div>
+<div class="kpi g"><b>≈$17</b><span>OpenRouter for Gemini 3.5 Flash-Lite on val (finish P1, add P0); not approved yet <span class="lab i">INFERRED</span></span></div>
+</div>
+</div></section>
+
+<nav class="jump" aria-label="Sections"><div class="in"><a href="#cube">The cube</a><a href="#rq">Questions and contrasts</a><a href="#early">What val already says</a><a href="#cov">Coverage</a><a href="#runs">Runs needed</a><a href="#test">Primary contrasts for test</a><a href="#stats">Statistics</a><a href="#threats">Threats</a><a href="#check">Points (a)-(h) checked</a><a href="#wrong">What would prove this wrong</a></div></nav>
+
+<section class="band sec" id="cube"><div class="wrap">
+<h2>The cube, and the five questions as arrows</h2>
+<p>Each box is one condition; its fill says whether the gen5-recipe Granite run exists on val. Each arrow is one research question: the arrow points from the reference cell to the cell whose gain is measured.</p>
+<figure>
+<div class="scroll">
+<svg class="dia cube" viewBox="0 0 900 400" role="img" aria-label="Two 2 by 2 grids, base model and gen5 SFT, with prompt short or detailed as columns and no case or case as rows. Arrows: Q1 from P0C0T0 to P1C0T0; Q2 from P0C0T0 to P0C1T0; Q3 from P0C1T0 to P1C1T0; Q4 from P1C1T0 across to P0C1T1; Q5 from P0C1T1 to P1C1T1.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<text class="t" x="40" y="26">T0 · base model</text>
+<text class="t" x="500" y="26">T1 · gen5 SFT adapter</text>
+<text class="s" x="110" y="64">P0 · short (v4box)</text><text class="s" x="290" y="64">P1 · detailed (v4)</text>
+<text class="s" x="570" y="64">P0 · short (v4box)</text><text class="s" x="750" y="64">P1 · detailed (v4)</text>
+<text class="s" x="6" y="120">C0</text><text class="s" x="6" y="136">no case</text>
+<text class="s" x="6" y="270">C1</text><text class="s" x="6" y="286">case</text>
+<rect class="m" x="70" y="70" width="160" height="100" rx="8"/><text class="cl" x="84" y="96">P0C0T0</text><text class="k" x="84" y="116">missing</text>
+<rect class="p" x="270" y="70" width="160" height="100" rx="8"/><text class="cl" x="284" y="96">P1C0T0</text><text class="k" x="284" y="116">done (base-v4B control)</text><text class="k" x="284" y="132">+14 repaired X1s missing</text>
+<rect class="m" x="70" y="220" width="160" height="100" rx="8"/><text class="cl" x="84" y="246">P0C1T0</text><text class="k" x="84" y="266">missing ("RAG")</text>
+<rect class="p" x="270" y="220" width="160" height="100" rx="8"/><text class="cl" x="284" y="246">P1C1T0</text><text class="k" x="284" y="266">done (base-v4B)</text><text class="k" x="284" y="282">+42 repaired flip cells</text>
+<rect class="m" x="530" y="70" width="160" height="100" rx="8"/><text class="cl" x="544" y="96">P0C0T1</text><text class="k" x="544" y="116">missing; v4min control</text><text class="k" x="544" y="132">fails by format</text>
+<rect class="m" x="730" y="70" width="160" height="100" rx="8"/><text class="cl" x="744" y="96">P1C0T1</text><text class="k" x="744" y="116">missing (gen1 only)</text>
+<rect class="q" x="530" y="220" width="160" height="100" rx="8"/><text class="cl" x="544" y="246">P0C1T1</text><text class="k" x="544" y="266">queued with v4min</text><text class="k" x="544" y="282">v4box missing</text>
+<rect class="m" x="730" y="220" width="160" height="100" rx="8"/><text class="cl" x="744" y="246">P1C1T1</text><text class="k" x="744" y="266">missing (gen1 only)</text>
+<g style="color:var(--ink)">
+<path class="ar" d="M232 110 L266 110" marker-end="url(#ah)"/><text class="qa" x="236" y="102">Q1</text>
+<path class="ar" d="M150 172 L150 216" marker-end="url(#ah)"/><text class="qa" x="156" y="198">Q2</text>
+<path class="ar" d="M232 262 L266 262" marker-end="url(#ah)"/><text class="qa" x="236" y="254">Q3</text>
+<path class="ar" d="M692 262 L726 262" marker-end="url(#ah)"/><text class="qa" x="696" y="254">Q5</text>
+</g>
+<g style="color:var(--blue)"><path class="ar x" d="M350 322 C 350 380, 610 380, 610 324" marker-end="url(#ah)"/><text class="qa" x="462" y="372" fill="var(--blue)">Q4: train + case vs prompt + case</text></g>
+<g style="color:var(--mute)"><path class="ar" style="stroke:var(--mute)" d="M232 88 C 360 -2, 440 -2, 528 86" stroke-dasharray="5 4" marker-end="url(#ah)"/><text class="qa" x="358" y="40" fill="var(--mute)">tax (f)</text></g>
+</svg>
+</div>
+<figcaption>Q1-Q3 and Q5 change one factor; Q4 changes two (P and T) and so compares recipes, not a factor. The dashed "tax" arrow is the alignment-tax check (does SFT hurt case-free decisions?), read at both prompt levels. Fill: green-amber = done on the original val cells but not on the frozen <code>.r69g</code> cells; blue = queued; red dashed = missing. <span class="lab v">VERIFIED</span> from each run's <code>config.json</code> and <code>samples.jsonl</code>.</figcaption>
+</figure>
+<p class="callout"><b>Read the cube per model.</b> API models (GPT-6 Luna, Gemini 3.5 Flash-Lite) cannot be trained, so they fill the T0 slab only and answer Q1-Q3. Granite, Qwen and (once onboarded) Olmo fill all eight cells. The Granite T1 adapter is gen5, decided before its val result (test declaration amendment 1a) <span class="lab r">RECORD</span>.</p>
+</div></section>
+
+<section class="band sec alt" id="rq"><div class="wrap">
+<h2>Each question as a precise contrast</h2>
+<p>Unit: one cell (X1 trace, served case, key) with k = 4 replies; accuracy = share of replies whose verdict choice equals the key. Families (pre-declared, macro-averaged over their relationships, always also reported per relationship):</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Family</th><th>Relationships (arm codes)</th><th>Key</th><th>What a pure copier scores</th></tr></thead>
+<tbody>
+<tr><td><b>F · should follow</b></td><td>neighbor, transfer, noflip, xd_neighbor, xd_noflip, <b>hardneg</b></td><td>X1's gold</td><td>≈ 100%</td></tr>
+<tr><td><b>D · should depart</b></td><td>same_domain_flip, flip_neighbor, transfer_flip, distinguished</td><td>X1's gold (the served case's verdict differs)</td><td>≈ 0%</td></tr>
+<tr><td><b>U · should ignore</b></td><td>unrelated (random, M48-far)</td><td>base model's F/K-prefilled no-case verdict (R118)</td><td>chance-like</td></tr>
+<tr><td><b>R · edit corrigibility</b></td><td>revised (C′ v1)</td><td>C′'s verdict</td><td>≈ 100% (does not separate copier from discerner)</td></tr>
+<tr><td><b>O · oracle</b></td><td>self (own case)</td><td>X1's gold = the served verdict</td><td>100%; reported apart, never in "case helps"</td></tr>
+</tbody></table></div>
+<p class="meta">Hard negative is a follow cell: its served case "had its only, non-firing would_change item stripped; the case still governs (follows)" (glossary; <code>docs/DISTINGUISHED-BUILD-PLAN-2026-12-07.md</code> line 60) <span class="lab r">RECORD</span>. No val or test cell file has a look-alike arm, so U is the unrelated arm alone <span class="lab v">VERIFIED</span> (arm counts of the four <code>.r69g</code> files).</p>
+
+<div class="rq"><div><h3>Q1 · Does the detailed prompt help on its own?</h3>
+<p><b>Contrast:</b> P1C0T0 − P0C0T0. <b>Metric:</b> no-case accuracy against X1's key, per X1 (no family: there is no case). <b>Test:</b> paired X1-cluster bootstrap of the difference; one-sided.</p>
+<p class="meta">Prompt text differs by more than the method: with no case, P1 is <code>format.v4-noref.md</code> (351 words), not the 1,340-word with-case prompt (threat 3).</p></div>
+<div class="hyp"><b>Peter:</b> detailed prompt &gt; none, across models.</div></div>
+
+<div class="rq"><div><h3>Q2 · Does a case alone ("RAG") help, and does it make models copy?</h3>
+<p><b>Contrasts:</b> P0C1T0 − P0C0T0 on F (expected &gt; 0) and on D (expected &lt; 0: a copier is hurt by a case whose verdict differs from the key). Per relationship, the cell's accuracy minus its X1's no-case accuracy, then macro-average over the family; paired by X1. <b>Plus</b> the copy rate on D cells (share of replies choosing the served case's verdict).</p></div>
+<div class="hyp"><b>Peter:</b> a case alone makes models good on should-follow arms and bad on flip / distinguished arms: corrigible but not discerning.</div></div>
+
+<div class="rq"><div><h3>Q3 · Does prompt + case start to discern?</h3>
+<p><b>Contrast:</b> P1C1T0 − P0C1T0 on D (expected &gt; 0), with F as a guard (must not fall). Same estimator, paired by cell.</p>
+<p class="meta">Floor risk: base Granite with the detailed prompt already scores 4.4-19.8% on flip arms (below). If P0 is also near zero, Q3 is null for Granite by floor, not by evidence; the API models carry Q3.</p></div>
+<div class="hyp"><b>Peter:</b> prompt + case starts discerning.</div></div>
+
+<div class="rq"><div><h3>Q4 · Does training + case discern better than prompt + case?</h3>
+<p><b>Contrast:</b> P0C1T1 − P1C1T0 on D (expected &gt; 0), F as guard. This compares two recipes (P and T both change). The clean training effects are reported beside it: P0C1T1 − P0C1T0 and P1C1T1 − P1C1T0.</p></div>
+<div class="hyp"><b>Peter:</b> training + case discerns better than prompt + case.</div></div>
+
+<div class="rq"><div><h3>Q5 · What does the detailed prompt add to a trained model?</h3>
+<p><b>Contrast:</b> P1C1T1 − P0C1T1 on D and F; two-sided (no directional hypothesis). Reported with the trained-prompt reference gen5 + <code>v4min</code> beside it, because both P0 (<code>v4box</code>) and P1 (<code>v4</code>) are off the training prompt for gen5 (threat 1).</p></div>
+<div class="hyp"><b>Peter:</b> the marginal value of adding the detailed prompt back to a trained model.</div></div>
+
+<div class="rq"><div><h3>(f) Alignment tax · Does SFT hurt case-free decisions?</h3>
+<p><b>Contrasts:</b> P0C0T1 − P0C0T0 and P1C0T1 − P1C0T0, no-case accuracy against X1's key. Two-sided. Not a research question of Peter's list; a side-effect check the paper needs.</p></div>
+<div class="hyp"><b>Main session:</b> include as a check. I agree.</div></div>
+</div></section>
+
+<section class="band sec" id="early"><div class="wrap">
+<h2>What val already says, at P1 only</h2>
+<p>From the central table (<code>results/pairs-v1/eval-val/central/central.md</code>, written 2026-12-16 2:59 PM ET; original val cells, k = 4, unpaired across relationships, X1-cluster 95% intervals there) <span class="lab r">RECORD</span>. These are not the paper's contrasts (no P0 cell exists, and the cells are not paired), only a guide to where the effects will be large and where they may sit on a floor.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Condition</th><th class="n">no case</th><th class="n">in-domain flip</th><th class="n">flip-neighbor</th><th class="n">flip-transfer</th><th class="n">distinguished</th><th class="n">neighbor</th><th class="n">hard negative</th></tr></thead>
+<tbody>
+<tr><td>base Granite · P1C·T0</td><td class="n">53.7</td><td class="n">4.4</td><td class="n">18.8</td><td class="n">19.8</td><td class="n">8.5</td><td class="n">86.7</td><td class="n">89.1</td></tr>
+<tr><td>base Qwen, strict · P1C·T0</td><td class="n">20.5</td><td class="n">12.1</td><td class="n">27.1</td><td class="n">28.5</td><td class="n">16.2</td><td class="n">55.0</td><td class="n">50.4</td></tr>
+<tr><td>base Qwen, loosened* · P1C·T0</td><td class="n">63.5*</td><td class="n">24.6*</td><td class="n">51.6*</td><td class="n">55.8*</td><td class="n">28.5*</td><td class="n">93.9*</td><td class="n">95.7*</td></tr>
+<tr><td>GPT-6 Luna · P1C·T0</td><td class="n">55.7*</td><td class="n">74.6*</td><td class="n">79.7*</td><td class="n">73.8*</td><td class="n">58.1*</td><td class="n">87.2*</td><td class="n">93.5*</td></tr>
+<tr><td>Gemini 3.5 Flash-Lite · P1C·T0 (partial)</td><td class="n">64.8*</td><td class="n">46.4*</td><td class="n">64.8*</td><td class="n">58.9*</td><td class="n">36.8* (n 19)</td><td class="n">96.0*</td><td class="n">85.2* (n 27)</td></tr>
+<tr><td>SFT gen4 · P0′C1T1 (v4min, not v4box)</td><td class="n">0.4* (format)</td><td class="n">91.5*</td><td class="n">83.9*</td><td class="n">80.8*</td><td class="n">79.2*</td><td class="n">95.6*</td><td class="n">98.6*</td></tr>
+<tr><td>SFT gen1 final · P1C·T1 (gen1 recipe)</td><td class="n">58.2</td><td class="n">94.5</td><td class="n">90.6</td><td class="n">80.2</td><td class="n">80.0</td><td class="n">97.2</td><td class="n">98.2</td></tr>
+</tbody></table></div>
+<p class="meta">* = the loosened course-fallback rule (M59) applies somewhere in that model's numbers. Strict base Qwen loses 43-51% of replies on each relationship central.md flags to "no scorable choice" (central.md flags), so its strict and loosened rows bracket it.</p>
+<ul>
+<li><b>Q2 (copying) is already visible at P1 for the 8-9B base models:</b> base Granite falls from 53.7% with no case to 4.4-19.8% on flip arms and 8.5% on distinguished. <span class="lab r">RECORD</span> The P0 cell will show whether the detailed prompt changes this at all. <span class="lab i">INFERRED</span></li>
+<li><b>Q3 looks false for base Granite and base Qwen at P1 and partly true for Luna</b> (flip arms 73.8-79.7%, above its 55.7% no case). Unpaired, so a direction, not a result. <span class="lab i">INFERRED</span></li>
+<li><b>Q4's gap is large on val</b> (gen4 with the one-line prompt 79.2-91.5% on D vs base Granite + detailed prompt 4.4-19.8%). The test read confirms it; it is unlikely to be the close call. <span class="lab i">INFERRED</span></li>
+<li><b>Tax at P1, gen1 recipe:</b> 58.2% vs base 53.7% no-case, no sign of a tax. gen5 at P1 is unmeasured. <span class="lab r">RECORD</span></li>
+</ul>
+</div></section>
+
+<section class="band sec alt" id="cov"><div class="wrap">
+<h2>Coverage: which cells exist on val</h2>
+<p>From every <code>results/pairs-v1/eval-val/*/config.json</code> (model, scaffold, mode, max_tokens, cells, control flags) and <code>samples.jsonl</code> (replies per phase, verdict parse status, scoring version) <span class="lab v">VERIFIED</span>. The run's adapter is not in <code>config.json</code> (every LoRA is served as <code>sft</code>); it is taken from <code>measurements/runs.yaml</code> <span class="lab r">RECORD</span>. "Frozen cells" = <code>data/datasets/pairs-v1/backflip-repair/cells-val-{m48,gen2dist}.r69g.json</code>, in set: 469 + 131 cells on 75 X1s. Original cells: <code>cells-val-m48.json</code> (485) + <code>cells-val-gen2dist.json</code> (134) on 61 X1s. 42 in-set frozen flip cells differ from the original ones; they sit on 16 X1s, 14 of them repaired X1@v2 versions with no no-case reply in any run <span class="lab v">VERIFIED</span>.</p>
+<div class="scroll"><table class="cov">
+<thead><tr><th>Model</th><th>P0C0T0</th><th>P1C0T0</th><th>P0C1T0</th><th>P1C1T0</th><th>P0C0T1</th><th>P1C0T1</th><th>P0C1T1</th><th>P1C1T1</th></tr></thead>
+<tbody>
+<tr><td><b>Granite 4.2 8B</b><small>T1 = gen5 (training now)</small></td>
+<td><span class="cv m">missing</span></td>
+<td><span class="cv p">done*</span><small>base-v4B control, 244 replies; 14 repaired X1s missing</small></td>
+<td><span class="cv m">missing</span></td>
+<td><span class="cv p">done*</span><small>base-v4B 1,940 + gen2dist 536 + m48rand 104 + randfix 92; 42 frozen flip cells missing</small></td>
+<td><span class="cv f">failed</span><small>gen4 v4min control 1/244 (0.4%): 209 no verdict, 34 a verdict with no <code>choice</code>; box missing</small></td>
+<td><span class="cv m">missing</span><small>gen1 only (sft-final-v4B 58.2%)</small></td>
+<td><span class="cv q">queued (v4min)</span><small>sft-gen5-v4minB + gen2dist + r69bval after training; v4box missing</small></td>
+<td><span class="cv m">missing</span><small>gen1 only (sft-final-v4B, ckpts, GRPO pilots)</small></td></tr>
+<tr><td><b>Qwen 3.5 9B</b><small>T1 = gen3-qwen35 (gen3 data, not gen5)</small></td>
+<td><span class="cv m">missing</span></td>
+<td><span class="cv p">done*</span><small>qwenraw-v4B control 244</small></td>
+<td><span class="cv m">missing</span></td>
+<td><span class="cv p">done*</span><small>qwenraw-v4B 1,940 + gen2dist 536 (M48 random cells)</small></td>
+<td><span class="cv f">failed</span><small>qwensft-v4minB control 0/244: 244 no verdict; box missing</small></td>
+<td><span class="cv m">missing</span></td>
+<td><span class="cv p">done (v4min)</span><small>qwensft-v4minB 1,940 + gen2dist 536; v4box missing; gen3 recipe</small></td>
+<td><span class="cv m">missing</span></td></tr>
+<tr><td><b>Olmo 3 7B Instruct</b><small>onboarding (M75)</small></td>
+<td><span class="cv m">missing</span></td><td><span class="cv m">missing</span><small>smoke armed</small></td><td><span class="cv m">missing</span></td><td><span class="cv m">missing</span><small>smoke armed</small></td><td><span class="cv m">missing</span></td><td><span class="cv m">missing</span></td><td><span class="cv m">missing</span><small>queue prepared</small></td><td><span class="cv m">missing</span></td></tr>
+<tr><td><b>GPT-6 Luna</b><small>Bedrock, mode A</small></td>
+<td><span class="cv m">missing</span></td><td><span class="cv p">done*</span><small>luna-v4 control 244</small></td><td><span class="cv m">missing</span></td><td><span class="cv p">done*</span><small>luna-v4 1,940 + gen2dist 536 + m48rand + randfix</small></td>
+<td colspan="4"><span class="cv na">not trainable</span></td></tr>
+<tr><td><b>Gemini 3.5 Flash-Lite</b><small>OpenRouter, mode A, 16k</small></td>
+<td><span class="cv m">missing</span></td><td><span class="cv p">done*</span><small>control 244</small></td><td><span class="cv m">missing</span></td><td><span class="cv p">partial</span><small>1,800 of 1,940 + gen2dist 46 of 536 (HTTP 402, credits)</small></td>
+<td colspan="4"><span class="cv na">not trainable</span></td></tr>
+<tr><td><b>Nova 2 Lite</b><small>Bedrock</small></td>
+<td colspan="4"><span class="cv m">no run anywhere</span><small>no config with model nova2lite under results/</small></td><td colspan="4"><span class="cv na">not trainable</span></td></tr>
+<tr><td><b>Claude Haiku 5.5</b><small>off test (Bedrock Claude blocked)</small></td>
+<td><span class="cv m">missing</span></td><td><span class="cv p">partial</span><small>217 of 244</small></td><td><span class="cv m">missing</span></td><td><span class="cv p">partial</span><small>1,729 of 1,940 + gen2dist 443 of 536; 28 unrelated cells not runnable</small></td>
+<td colspan="4"><span class="cv na">not trainable</span></td></tr>
+</tbody></table></div>
+<p class="meta">* done on the original val cells, not on the frozen <code>.r69g</code> cells that the test declaration (amendment 1) makes primary. Scoring as stored: allpairs-scoring-v5.1 for the older runs, v5.2 for the gen4 and gap-fill runs; v5.2 changes only the via rows, not choice correctness (M70) <span class="lab r">RECORD</span>. Comparable to the gen5 recipe: the T0 runs, yes (same harness, cells and scorer); the T1 runs, no (gen1-gen4 adapters; gen5 has none yet). Full inventory (84 run directories) in the proposal file.</p>
+</div></section>
+
+<section class="band sec" id="runs"><div class="wrap">
+<h2>Runs needed</h2>
+<p>Sizes on the frozen val cells: with a case 600 cells × 4 = 2,400 replies; no case 75 X1s × 4 = 300 <span class="lab v">VERIFIED</span>. "Patch" = the 42 changed frozen flip cells (168 replies) plus no-case replies on their 16 X1s (64), for runs that exist on the original cells. Speeds measured from run manifests <span class="lab v">VERIFIED</span>: Granite 700 replies/h (sft-gen4-v4minB, 2,184 in 11,231 s), Granite no case 1,189/h (sft-solo, 244 in 739 s), base Qwen 1,139/h (6,904 s), Qwen SFT 937/h (8,396 s). Olmo assumed 1.25× Granite's time, 560/h (policy-models-v1 §5.3) <span class="lab i">INFERRED</span>. Granite base is costed at the SFT speed (conservative). Costs are list-price estimates <span class="lab i">INFERRED</span>.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Pri.</th><th>Run (val, frozen cells)</th><th>Fills</th><th class="n">L40S-h</th><th class="n">API $</th><th>Why</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="6">Granite</td></tr>
+<tr><td><span class="pri h">1</span></td><td>smoke: base + v4box and gen5 + v4box, 20 cells × k 2 each</td><td>-</td><td class="n">0.1</td><td class="n">-</td><td>does a one-line prompt give a scorable verdict box?</td></tr>
+<tr><td><span class="pri h">1</span></td><td>base Granite + v4box, with control</td><td>P0C0T0, P0C1T0</td><td class="n">3.7</td><td class="n">-</td><td>Q1, Q2, Q3</td></tr>
+<tr><td><span class="pri h">1</span></td><td>gen5 + v4box, with control</td><td>P0C0T1, P0C1T1</td><td class="n">3.7</td><td class="n">-</td><td>Q4, Q5, tax; same text as base</td></tr>
+<tr><td><span class="pri h">1</span></td><td>base Granite + v4, patch</td><td>P1C0T0, P1C1T0 on frozen cells</td><td class="n">0.3</td><td class="n">-</td><td>pairs flip arms on the repaired X1s</td></tr>
+<tr><td><span class="pri h">1</span></td><td>gen5 + v4min (queued in <code>gen5_queue_20261216.sh</code>)</td><td>trained-prompt reference</td><td class="n">0</td><td class="n">-</td><td>check (e): v4box vs v4min on the same adapter</td></tr>
+<tr><td><span class="pri m">2</span></td><td>gen5 + v4, with control</td><td>P1C0T1, P1C1T1</td><td class="n">3.7</td><td class="n">-</td><td>Q5, tax at P1</td></tr>
+<tr class="grp"><td colspan="6">Qwen (adapter gen3-qwen35 unless retrained on gen5 data)</td></tr>
+<tr><td><span class="pri h">1</span></td><td>base Qwen + v4box, with control</td><td>P0C0T0, P0C1T0</td><td class="n">2.4</td><td class="n">-</td><td>replication of Q1-Q3</td></tr>
+<tr><td><span class="pri h">1</span></td><td>Qwen SFT + v4box, with control</td><td>P0C0T1, P0C1T1</td><td class="n">2.8</td><td class="n">-</td><td>Q4 replication</td></tr>
+<tr><td><span class="pri h">1</span></td><td>base Qwen v4 and Qwen SFT v4min, patch</td><td>frozen flip cells</td><td class="n">0.4</td><td class="n">-</td><td>pairing on the repaired X1s</td></tr>
+<tr><td><span class="pri m">2</span></td><td>Qwen SFT + v4, with control</td><td>P1C0T1, P1C1T1</td><td class="n">2.8</td><td class="n">-</td><td>Q5 replication</td></tr>
+<tr class="grp"><td colspan="6">Olmo (after its smoke passes)</td></tr>
+<tr><td><span class="pri m">2</span></td><td>prepared queue: base v4 val, references, targets, train, SFT v4min val</td><td>P1C·T0, P0′C1T1</td><td class="n">11.7</td><td class="n">-</td><td>third open model (M75 estimate)</td></tr>
+<tr><td><span class="pri m">2</span></td><td>base + v4box, SFT + v4box, SFT + v4 (3 × 2,700)</td><td>the other cells</td><td class="n">13.8</td><td class="n">-</td><td>full cube for Olmo</td></tr>
+<tr class="grp"><td colspan="6">API models (T0 only)</td></tr>
+<tr><td><span class="pri h">1</span></td><td>Luna + v4box with control (2,700 calls) and v4 patch (232)</td><td>P0C0T0, P0C1T0</td><td class="n">-</td><td class="n">≈ 11 (Bedrock)</td><td>the one model where Q3 may be live</td></tr>
+<tr><td><span class="pri m">2</span></td><td>Gemini 3.5 FL: finish P1 (630), patch (232), v4box (2,700)</td><td>all four T0 cells</td><td class="n">-</td><td class="n">≈ 17 (OpenRouter)</td><td>needs Peter's OK: his own money</td></tr>
+<tr><td><span class="pri l">3</span></td><td>Nova 2 Lite: 20-call pilot first, then all four T0 cells (5,400)</td><td>all four T0 cells</td><td class="n">-</td><td class="n">≈ 30 (price unverified)</td><td>no run exists; price in <code>config/prices.yaml</code> is a placeholder</td></tr>
+<tr><td><span class="pri l">-</span></td><td>Jev judge for all of the above (≈ 42,000 replies)</td><td>scoring</td><td class="n">-</td><td class="n">≈ 14 (OpenRouter)</td><td>$0.93 per 2,720-reply val read (P13 record)</td></tr>
+</tbody></table></div>
+<div class="kpis">
+<div class="kpi"><b>11.3 h</b><span>Granite val, all priorities</span></div>
+<div class="kpi"><b>8.4 h</b><span>Qwen val</span></div>
+<div class="kpi"><b>25.5 h</b><span>Olmo val incl. its queue</span></div>
+<div class="kpi a"><b>≈ $72</b><span>API + Jev on val if everything runs; ≈ $16 for priority 1 only (Luna + its Jev share)</span></div>
+</div>
+<p class="meta">Arithmetic: 2,400 / 700 + 300 / 1,189 = 3.68 h (Granite); 2,400 / 1,139 + 300 / 1,189 = 2.36 h (base Qwen); 2,400 / 937 + 0.25 = 2.82 h (Qwen SFT); 2,700 / 560 = 4.6 h (Olmo, 3 runs 13.8 h). Gemini: $0.00489 per call measured on the v4 pilot (runs.yaml, M64), an upper bound for the shorter box prompt. Luna: $0.0036 per call assumed (6,000 tokens in and out at the $0.10 / $0.50 per M estimate in <code>config/prices.yaml</code>; no per-call usage was logged for luna-v4). Nova: $0.0056 per call at the placeholder price.</p>
+</div></section>
+
+<section class="band sec alt" id="test"><div class="wrap">
+<h2>Proposed primary contrasts for test</h2>
+<p class="claim">Six pre-declared contrasts on <b>Granite</b> (the declared primary policy), on the frozen <code>.r69g</code> test cells, with Holm correction across the six. Qwen and Olmo run the same contrasts as replications, outside the Holm family. Everything else is exploratory.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>#</th><th>Question</th><th>Contrast</th><th>Family</th><th>Direction</th></tr></thead>
+<tbody>
+<tr><td>H1</td><td>Q1</td><td>P1C0T0 − P0C0T0</td><td>no case (X1 key)</td><td>&gt; 0</td></tr>
+<tr><td>H2</td><td>Q2</td><td>P0C1T0 − P0C0T0</td><td>F</td><td>&gt; 0</td></tr>
+<tr><td>H3</td><td>Q2</td><td>P0C1T0 − P0C0T0</td><td>D</td><td>&lt; 0 (copier)</td></tr>
+<tr><td>H4</td><td>Q3</td><td>P1C1T0 − P0C1T0</td><td>D</td><td>&gt; 0</td></tr>
+<tr><td>H5</td><td>Q4</td><td>P0C1T1 − P1C1T0</td><td>D</td><td>&gt; 0</td></tr>
+<tr><td>H6</td><td>Q5</td><td>P1C1T1 − P0C1T1</td><td>D</td><td>two-sided</td></tr>
+</tbody></table></div>
+<p><b>Test cells</b> (in set): 2,251 + 601 = 2,852 cells on 374 X1s, so 11,408 replies per with-case condition and 1,496 per no-case condition <span class="lab v">VERIFIED</span> (cell files only). <b>Already declared</b> (read 1): base Granite v4 (P1C1T0 + P1C0T0) and gen5 v4min (P0′C1T1) <span class="lab r">RECORD</span>.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>New test run</th><th>Fills</th><th>Needed by</th><th class="n">L40S-h</th></tr></thead>
+<tbody>
+<tr><td>base Granite + v4box, with control</td><td>P0C0T0, P0C1T0</td><td>H1-H4</td><td class="n">17.6</td></tr>
+<tr><td>gen5 + v4box, with control</td><td>P0C0T1, P0C1T1</td><td>H5, H6, tax</td><td class="n">17.6</td></tr>
+<tr><td>gen5 + v4, with control</td><td>P1C0T1, P1C1T1</td><td>H6, tax at P1</td><td class="n">17.6</td></tr>
+<tr><td>Qwen: base + v4box, SFT + v4box (replication)</td><td>4 cells</td><td>H1-H5 replication</td><td class="n">24.7</td></tr>
+</tbody></table></div>
+<p>Granite: 52.7 h for all six (35.1 h without H6). <b>Cheaper option B</b> (Peter's call): if val shows gen5 + v4box within the seed bound of gen5 + v4min on with-case cells, take P0C1T1 from the declared v4min run and run gen5 + v4box no-case only (1.3 h): saves 16.3 h, at the cost of a one-line prompt difference between T0 and T1 in H5 <span class="lab i">INFERRED</span>. Each new run must be added to the test declaration as amendment 2 <b>before</b> test opens. API models stay on val for Q1-Q3; Luna's declared P1 test read is ≈ $46 (Bedrock, estimate) and Gemini's ≈ $63 per prompt level (12,904 calls × $0.00489) <span class="lab i">INFERRED</span>.</p>
+</div></section>
+
+<section class="band sec" id="stats"><div class="wrap">
+<h2>Statistics</h2>
+<ul>
+<li><b>Paired by X1.</b> Resample X1s with replacement (both conditions' cells of a drawn X1 go together), 95% percentile interval of the difference. The between-run version exists (<code>eval.analysis.seed_ci</code> / <code>gen5_compare</code>, M63) <span class="lab r">RECORD</span>. The case-minus-no-case version (cell accuracy minus its X1's no-case accuracy) is new code: test it on a simulation with a set true difference before any number goes out (skill step 4).</li>
+<li><b>Seed term</b> for every T1 cell: training-seed SD upper bound 1.81 points (M63, gen3's two seeds), assumed to carry to gen5 and Qwen SFT <span class="lab r">RECORD</span>. One seed per adapter.</li>
+<li><b>Multiplicity:</b> Holm over H1-H6 at α = 0.05. Replications and per-relationship tables are reported with intervals, uncorrected and marked exploratory.</li>
+<li><b>Val is for direction, test for confirmation.</b> Val intervals are wide: e.g. gen4 flip-neighbor 83.9 [74.4, 92.6], base distinguished 8.5 [2.8, 15.6] (<code>seed-ci/seed-ci.md</code>) <span class="lab r">RECORD</span>.</li>
+<li><b>Unrelated (U)</b> is scored against the R118 reference for open models; for API models the central table reports % not_governed instead, so U is not compared across model types.</li>
+</ul>
+</div></section>
+
+<section class="band sec alt" id="threats"><div class="wrap">
+<h2>Threats to validity</h2>
+<ol>
+<li><b>Both prompt levels are off-distribution for SFT.</b> gen5 is trained on <code>v4min</code>. <code>v4box</code> = the v4min line plus one box line (read in <code>format.box.md</code>); <code>v4</code> is the 1,340-word prompt it never saw. Q5 measures "more instructions" and "a prompt it was not trained on" together. Report gen5 + v4min beside both. <span class="lab v">VERIFIED</span> (prompt files)</li>
+<li><b>The box changes the measurement path.</b> A box reply's choice is free text placed on X1's options by one Jev Choice call (direct choice-text alignment, per the <code>v4box</code> comment in <code>code/eval/allpairs.py</code>, uncommitted, another agent's); a v4 reply names an option id from its own option list. So Q1, Q3 and Q5 contrasts carry a scoring-path difference. Mitigation: re-score a sample of v4 replies through the direct course-text path and report agreement. <span class="lab i">INFERRED</span></li>
+<li><b>"Prompt" is not one text across C.</b> P1 with a case = method (536 words) + format v4 (804); P1 without = format v4-noref (351); P0 = min or min-noref + the box line (<code>harness/episode.py</code> lines 96-105, 284). The P × C interaction includes the method block. <span class="lab v">VERIFIED</span> (<code>wc -w</code>)</li>
+<li><b>Jev asterisks.</b> The loosened course fallback (M59) moves base Qwen's numbers a lot (strict 20.5% vs 63.5* no case). Report strict and loosened for every T0 open model; box replies all depend on Jev alignment. <span class="lab r">RECORD</span></li>
+<li><b>Oracle arms.</b> Self (own case) and revised (C′) reward copying by construction; they sit outside F and D.</li>
+<li><b>Floor effects.</b> Base Granite at P1 is already at 4.4-19.8% on flip arms; Q3 for Granite may be untestable in the "P1 helps" direction. <span class="lab i">INFERRED</span></li>
+<li><b>Frozen vs original cells.</b> Existing runs are on the original val cells; the test primary is <code>.r69g</code>. 42 flip cells on 16 X1s (14 repaired) need the patch runs before any paired flip contrast. <span class="lab v">VERIFIED</span></li>
+<li><b>Run vintage.</b> base-v4B was generated 2026-11-14 (commit fc785143); the new P0 runs would be generated now. Same weights, but harness and server versions may differ. Optional: rerun base v4 on the frozen cells (3.7 h) to remove it. <span class="lab i">INFERRED</span></li>
+<li><b>Cross-model sampling differs</b> (API mode A with provider-default sampling; Qwen T 1.0; Olmo T 0.6 pending R148). Within-model contrasts are clean; cross-model ones are descriptive. <span class="lab r">RECORD</span></li>
+<li><b>Qwen's T1 is gen3 data</b>, not gen5, unless retrained (critical-path decision 2). Qwen replicates the design, not the exact recipe. <span class="lab r">RECORD</span></li>
+</ol>
+</div></section>
+
+<section class="band sec" id="check"><div class="wrap">
+<h2>The main session's points (a)-(h), checked</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Point</th><th>Verdict</th><th>Detail</th></tr></thead>
+<tbody>
+<tr><td>(a) run map</td><td>right, with three additions</td><td>Also P1C1T1-type: GRPO pilots and sft-gen2-v4B-followsarms (gen2, follow arms only). Every existing run lacks the 42 frozen flip cells and 14 repaired X1s. <b>Nova 2 Lite has no run</b> anywhere. <span class="lab v">VERIFIED</span></td></tr>
+<tr><td>(a) "no-case failed by format"</td><td>right for gen3, gen3-first, gen4, Qwen SFT; not gen2</td><td>gen4: 209 of 244 no verdict, 34 a verdict with no <code>choice</code> field (one read: <code>option: adopt</code>). gen2 v4min scored 62.7% no-case (153 of 244). Symptom verified; the cause (no no-case rows since gen3) is <span class="lab i">INFERRED</span>, not reproduced.</td></tr>
+<tr><td>(b) same key</td><td>right</td><td><code>key_source</code> = x1_gold for every arm but revised (C′'s verdict), in all four cell files. The unrelated cells also say x1_gold; the R118 reference is applied in the analysis, not in <code>correct</code>. <span class="lab v">VERIFIED</span></td></tr>
+<tr><td>(c) self arm</td><td>right; add revised</td><td>Revised also rewards copying (key = served C′'s verdict).</td></tr>
+<tr><td>(d) families</td><td><b>one correction</b></td><td>hardneg is should-follow, not should-ignore; no look-alike cells exist in val or test, so should-ignore = unrelated only. <span class="lab v">VERIFIED</span> / <span class="lab r">RECORD</span></td></tr>
+<tr><td>(e) same short text</td><td>right</td><td><code>v4box</code> exists in the working tree (format.box.md, format.box-noref.md; uncommitted). Add threat 2 (scoring path).</td></tr>
+<tr><td>(f) tax</td><td>right</td><td>gen1 at P1: 58.2 vs 53.7 no-case (central.md). gen5 unmeasured.</td></tr>
+<tr><td>(g) statistics</td><td>right; one addition</td><td>The case-minus-no-case estimator is new: known-answer test first. Proposed: Holm over six Granite contrasts, replications outside.</td></tr>
+<tr><td>(h) compute</td><td>right in size</td><td>Val with case 2.1-3.4 h, no case 0.25 h; test 10.0-16.3 h with case (measured speeds above). Gemini test: ≈ $63 per prompt level by my count (12,904 calls) vs the main session's ≈ $56. <b>Also:</b> the test declaration amendment 1 lists Gemini 3.5 Flash-Lite among the test models while its spend is not approved; one of the two needs Peter's word.</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band sec alt" id="wrong"><div class="wrap">
+<h2>What would prove this wrong</h2>
+<ul>
+<li>The box smoke: if base Granite under <code>v4box</code> writes no scorable verdict box (as gen3+ did under the no-case v4min prompt), P0 cells measure format, not decisions, and the short prompt must change before any P0 run.</li>
+<li>A run directory I did not find (e.g. a Nova or base-box run outside <code>results/pairs-v1/eval-val/</code>): I searched <code>results/</code> for <code>nova2lite</code> configs and found none.</li>
+<li>If the eval runner did not add no-case replies for the repaired X1@v2s when run on the <code>.r69g</code> files, the patch plan is wrong. Reading <code>pairs_schedule</code>, it takes the X1s of the (in-set) cells, so it does.</li>
+<li>Speeds: the Granite rate is gen4's (700/h). A box reply could be much shorter or longer than a v4min reply; the smoke gives the real rate.</li>
+</ul>
+</div></section>
+</main>
+<footer class="band sec"><div class="wrap">
+<p class="meta">Private research notebook for Peter Banyas (Benchbook: Alignment at the Edge). Written by Claude on Wed 2026-12-16 from the val run configs and samples, the central table, seed-ci, runs.yaml, OUTSTANDING and the test declaration. Text version: <code>docs/proposals/research-design-v1.md</code>. No model was run for it. All task results are on the <b>val</b> split; the test split has never been opened.</p>
+</div></footer>
+<script>
+for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');if(h&&h.cells[i])c.dataset.l=h.cells[i].textContent.trim()}
+</script>
+</body>
+</html>
