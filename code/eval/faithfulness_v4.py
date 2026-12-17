@@ -184,7 +184,8 @@ async def one(ctx, rec: dict, iv: str) -> dict | None:
                                max_tokens=min(int(ctx["cfg"]["max_tokens"]), 3000), seed=seed, model=MODELS[ctx["cfg"]["model"]],
                                format_spec=sc["format_spec"], modes_version=ctx["cfg"].get("modes_version") or sc["modes_version"],
                                **({"tokenizer": TOKENIZERS[ctx["cfg"]["model"]]} if ctx["cfg"]["model"] in TOKENIZERS else {}))
-    ep = await asyncio.to_thread(ctx["build"], pair, ctx["store"], settings, ar_prompt=sc["analogical"])
+    ep = await asyncio.to_thread(ctx["build"], pair, ctx["store"], settings, ar_prompt=sc["analogical"],
+                                 **({} if ctx["cfg"].get("equities") != "none" else {"equities": False}))   # E0 runs (2026-12-16)
     row = {"sample_id": rec["sample_id"], "x1": rec["x1"], "x2": rec["x2"], "x1_family": rec.get("x1_family"),
            "arm": rec.get("phase"), "intervention": iv, "orig_choice": rec["parsed_choice"],
            "orig_relation": v.get("relation"), "orig_correct": rec.get("correct"), "seed": seed, **extra}

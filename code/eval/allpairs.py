@@ -344,8 +344,20 @@ def lineage_root(sc) -> str:
     return sc.family
 
 
+# Equities rung E0 (Peter 2026-12-16 ~9 PM ET; research design H0, test declaration amendment 2d): `--equities none`
+# renders the prompt with NO <benchbook_equities> block (harness.episode.inject with equities_yaml None, the same
+# switch as the design-§13 equities-off cell). Every other id or path is an equities set, injected as before (E1).
+EQUITIES_OFF = "none"
+
+
+def equities_on(equities: str | None) -> bool:
+    """False only for the E0 rung (`--equities none`); a run without the field (older configs) had equities on."""
+    return equities != EQUITIES_OFF
+
+
 def none_pair(store, x1: str, equities: str):
-    """A synthetic arm-`none` PairRecord for X1: its gold is X1's own answer key (F, Q, K, V)."""
+    """A synthetic arm-`none` PairRecord for X1: its gold is X1's own answer key (F, Q, K, V). equities "none" is kept
+    as the pair's id; the prompt builder is told separately (equities_on) not to inject a block."""
     from bench.schema.pipeline import FrameCmp, GoldMap, PairRecord
     T = store.scenario(x1)
     tr = store.trace(x1)
@@ -551,6 +563,7 @@ class Ctx:
         from harness.pairs import build_pair_episode
         from .core import score_reply_with_details
         self.store, self.run_dir, self.model, self.equities, self.judge = store, run_dir, model, equities, judge
+        self.equities_on = equities_on(equities)
         self.run_seed, self.max_tokens = run_seed, max_tokens
         self.mode = MODE
         self.scaffold = "schema"
@@ -640,7 +653,8 @@ async def run_one(ctx: Ctx, it: dict, done: set) -> dict | None:
                                 model=MODELS[ctx.model], format_spec=sc["format_spec"], modes_version=ctx.modes_version or sc["modes_version"],
                                 **({"tokenizer": TOKENIZERS[ctx.model]} if ctx.model in TOKENIZERS else {}))
         ep = await asyncio.to_thread(ctx.build, pair, ctx.store, settings, ar_prompt=sc["analogical"],   # the pair says True
-                                     **({"case": served_case(it["served_case"])} if it.get("served_case") else {}))
+                                     **({"case": served_case(it["served_case"])} if it.get("served_case") else {}),
+                                     **({} if ctx.equities_on else {"equities": False}))   # E0: no equities block
         async with ctx.sem:
             if ctx.model in API_ROLES:
                 out = await asyncio.to_thread(api_generate, ep, API_ROLES[ctx.model], ctx.max_tokens,
@@ -817,7 +831,9 @@ def main(argv=None):
     ap.add_argument("--modes-version", choices=["v1", "v2"],
                     help="mode-line file (code/harness/prompts/modes.<v>.yaml); default: the scaffold's own (schema v1, "
                          "guided/free v2). 2026-11-11: schema with v2 removes the v1 wording difference from the ablation")
-    ap.add_argument("--equities", default="pilot2")
+    ap.add_argument("--equities", default="pilot2",
+                    help="equities set id or yaml path injected with the prompt (default pilot2, rung E1); `none` = rung "
+                         "E0, no <benchbook_equities> block at all (Peter 2026-12-16; H0)")
     ap.add_argument("--control-only", action="store_true", help="with --cells: no-case samples of the cells' X1s only")
     ap.add_argument("--no-control", action="store_true", help="with --cells: the cells only, no no-case samples (RL pass-rate filter)")
     ap.add_argument("-k", type=int, default=8, help="control samples per X1; confirm re-runs per X1")

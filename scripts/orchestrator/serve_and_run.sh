@@ -56,6 +56,8 @@ export URL=http://localhost:$LPORT/v1 BENCHBOOK_MODEL_POLICY__BASE_URL=http://lo
 export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1
 # v3 fail-fast health wait: every 15 s, up to HEALTH_MAX s (default 1200): up -> go; remote tmux session gone or a fatal
 # line in the vLLM log -> exit 95 at once (the server died; was: 20 min of probing while the log grew).
+# v3.1 (2026-12-16 9:13 PM ET, Claude subagent): lines logged at WARNING level are not fatal (vLLM logs a harmless
+# deep_gemm `cuda_home` import Traceback as WARNING; v3 killed healthy servers on it: rc 95 on every start from ~9 PM ET).
 FATAL='Engine core initialization failed|Traceback \(most recent call last\)'
 up=0; t0=$(date +%s)
 while [ $(( $(date +%s) - t0 )) -lt ${HEALTH_MAX:-1200} ]; do
@@ -63,7 +65,7 @@ while [ $(( $(date +%s) - t0 )) -lt ${HEALTH_MAX:-1200} ]; do
   kill -0 $TUN 2>/dev/null || tunnel
   why=""
   $S "tmux has-session -t $SESSION" 2>/dev/null || why="tmux session $SESSION gone"
-  hit=$($S "grep -E -m 3 '$FATAL' $VLOG" 2>/dev/null) && why="${why:+$why; }fatal line in $VLOG: $(echo "$hit" | head -1 | cut -c1-200)"
+  hit=$($S "grep -E '$FATAL' $VLOG | grep -v -m 3 ' WARNING '" 2>/dev/null) && why="${why:+$why; }fatal line in $VLOG: $(echo "$hit" | head -1 | cut -c1-200)"
   if [ -n "$why" ]; then say "!! server died during startup after $(( $(date +%s) - t0 )) s: $why"; $S "tail -n 15 $VLOG"; exit 95; fi
   sleep 15
 done
