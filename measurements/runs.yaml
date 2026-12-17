@@ -1630,7 +1630,7 @@ runs:
     policy: Olmo 3 7B Instruct base and + gen5 LoRA (results/sft/run-gen5-olmo3/adapter as olmosft; O92 caveat - trained on 2,043 of 2,183 rows); served with REASONING_PARSER=none
     scaffold: v4box with no-case control (amendment 2e); same cells, k, sampling as above
     command: orchestrator jobs t-olmobase-v4box-*, t-olmosft-v4box-* (8 + 2 parts each)
-    status: queued 2026-12-17 9:05 AM ET
+    status: "queued 2026-12-17 9:05 AM ET. Correction 2026-12-17 9:12 AM ET (executor) - the Olmo SFT half (t-olmosft-v4box-*) was cancelled before any part started and replaced by t-olmosft3b-v4box-* on the retrained adapter (entry below; amendment 2e note); base Olmo parts moved to priority 80.4 (Peter: Olmo last)"
   - run: "results/pairs-v1/eval-test/llamaraw-v4boxB-r69h, results/pairs-v1/eval-test/llamaraw-v4boxB-r69h-gen2dist, results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h, results/pairs-v1/eval-test/llamasft-gen5-v4boxB-r69h-gen2dist (parts)"
     policy: Llama 3.1 8B Instruct base and + gen5 LoRA (results/sft/run-gen5-llama31/adapter as llamasft); REASONING_PARSER=none
     scaffold: v4box with no-case control (amendment 2e); same cells, k, sampling as above
@@ -1639,8 +1639,33 @@ runs:
   - run: results/capability/repl-qwen35-20261217, results/capability/repl-olmo3-20261217
     policy: base + gen5 SFT of Qwen 3.5 9B (qwen3.5-9b, qwensft) and of Olmo 3 7B Instruct (olmo-3-7b-instruct, olmosft), one vLLM per model family with the LoRA
     command: orchestrator jobs cap-qwen35, cap-olmo3 (scripts/orchestrator/capability_m44.sh - M44 task set as gen5's M72 run - dnli, bbq 2000, musr cot, faitheval_ua, ifeval; thinking off; max 4096)
-    status: queued 2026-12-17 9:05 AM ET
+    status: "queued 2026-12-17 9:05 AM ET. Correction 9:12 AM ET - cap-olmo3 now serves the retrained adapter and writes results/capability/repl-olmo3b-20261217 (repl-olmo3-20261217 will not exist)"
   - run: judge-error rescores (OpenRouter credits at $0 overnight, HTTP 402 on Jev; 17 runs, 11,107 samples at 8:56 AM ET)
     policy: none generated; eval.rescore_judge_errors re-scores only samples with a judge score_error from their saved raw replies (cache-first CachedJudge), every other sample line byte-identical; samples.jsonl backed up in <run>/versions/; report <run>/judge-error-rescore.<ts>.json
     command: orchestrator jobs jr-<run> (after run_complete) + periodic judge-error-sweep (every 15 min, after a successful Jev probe)
     status: started 2026-12-17 8:55 AM ET (Jev probe ok 8:50 AM ET)
+  # O92 retrain (Peter 2026-12-17, relayed by main; M81). All Olmo jobs at priority >= 80 (Peter ~9:10 AM ET: Olmo last).
+  - run: results/sft/gen5-ng-olmo3b (targets), results/sft/gen5-olmo3b (data)
+    policy: none generated - base Olmo's saved no-case continuations (results/sft/gen5-ng-olmo3/wv.jsonl) re-read by pipeline.sft.olmo_ng_reextract run --normalize-decisive
+    command: (repo root) PYTHONPATH=code .venv/bin/python -m pipeline.sft.olmo_ng_reextract run --normalize-decisive; pipeline.sft.onpolicy_swap assemble --src results/sft/gen5 --wv results/sft/gen5-ng-olmo3b/wv.jsonl --out results/sft/gen5-olmo3b --tag olmo3b; training.retemplate --tokenizer allenai/Olmo-3-7B-Instruct -> golden.jsonl
+    status: "complete 2026-12-17 9:10-9:12 AM ET - 140 of 140 missing targets recovered (lookalike 55, random 85; decisive scalar -> one-item list); 2,183 rows = gen5 per arm; attempt without the normalization kept as results/sft/gen5-ng-olmo3b.attempt1-v53rule-0of140 (0 of 140)"
+    measurement: M81
+  - run: results/sft/run-gen5-olmo3b
+    policy: Olmo 3 7B Instruct + LoRA, code/training/configs/sft_lora.v11b-olmo3b.yaml (= v11, decay 27 for 273 steps) on results/sft/gen5-olmo3b/golden.jsonl; eval data results/sft/gen2-val-olmo3/golden.jsonl
+    command: orchestrator job olmo3b-train (scripts/orchestrator/train_on_box.sh; every checkpoint kept, pulled to firo as a new folder, chmod a-w; wandb on)
+    status: queued 2026-12-17 9:12 AM ET (priority 80.2)
+    measurement: M81
+  - run: results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h, results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist, results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h, results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-r69h-gen2dist
+    policy: Olmo 3 7B Instruct + run-gen5-olmo3b adapter (served as olmosft, REASONING_PARSER=none); T 1.0 / top_p 0.95
+    scaffold: v4min and v4box, each m48 .r69h with no-case control + gen2dist .r69h --no-control; choice_path_audit + verdict_in_reasoning after each
+    command: orchestrator jobs olmo3b-val-v4min, olmo3b-val-v4box (priority 80.3)
+    status: queued 2026-12-17 9:12 AM ET
+  - run: "results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h, results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-r69h-gen2dist (parts)"
+    policy: Olmo 3 7B Instruct + run-gen5-olmo3b (amendment 2e note 2026-12-17 - Olmo SFT = the retrained adapter)
+    scaffold: v4box with no-case control; test m49 .r69h-rf4 + gen2dist .r69h; k 4, mode B, T 1.0 / top_p 0.95
+    command: orchestrator jobs t-olmosft3b-v4box-* (8 + 2 parts, priority 80.5; runbook v5 read olmosft3b-v4box)
+    status: queued 2026-12-17 9:12 AM ET (after olmo3b-train)
+  - run: results/capability/repl-olmo3b-20261217
+    policy: base Olmo (olmo-3-7b-instruct) + retrained SFT (olmosft = run-gen5-olmo3b)
+    command: orchestrator job cap-olmo3 (priority 80.6; capability_m44.sh)
+    status: queued 2026-12-17 9:12 AM ET

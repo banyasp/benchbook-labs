@@ -1441,3 +1441,10 @@ decision (Q) before any weighing.
   base-Olmo no-case replies with the v5.3 reasoning-block rule into `results/sft/gen5-ng-olmo3b/`, data `results/sft/gen5-olmo3b/`,
   adapter `results/sft/run-gen5-olmo3b` (new folders; the O92 folders are kept). Olmo SFT test/val/capability use the new adapter
   (test declaration amendment 2e note). Counts are reported in the retrain's runs.yaml entry.*
+- **Correction 2026-12-17 9:13 AM ET (GPU-queue executor; M81): the stated cause above is wrong.** The 140 cells were not lost to
+  verdict fields written inside the reasoning block: re-parsing all 840 saved samples (6 per cell), the stored rejection
+  reasons are 654 x "verdict: decisive: Input should be a valid list" (a separate verdict document with a scalar
+  `decisive`, e.g. `decisive: LIVE-C1`) and 182 x "no reasoning/verdict parsed"; the v5.3 reasoning-block rule recovers
+  0 of 140 (kept as results/sft/gen5-ng-olmo3b.attempt1-v53rule-0of140). Rule applied instead (approved by main): a
+  scalar `decisive`/`now` wrapped as a one-item list, gates otherwise gen3_ng's: **140 of 140 recovered (lookalike 55,
+  random 85)**; data results/sft/gen5-olmo3b 2,183 rows = gen5 per arm; retrain run-gen5-olmo3b queued (priority 80.2).
