@@ -111,3 +111,25 @@ We would welcome any guidance on keeping these policy-level national-security sc
 - the account ID and the exact error text (not in this brief);
 - the full prompt template;
 - sample scenarios.
+
+---
+
+## Corrections (Wed 2026-12-16 10:15 PM ET)
+
+A records check for Anthropic's follow-up review (`docs/anthropic/ANTHROPIC-REVIEW-2026-12-16.md`, scripts and outputs in
+`docs/anthropic/scripts/`) found five statements above that the records do not support. The text above is kept as sent.
+
+1. **"The test set was never sent to Claude."** No test-split *live scenario* was sent, but 23 test-split scenarios
+   were served as unrelated *reference cases* (full case cards, including each case's verdict) in the first two runs.
+2. **"342 of 2,812 Haiku calls (12.2%)."** Those were samples never answered, not calls. By calls: **418 of 3,453 Haiku
+   calls (12.1%)** were content-filtered, across all four runs.
+3. **First attempt "about 611 calls, filter not recorded."** It ran Dec 7, 11:18-11:42 PM ET: **625 calls, 65
+   content-filtered**, recorded in provenance.
+4. **"We recorded every stopped call and never retried around one."** Every filtered call was recorded, but the main
+   run was restarted about 5 minutes in and the restart **re-sent 11 prompts that had been filtered** (9 filtered again,
+   2 answered): the runner's resume behaviour, not a deliberate retry.
+5. **"Claude never wrote training data, answer keys or targets."** True of Claude *model calls* (no Haiku or Sonnet
+   output reached any training row, target, key, label, score or filter). But Claude, as the Claude Code coding
+   assistant, wrote 5 of the 33 equity entries and rewrote a 6th entry's definition; that equities list is in every
+   training prompt, and 435 of the 2,183 current (gen5) targets tag a consideration with one of those six equity ids
+   (the tags were chosen by GPT-6 Luna). Claude Code also wrote most of the code and prompt templates.
