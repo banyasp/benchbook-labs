@@ -1689,6 +1689,12 @@ runs:
     command: "orchestrator jobs t-g5p1-v4-m49-p{1..8}of8, t-g5p1-v4-gen2dist-p{1,2}of2 (PART=i/n bash scripts/test_once_runbook.sh gen5p1-v4 m49|gen2dist; runbook v6)"
     status: "queued 2026-12-17 11:08 AM ET (after the g5p1 val runs; TEST: never read by the writer)"
     measurement: M82
+  - run: "results/pairs-v1/eval-test/qwensft-v4minB-r69h, results/pairs-v1/eval-test/qwensft-v4minB-r69h-gen2dist (parts)"
+    policy: "Qwen 3.5 9B + gen5 LoRA (results/sft/run-gen5-qwen35/adapter as qwensft); .venv-qwen kernels; T 1.0 / top_p 0.95"
+    scaffold: "v4min (its training prompt; amendments 2h/2i) with no-case control on m49; gen2dist --no-control; k 4, mode B; replication outside Holm; scoring v5.3"
+    command: "orchestrator jobs t-qwensft-v4min-m49-p{1..4}of4, t-qwensft-v4min-gen2dist-p1of1 (PART=i/n bash scripts/test_once_runbook.sh qwensft-v4min m49|gen2dist)"
+    status: "entry added by main 2026-12-17 ~11:56 AM ET after parts p1/p2 refused to start at 11:51 AM (no runs.yaml entry; jobs released 2026-12-17 by main, commit 81d003e89, without one). TEST: never read by the writer"
+    measurement: M80
   - run: "results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h, results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-gen2dist (parts)"
     policy: "Llama 3.1 8B Instruct + gen5 LoRA (results/sft/run-gen5-llama31/adapter as llamasft); REASONING_PARSER=none; T 1.0 / top_p 0.95"
     scaffold: "v4min (its training prompt; amendment 2h: trained P0 evaluated with v4min) with no-case control on m49; gen2dist --no-control; k 4, mode B; replication outside Holm"
@@ -1762,5 +1768,21 @@ runs:
     scaffold: "P0 = v4box with no-case control (no-case with box), P1 = v4 with no-case control (no-case with v4); mode B, k 4, max_tokens as val; scoring v5.3"
     cells: "data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json with control (2,249 in set + 374 X1 = 10,492 replies) and cells-test-gen2dist.r69h.json --no-control (547 in set, 2,188); --allow-test-x2 as the runbook"
     command: "same driver chains; the test half waits for logs/GO-api-test"
-    status: "entered 2026-12-17 ~11:34 AM ET; Peter approved the cost (main, ~11:42 AM ET, logs/GO-api-test); test chains (PHASES=test, conc 32) and direct test gen2dist runs (conc 24) started 11:43:39-11:43:56 AM ET in parallel with val; Haiku P1 paused 11:44 AM ET (O94). TEST: never read by the writer"
+    status: "entered 2026-12-17 ~11:34 AM ET; Peter approved the cost (main, ~11:42 AM ET, logs/GO-api-test); test chains (PHASES=test, conc 32) and direct test gen2dist runs (conc 24) started 11:43:39-11:43:56 AM ET in parallel with val; Haiku P1 paused 11:44 AM ET and stopped for good (Peter ~11:49 AM ET; Haiku = P0 only; P1 partials kept as records, O94). TEST: never read by the writer"
     measurement: M83
+  # 2026-12-17 11:40 AM ET (Claude subagent; main ~11:40 AM ET: finish Granite first, cut the full-val gate). M82.
+  - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-smoke50-r69h
+    policy: "granite-4.2-8b + run-gen5-p1 adapter (sft); T 1.0 / top_p 0.95"
+    scaffold: "v4, mode B, k 2, --no-control; 50 in-set val cells of cells-val-m48.r69h stratified by arm (results/sft/gen5-p1/cells-val-smoke50.r69h.json, seed 20261217) = 100 replies"
+    command: "orchestrator job g5p1-smoke: ev.sh, then eval.analysis.format_smoke, then eval.analysis.smoke_gate (exit 1 unless verdict parsed >= 95%, refusals <= 1, length stops <= 5%, errors <= 5); the gen5-p1 test parts depend on it"
+    status: "queued 2026-12-17 11:39 AM ET (after g5p1-train)"
+    measurement: M82
+  - run: "results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h (now as parts -p1of4 .. -p4of4: X1 slices of cells-val-m48.r69h, 528 + 516 + 588 + 544 = 2,176 replies; paper_val reads parted runs)"
+    status: "2026-12-17 11:39 AM ET: g5p1-val-m48 replaced by g5p1-val-m48-p1..4of4 before it started; val no longer gates the test parts"
+    measurement: M82
+  - run: "results/orchestrator-smoke/run-evalbox-gpubox-3, results/orchestrator-smoke/run-evalbox-gpubox-4, results/orchestrator-smoke/run-evalbox-gpubox-5, results/orchestrator-smoke/run-evalbox-gpubox-6, results/orchestrator-smoke/run-evalbox-gpubox-7, results/orchestrator-smoke/run-evalbox-gpubox-8"
+    policy: "Granite 4.2 8B + LoRA results/sft/run-gen5/adapter (sft), one L40S of each new eval-only g6e.xlarge box"
+    scaffold: v4, k 1, --no-control
+    cells: results/orchestrator-smoke/cells-2.json
+    command: "scripts/evalbox_postlaunch.sh gpubox-N <source box> (serve_and_run.sh + ev.sh)"
+    status: "eval-box smoke only (not an experiment); entered 2026-12-17 ~11:58 AM ET by the eval-box subagent before any run"
