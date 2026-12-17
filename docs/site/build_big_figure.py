@@ -14,6 +14,12 @@ equities). The paired no-case value on the same X1s is a hover line on every cas
 P1C1T1) is in a collapsed "other runs" table. The copy chart, slopes and error kinds keep the nine legacy configurations
 (CFG9). No number's computation changed. Old version: versions/build_big_figure.v1-nine-configurations.py.
 
+v3 (main relaying Peter ~11:03 AM ET; amendment 2h, commit 3a9764b0c): T1·P0→P0 = gen5 SFT inferred with v4min, its exact
+training prompt (PminC1T1 / PminC0T1), for every open model; SFT + box (P0C1T1 / P0C0T1) moves to "other runs" with the
+crossed cell; no toggle. The paired no-case value is no longer a bar hover line (it stays in the case-effect heatmap).
+paper_val had not been re-run to amendment 2h (its output is from 10:21 AM ET); its saved v4min conditions are used.
+Old v2: versions/build_big_figure.v2-candidates-v4box-main.py.
+
     PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val
     PYTHONPATH=code .venv/bin/python -m eval.analysis.big_figure_data
     python3 docs/site/build_big_figure.py
@@ -71,9 +77,8 @@ API_ROWS = {"luna", "nova", "haiku", "gem"}
 # 2, 3, 7, 5, 1: all checks pass adjacent on #ffffff (light) and #0e1116 (dark); light contrast WARN -> labels + table view.
 CANDS = [{"key": "T0P0", "code": "T0·P0", "label": "base · short box prompt (v4box)", "slot": 2, "case": "P0C1T0", "nocase": "P0C0T0"},
          {"key": "T0P1", "code": "T0·P1", "label": "base · detailed prompt (v4)", "slot": 3, "case": "P1C1T0", "nocase": "P1C0T0"},
-         {"key": "T1P0", "code": "T1·P0→P0", "label": "gen5 SFT (trained on the barebones prompt) · v4box", "slot": 7,
-          "case": "P0C1T1", "nocase": "P0C0T1", "sens_case": "PminC1T1", "sens_nocase": "PminC0T1",
-          "sens_label": "v4min (the exact training prompt)"},
+         {"key": "T1P0", "code": "T1·P0→P0", "label": "gen5 SFT · its training prompt (v4min)", "slot": 7,
+          "case": "PminC1T1", "nocase": "PminC0T1"},
          {"key": "T1P1", "code": "T1·P1→P1", "label": "SFT trained on the detailed prompt · v4", "slot": 5, "missing": "not trained yet"}]
 E0C = {"key": "E0", "code": "E0", "label": "diagnostic: base · box · no equities · no case", "slot": 1, "nocase": "P0C0T0E0"}
 O92 = ("O92: Olmo gen5 adapter results/sft/run-gen5-olmo3 was trained on 2,043 of 2,183 rows (140 not_governed rows had no "
@@ -199,8 +204,6 @@ def cand_bar(pre, cd, group, mode):
             b["alt"] = alt if not alt.get("miss") else {"miss": "no v4min run"}
         return b
     b = bar(pre, cd["case"], group, mode)
-    if not b.get("miss"):
-        b["nc"] = nc_entry(pre, cd.get("nocase"), group, mode)
     if cd.get("sens_case"):
         alt = bar(pre, cd["sens_case"], group, mode)
         if not alt.get("miss"):
@@ -223,24 +226,28 @@ def big_rows(mode):
 
 
 def crossed_rows():
-    """Other runs (not candidates): the crossed cell, gen5 SFT inferred with the detailed prompt."""
+    """Other runs (not candidates): gen5 SFT with the box prompt (secondary, amendment 2h) and the crossed cell (v4)."""
     out = []
     for pre, lab, _ in MODELS:
-        cs, cn = C.get(cid(pre, "P1C1T1")), C.get(cid(pre, "P1C0T1"))
-        if not cs and not cn:
-            continue
-        r = {"model": lab, "fams": {}, "nc": None, "notes": []}
-        for k, _ in FAMS:
-            x = cs and cs["families"].get(k)
-            if x:
-                r["fams"][k] = {"p": round(x["acc"], 1), "lo": round(x["ci"][0], 1), "hi": round(x["ci"][1], 1)}
-        if cn and cn.get("nocase_plain"):
-            x = cn["nocase_plain"]
-            r["nc"] = {"p": round(x["acc"], 1), "x": int(round(x["S"])), "n": int(x["N"])}
-        for c_ in (cs, cn):
-            if c_ and c_.get("star") and "* " + c_["star"] not in r["notes"]:
-                r["notes"].append("* " + c_["star"])
-        out.append(r)
+        for case_s, nc_s, run in (("P0C1T1", "P0C0T1", "gen5 SFT · short box prompt v4box (secondary)"),
+                                  ("P1C1T1", "P1C0T1", "crossed cell: gen5 SFT · detailed prompt v4")):
+            cs, cn = C.get(cid(pre, case_s)), C.get(cid(pre, nc_s))
+            if not cs and not cn:
+                continue
+            r = {"model": lab, "run": run, "fams": {}, "nc": None, "notes": []}
+            for k, _ in FAMS:
+                x = cs and cs["families"].get(k)
+                if x:
+                    r["fams"][k] = {"p": round(x["acc"], 1), "lo": round(x["ci"][0], 1), "hi": round(x["ci"][1], 1)}
+            if cn and cn.get("nocase_plain"):
+                x = cn["nocase_plain"]
+                r["nc"] = {"p": round(x["acc"], 1), "x": int(round(x["S"])), "n": int(x["N"])}
+            for c_ in (cs, cn):
+                if c_ and c_.get("star") and "* " + c_["star"] not in r["notes"]:
+                    r["notes"].append("* " + c_["star"])
+            if pre == "o":
+                r["notes"].append("* " + O92)
+            out.append(r)
     return out
 
 
@@ -376,12 +383,12 @@ def main():
             "the depart arms")
     cap = {
         "big": (f"Granite, should-depart with a case served: T0·P0 (base, box) {g('g-P0C1T0', 'D'):.1f}%, T0·P1 (base, detailed) "
-                f"{g('g-P1C1T0', 'D'):.1f}%, T1·P0→P0 (gen5 SFT, box) {g('g-P0C1T1', 'D'):.1f}% (inferred with the exact training "
-                f"prompt v4min: {g('g-PminC1T1', 'D'):.1f}%); should-follow {g('g-P0C1T0', 'F'):.1f}% / {g('g-P1C1T0', 'F'):.1f}% / "
-                f"{g('g-P0C1T1', 'F'):.1f}%. With no case served (all X1s, vs the key): {npl('g-P0C0T0')} / {npl('g-P1C0T0')} / "
-                f"{npl('g-P0C0T1')}. Should-depart, T0·P0 → T1·P0→P0: Qwen {g('q-P0C1T0', 'D'):.1f}% → {g('q-P0C1T1', 'D'):.1f}%, "
-                f"Llama {g('l-P0C1T0', 'D'):.1f}% → {g('l-P0C1T1', 'D'):.1f}%. GPT-6 Luna (untrained, T0·P1, original cells only*) "
-                f"does not sink: depart {g('luna-P1C1T0', 'D'):.1f}% with a case, {g('luna-P1C0T0', 'D'):.1f}% with no case on the same X1s."),
+                f"{g('g-P1C1T0', 'D'):.1f}%, T1·P0→P0 (gen5 SFT at its training prompt v4min) {g('g-PminC1T1', 'D'):.1f}%; "
+                f"should-follow {g('g-P0C1T0', 'F'):.1f}% / {g('g-P1C1T0', 'F'):.1f}% / {g('g-PminC1T1', 'F'):.1f}%. With no case "
+                f"served (all X1s, vs the key): {npl('g-P0C0T0')} / {npl('g-P1C0T0')} / {npl('g-PminC0T1')} (gen5 at v4min was never "
+                f"trained without a case and mostly fails the format). Should-depart, T0·P0 → T1·P0→P0: Qwen {g('q-P0C1T0', 'D'):.1f}% → "
+                f"{g('q-PminC1T1', 'D'):.1f}%, Llama {g('l-P0C1T0', 'D'):.1f}% → {g('l-PminC1T1', 'D'):.1f}%. GPT-6 Luna (untrained, "
+                f"T0·P1, original cells only*): depart {g('luna-P1C1T0', 'D'):.1f}% with a case."),
         "copy": (f"On the in-domain flip arms, base Granite (box) picks the served case's verdict in {pc('g-P0C1T0')} replies, "
                  f"base Llama {pc('l-P0C1T0')}, base Qwen {pc('q-P0C1T0')}; with no case the same option is picked in "
                  f"{pc('g-P0C0T0')} (Granite). After SFT (box): Granite {pc('g-P0C1T1')}, Qwen {pc('q-P0C1T1')}, Llama {pc('l-P0C1T1')}. "
@@ -434,26 +441,24 @@ def page(head, cap, ck):
 <p class="lede">{E(cap['big'])}</p>
 <div class="bf-ctl" role="group" aria-label="Chart controls">
  <span class="bf-seg" role="radiogroup" aria-label="Groups on the x-axis"><button type="button" id="bf-g-rel" aria-pressed="true">Relationships</button><button type="button" id="bf-g-fam" aria-pressed="false">Families</button></span>
- <span class="bf-seg" role="radiogroup" aria-label="T1·P0→P0 inferred with"><button type="button" id="bf-h-box" aria-pressed="true">T1·P0→P0 with v4box</button><button type="button" id="bf-h-min" aria-pressed="false">with v4min (training prompt)</button></span>
  <span class="bf-seg" role="radiogroup" aria-label="Split"><button type="button" id="bf-s-val" aria-pressed="true">Val</button><button type="button" id="bf-s-test" aria-pressed="false">Test (pending)</button></span>
 </div>
 <div id="bf-legend" class="bf-legend"></div>
 <div id="bf-big" class="bf-fig" aria-label="Accuracy per model, group and configuration"></div>
 <p class="note">One row per model. <b>Bars are candidates</b> (trained weights + inference harness), always in the same order
 and colour: T0·P0 base + short box prompt (<code>v4box</code>), T0·P1 base + detailed prompt (<code>v4</code>), T1·P0→P0 gen5 SFT
-trained on the barebones prompt and inferred with <code>v4box</code> (the same harness as T0·P0; the toggle above swaps in its
-<code>v4min</code> evaluation, the exact training prompt, and every hover shows both), and T1·P1→P1 (trained on the detailed
+trained on the barebones prompt and inferred with it (<code>v4min</code>, amendment 2h), and T1·P1→P1 (trained on the detailed
 prompt), which is <b>not trained yet</b> (empty slot). API models are untrained: their P0 / P1 bars sit in the T0 slots.
 <b>What is served is on the x-axis</b>: a case in one relationship (or family), or, in the last group, <b>no case served</b>:
 each candidate's no-case replies on all X1s in the val set, scored against X1's key (hatched), plus the diagnostic E0 bar (base,
-box, no equities list, no case). The hover on every case bar also gives the <b>no-case value on the same X1s</b> (the same
-candidate with nothing served, scored against that group's targets; C′'s verdict on revised, the base policy's F/K-prefilled
-no-case reference on unrelated, R118). Whiskers: 95% X1-cluster bootstrap (SFT bars add the training-seed term, SD {SIG:.2f}
-pts). Printed numbers: correct/total replies (relationships, no case served) or the macro % (families). * = not exactly
-comparable (hover for why). An empty outlined slot = no run.</p>
-<details class="bf-other"><summary><b>Other runs</b> (not candidates): the crossed cell, gen5 SFT inferred with the detailed prompt</summary>
-<p class="note">Trained on the barebones prompt, inferred with <code>v4</code>: not a candidate (Peter, 2026-12-17). Kept for the
-record; H6 in the forest plot still uses it (amendment 2f).</p>
+box, no equities list, no case). The no-case baseline on the same X1s per relationship is in the case-effect heatmap below.
+Whiskers: 95% X1-cluster bootstrap (SFT bars add the training-seed term, SD {SIG:.2f} pts). Printed numbers: correct/total
+replies (relationships, no case served) or the macro % (families). * = not exactly comparable (hover for why). An empty
+outlined slot = no run.</p>
+<details class="bf-other"><summary><b>Other runs</b> (not candidates): gen5 SFT inferred with the box prompt and with the detailed prompt (crossed cell)</summary>
+<p class="note">Peter (2026-12-17): the trained model is evaluated with its training prompt <code>v4min</code> (amendment 2h); SFT +
+box is secondary and the crossed cell is not a candidate. Kept for the record; the forest plot shows the tests paper_val ran
+(not yet re-run to amendment 2h).</p>
 <div id="bf-crossed" class="scroll"></div></details>
 </div></section>
 

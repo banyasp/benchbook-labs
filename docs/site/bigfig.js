@@ -185,7 +185,7 @@
     const s = h("span", null, null, host);
     const i_ = h("i", null, null, s); i_.style.background = swatchCss(D.e0.slot, true);
     h("b", null, "E0", s); s.append(D.e0.label);
-    const n = h("span", null, "Hatched = no case served (last group of every row). Toggle above: T1·P0→P0 inferred with v4box (default, same harness as T0·P0) or with v4min (its exact training prompt). API models: P0 and P1 in slots 1 and 2.", host);
+    const n = h("span", null, "Hatched = no case served (last group of every row). T1·P0→P0 = gen5 SFT at its training prompt v4min (amendment 2h); gen5 + box is under Other runs. API models: P0 and P1 in slots 1 and 2.", host);
     n.style.whiteSpace = "normal";
   }
   function legend9(host) {
@@ -431,11 +431,10 @@
     const cell = (tr, b) => h("td", null, !b || b.miss ? (b ? b.miss : "–") : (b.x != null ? `${b.x}/${b.n} (${f1(b.p)}%)` : `${f1(b.p)} [${f1(b.lo)}, ${f1(b.hi)}]`) + (b && b.star ? "*" : ""), tr);
     D.big.rel.forEach((row, ri) => {
       const slots = D.cands.map((c, ci) => ({ c, ci, alt: false }));
-      slots.splice(3, 0, { c: D.cands[2], ci: 2, alt: true });
       for (const { c, ci, alt } of slots) {
         const get = b => alt ? (b && b.alt) : b;
         const tr = h("tr", null, null, body);
-        h("td", null, row.label, tr); h("td", null, `${c.code} ${c.label}`, tr); h("td", null, alt ? "v4min (sensitivity)" : (c.missing ? "–" : c.key === "T0P1" ? "v4" : "v4box"), tr);
+        h("td", null, row.label, tr); h("td", null, `${c.code} ${c.label}`, tr); h("td", null, c.missing ? "–" : ({ T0P0: "v4box", T0P1: "v4", T1P0: "v4min" })[c.key], tr);
         for (const r of D.rels) cell(tr, get(row.cells[r.key][ci]));
         for (const f of D.fams) cell(tr, get(D.big.fam[ri].cells[f.key][ci]));
         cell(tr, get(row.cells.NC[ci]));
@@ -452,11 +451,11 @@
     host.textContent = "";
     const tb = h("table", null, null, host);
     const hr = h("tr", null, null, h("thead", null, null, tb));
-    for (const c of ["model", ...D.fams.map(f => f.label + " (case, macro %)"), "no case served (all X1s)", "notes"]) h("th", null, c, hr);
+    for (const c of ["model", "run", ...D.fams.map(f => f.label + " (case, macro %)"), "no case served (all X1s)", "notes"]) h("th", null, c, hr);
     const body = h("tbody", null, null, tb);
     for (const r of D.crossed) {
       const tr = h("tr", null, null, body);
-      h("td", null, r.model, tr);
+      h("td", null, r.model, tr); h("td", null, r.run, tr);
       for (const f of D.fams) { const x = r.fams[f.key]; h("td", null, x ? `${f1(x.p)} [${f1(x.lo)}, ${f1(x.hi)}]` : "–", tr); }
       h("td", null, r.nc ? `${r.nc.x}/${r.nc.n} (${f1(r.nc.p)}%)` : "–", tr);
       h("td", null, r.notes.join(" "), tr);
@@ -478,8 +477,6 @@
     ro.observe(fo);
     document.getElementById("bf-g-rel").addEventListener("click", () => { mode = "rel"; setPressed("bf-g-rel", "bf-g-fam", true); drawBig(); });
     document.getElementById("bf-g-fam").addEventListener("click", () => { mode = "fam"; setPressed("bf-g-rel", "bf-g-fam", false); drawBig(); });
-    document.getElementById("bf-h-box").addEventListener("click", () => { harness = "box"; setPressed("bf-h-box", "bf-h-min", true); drawBig(); });
-    document.getElementById("bf-h-min").addEventListener("click", () => { harness = "min"; setPressed("bf-h-box", "bf-h-min", false); drawBig(); });
     document.getElementById("bf-s-val").addEventListener("click", () => { split = "val"; setPressed("bf-s-val", "bf-s-test", true); drawBig(); });
     document.getElementById("bf-s-test").addEventListener("click", () => { split = "test"; setPressed("bf-s-val", "bf-s-test", false); drawBig(); });
     addEventListener("scroll", hideTip, { passive: true });

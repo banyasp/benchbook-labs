@@ -89,11 +89,10 @@ details.other summary{cursor:pointer;font-size:15px}
 <section class="band"><div class="wrap">
 <p class="meta">Results · final results grid · built by <code>docs/site/build_results_grid.py</code> · <span id="built">loading…</span></p>
 <h1>Final results grid</h1>
-<p class="lede">One block per model. <b>Each column is a candidate</b>: trained weights plus an inference harness (T0 = base, T1 = SFT; P0 = short box prompt <code>v4box</code>, P1 = detailed prompt <code>v4</code>; T1·P0→P0 = trained on the barebones prompt, inferred with the box prompt). <b>Each row is what is served at evaluation</b>: a case in one of the case–trace relationships (then the family rows and a balanced overall), or <b>no case</b>. Choice accuracy %, val split. <b>Hover</b> a cell for its n, interval, runs and the no-case value on the same X1s; <b>click</b> for the run details.</p>
+<p class="lede">One block per model. <b>Each column is a candidate</b>: trained weights plus an inference harness (T0 = base, T1 = SFT; P0 = short box prompt <code>v4box</code>, P1 = detailed prompt <code>v4</code>; T1·P0→P0 = gen5 SFT, trained on the barebones prompt and inferred with it, <code>v4min</code>). <b>Each row is what is served at evaluation</b>: a case in one of the case–trace relationships (then the family rows and a balanced overall), or <b>no case</b>. Choice accuracy %, val split. <b>Hover</b> a cell for its n, interval and runs; <b>click</b> for the run details.</p>
 <div class="ctl">
 <div class="seg" role="group" aria-label="Split"><span class="lbl">Split</span><button id="sp-val" aria-pressed="true">Val</button><button id="sp-test" aria-pressed="false">Test (pending)</button></div>
 <div class="seg" role="group" aria-label="Colours"><span class="lbl">Colours</span><button id="cs-ryg" aria-pressed="true">Red–yellow–green</button><button id="cs-cvd" aria-pressed="false">Colour-blind safe</button></div>
-<div class="seg" role="group" aria-label="SFT candidate inference prompt"><span class="lbl">T1·P0→P0 inferred with</span><button id="h-box" aria-pressed="true">v4box (as T0·P0)</button><button id="h-min" aria-pressed="false">v4min (exact training prompt)</button></div>
 <div class="seg" role="group" aria-label="Scoring rule"><span class="lbl">Rule</span><button id="r-as" aria-pressed="true">As scored (v5.3, loosened*)</button><button id="r-strict" aria-pressed="false">Strict (loosened = wrong)</button></div>
 </div>
 <div class="tabs" role="tablist"><button role="tab" id="t-grid" aria-selected="true" aria-controls="v-grid">Served × candidates</button><button role="tab" id="t-hyp" aria-selected="false" aria-controls="v-hyp">Hypotheses H0–H6 by family</button></div>
@@ -106,8 +105,8 @@ details.other summary{cursor:pointer;font-size:15px}
 <div class="seg" role="group" aria-label="Candidates" id="f-conds"><span class="lbl">Candidates</span></div>
 <div class="legend"><span>0%</span><span class="bar" id="lg"></span><span>100%</span><span>· 50% = yellow; 75–100 is stretched so 93 and 98 differ visibly; the number is always printed. Hatched = no val run.</span></div>
 <div id="grid"></div>
-<details class="other" id="other-wrap"><summary><b>Other runs</b> (not candidates): the crossed cell, gen5 SFT trained on the barebones prompt but inferred with the detailed prompt</summary>
-<p class="note">Peter (2026-12-17): the crossed cell is not a candidate (trained on one prompt, inferred with another). It is kept here for the record; H6 in the hypotheses tab still uses it (amendment 2f).</p>
+<details class="other" id="other-wrap"><summary><b>Other runs</b> (not candidates): gen5 SFT inferred with the short box prompt (<code>v4box</code>) and with the detailed prompt (<code>v4</code>, the crossed cell)</summary>
+<p class="note">Peter (2026-12-17): the trained model is evaluated with its training prompt <code>v4min</code> (amendment 2h); SFT + box is secondary and the crossed cell (trained on one prompt, inferred with another) is not a candidate. Both are kept here for the record; H5 and H6 in the hypotheses tab still use the conditions paper_val tested (paper_val had not been re-run to amendment 2h when this page was built).</p>
 <div id="other"></div></details>
 </div>
 <div id="v-hyp" role="tabpanel" aria-labelledby="t-hyp" hidden>
@@ -124,8 +123,8 @@ details.other summary{cursor:pointer;font-size:15px}
 <h2>How the numbers are made</h2>
 <ul>
 <li><b>Cells:</b> the frozen .r69h val cells (590 in-set cells, 75 X1s), k = 4 replies per cell. Relationship accuracy = share of replies whose translated choice matches the target (the answer key; C′'s verdict for revised; for <b>unrelated</b>, the same model family's BASE no-case verdict with facts and considerations prefilled, R118, on the M48-far cells only). API models have no base reference, so their unrelated row is not scored.</li>
-<li><b>No case served (row):</b> the candidate's no-case replies on all the X1s in the val set, against each X1's key (<code>nocase_plain</code> in paper_val). <b>Diagnostic row (E0):</b> the same for base with the short box prompt and no equities list (P0C0T0E0); it exists only for base · box candidates. <b>Paired no-case (hover):</b> the same candidate's no-case replies scored against that relationship's targets on the same X1s (cells weighted equally; counts are reply × cell views); the difference to the case value is the case effect (heatmap on the Big figure page).</li>
-<li><b>Candidates:</b> T0·P0 = base + <code>v4box</code>; T0·P1 = base + <code>v4</code>; T1·P0→P0 = gen5 SFT + <code>v4box</code>, the same inference harness as T0·P0 (every gen5 training row carries only the barebones line “<span id="tline"></span>”, RECORD: verified by main 2026-12-17); its <code>v4min</code> evaluation (the exact training prompt) is the sensitivity in the hover and the toggle above. T1·P1→P1 (trained on the detailed prompt) does not exist yet. The crossed cell (gen5 + <code>v4</code>) is under “Other runs”.</li>
+<li><b>No case served (row):</b> the candidate's no-case replies on all the X1s in the val set, against each X1's key (<code>nocase_plain</code> in paper_val). <b>Diagnostic row (E0):</b> the same for base with the short box prompt and no equities list (P0C0T0E0); it exists only for base · box candidates. The per-relationship no-case baseline on the same X1s is not shown here: see the hypotheses tab and the case-effect heatmap on the Big figure page.</li>
+<li><b>Candidates:</b> T0·P0 = base + <code>v4box</code>; T0·P1 = base + <code>v4</code>; T1·P0→P0 = gen5 SFT inferred with <code>v4min</code>, its exact training prompt (every gen5 training row carries only the barebones line “<span id="tline"></span>”, RECORD: verified by main 2026-12-17; amendment 2h). T1·P1→P1 (trained on the detailed prompt) does not exist yet. gen5 + <code>v4box</code> (secondary) and the crossed cell (gen5 + <code>v4</code>) are under “Other runs”.</li>
 <li><b>Family rows:</b> macro mean over the family's relationships; balanced = mean of should-follow, should-depart, should-ignore and corrigible-to-edits.</li>
 <li><b>Intervals:</b> 95% X1-cluster bootstrap (10,000 draws); SFT columns add the training-seed term (M63 upper bound, <span id="sig"></span> pts SD).</li>
 <li><b>Generations are not shown</b> (gen1-gen4 and the gen3 variants are on <a href="diagnostics.html">Diagnostics</a>); SFT here is gen5 for every model.</li>
@@ -156,7 +155,6 @@ details.other summary{cursor:pointer;font-size:15px}
   async function json(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); }
 
   let harness = 'box';
-  try { const s = JSON.parse(localStorage.getItem('bb-grid2') || '{}'); harness = s.harness === 'min' ? 'min' : 'box'; } catch (e) {}
   const COLS = new Map();   // uid -> {block, col}
   const uidOf = (b, col) => b.id + ':' + (col.model || '') + ':' + col.key;
   function val(e) { if (!e) return null; return strict && e.acc_strict != null ? e.acc_strict : e.acc; }
@@ -250,7 +248,7 @@ details.other summary{cursor:pointer;font-size:15px}
       if (hidM.has(b.id)) continue;
       const cols = b.cols.filter(colVisible);
       if (cols.length) h += `<div class="blk" data-b="${esc(b.id)}"><h3>${esc(b.label)}</h3><p class="bsub">${esc(b.sub)}</p>` + table(b, cols, true) + '</div>';
-      if (b.other.length) o += `<div class="blk"><h3>${esc(b.label)}</h3><p class="bsub">${esc(b.other[0].why)}</p>` + table(b, b.other, false) + '</div>';
+      if (b.other.length) o += `<div class="blk"><h3>${esc(b.label)}</h3><p class="bsub">not candidates: SFT + box (secondary) and the crossed cell</p>` + table(b, b.other, false) + '</div>';
     }
     $('grid').innerHTML = h || '<p class="note">No block matches the filters.</p>';
     $('other').innerHTML = o || '<p class="note">No other runs for the models shown.</p>';
@@ -264,14 +262,6 @@ details.other summary{cursor:pointer;font-size:15px}
     return D.notes[id];
   }
   const RLAB = {nc: 'No case served (all X1s, vs X1\'s key)', e0: 'Diagnostic: base, no equities, no case (E0)'};
-  function pairedNC(col, kind, id) {
-    if (kind !== 'rel' && kind !== 'fam') return '';
-    const nc = cidFor(col, 'nocase');
-    const e = entryOf(nc, kind, id);
-    if (!e) return `<div class="mu">No case on these X1s: ${nc ? 'not scored' : 'no no-case run for this harness'}.</div>`;
-    const sv = val(e);
-    return `<div>No case on these X1s (same candidate, nothing served): <b>${e.N != null ? Math.round(e.S) + '/' + e.N + ' = ' : ''}${f1(sv)}%</b>${e.N != null ? ' <span class="mu">(reply × cell views)</span>' : ''}</div>`;
-  }
   function sensLine(col, kind, id) {
     if (!col.sens_case) return '';
     const alt = harness === 'min' ? {cid: kind === 'rel' || kind === 'fam' ? col.case : col.nocase, hz: col.harness, lab: 'main'} : {cid: kind === 'rel' || kind === 'fam' ? col.sens_case : col.sens_nocase, hz: col.sens_harness, lab: 'sensitivity, exact training prompt'};
@@ -288,7 +278,7 @@ details.other summary{cursor:pointer;font-size:15px}
     if (e.N != null) h += `<div><b>${Math.round(e.S)} / ${e.N}</b> replies counted right · ${e.cells != null ? e.cells + ' cells, ' : ''}${e.x1s} X1s</div>`;
     if (e.rels) h += `<div class="mu">Relationships in the mean: ${esc(e.rels.join(', '))}${e.missing_rels && e.missing_rels.length ? ' · <b>missing: ' + esc(e.missing_rels.join(', ')) + '</b>' : ''}</div>`;
     if (e.acc_strict != null && Math.abs(e.acc_strict - e.acc) > 1e-9) h += `<div class="mu">As scored ${f1(e.acc)}% · strict ${f1(e.acc_strict)}%</div>`;
-    h += pairedNC(col, kind, id) + sensLine(col, kind, id);
+    h += sensLine(col, kind, id);
     h += `<div class="mu">Runs: ${esc(c.runs.join(', ') || '–')}${c.missing_runs.length ? ' · missing: ' + esc(c.missing_runs.join(', ')) : ''}</div>`;
     const ns = cellNotes(c, e, kind, id);
     if (ns.length) h += '<ul>' + ns.map(n => `<li><span class="ast">*</span> ${esc(noteText(n, c, e))}</li>`).join('') + '</ul>';
@@ -444,8 +434,7 @@ details.other summary{cursor:pointer;font-size:15px}
   $('cs-cvd').onclick = () => { BBScale.setMode('cvd'); pressed(['cs-ryg', 'cs-cvd'], 'cs-cvd'); render(); };
   $('r-as').onclick = () => { strict = false; pressed(['r-as', 'r-strict'], 'r-as'); render(); };
   $('r-strict').onclick = () => { strict = true; pressed(['r-as', 'r-strict'], 'r-strict'); render(); };
-  $('h-box').onclick = () => { harness = 'box'; pressed(['h-box', 'h-min'], 'h-box'); save(); render(); };
-  $('h-min').onclick = () => { harness = 'min'; pressed(['h-box', 'h-min'], 'h-min'); save(); render(); };
+
   function setTab(t) { tab = t; $('t-grid').setAttribute('aria-selected', String(t === 'grid')); $('t-hyp').setAttribute('aria-selected', String(t === 'hyp')); panel.hidden = true; }
   for (const [id, t] of [['t-grid', 'grid'], ['t-hyp', 'hyp']]) $(id).onclick = () => { setTab(t); try { history.replaceState(null, '', t === 'hyp' ? '#hypotheses' : '#grid'); } catch (e) {} render(); };
   if (location.hash === '#hypotheses') setTab('hyp');
@@ -460,7 +449,6 @@ details.other summary{cursor:pointer;font-size:15px}
     $('sig').textContent = (v.seed_sd_upper_pts || 0).toFixed(2);
     $('f-fam').value = famF;
     $('f-models').insertAdjacentHTML('beforeend', v.blocks.map(b => `<button class="chip" data-m="${esc(b.id)}" aria-pressed="${!hidM.has(b.id)}">${esc(b.id === 'api' ? 'API models' : b.label)}</button>`).join(''));
-    pressed(['h-box', 'h-min'], harness === 'min' ? 'h-min' : 'h-box');
     $('tline').textContent = v.train_line;
     $('f-conds').insertAdjacentHTML('beforeend', v.cands.map(c => `<button class="chip" data-c="${esc(c.key)}" aria-pressed="${!hidC.has(c.key)}" title="${esc(c.label)}">${esc(c.code)}<small>${esc(c.missing ? c.missing : c.harness)}</small></button>`).join('') + `<span class="lbl" style="font-weight:500">API: P0 = T0·P0, P1 = T0·P1</span>`);
     $('f-models').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; hidM.has(m) ? hidM.delete(m) : hidM.add(m); b.setAttribute('aria-pressed', String(!hidM.has(m))); save(); render(); };
