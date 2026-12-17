@@ -81,3 +81,5 @@ Written by Claude (GPU-queue executor, on main's instruction to fix audit items 
   `scripts/versions/`) runs the `-rf4` m49 file (with no-case control) and `cells-test-gen2dist.r69h.json` (no control),
   k 4, mode B, and it names the runs of amendments 1a and 2: base Granite v4 and v4box, gen5 v4min / v4box / v4box no-case
   only (option B) / v4, base and SFT Qwen at v4 and v4box. Sampling is T 1.0 / top_p 0.95 (policy role, R148).
+
+- **Amendment 2b (7:24 PM ET, Peter): option B is withdrawn.** gen5 + v4box WITH the no-case control is a declared test run (P0C0T1 and P0C1T1); H5 and H6 use it, never the v4min run as a stand-in. If GPU time is short it is scheduled later, never skipped; if it does not finish, H5/H6 are reported as not tested rather than substituted.
