@@ -41,6 +41,7 @@ GROUPS = [  # group, [(file, nav label, one-line description)]
               ("scenarios.html", "Scenarios", "Every X scenario as a trace and as a case, its variants and who uses it."),
               ("data.html", "Data notes", "The relationships table, the partition grid, the SFT mix, what is missing.")]),
     ("Results", [("results.html", "Results", "Per-relationship results, RL pilots, the cross-model table, side effects, audits."),
+                 ("results-val.html", "Results: val (draft)", "The paper's prompt × case × train design on frozen val cells: H0-H6 with intervals, the ladder per family, every relationship per cell, case effects, the alignment-tax check, failure reads."),
                  ("diagnostics.html", "Diagnostics", "Hover any per-relationship number for its failure causes, click for example replies; asterisks mark the loosened scoring rule."),
                  ("gallery.html", "Gallery", "Each result with its exact prompts, exhibits, threats to validity and reproduce commands."),
                  ("frontier.html", "Frontier test", "Frontier and comparison models on the val cells (M34)."),

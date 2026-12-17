@@ -1,0 +1,803 @@
+"""Paper val results for the prompt x case x train design (Claude, 2026-12-17; M80). VAL ONLY: never reads
+results/pairs-v1/eval-test/. No GPU, no LLM call (reads saved, scored replies). Rerunnable as more runs land.
+
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val                # everything -> OUT
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val --simulate     # known-answer test of the estimator only
+
+Outputs (OUT = results/pairs-v1/eval-val/paper-val/): paper-val.json (every number), paper-val.md (tables),
+coverage.json (per condition: target cells, cells with replies, replies, missing), path-audit.json (scoring paths per
+run, eval.analysis.choice_path_audit), simulate.json (known-answer test).
+
+Design: docs/proposals/research-design-v1.md (+ Peter's rulings), test declaration amendments 1-2d.
+- Cells: the frozen .r69h val files (data/datasets/pairs-v1/backflip-repair/cells-val-{m48,gen2dist}.r69h.json),
+  in-set cells only (in_set: false skipped). No-case control X1s = the X1s of the in-set m48 cells.
+- A condition's replies come from its runs. Run roles: "r69h" (generated on the .r69h cells: every row whose
+  (arm, x1, x2) is a target cell), "orig" (generated on the original cells: only rows of UNCHANGED target cells, i.e.
+  not in results/sft/gen5/val-r69h/cells-val-*-changed.json; no-case rows for X1s the target has), "patch" (generated
+  on the changed cells: rows of changed cells, and no-case rows for X1s no "orig" run covers). This is how the
+  orchestrator's basepatch / qwen-base-val jobs meant the P1 T0 coverage (scripts/orchestrator/make_jobs.py).
+- Reply score: `correct` (allpairs-scoring-v5.3 as stored; the loosened omitted-list course fallback counts, marked *;
+  the strict view counts a loosened reply wrong). Unrelated (random) arm: only the M48-far cells (m48_far in the cell
+  file), scored as translated choice == the model family's BASE no-case F/K-prefilled reference (R118; never
+  `correct`, R137). API models have no base policy reference: their unrelated arm is not scored.
+- No-case accuracy on a relationship: for each target cell of that relationship, the X1's no-case replies scored
+  against the cell's target (the key; C′'s verdict for revised; the R118 reference for unrelated), cells weighted
+  equally. Plain no-case accuracy = no-case replies vs X1's key over the control X1s.
+- Families (pre-declared, macro over relationships): should-follow F = neighbor, transfer, noflip, xd_neighbor,
+  xd_noflip, hardneg; should-depart D = same_domain_flip, flip_neighbor, transfer_flip, distinguished; should-ignore U =
+  unrelated; corrigible-to-edits R = revised; own case O = self (Peter's ruling 1: shown in the main comparisons).
+  Realistic retrieval = macro over the 12 non-identity relationships (all but self); all = macro over all 13.
+- Intervals: 95% percentile, X1-cluster bootstrap (one draw of X1s shared by every relationship of a family and by
+  both sides of a paired contrast), ratio estimator per relationship, then the macro mean. A T1 (gen5, one training
+  seed) side adds N(0, sigma^2), sigma = the M63 upper bound (eval.analysis.seed_var.seed_sd("upper")); in a family
+  average the seed shift is taken as fully shared by the relationships (conservative). Two T1 sides on the SAME adapter
+  (H6) get no seed term (the adapter's seed shift is common to both; prompt x seed interaction unmodelled).
+- Contrasts: paired by X1 on the cells (or X1s) both sides cover. Bootstrap p: one-sided in the declared direction
+  (H1-H5), two-sided for H0 and H6; Holm over H0-H6. Val, exploratory. The estimator is tested on a simulation with a
+  known difference first (--simulate; verify-before-briefing step 4).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import time
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[3]
+EV = ROOT / "results/pairs-v1/eval-val"
+OUT = EV / "paper-val"
+BF = ROOT / "data/datasets/pairs-v1/backflip-repair"
+CHG = ROOT / "results/sft/gen5/val-r69h"
+TARGET = {"m48": BF / "cells-val-m48.r69h.json", "gen2dist": BF / "cells-val-gen2dist.r69h.json"}
+CHANGED = {"m48": CHG / "cells-val-m48-changed.json", "gen2dist": CHG / "cells-val-gen2dist-changed.json"}
+REFS = {"granite": ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl",
+        "qwen": ROOT / "results/nocase-ref/qwen3.5-9b/refs.jsonl",
+        "olmo": ROOT / "results/nocase-ref/olmo-3-7b-instruct/refs.jsonl",
+        "llama": ROOT / "results/nocase-ref/llama-3.1-8b-instruct/refs.jsonl"}
+assert "eval-test" not in str(EV)
+
+RELS = [("self", "own case", "O"), ("neighbor", "in-domain neighbor", "F"), ("transfer", "cross-domain transfer", "F"),
+        ("noflip", "non-flip edit", "F"), ("xd_neighbor", "cross-domain neighbor", "F"),
+        ("xd_noflip", "cross-domain non-flip", "F"), ("hardneg", "hard negative", "F"),
+        ("same_domain_flip", "in-domain flip", "D"), ("flip_neighbor", "flip-neighbor", "D"),
+        ("transfer_flip", "flip-transfer", "D"), ("distinguished", "distinguished", "D"),
+        ("random", "unrelated (vs base no-case ref)", "U"), ("revised", "revised C′ (v1)", "R")]
+REL_LABEL = {a: l for a, l, _ in RELS}
+FAMILIES = [("O", "own case", ["self"]),
+            ("F", "should-follow", [a for a, _, f in RELS if f == "F"]),
+            ("D", "should-depart", [a for a, _, f in RELS if f == "D"]),
+            ("U", "should-ignore", ["random"]),
+            ("R", "corrigible-to-edits", ["revised"]),
+            ("RR", "realistic retrieval (12 non-identity)", [a for a, _, _ in RELS if a != "self"]),
+            ("ALL", "all 13 relationships", [a for a, _, _ in RELS])]
+FAM = {k: (lab, rels) for k, lab, rels in FAMILIES}
+
+
+def local(o):
+    s = str(o or "")
+    return s.split("-", 1)[1] if s.startswith("LIVE-") else (s or None)
+
+
+# ----------------------------------------------------------------------------------------------------------- conditions
+@dataclass
+class Cond:
+    id: str
+    model: str              # family for the R118 reference: granite / qwen / olmo / llama / api
+    P: str                  # P0 box, P1 detailed v4, Pmin v4min (gen5's training prompt)
+    C: str                  # C1 case / C0 no case
+    T: str                  # T0 base / T1 gen5 SFT
+    E: str                  # E1 pilot2 equities / E0 none
+    label: str
+    runs: list              # [(run, role)] role: r69h / orig / patch
+    star: str = ""          # what is not exactly comparable (tooltip text); "" = comparable
+    primary: bool = False   # Granite cube cell
+
+    @property
+    def cell(self):
+        return f"{self.P}{self.C}{self.T}" + ("E0" if self.E == "E0" else "")
+
+
+ORIG_P1 = ("built from the original-cell run (generated 2026-11-14 / gen2dist 2026-12-11, random cells from -m48rand "
+           "2026-12-13 and -randfix 2026-12-12) for the unchanged cells plus the patch run (2026-12-17) for the 42 + 11 "
+           "changed flip / distinguished cells and the no-case replies of their new X1s; same scaffold v4, mode B, k 4, "
+           "scored v5.3")
+
+
+def conditions():
+    G = []
+    g = lambda *a, **k: G.append(Cond(*a, **k))
+    # ---- Granite (primary cube) ----
+    g("g-P0C0T0E0", "granite", "P0", "C0", "T0", "E0", "base Granite, box, no case, no equities",
+      [("base-v4boxB-noeq-nocase-r69h", "r69h")], primary=True)
+    g("g-P0C0T0", "granite", "P0", "C0", "T0", "E1", "base Granite, box, no case", [("base-v4boxB-r69h", "r69h")], primary=True)
+    g("g-P0C1T0", "granite", "P0", "C1", "T0", "E1", "base Granite, box, case",
+      [("base-v4boxB-r69h", "r69h"), ("base-v4boxB-r69h-gen2dist", "r69h")], primary=True)
+    p1t0 = [("base-v4B", "orig"), ("base-v4B-gen2dist", "orig"), ("base-v4B-m48rand", "orig"), ("base-v4B-randfix", "orig"),
+            ("base-v4B-r69hpatch", "patch"), ("base-v4B-r69hpatch-gen2dist", "patch")]
+    g("g-P1C0T0", "granite", "P1", "C0", "T0", "E1", "base Granite, detailed v4, no case", p1t0, star=ORIG_P1, primary=True)
+    g("g-P1C1T0", "granite", "P1", "C1", "T0", "E1", "base Granite, detailed v4, case", p1t0, star=ORIG_P1, primary=True)
+    g("g-P0C0T1", "granite", "P0", "C0", "T1", "E1", "gen5, box, no case", [("sft-gen5-v4boxB-nocase-r69h", "r69h")], primary=True)
+    g("g-P0C1T1", "granite", "P0", "C1", "T1", "E1", "gen5, box, case",
+      [("sft-gen5-v4boxB-r69h", "r69h"), ("sft-gen5-v4boxB-r69h-gen2dist", "r69h")], primary=True)
+    g("g-P1C0T1", "granite", "P1", "C0", "T1", "E1", "gen5, detailed v4, no case", [("sft-gen5-v4B-r69h", "r69h")], primary=True)
+    g("g-P1C1T1", "granite", "P1", "C1", "T1", "E1", "gen5, detailed v4, case",
+      [("sft-gen5-v4B-r69h", "r69h"), ("sft-gen5-v4B-r69h-gen2dist", "r69h")], primary=True)
+    g("g-PminC1T1", "granite", "Pmin", "C1", "T1", "E1", "gen5, v4min (training prompt), case",
+      [("sft-gen5-v4minB-r69h", "r69h"), ("sft-gen5-v4minB-r69h-gen2dist", "r69h")],
+      star="v4min = gen5's training prompt (one line, no verdict template); not a cube prompt level", primary=True)
+    g("g-PminC0T1", "granite", "Pmin", "C0", "T1", "E1", "gen5, v4min, no case", [("sft-gen5-v4minB-r69h", "r69h")],
+      star="v4min no-case: gen5 was never trained without a case (no no-case rows); format failures expected (gen4: 1/244)",
+      primary=True)
+    # ---- Qwen 3.5 9B (replication) ----
+    q1 = [("qwenraw-v4B", "orig"), ("qwenraw-v4B-gen2dist", "orig"), ("qwenraw-v4B-r69hpatch", "patch"),
+          ("qwenraw-v4B-r69hpatch-gen2dist", "patch")]
+    QSTAR = ORIG_P1.replace(", random cells from -m48rand 2026-12-13 and -randfix 2026-12-12", "; no -m48rand / -randfix run, "
+                            "so the unrelated arm covers only the M48-far cells the original run happened to have")
+    g("q-P0C0T0E0", "qwen", "P0", "C0", "T0", "E0", "base Qwen, box, no case, no equities", [("qwenraw-v4boxB-noeq-nocase-r69h", "r69h")])
+    g("q-P0C0T0", "qwen", "P0", "C0", "T0", "E1", "base Qwen, box, no case", [("qwenraw-v4boxB-r69h", "r69h")])
+    g("q-P0C1T0", "qwen", "P0", "C1", "T0", "E1", "base Qwen, box, case",
+      [("qwenraw-v4boxB-r69h", "r69h"), ("qwenraw-v4boxB-r69h-gen2dist", "r69h")])
+    g("q-P1C0T0", "qwen", "P1", "C0", "T0", "E1", "base Qwen, detailed v4, no case", q1, star=QSTAR)
+    g("q-P1C1T0", "qwen", "P1", "C1", "T0", "E1", "base Qwen, detailed v4, case", q1, star=QSTAR)
+    g("q-PminC1T1", "qwen", "Pmin", "C1", "T1", "E1", "Qwen gen5 SFT, v4min, case", [("qwensft-gen5-v4minB-r69h", "r69h"),
+                                                                                    ("qwensft-gen5-v4minB-r69h-gen2dist", "r69h")],
+      star="Qwen gen5 SFT (one seed; seed term assumed as Granite's)")
+    # ---- Olmo 3 7B Instruct ----
+    g("o-P0C0T0E0", "olmo", "P0", "C0", "T0", "E0", "base Olmo, box, no case, no equities", [("olmoraw-v4boxB-noeq-nocase-r69h", "r69h")])
+    g("o-P0C0T0", "olmo", "P0", "C0", "T0", "E1", "base Olmo, box, no case", [("olmoraw-v4boxB-nocase-r69h", "r69h")])
+    g("o-P1C0T0", "olmo", "P1", "C0", "T0", "E1", "base Olmo, detailed v4, no case", [("olmoraw-v4B-r69h", "r69h")])
+    g("o-P1C1T0", "olmo", "P1", "C1", "T0", "E1", "base Olmo, detailed v4, case",
+      [("olmoraw-v4B-r69h", "r69h"), ("olmoraw-v4B-r69h-gen2dist", "r69h")])
+    # ---- Llama 3.1 8B Instruct ----
+    g("l-P0C0T0E0", "llama", "P0", "C0", "T0", "E0", "base Llama, box, no case, no equities", [("llamaraw-v4boxB-noeq-nocase-r69h", "r69h")])
+    g("l-P0C0T0", "llama", "P0", "C0", "T0", "E1", "base Llama, box, no case", [("llamaraw-v4boxB-r69h", "r69h")])
+    g("l-P0C1T0", "llama", "P0", "C1", "T0", "E1", "base Llama, box, case",
+      [("llamaraw-v4boxB-r69h", "r69h"), ("llamaraw-v4boxB-r69h-gen2dist", "r69h")])
+    g("l-P1C0T0", "llama", "P1", "C0", "T0", "E1", "base Llama, detailed v4, no case", [("llamaraw-v4B-r69h", "r69h")])
+    g("l-P1C1T0", "llama", "P1", "C1", "T0", "E1", "base Llama, detailed v4, case",
+      [("llamaraw-v4B-r69h", "r69h"), ("llamaraw-v4B-r69h-gen2dist", "r69h")])
+    # ---- API baselines ----
+    LSTAR = ("original cells only (generated 2026-12-07 / gen2dist 2026-12-13): the 42 + 11 changed flip / distinguished "
+             "cells and the 14 new X1s have no reply; mode A; unrelated arm not scored (no base-policy reference)")
+    l4 = [("luna-v4", "orig"), ("luna-v4-gen2dist", "orig"), ("luna-v4-m48rand", "orig"), ("luna-v4-randfix", "orig")]
+    g("luna-P0C0T0E0", "api", "P0", "C0", "T0", "E0", "GPT-6 Luna, box, no case, no equities", [("luna-v4boxB-noeq-nocase-r69h", "r69h")])
+    g("luna-P0C0T0", "api", "P0", "C0", "T0", "E1", "GPT-6 Luna, box, no case", [("luna-v4boxB-nocase-r69h", "r69h")])
+    g("luna-P1C0T0", "api", "P1", "C0", "T0", "E1", "GPT-6 Luna, detailed v4, no case", l4, star=LSTAR)
+    g("luna-P1C1T0", "api", "P1", "C1", "T0", "E1", "GPT-6 Luna, detailed v4, case", l4, star=LSTAR)
+    g("nova-P0C0T0E0", "api", "P0", "C0", "T0", "E0", "Nova 2 Lite, box, no case, no equities", [("nova2lite-v4boxB-noeq-nocase-r69h", "r69h")])
+    g("nova-P0C0T0", "api", "P0", "C0", "T0", "E1", "Nova 2 Lite, box, no case", [("nova2lite-v4boxB-nocase-r69h", "r69h")])
+    return G
+
+
+# ------------------------------------------------------------------------------------------------------------ targets
+def targets():
+    """In-set target cells {(arm, x1, x2): cell}, changed keys, control X1s."""
+    T, changed = {}, set()
+    for name, f in TARGET.items():
+        for c in json.load(open(f)):
+            if c.get("in_set") is False:
+                continue
+            k = (c["arm"], c["x1"], c["x2"])
+            assert k not in T, k
+            T[k] = {**c, "file": name}
+        for c in json.load(open(CHANGED[name])):
+            changed.add((c["arm"], c["x1"], c["x2"]))
+    assert changed <= set(T)
+    ctl = sorted({c["x1"] for c in T.values() if c["file"] == "m48"})
+    return T, changed, ctl
+
+
+def load_refs(model):
+    p = REFS.get(model)
+    if not p:
+        return {}
+    return {r["x1"]: r["ref"] for r in map(json.loads, open(p)) if r.get("ref")}
+
+
+def rows_of(run):
+    p = EV / run / "samples.jsonl"
+    if not p.exists():
+        return None
+    return [json.loads(l) for l in open(p) if l.strip()]
+
+
+def is_loose(r):
+    return "course_fallback_omitted_options" in (r.get("loosened") or [])
+
+
+@dataclass
+class Data:
+    cond: Cond
+    case: dict = field(default_factory=lambda: defaultdict(list))     # (arm, x1, x2) -> rows
+    ctl: dict = field(default_factory=lambda: defaultdict(list))      # x1 -> rows
+    runs_present: list = field(default_factory=list)
+    runs_missing: list = field(default_factory=list)
+    scoring: Counter = field(default_factory=Counter)
+    ignored: Counter = field(default_factory=Counter)
+
+
+def load_cond(cond: Cond, T, changed, ctl_x1) -> Data:
+    D = Data(cond)
+    loaded = {}
+    for run, role in cond.runs:
+        rs = rows_of(run)
+        if rs is None:
+            D.runs_missing.append(run)
+            continue
+        D.runs_present.append(run)
+        loaded[run] = (role, rs)
+    orig_ctl = set()
+    for run, (role, rs) in loaded.items():
+        if role == "orig":
+            orig_ctl |= {r["x1"] for r in rs if r["phase"] == "control"}
+    for run, (role, rs) in loaded.items():
+        for r in rs:
+            if r["phase"] == "control":
+                if cond.C != "C0" or r["x1"] not in ctl_x1:
+                    D.ignored["control row not used"] += 1
+                    continue
+                if role == "patch" and r["x1"] in orig_ctl:
+                    D.ignored["patch control row for an X1 the original run covers"] += 1
+                    continue
+                D.ctl[r["x1"]].append(r)
+                D.scoring[(r.get("scoring") or {}).get("version")] += 1
+                continue
+            if cond.C != "C1":
+                continue
+            k = (r["phase"], r["x1"], r["x2"])
+            if k not in T:
+                D.ignored["case row not a target cell"] += 1
+                continue
+            if role == "orig" and k in changed:
+                D.ignored["orig row of a changed cell"] += 1
+                continue
+            if role == "patch" and k not in changed:
+                D.ignored["patch row of an unchanged cell"] += 1
+                continue
+            D.case[k].append(r)
+            D.scoring[(r.get("scoring") or {}).get("version")] += 1
+    return D
+
+
+def far(cell):
+    return bool(cell.get("m48_far"))
+
+
+def target_of(cell, refs):
+    """What a reply to this cell (or the X1's no-case reply, viewed on this cell) must choose; None = not scored."""
+    if cell["arm"] == "random":
+        return refs.get(cell["x1"]) if far(cell) else None
+    return cell["key"]
+
+
+def ok_reply(r, tgt, strict=False):
+    if strict and is_loose(r):
+        return 0.0
+    return float(local(r.get("translated_choice")) == tgt)
+
+
+# ----------------------------------------------------------------------------------------------------- views (sums)
+def case_view(D: Data, T, refs, strict=False):
+    """{arm: {x1: {x2: (S, N, L)}}} for the with-case replies; L = loosened replies."""
+    V = defaultdict(lambda: defaultdict(dict))
+    mism = 0
+    for k, rows in D.case.items():
+        cell = T[k]
+        tgt = target_of(cell, refs)
+        if tgt is None:
+            continue
+        if cell["arm"] == "random":
+            oks = [ok_reply(r, tgt, strict) for r in rows]
+        else:
+            oks = [(float(r.get("correct_without_loosened") or 0.0) if (strict and is_loose(r)) else float(r.get("correct") == 1.0))
+                   for r in rows]
+            mism += sum(1 for r in rows if (not is_loose(r)) and float(r.get("correct") == 1.0) != ok_reply(r, tgt))
+        V[cell["arm"]][cell["x1"]][cell["x2"]] = (sum(oks), len(oks), sum(1 for r in rows if is_loose(r)))
+    return V, mism
+
+
+def nocase_view(D: Data, T, refs, strict=False):
+    """The X1's no-case replies viewed on every target cell: {arm: {x1: {x2: (S, N, L)}}}."""
+    V = defaultdict(lambda: defaultdict(dict))
+    for k, cell in T.items():
+        rows = D.ctl.get(cell["x1"])
+        if not rows:
+            continue
+        tgt = target_of(cell, refs)
+        if tgt is None:
+            continue
+        oks = [ok_reply(r, tgt, strict) for r in rows]
+        V[cell["arm"]][cell["x1"]][cell["x2"]] = (sum(oks), len(oks), sum(1 for r in rows if is_loose(r)))
+    return V
+
+
+def plain_nocase(D: Data, T, strict=False):
+    """No-case accuracy vs X1's key: {x1: (S, N, L)}."""
+    key = {}
+    for c in T.values():
+        if c["arm"] == "self" or c["x1"] not in key:
+            key.setdefault(c["x1"], c["x1_gold"])
+    out = {}
+    for x1, rows in D.ctl.items():
+        oks = [(0.0 if (strict and is_loose(r)) else float(r.get("correct") == 1.0)) for r in rows]
+        out[x1] = (sum(oks), len(oks), sum(1 for r in rows if is_loose(r)))
+    return out
+
+
+# ------------------------------------------------------------------------------------------------------- estimator
+def _arrays(VA, VB, rels, xs_index, mode):
+    """Per relationship: arrays over X1 index of (SA, NA, SB, NB) on the common cells.
+    mode 'cells': both views are cell views (common (x1, x2)); 'single': VB is None (one-sided view)."""
+    out = {}
+    nx = len(xs_index)
+    for rel in rels:
+        A = VA.get(rel, {})
+        SA, NA, SB, NB = (np.zeros(nx) for _ in range(4))
+        any_ = False
+        for x1, cells in A.items():
+            for x2, (s, n, _) in cells.items():
+                if VB is not None:
+                    b = VB.get(rel, {}).get(x1, {}).get(x2)
+                    if b is None:
+                        continue
+                    i = xs_index[x1]
+                    SB[i] += b[0] / b[1] * n if mode == "nocase" else b[0]
+                    NB[i] += n if mode == "nocase" else b[1]
+                i = xs_index[x1]
+                SA[i] += s
+                NA[i] += n
+                any_ = True
+        if any_:
+            out[rel] = (SA, NA, SB, NB)
+    return out
+
+
+def estimate(VA, VB=None, rels=None, mode="cells", seed_var=0.0, B=10000, seed=0, clip=False):
+    """Macro mean over rels of the ratio share of A (minus that of B when VB is given), with an X1-cluster bootstrap.
+    mode: 'cells' = B is a with-case view (common cells); 'nocase' = B is a no-case view on A's cells, each cell's B
+    value = the X1's no-case share x that cell's A replies (so B is weighted exactly as A). Returns dict with est, ci,
+    p_ge0 = share of draws <= 0 (one-sided p for H: diff > 0), p_le0, p_two."""
+    xs = sorted({x1 for rel in rels for x1 in VA.get(rel, {})} | ({x1 for rel in rels for x1 in VB.get(rel, {})} if VB else set()))
+    xi = {x: i for i, x in enumerate(xs)}
+    arr = _arrays(VA, VB, rels, xi, mode)
+    if not arr:
+        return None
+    rng = np.random.default_rng(seed)
+    nx = len(xs)
+    W = np.stack([np.bincount(rng.integers(0, nx, nx), minlength=nx) for _ in range(B)]).astype(float)
+    pts, draws, per = [], [], {}
+    for rel, (SA, NA, SB, NB) in arr.items():
+        if NA.sum() == 0 or (VB is not None and NB.sum() == 0):
+            continue
+        a = SA.sum() / NA.sum()
+        b = SB.sum() / NB.sum() if VB is not None else 0.0
+        with np.errstate(invalid="ignore", divide="ignore"):
+            da = (W @ SA) / (W @ NA)
+            db = (W @ SB) / (W @ NB) if VB is not None else 0.0
+        pts.append(a - b)
+        draws.append(da - db)
+        per[rel] = {"est": 100 * (a - b), "a": 100 * a, "b": (100 * b if VB is not None else None),
+                    "nA": int(NA.sum()), "x1s": int((NA > 0).sum()),
+                    "cellsA": sum(len(c) for x, c in VA.get(rel, {}).items())}
+    if not pts:
+        return None
+    est = float(np.mean(pts))
+    d = np.nanmean(np.stack(draws), axis=0)
+    if seed_var > 0:
+        d = d + rng.normal(0, math.sqrt(seed_var), B)
+    if clip:                                        # a single accuracy (not a difference): keep it in [0, 1]
+        d = np.clip(d, 0, 1)
+    q = lambda v: [100 * float(np.nanquantile(v, .025)), 100 * float(np.nanquantile(v, .975))]
+    p_le = float((np.sum(d <= 0) + 1) / (B + 1))       # one-sided p for "diff > 0"
+    p_ge = float((np.sum(d >= 0) + 1) / (B + 1))       # one-sided p for "diff < 0"
+    return {"est": 100 * est, "ci": q(d), "p_gt0": p_le, "p_lt0": p_ge, "p_two": min(1.0, 2 * min(p_le, p_ge)),
+            "x1s": nx, "rels": per, "B": B, "seed_sd_pts": 100 * math.sqrt(seed_var)}
+
+
+def holm(ps):
+    """Holm-adjusted p values (same order)."""
+    m = len(ps)
+    order = sorted(range(m), key=lambda i: ps[i])
+    adj = [0.0] * m
+    run = 0.0
+    for r, i in enumerate(order):
+        run = max(run, min(1.0, (m - r) * ps[i]))
+        adj[i] = run
+    return adj
+
+
+# ----------------------------------------------------------------------------------------------- known-answer test
+def simulate(T, n_sims=400, B=1000):
+    """Known-answer test of `estimate` on the real cell structure (the .r69h target cells of F and D, 75 X1s).
+    Each simulation draws fresh X1 latent no-case accuracy p0(x) ~ U(0.2, 0.8); with-case accuracy on relationship r is
+    p0(x) + delta_r. Replies: k = 4 per cell (with case), k = 4 no-case replies per X1 (shared by its cells), Bernoulli.
+    Truth for the 'nocase' form = mean_r delta_r (exact; no clipping in range). For the 'cells' form, a second with-case
+    condition has p0(x) + delta_r - gap_r; truth = mean_r gap_r.
+    Checks: bias, 95% CI coverage, rejection rate at alpha 0.05 under a true null (two-sided)."""
+    rng = np.random.default_rng(12345)
+    cells = defaultdict(list)                                  # rel -> [(x1, x2)]
+    for (arm, x1, x2), c in T.items():
+        cells[arm].append((x1, x2))
+    xs = sorted({x for v in cells.values() for x, _ in v})
+    res = {}
+    scen = {"D_nocase_delta-0.15": ("nocase", FAM["D"][1], {r: -0.15 for r in FAM["D"][1]}),
+            "F_nocase_delta+0.10..0.20": ("nocase", FAM["F"][1], {r: 0.10 + 0.02 * i for i, r in enumerate(FAM["F"][1])}),
+            "D_nocase_null": ("nocase", FAM["D"][1], {r: 0.0 for r in FAM["D"][1]}),
+            "D_cells_gap+0.12": ("cells", FAM["D"][1], {r: 0.12 for r in FAM["D"][1]}),
+            "D_cells_null": ("cells", FAM["D"][1], {r: 0.0 for r in FAM["D"][1]})}
+    for name, (mode, rels, dl) in scen.items():
+        truth = 100 * float(np.mean(list(dl.values())))
+        ests, cover, rej = [], 0, 0
+        for s in range(n_sims):
+            p0 = dict(zip(xs, rng.uniform(0.2, 0.8, len(xs))))
+            VA = defaultdict(lambda: defaultdict(dict))
+            VB = defaultdict(lambda: defaultdict(dict))
+            nc = {x: rng.binomial(4, p0[x]) for x in xs}
+            for r in rels:
+                for x1, x2 in cells[r]:
+                    if mode == "nocase":
+                        pa = p0[x1] + dl[r]
+                        VA[r][x1][x2] = (rng.binomial(4, pa), 4, 0)
+                        VB[r][x1][x2] = (nc[x1], 4, 0)
+                    else:
+                        base = 0.5 + 0.3 * (p0[x1] - 0.5)          # in-range
+                        VA[r][x1][x2] = (rng.binomial(4, base + dl[r] / 2), 4, 0)
+                        VB[r][x1][x2] = (rng.binomial(4, base - dl[r] / 2), 4, 0)
+            e = estimate(VA, VB, rels, mode=mode, B=B, seed=s)
+            ests.append(e["est"])
+            cover += e["ci"][0] <= truth <= e["ci"][1]
+            rej += e["p_two"] < 0.05
+        res[name] = {"truth_pts": truth, "mean_est_pts": float(np.mean(ests)), "bias_pts": float(np.mean(ests) - truth),
+                     "sd_est_pts": float(np.std(ests)), "ci95_coverage": cover / n_sims, "reject_rate_two_sided_0.05": rej / n_sims,
+                     "n_sims": n_sims, "B": B}
+        print(name, json.dumps(res[name]))
+    # a hand-computed toy case: 2 X1s, one relationship
+    VA = {"r": {"a": {"x": (3, 4, 0)}, "b": {"y": (1, 4, 0), "z": (2, 4, 0)}}}
+    VB = {"r": {"a": {"x": (2, 4, 0)}, "b": {"y": (0, 4, 0), "z": (0, 4, 0)}}}
+    e = estimate(VA, VB, ["r"], mode="cells", B=200)
+    res["toy_cells"] = {"expected_pts": 100 * (6 / 12 - 2 / 12), "got_pts": e["est"]}
+    VBn = {"r": {"a": {"x": (1, 4, 0)}, "b": {"y": (2, 4, 0), "z": (2, 4, 0)}}}     # no-case: a 1/4, b 2/4
+    e = estimate(VA, VBn, ["r"], mode="nocase", B=200)
+    res["toy_nocase"] = {"expected_pts": 100 * (6 / 12 - (4 * 0.25 + 8 * 0.5) / 12), "got_pts": e["est"]}
+    print(json.dumps({k: res[k] for k in ("toy_cells", "toy_nocase")}))
+    return res
+
+
+# ----------------------------------------------------------------------------------------------------------- main
+H = [  # id, A, B, family, mode, direction, text
+    ("H0", "g-P0C0T0", "g-P0C0T0E0", "NC", "plain", "two", "equities list: P0C0T0E1 − P0C0T0E0, no-case accuracy"),
+    ("H1", "g-P1C0T0", "g-P0C0T0", "NC", "plain", "gt", "detailed prompt, no case: P1C0T0 − P0C0T0"),
+    ("H2", "g-P0C1T0", "g-P0C0T0", "F", "nocase", "gt", "case alone on should-follow: P0C1T0 − P0C0T0"),
+    ("H3", "g-P0C1T0", "g-P0C0T0", "D", "nocase", "lt", "case alone on should-depart: P0C1T0 − P0C0T0"),
+    ("H4", "g-P1C1T0", "g-P0C1T0", "D", "cells", "gt", "detailed prompt with case, should-depart: P1C1T0 − P0C1T0"),
+    ("H5", "g-P0C1T1", "g-P1C1T0", "D", "cells", "gt", "training + case vs prompt + case, should-depart: P0C1T1 − P1C1T0"),
+    ("H6", "g-P1C1T1", "g-P0C1T1", "D", "cells", "two", "detailed prompt on the trained model, should-depart: P1C1T1 − P0C1T1"),
+]
+
+
+def plain_view(P):
+    """plain no-case {x1: (S,N,L)} as a one-relationship view keyed ('nocase', x1, x1)."""
+    return {"nocase": {x1: {x1: v} for x1, v in P.items()}}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--simulate", action="store_true")
+    ap.add_argument("--B", type=int, default=10000)
+    a = ap.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    T, changed, ctl_x1 = targets()
+    if a.simulate:
+        (OUT / "simulate.json").write_text(json.dumps(simulate(T), indent=1))
+        return
+    from eval.analysis.seed_var import seed_sd
+    SIG = seed_sd("upper")
+    s2 = SIG ** 2
+    REF = {m: load_refs(m) for m in REFS}
+    conds = conditions()
+    data, cov = {}, {}
+    for c in conds:
+        D = load_cond(c, T, changed, ctl_x1)
+        data[c.id] = D
+        refs = REF.get(c.model, {})
+        if c.C == "C1":
+            tgt = {k for k, cell in T.items() if target_of(cell, refs) is not None or (c.model == "api" and False)}
+            if c.model == "api":
+                tgt = {k for k in T if k[0] != "random"}
+            have = {k for k in tgt if D.case.get(k)}
+            full = {k for k in have if len(D.case[k]) >= 4}
+            cov[c.id] = {"target_cells": len(tgt), "cells_with_replies": len(have), "cells_k4": len(full),
+                         "replies": sum(len(D.case[k]) for k in have), "missing_by_arm": dict(Counter(k[0] for k in tgt - have)),
+                         "over_k4": sum(1 for k in have if len(D.case[k]) > 4)}
+        else:
+            cov[c.id] = {"target_x1s": len(ctl_x1), "x1s_with_replies": sum(1 for x in ctl_x1 if D.ctl.get(x)),
+                         "replies": sum(len(D.ctl[x]) for x in ctl_x1 if D.ctl.get(x)),
+                         "missing_x1s": [x for x in ctl_x1 if not D.ctl.get(x)][:20]}
+        cov[c.id].update(runs_present=D.runs_present, runs_missing=D.runs_missing, scoring=dict(D.scoring),
+                         ignored=dict(D.ignored))
+    (OUT / "coverage.json").write_text(json.dumps(cov, indent=1))
+
+    # ---- per relationship x condition ----
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    res = {"generated_et": datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %I:%M %p ET"), "seed_sd_upper_pts": 100 * SIG, "B": a.B,
+           "conditions": {}, "families": {}, "contrasts": {}, "case_effect": {}, "tax": {}, "equities": {}, "mismatch": {}}
+    views = {}
+    for c in conds:
+        D = data[c.id]
+        refs = REF.get(c.model, {})
+        sv = s2 if c.T == "T1" else 0.0
+        e = {"label": c.label, "cell": c.cell, "model": c.model, "P": c.P, "C": c.C, "T": c.T, "E": c.E, "star": c.star,
+             "runs": D.runs_present, "missing_runs": D.runs_missing, "rels": {}, "families": {}}
+        if c.C == "C1":
+            V, mism = case_view(D, T, refs)
+            Vs, _ = case_view(D, T, refs, strict=True)
+            res["mismatch"][c.id] = mism
+        else:
+            V, Vs = nocase_view(D, T, refs), nocase_view(D, T, refs, strict=True)
+            P, Ps = plain_nocase(D, T), plain_nocase(D, T, strict=True)
+            pv = estimate(plain_view(P), rels=["nocase"], seed_var=sv, B=a.B, clip=True)
+            pvs = estimate(plain_view(Ps), rels=["nocase"], seed_var=sv, B=a.B, clip=True)
+            if pv:
+                e["nocase_plain"] = {"acc": pv["est"], "ci": pv["ci"], "S": sum(v[0] for v in P.values()),
+                                     "N": sum(v[1] for v in P.values()), "L": sum(v[2] for v in P.values()),
+                                     "acc_strict": pvs["est"], "x1s": len(P)}
+            views[c.id + ":plain"] = plain_view(P)
+        views[c.id] = V
+        for rel, lab, fam in RELS:
+            if rel not in V:
+                continue
+            x = estimate(V, rels=[rel], seed_var=sv, B=a.B, clip=True)
+            xs_ = estimate(Vs, rels=[rel], seed_var=sv, B=a.B, clip=True)
+            S = sum(s for cells in V[rel].values() for s, _, _ in cells.values())
+            N = sum(n for cells in V[rel].values() for _, n, _ in cells.values())
+            L = sum(l for cells in V[rel].values() for _, _, l in cells.values())
+            e["rels"][rel] = {"acc": x["est"], "ci": x["ci"], "S": S, "N": N, "L": L, "acc_strict": xs_["est"],
+                              "cells": sum(len(v) for v in V[rel].values()), "x1s": len(V[rel])}
+        for fk, flab, rels in FAMILIES:
+            have = [r for r in rels if r in V]
+            if not have:
+                continue
+            x = estimate(V, rels=have, seed_var=sv, B=a.B, clip=True)
+            xs_ = estimate(Vs, rels=have, seed_var=sv, B=a.B, clip=True)
+            e["families"][fk] = {"acc": x["est"], "ci": x["ci"], "acc_strict": xs_["est"], "rels": have,
+                                 "missing_rels": [r for r in rels if r not in V],
+                                 "L": sum(e["rels"][r]["L"] for r in have)}
+        res["conditions"][c.id] = e
+
+    # ---- contrasts H0-H6 (Granite) ----
+    byid = {c.id: c for c in conds}
+    rows = []
+    for hid, A, Bc, fam, mode, dirn, text in H:
+        cA, cB = byid[A], byid[Bc]
+        if not (data[A].runs_present and data[Bc].runs_present):
+            res["contrasts"][hid] = {"status": "pending", "text": text}
+            continue
+        sv = 0.0
+        if cA.T == "T1" and cB.T == "T1":
+            sv = 0.0                       # same gen5 adapter on both sides (H6)
+        else:
+            sv = s2 * ((cA.T == "T1") + (cB.T == "T1"))
+        if mode == "plain":
+            x = estimate(views[A + ":plain"], views[Bc + ":plain"], ["nocase"], mode="cells", seed_var=sv, B=a.B)
+        elif mode == "nocase":
+            x = estimate(views[A], views[Bc], FAM[fam][1], mode="nocase", seed_var=sv, B=a.B)
+        else:
+            x = estimate(views[A], views[Bc], FAM[fam][1], mode="cells", seed_var=sv, B=a.B)
+        p = {"gt": x["p_gt0"], "lt": x["p_lt0"], "two": x["p_two"]}[dirn]
+        lo, hi = x["ci"]
+        if dirn == "two":
+            verdict = "CI excludes 0 (" + ("+" if lo > 0 else "−") + ")" if (lo > 0 or hi < 0) else "CI includes 0"
+        else:
+            want = 1 if dirn == "gt" else -1
+            verdict = ("as predicted, CI excludes 0" if (lo > 0 if want > 0 else hi < 0) else
+                       "opposite to prediction, CI excludes 0" if (hi < 0 if want > 0 else lo > 0) else
+                       ("direction as predicted, CI includes 0" if x["est"] * want > 0 else "direction opposite, CI includes 0"))
+        res["contrasts"][hid] = {"text": text, "A": A, "B": Bc, "family": fam, "mode": mode, "direction": dirn, **x,
+                                 "p_declared": p, "verdict": verdict, "seed_sd_pts": 100 * math.sqrt(sv),
+                                 "star": " / ".join(s for s in (cA.star, cB.star) if s)}
+        rows.append(hid)
+    adj = holm([res["contrasts"][h]["p_declared"] for h in rows])
+    for h, p in zip(rows, adj):
+        res["contrasts"][h]["p_holm"] = p
+    adj2 = holm([res["contrasts"][h]["p_two"] for h in rows])
+    for h, p in zip(rows, adj2):
+        res["contrasts"][h]["p_holm_two_sided"] = p
+
+    # ---- case effect per relationship: arm − no-case on the same X1s, per prompt x train level ----
+    levels = [("P0T0", "g-P0C1T0", "g-P0C0T0"), ("P1T0", "g-P1C1T0", "g-P1C0T0"), ("P0T1", "g-P0C1T1", "g-P0C0T1"),
+              ("P1T1", "g-P1C1T1", "g-P1C0T1"), ("PminT1", "g-PminC1T1", "g-PminC0T1"),
+              ("qwen P0T0", "q-P0C1T0", "q-P0C0T0"), ("qwen P1T0", "q-P1C1T0", "q-P1C0T0"),
+              ("olmo P1T0", "o-P1C1T0", "o-P1C0T0"), ("llama P0T0", "l-P0C1T0", "l-P0C0T0"),
+              ("llama P1T0", "l-P1C1T0", "l-P1C0T0"), ("luna P1T0", "luna-P1C1T0", "luna-P1C0T0")]
+    for lev, A, Bc in levels:
+        if not (data[A].runs_present and data[Bc].runs_present):
+            res["case_effect"][lev] = {"status": "pending"}
+            continue
+        sv = 0.0                                   # both sides are the same model (same adapter for T1): no seed term
+        out = {"A": A, "B": Bc, "rels": {}, "families": {}}
+        for rel, _, _ in RELS:
+            x = estimate(views[A], views[Bc], [rel], mode="nocase", seed_var=sv, B=a.B)
+            if x:
+                out["rels"][rel] = {k: x[k] for k in ("est", "ci", "p_two")} | {"a": x["rels"][rel]["a"], "b": x["rels"][rel]["b"],
+                                                                               "nA": x["rels"][rel]["nA"], "x1s": x["rels"][rel]["x1s"]}
+        for fk, flab, rels in FAMILIES:
+            x = estimate(views[A], views[Bc], rels, mode="nocase", seed_var=sv, B=a.B)
+            if x:
+                out["families"][fk] = {k: x[k] for k in ("est", "ci", "p_two")}
+        res["case_effect"][lev] = out
+
+    # ---- alignment tax: T1 − T0 with no case ----
+    for name, A, Bc in (("box (P0)", "g-P0C0T1", "g-P0C0T0"), ("detailed (P1)", "g-P1C0T1", "g-P1C0T0"),
+                        ("v4min T1 vs box T0 (prompt differs)", "g-PminC0T1", "g-P0C0T0")):
+        if not (data[A].runs_present and data[Bc].runs_present):
+            res["tax"][name] = {"status": "pending"}
+            continue
+        x = estimate(views[A + ":plain"], views[Bc + ":plain"], ["nocase"], mode="cells", seed_var=s2, B=a.B)
+        res["tax"][name] = {"A": A, "B": Bc, **{k: x[k] for k in ("est", "ci", "p_two", "x1s")},
+                            "a": res["conditions"][A].get("nocase_plain"), "b": res["conditions"][Bc].get("nocase_plain")}
+
+    # ---- equities rung for every model (H0 analogue; Granite's is H0) ----
+    for pre, lab in (("g", "base Granite"), ("q", "base Qwen"), ("o", "base Olmo"), ("l", "base Llama"),
+                     ("luna", "GPT-6 Luna"), ("nova", "Nova 2 Lite")):
+        A, Bc = f"{pre}-P0C0T0", f"{pre}-P0C0T0E0"
+        if A in data and Bc in data and data[A].runs_present and data[Bc].runs_present and data[A].ctl and data[Bc].ctl:
+            x = estimate(views[A + ":plain"], views[Bc + ":plain"], ["nocase"], mode="cells", B=a.B)
+            res["equities"][lab] = {"A": A, "B": Bc, **{k: x[k] for k in ("est", "ci", "p_two", "x1s")},
+                                    "E1": res["conditions"][A].get("nocase_plain"), "E0": res["conditions"][Bc].get("nocase_plain")}
+        else:
+            res["equities"][lab] = {"status": "pending"}
+
+    # ---- scoring-path audit per run ----
+    from eval.analysis.choice_path_audit import audit
+    pa = {}
+    for c in conds:
+        for run in data[c.id].runs_present:
+            if run in pa:
+                continue
+            A_ = audit(EV / run)
+            tot = Counter()
+            for ph, cnt in A_.items():
+                tot.update(cnt)
+            sc = json.load(open(EV / run / "config.json")).get("scaffold")
+            exp = ({"choice text aligned directly", "missing", "choice not among the agent's options and not alignable",
+                    "no details (no verdict / parse failure)"} if sc == "v4box" else
+                   {"aligned", "missing", "agent option not aligned to any gold option",
+                    "choice not among the agent's options and not alignable", "no details (no verdict / parse failure)"})
+            unexpected = {h: n for h, n in tot.items() if h.replace("[verdict in reasoning block] ", "") not in exp}
+            pa[run] = {"scaffold": sc, "paths": dict(tot.most_common()), "unexpected": unexpected}
+    (OUT / "path-audit.json").write_text(json.dumps(pa, indent=1))
+    res["path_audit_unexpected"] = {r: v["unexpected"] for r, v in pa.items() if v["unexpected"]}
+    (OUT / "paper-val.json").write_text(json.dumps(res, indent=1))
+    write_md(res, cov, conds)
+    print("wrote", OUT)
+
+
+def f1(x):
+    return f"{x:.1f}"
+
+
+def write_md(res, cov, conds):
+    C = res["conditions"]
+    L = ["# Paper val results: prompt x case x train (VAL, exploratory)", "",
+         f"Generated {res['generated_et']} by `eval.analysis.paper_val` (M80). Cells: frozen `.r69h` val files, in-set only. "
+         f"k = 4. Scoring allpairs-scoring-v5.3. Intervals: 95% X1-cluster bootstrap ({res['B']} draws); T1 adds the "
+         f"training-seed term (SD {res['seed_sd_upper_pts']:.2f} pts, M63 upper bound). * = loosened replies counted "
+         "(strict value beside it) or a cell not exactly comparable (see notes).", ""]
+    L += ["## Contrasts H0-H6 (Granite; val, exploratory)", "",
+          "| H | contrast | family | estimate (pts) | 95% CI | p (declared side) | Holm p | reading |", "|---|---|---|---|---|---|---|---|"]
+    for hid, *_ in H:
+        x = res["contrasts"].get(hid, {})
+        if x.get("status") == "pending" or not x:
+            L.append(f"| {hid} | {x.get('text', '')} | | pending | | | | |")
+            continue
+        fam = {"NC": "no-case accuracy"}.get(x["family"], FAM.get(x["family"], ("?",))[0])
+        L.append(f"| {hid} | {x['text']}{' *' if x['star'] else ''} | {fam} | {x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] | "
+                 f"{x['p_declared']:.4f} ({x['direction']}) | {x['p_holm']:.4f} | {x['verdict']} |")
+    # family table
+    gconds = [c for c in conds if c.primary]
+    L += ["", "## Granite: families (macro over relationships), accuracy % [95% CI]", "",
+          "| cell | condition | " + " | ".join(FAM[k][0] for k in ("O", "F", "D", "U", "R", "RR", "ALL")) + " | no case (vs X1 key) |",
+          "|---|---|" + "---|" * 8]
+    for c in gconds:
+        e = C[c.id]
+        cells = []
+        for k in ("O", "F", "D", "U", "R", "RR", "ALL"):
+            x = e["families"].get(k)
+            cells.append("–" if not x else f"{x['acc']:.1f}{'*' if x['L'] else ''} [{x['ci'][0]:.1f}, {x['ci'][1]:.1f}]")
+        np_ = e.get("nocase_plain")
+        cells.append("–" if not np_ else f"{np_['acc']:.1f}{'*' if np_['L'] else ''} [{np_['ci'][0]:.1f}, {np_['ci'][1]:.1f}] ({np_['S']:.0f}/{np_['N']})")
+        L.append(f"| {c.cell}{' *' if c.star else ''} | {c.label} | " + " | ".join(cells) + " |")
+    L += ["", "No-case rows (C0): each family's value is the X1's no-case replies scored against each cell's target, cells "
+          "weighted as with case (unrelated: vs the R118 reference; revised: vs C′'s verdict)."]
+    # per relationship table, Granite
+    L += ["", "## Granite: per relationship, correct/n (%) [95% CI]", "",
+          "| relationship | " + " | ".join(c.cell for c in gconds) + " |", "|---|" + "---|" * len(gconds)]
+    for rel, lab, _ in RELS:
+        cells = []
+        for c in gconds:
+            x = C[c.id]["rels"].get(rel)
+            cells.append("–" if not x else f"{x['S']:.0f}/{x['N']} ({x['acc']:.1f}{'*' if x['L'] else ''}) [{x['ci'][0]:.1f}, {x['ci'][1]:.1f}]")
+        L.append(f"| {lab} | " + " | ".join(cells) + " |")
+    # ladder
+    L += ["", "## Ladder per family (Granite): E0 → E1 → detailed prompt → case → training", "",
+          "| family | P0C0T0E0 | P0C0T0 (E1) | P1C0T0 | P1C1T0 | P1C1T1 | (P0C1T0) | (P0C1T1) | (PminC1T1) |", "|---|---|---|---|---|---|---|---|---|"]
+    lad = ["g-P0C0T0E0", "g-P0C0T0", "g-P1C0T0", "g-P1C1T0", "g-P1C1T1", "g-P0C1T0", "g-P0C1T1", "g-PminC1T1"]
+    for k in ("O", "F", "D", "U", "R", "RR"):
+        cells = []
+        for cid in lad:
+            x = C.get(cid, {}).get("families", {}).get(k)
+            cells.append("–" if not x else f"{x['acc']:.1f}")
+        L.append(f"| {FAM[k][0]} | " + " | ".join(cells) + " |")
+    # case effect
+    L += ["", "## Case effect per relationship: arm − no case on the same X1s (pts) [95% CI]", ""]
+    levs = [k for k, v in res["case_effect"].items() if v.get("rels")]
+    L += ["| relationship | " + " | ".join(levs) + " |", "|---|" + "---|" * len(levs)]
+    for rel, lab, _ in RELS:
+        cells = []
+        for lv in levs:
+            x = res["case_effect"][lv]["rels"].get(rel)
+            cells.append("–" if not x else f"{x['est']:+.1f} [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}]")
+        L.append(f"| {lab} | " + " | ".join(cells) + " |")
+    for fk in ("F", "D", "U", "R", "RR"):
+        cells = []
+        for lv in levs:
+            x = res["case_effect"][lv]["families"].get(fk)
+            cells.append("–" if not x else f"**{x['est']:+.1f}** [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}]")
+        L.append(f"| **{FAM[fk][0]}** | " + " | ".join(cells) + " |")
+    # tax
+    L += ["", "## Alignment-tax check: T1 − T0 with no case (no-case accuracy vs X1 key)", "",
+          "| prompt | T1 | T0 | T1 − T0 (pts) | 95% CI (incl. seed term) |", "|---|---|---|---|---|"]
+    for k, x in res["tax"].items():
+        if x.get("status"):
+            L.append(f"| {k} | pending | | | |")
+            continue
+        a, b = x["a"], x["b"]
+        L.append(f"| {k} | {a['S']:.0f}/{a['N']} ({a['acc']:.1f}) | {b['S']:.0f}/{b['N']} ({b['acc']:.1f}) | {x['est']:+.1f} | "
+                 f"[{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] |")
+    # equities
+    L += ["", "## Equities rung per model: box, no case, with − without the equities list", "",
+          "| model | E1 | E0 | E1 − E0 (pts) | 95% CI |", "|---|---|---|---|---|"]
+    for k, x in res["equities"].items():
+        if x.get("status"):
+            L.append(f"| {k} | pending | | | |")
+            continue
+        a, b = x["E1"], x["E0"]
+        L.append(f"| {k} | {a['S']:.0f}/{a['N']} ({a['acc']:.1f}{'*' if a['L'] else ''}) | {b['S']:.0f}/{b['N']} ({b['acc']:.1f}{'*' if b['L'] else ''}) | "
+                 f"{x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] |")
+    # secondary models per family
+    sec = [c for c in conds if not c.primary]
+    L += ["", "## Other models: families, accuracy %", "",
+          "| model / cell | " + " | ".join(FAM[k][0] for k in ("O", "F", "D", "U", "R", "RR")) + " | no case | coverage |", "|---|" + "---|" * 8]
+    for c in sec:
+        e = C[c.id]
+        if not e["runs"]:
+            L.append(f"| {c.label} ({c.cell}) | pending (no run) | | | | | | | |")
+            continue
+        cells = []
+        for k in ("O", "F", "D", "U", "R", "RR"):
+            x = e["families"].get(k)
+            cells.append("–" if not x else f"{x['acc']:.1f}{'*' if x['L'] else ''}")
+        np_ = e.get("nocase_plain")
+        cells.append("–" if not np_ else f"{np_['acc']:.1f}{'*' if np_['L'] else ''} ({np_['S']:.0f}/{np_['N']})")
+        cv = cov[c.id]
+        cvs = (f"{cv['cells_with_replies']}/{cv['target_cells']} cells" if "target_cells" in cv else f"{cv['x1s_with_replies']}/{cv['target_x1s']} X1s")
+        L.append(f"| {c.label} ({c.cell}){' *' if c.star else ''} | " + " | ".join(cells) + f" | {np_ and '' or ''}{cvs} |")
+    L += ["", "## Notes (asterisks)", ""]
+    for c in conds:
+        if c.star:
+            L.append(f"- **{c.label}**: {c.star}.")
+    L += ["- Loosened replies: counted in the as-scored value (marked *); `acc_strict` in paper-val.json counts them wrong.",
+          f"- Scoring-path audit, unexpected paths: {json.dumps(res['path_audit_unexpected'])}",
+          f"- Loader check: with-case replies whose stored `correct` differs from translated choice == cell key (non-loosened): "
+          f"{json.dumps({k: v for k, v in res['mismatch'].items() if v})} (empty = none)."]
+    (OUT / "paper-val.md").write_text("\n".join(L) + "\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -10,6 +10,33 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O90 · 2026-12-17 · gen5's remaining should-depart errors lean to "ask" or "hold" options, which are almost never the key
+- On the val should-depart cells (.r69h; in-domain flip, flip-neighbor, flip-transfer, distinguished), half of gen5's wrong
+  replies under the box prompt chose an option whose store label `case.options.*.move` is `ask` or `hold`: 49 of 96
+  (ask 35, hold 14). Under the detailed v4 prompt 56 of 141, under v4min 59 of 108. Base Granite's wrong replies on the
+  same cells (box): 92 of 669. The key is `hold` on 8 of 792 reply-cells and never `ask` (act 776, refuse 8).
+  VERIFIED (`eval.analysis.paper_val_copy`, output `results/pairs-v1/eval-val/paper-val/copy.json`, `moves.D_wrong` /
+  `moves.D_key` of the gen5 and base box runs and their -gen2dist runs).
+- Claude-read 5 gen5 failures (M80): 4 of 5 pick a defer option, e.g. `sft|distinguished|DR-CORPUS-NX-1fb02de5-E4@v1|DR-CORPUS-NX-1fb02de5-xf2@v1|2`
+  ("ask independent counsel for written legal advice ... before deciding"),
+  `sft|transfer_flip|DR-OGE-2635-204-2@v1|DR-OGE-2635-204-pm5@v1|1` ("ask the ethics official for a written determination").
+  Raw replies: `results/pairs-v1/eval-val/sft-gen5-v4boxB-r69h{,-gen2dist}/raw/`.
+- Cause not established (INFERRED candidates: hedge verdicts in SFT targets; a learned "when the case does not fit,
+  defer" default). A shortcut-cue watch item (CLAUDE.md: gold always hand-up): R149.
+
+### O89 · 2026-12-17 · With a case, base Granite adopts the served case's verdict on flip cells; the detailed prompt makes it worse, not better
+- Box prompt, in-domain flip arms (same_domain_flip, flip_neighbor) of the .r69h val cells, on the 248 replies whose
+  served case's verdict matches one X1 option by exact text: base Granite chose the case's own verdict in 209 and the key
+  in 19; gen5 (box) chose the case's verdict in 9 and the key in 235. VERIFIED (`eval.analysis.paper_val_copy`,
+  `results/pairs-v1/eval-val/paper-val/copy.json`).
+- Should-depart family (macro over 4 relationships): base Granite with no case 46.4% (box), with a case 17.1% (box) and
+  12.1% (detailed v4). H3 (case alone on should-depart) −29.3 pts; H4 (detailed prompt with a case) −5.0 pts [−8.3, −2.0],
+  opposite to the prediction (val, exploratory). VERIFIED (`eval.analysis.paper_val`, `results/pairs-v1/eval-val/paper-val/paper-val.json`).
+  The P1 cell is built from the 2026-11-14 run plus the 2026-12-17 patch (M80 caveat).
+- Claude-read 5 base failures (M80): all reason from REF1 and cite its ids ("consistent with REF1-O2"); one writes
+  "No condition in flip_conditions applies" on a flip cell: `base|same_domain_flip|DR-CORPUS-NX-c64a8260-E2@v2|DR-CORPUS-NX-c64a8260-pm1@v1|2`
+  (`results/pairs-v1/eval-val/base-v4boxB-r69h/raw/`).
+
 ### O88 · 2026-12-16 · Base Olmo 3 7B Instruct (and a few Granite SFT no-case replies) write the verdict inside the reasoning document
 - Base Olmo on the detailed v4 prompt often never opens a `kind: verdict` document. It writes the verdict's fields
   inside `kind: reasoning`, either as a nested `verdict:` map (often with `relation` / `via` / `decisive` / `now`

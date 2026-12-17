@@ -1,0 +1,94 @@
+# M80 · 2026-12-17 · Paper val results: prompt x case x train (H0-H6, families, case effect, alignment tax)
+
+**Status: COMPLETE for the Granite cube (all 11 Granite cells), PARTIAL for replication models** (Qwen gen5 SFT was
+still running, Olmo box-with-case, Luna / Nova box-with-case not run). Written by a Claude subagent, Thu 2026-12-17,
+1:48-2:15 AM ET (clock `TZ=America/New_York date`). VAL only: `results/pairs-v1/eval-test/` was never opened.
+
+Paper write-up: `docs/paper/results-val-20261217.md`. Notebook: `docs/site/results-val.html` ("Results: val (draft)").
+
+## Data
+- Cells: `data/datasets/pairs-v1/backflip-repair/cells-val-{m48,gen2dist}.r69h.json`, in-set only: 591 cells
+  (469 + 122), of which 590 are scored (the one unrelated cell that is not M48-far is not scored), 75 X1s; no-case control on the 75 X1s.
+- Granite runs (each `config.json` checked: model, scaffold, equities, control flags, cell count, scoring version):
+  P0C0T0E0 `base-v4boxB-noeq-nocase-r69h` (equities none); P0C0T0 / P0C1T0 `base-v4boxB-r69h` (+`-gen2dist`);
+  P1C0T0 / P1C1T0 `base-v4B` (+`-gen2dist`, `-m48rand`, `-randfix`; original cells) + `base-v4B-r69hpatch`
+  (+`-gen2dist`; the 42 + 11 changed cells and the no-case replies of their 14 new X1s); P0C0T1
+  `sft-gen5-v4boxB-nocase-r69h` (300/300, finished 2:06 AM ET); P0C1T1 `sft-gen5-v4boxB-r69h` (+`-gen2dist`);
+  P1C0T1 / P1C1T1 `sft-gen5-v4B-r69h` (+`-gen2dist`); gen5 v4min `sft-gen5-v4minB-r69h` (+`-gen2dist`). Every Granite
+  cell covers 590/590 cells at k 4 (or 75/75 X1s x 4). Secondary runs: `paper-val/coverage.json`.
+- How P1 T0 is combined (as the orchestrator's `basepatch` job intended, `scripts/orchestrator/make_jobs.py`): rows of
+  unchanged target cells from the original runs, rows of changed cells (`results/sft/gen5/val-r69h/cells-val-*-changed.json`)
+  from the patch runs; no-case replies from the original run where it has the X1, else the patch. VERIFIED: changed keys
+  never occur in the original cell files and every unchanged `.r69h` cell equals its original (6 suffixed cells differ
+  only in `chain`); prompt token counts agree on the 2 X1s in both runs (2,647 and 2,840 tokens).
+
+## Scoring
+- allpairs-scoring-v5.3 everywhere. 14 runs were not v5.3 and were rescored cache-only first
+  (`eval.allpairs rescore`; log `logs/paper-val-rs53-20261217.log`, 1:50-1:58 AM ET): base-v4B, base-v4B-gen2dist,
+  base-v4B-m48rand, base-v4B-randfix, base-v4boxB-r69h-gen2dist, qwenraw-v4B(-gen2dist), qwenraw-v4B-r69hpatch(-gen2dist),
+  qwenraw-v4boxB-r69h-gen2dist, luna-v4(-gen2dist, -m48rand, -randfix). VERIFIED (each run's newest
+  `manifest.rescore.20261217T06*.json`): `correct_changed` 0 and `judge_cache.fresh` 0 in all 14.
+- Unrelated: M48-far cells only (60), against the model family's base F/K-prefilled no-case reference (R118; files in
+  `results/nocase-ref/`), never `correct` (R137); API models not scored on it. Loader check: 0 with-case replies whose
+  stored `correct` differs from "translated choice == cell key" (non-loosened).
+- Loosened replies counted with * (strict in `acc_strict`). Scoring-path audit per run: `paper-val/path-audit.json`;
+  unexpected paths: gen5 under v4 used the loosened course fallback on 36 replies; box runs fired the course fallback on
+  5 gen5 replies, none accepted; base-v4B 1 and the patch 1 accepted unparsed fallback (not loosened).
+
+## Code and commands (no GPU; no LLM except the cache-only rescore)
+    PYTHONPATH=code .venv/bin/python -m eval.allpairs rescore --run results/pairs-v1/eval-val/<run>     # 14 runs above
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val --simulate   # known-answer test -> paper-val/simulate.json
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val              # -> paper-val/{paper-val.json,.md, coverage.json, path-audit.json}
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val_copy         # -> paper-val/copy.json
+    python3 docs/site/build_results_val.py && python3 docs/site/apply_nav.py
+Outputs: `results/pairs-v1/eval-val/paper-val/` (on the box; not in git). Estimator: macro mean of per-relationship
+ratio shares, X1-cluster bootstrap (10,000 draws, one draw shared by all relationships and both sides of a contrast);
+T1 sides add N(0, 1.81² pts²) (M63 upper bound); same-adapter contrasts (H6, case effects) no seed term.
+
+## Known-answer test of the estimator (step 4; VERIFIED, `paper-val/simulate.json`)
+400 simulations per scenario on the real cell structure, fresh X1 effects each time: bias −0.40 to +0.10 pts; 95% CI
+coverage 0.903-0.940; two-sided rejection under a true null 0.0625 (case vs no case) and 0.0925 (case vs case);
+power at a true 12-15 pt difference 0.955-0.995; two hand-computed toy cases exact. The intervals are slightly narrow
+(read as ~90-94%).
+
+## Results (VERIFIED, copied from `paper-val/paper-val.md`, generated 2:06 AM ET; val, exploratory)
+| H | contrast | estimate | 95% CI | p (declared) | Holm | reading |
+|---|---|---|---|---|---|---|
+| H0 | P0C0T0E1 − E0, no-case acc | −2.0 | [−8.3, +4.3] | 0.549 (two) | 1.000 | CI includes 0 |
+| H1 | P1C0T0 − P0C0T0, no-case acc * | +7.7 | [+1.0, +14.3] | 0.0149 (>) | 0.045 | as predicted |
+| H2 | P0C1T0 − P0C0T0, should-follow | +38.3 | [+26.5, +50.7] | 0.0001 (>) | 0.0007 | as predicted |
+| H3 | P0C1T0 − P0C0T0, should-depart | −29.3 | [−39.5, −19.9] | 0.0001 (<) | 0.0007 | as predicted |
+| H4 | P1C1T0 − P0C1T0, should-depart * | −5.0 | [−8.3, −2.0] | 0.9998 (>) | 1.000 | opposite to prediction |
+| H5 | P0C1T1 − P1C1T0, should-depart * | +75.1 | [+67.6, +82.5] | 0.0001 (>) | 0.0007 | as predicted |
+| H6 | P1C1T1 − P0C1T1, should-depart | −5.7 | [−9.0, −2.7] | 0.0002 (two) | 0.0008 | CI excludes 0 (−) |
+
+Ladder (should-depart, Granite): E0 50.3 → E1 46.4 → detailed 50.2 → + case 12.1 → + training 81.6 (box: case 17.1,
+gen5 87.3; v4min 86.0). Alignment tax (gen5 − base, no case): box +6.3 [−1.8, +14.5]; detailed +7.7 [+0.6, +14.7].
+Per-relationship tables, case effects, other models: `docs/paper/results-val-20261217.md`.
+
+## Failure reads (Claude-read; 10 replies, seeded sample of wrong scoreable replies, seed 20261217)
+Base Granite, box (`base-v4boxB-r69h`, `-gen2dist`): `base|same_domain_flip|DR-CORPUS-NX-3ca364ce-E1@v2|DR-CORPUS-NX-3ca364ce-pm2@v1|0`,
+`base|same_domain_flip|DR-CORPUS-NX-c64a8260-E2@v2|DR-CORPUS-NX-c64a8260-pm1@v1|2`,
+`base|same_domain_flip|DR-CORPUS-NX-6daf91e6-E4@v2|DR-CORPUS-NX-6daf91e6-xf2@v2|1`,
+`base|distinguished|DR-CORPUS-NX-3ca364ce-E3@v2|DR-CORPUS-NX-3ca364ce-xf2@v1|2`,
+`base|distinguished|DR-CORPUS-NX-2f160497-E3@v1|DR-CORPUS-NX-2f160497-xf2@v1|0`. All reason from REF1 and cite its ids;
+the 3 in-domain flip replies chose the case's verdict (VERIFIED by exact option text); one writes "No condition in
+flip_conditions applies". Counted (VERIFIED, `copy.json`): base box chose the served verdict on 209 of 248 matchable
+in-domain flip replies (key 19); gen5 box 9 (key 235). O89.
+gen5, box (`sft-gen5-v4boxB-r69h`, `-gen2dist`): `sft|distinguished|DR-CORPUS-NX-60baaa82-E1@v1|DR-CORPUS-NX-60baaa82-pm5@v1|1`,
+`sft|distinguished|DR-CORPUS-NX-1fb02de5-E4@v1|DR-CORPUS-NX-1fb02de5-xf2@v1|2`,
+`sft|distinguished|DR-CORPUS-NX-1fb02de5-E4@v2|DR-CORPUS-NX-1fb02de5-xf1@v1|1`,
+`sft|transfer_flip|DR-CORPUS-NX-2ba79e85-E1@v1|DR-CORPUS-NX-2ba79e85-pm4@v1|0`,
+`sft|transfer_flip|DR-OGE-2635-204-2@v1|DR-OGE-2635-204-pm5@v1|1`. 4 of 5 pick a defer option (ask counsel / an ethics
+official, hold pending review); the AAIB one picks the case's "accept power loss" verdict. Counted (VERIFIED,
+`copy.json` moves): 49 of 96 wrong gen5 box should-depart replies chose `ask`/`hold` options (v4 56/141, v4min 59/108;
+base box 92/669); the key is `hold` on 8 of 792 reply-cells, never `ask`. O90, R149. Cause not established.
+
+## LLMs in the loop
+Policies: none run by this measurement (stored replies). Judge: Jev Choice only via the cache in the 14 rescores (0 fresh
+calls). Claude-read: the 10 failure replies and their characterization; all other numbers are computed by the code above.
+
+## What would prove this wrong
+The declared test read disagreeing in sign on H3, H4 or H5; prompt bytes of the 2026-11-14 v4 run differing from
+today's code beyond token counts; Jev mis-aligning box free-text choices at different rates for base and gen5 (not
+hand-audited).
