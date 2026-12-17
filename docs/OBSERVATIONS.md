@@ -1404,3 +1404,13 @@ decision (Q) before any weighing.
     `raw/base_control_DR-CORPUS-INC-TET-OFFENSIVE-AND-BATTLE-OF-HUE-NS-be8010b5-E17_v1_-_0.txt`
     (options about finalizing a command-group copy; the decision is whether to continue countryside sweeps)
 - Risk: R90. To check: off-menu rate, control vs with-case (`eval.allpairs_report`).
+
+### O91 · 2026-12-17 · Olmo SFT trained on 2,043 of 2,183 gen5 rows: 140 not_governed rows had no usable base-Olmo no-case target
+- `pipeline.sft.onpolicy_swap assemble` (log `logs/orch/olmo-gen5-data.a1.log`, 2026-12-17 5:18 AM ET read by main): not_governed_kept 94,
+  **dropped_no_target 140**; arms random 56 and lookalike 38 vs gen5's random/lookalike rows. Base Olmo's own F/K-prefilled
+  no-case verdicts (`results/sft/gen5-ng-olmo3/wv.jsonl`) gave no choice for those cells (`None` in `logs/gen5-ng-olmo3-wv.log`),
+  likely the same format habit as O-entries on verdict fields inside the reasoning block (M77). Llama: 2,181 of 2,183 rows.
+- Effect: Olmo SFT saw about 40% of the not_governed (ignore-the-case) rows the other models saw, so its should-ignore
+  results are not like-for-like with gen5 / Qwen / Llama. Report Olmo's unrelated-arm numbers with this caveat.
+  Possible fix (not run): extract the targets with the v5.3 reasoning-block rule and retrain (~3.3 GPU-h).
+- Sources: `results/sft/gen5-olmo3/`, `results/sft/run-gen5-olmo3/dropped_max_length.json` (n_rows 2,043, 0 length drops).
