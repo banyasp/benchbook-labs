@@ -85,16 +85,21 @@ def model_of(jid: str) -> str:
 
 
 def groups_of(jid: str) -> list[str]:
-    """ETA groups a job counts toward (a capability job counts for its model AND the capability line)."""
+    """ETA groups (main 2026-12-17 ~12:45 PM ET): a model's headline = its main results, capability excluded; its
+    capability runs are a separate line ("<model> capability"), and also count for "Capability suite"."""
     m = model_of(jid)
     if m == "Ops":
         return []
-    g = [m, "Everything"]
-    g.append("Capability suite" if is_cap(jid) else "Everything except capability")
-    return g
+    if is_cap(jid):
+        return [f"{m} capability", "Capability suite", "Everything"]
+    return [m, "Everything except capability", "Everything"]
 
 
-MODELS = ["Granite", "Qwen", "Llama", "Olmo", "P1 adapters", "Capability suite", "Everything except capability"]
+FAMS = ["Granite", "Qwen", "Llama", "Olmo", "P1 adapters"]
+ETA_ROWS = ([[m, f"{m}: main results"] for m in FAMS] + [[f"{m} capability", f"{m}: capability runs"] for m in FAMS]
+            + [["Everything except capability", "Everything except capability"], ["Capability suite", "Capability suite (all models)"],
+               ["Everything", "Everything"]])
+MODELS = [r[0] for r in ETA_ROWS if r[0] != "Everything"]
 
 
 def kind_of(j: dict) -> str:
@@ -799,7 +804,7 @@ def build(force_audit=False):
         if x not in sidx:
             sidx[x] = len(strs); strs.append(x)
         return sidx[x]
-    objectives = []
+    objectives = []   # 12:45 PM ET: the objectives panel is dropped (HYP definitions predate amendments 2f-2m)
     if P:
         for jid in jobs:
             try:
@@ -817,7 +822,7 @@ def build(force_audit=False):
             for x in base.segs if x["box"] != "local" or True]
     data = dict(generated_at=now, generated_et=ets(now, "%a %Y-%m-%d %-I:%M %p ET"), state_updated=state.get("updated"),
                 build_s=None, lanes=lanes, ondeck=ondeck, critical=crit, eta=eta, whatif=whatif, jobs=jobs, plan=plan,
-                stuck=stuck, held=held, chains=chains, strs=strs, objectives=objectives, telemetry=tele, audit=aud, est_check=est_check(jobs_yaml, E, now - 86400),
+                stuck=stuck, held=held, chains=chains, strs=strs, objectives=[], eta_rows=ETA_ROWS, telemetry=tele, audit=aud, est_check=est_check(jobs_yaml, E, now - 86400),
                 preempt=jobs_yaml.get("preempt"), local_client=jobs_yaml.get("local_client"),
                 constants=dict(turnover_s=TURNOVER, preempt_end_s=PREEMPT_END, restart_s=RESTART, foreign_hold_s=FOREIGN_HOLD),
                 sim_events=[[round(e["t"]), e["event"], e.get("job"), e.get("for_job") or e.get("box")] for e in base.events
