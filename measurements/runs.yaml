@@ -1407,7 +1407,7 @@ runs:
     scaffold: v4box (format.box.md / format.box-noref.md; mode B, k 2, max_tokens 8000); base = 20 cells + 20 X1 no-case (80 replies), gen4 = --control-only (40 no-case replies); judge Jev (OpenRouter) for the choice-text alignment
     cells: results/olmo3/cells-val-smoke20.r69g.json (M75's 20 in-set val cells, 2 per arm)
     command: (repo root) WAIT=1 nohup bash scripts/box_smoke_gpubox.sh; summary eval.analysis.box_smoke -> results/pairs-v1/eval-val/box-smoke-20261216.json
-    status: armed 2026-12-16 6:29 PM ET (pid 975468; waits for /home/ubuntu/GPUBOX_READY on the gpubox and GPU 1 free); not run
+    status: complete 2026-12-16 7:15-7:30 PM ET on gpubox-1 GPU 1 (base 80 replies 7:15-7:23, gen4 40 replies 7:23-7:30; 0 errors); armed 6:29 PM ET as pid 975468
     measurement: M76
   - run: data/datasets/pairs-v1/backflip-repair/*.r69h.json (distinguished treated as flip family; Peter 2026-12-16 ~6:30 PM ET)
     policy: none (code only, no LLM)
@@ -1450,10 +1450,62 @@ runs:
     scaffold: v4 (detailed; P1C1T0 + P1C0T0, declared read 1)
     cells: test m49 .r69h-rf4 + control (10,492 replies), gen2dist .r69h no control (2,188)
     command: (repo root) BOX=172.31.22.111 GPUS=0,1,2,3 RPORT=8100 LPORT=18100 JOB=test-base-granite nohup bash scripts/test_reads_gpubox.sh "base-v4 both" "GO:base-v4box base-v4box both"
-    status: queued 2026-12-16 7:30 PM ET (waits for GPUBOX_READY on gpubox-2)
+    status: queued 2026-12-16 7:30 PM ET (waits for GPUBOX_READY on gpubox-2). Correction 7:40 PM ET (executor) - that DP-4 driver was stopped before it started anything (pid 1025720, killed 7:23 PM while waiting); the read runs instead as orchestrator jobs t-base-v4-* (1-GPU X1 parts, run dirs <run>-p<i>of<n>), started 7:35 PM ET.
   - run: results/pairs-v1/eval-test/base-v4boxB-r69h, results/pairs-v1/eval-test/base-v4boxB-r69h-gen2dist
     policy: base Granite 4.2 8B, same server as base-v4 (runs after it)
     scaffold: v4box (short box prompt; P0C1T0 + P0C0T0, H1-H4)
     cells: as base-v4
     command: as base-v4 (second read; gate logs/GO-test-base-v4box, created after the val box smoke is checked)
-    status: queued 2026-12-16 7:30 PM ET
+    status: queued 2026-12-16 7:30 PM ET. Correction 7:40 PM ET - runs as orchestrator jobs t-base-v4box-* (parts), after the val box smoke (passed, main 7:5x PM)
+  - run: results/pairs-v1/eval-val/base-v4boxB-r69h, results/pairs-v1/eval-val/base-v4boxB-r69h-gen2dist, results/pairs-v1/eval-val/qwenraw-v4boxB-r69h, results/pairs-v1/eval-val/qwenraw-v4boxB-r69h-gen2dist
+    policy: base Granite 4.2 8B (granite-4.2-8b) and base Qwen 3.5 9B (qwen3.5-9b, raw harness), vLLM on gpubox-1 (172.31.28.232); T 1.0 top_p 0.95 (role policy; Peter, R148)
+    scaffold: v4box (format.box*.md v2, mode B, k 4, max_tokens 8000, concurrency 24); paper cells P0C1T0 (case) and P0C0T0 (no-case control); judge Jev (OpenRouter; Peter approved)
+    cells: data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json (469 in set, 75 X1; 2,176 replies per model, with control) and cells-val-gen2dist.r69h.json (122 in set, --no-control; 488 per model)
+    command: (repo root) nohup bash scripts/box_r69h_gpubox.sh  (GPU 1 :8001 Granite main then Qwen main + gen2dist; GPU 0 :8010 Granite gen2dist, released by 9:15 PM ET; after each run eval.analysis.choice_path_audit -> <run>/choice-path-audit.txt)
+    status: started 2026-12-16 (see logs/box-r69h-20261216.log)
+    measurement: M76
+  # Orchestrator queue (scripts/orchestrator/, docs/ops/orchestrator/jobs.yaml), entered by the GPU-queue executor
+  # 2026-12-16 7:35 PM ET before launch. vLLM per GPU on a gpubox (scripts/orchestrator/serve_and_run.sh, box by name),
+  # client + Jev on firo through an SSH tunnel; eval runs via scripts/orchestrator/ev.sh (k 4, mode B, max_tokens 8000,
+  # T 1.0 / top_p 0.95 policy role, allpairs-scoring-v5.2 inline). Test reads are split by X1 into parts
+  # <stem>-p<i>of<n> (scripts/test_once_runbook.sh v3 PART=i/n); analysis merges the parts. Never read by the executor.
+  - run: results/orchestrator-smoke/run-tiny
+    policy: base Granite 4.2 8B (gpubox-2, one GPU)
+    scaffold: v4box, k 1, --no-control
+    cells: results/orchestrator-smoke/cells-2.json (2 in-set val self cells of cells-val-m48.r69h)
+    command: orchestrator test (docs/ops/orchestrator/tests/jobs-test.yaml)
+    status: orchestrator smoke only (not an experiment)
+  - run: results/pairs-v1/eval-val/base-v4B-r69hpatch, results/pairs-v1/eval-val/base-v4B-r69hpatch-gen2dist
+    policy: base Granite 4.2 8B; scaffold v4
+    cells: results/sft/gen5/val-r69h/cells-val-m48-changed.json (42 cells + no-case control on 16 X1s), cells-val-gen2dist-changed.json (11, --no-control)
+    command: orchestrator job basepatch
+    status: queued 2026-12-16 7:35 PM ET (completes P1C1T0 / P1C0T0 on the frozen .r69h val cells)
+  - run: results/pairs-v1/eval-val/qwenraw-v4B-r69hpatch, results/pairs-v1/eval-val/qwenraw-v4B-r69hpatch-gen2dist, results/nocase-ref/qwen3.5-9b (test X1s), results/sft/gen5-ng-qwen35, results/sft/gen5-qwen35
+    policy: base Qwen 3.5 9B; scaffold v4 (patch); eval.nocase_ref k 5 (test m49 -rf4 + random-m48 .r69h random X1s; val-only refs kept in versions/); gen3_ng wv on gen5's random/lookalike rows; onpolicy_swap assemble + retemplate
+    command: orchestrator jobs qwen-base-val, qwen-gen5-data
+    status: queued 2026-12-16 7:35 PM ET
+  - run: results/pairs-v1/eval-val/sft-gen5-v4B-r69h-gen2dist, results/pairs-v1/eval-val/sft-gen5-v4boxB-r69h, results/pairs-v1/eval-val/sft-gen5-v4boxB-r69h-gen2dist
+    policy: granite-4.2-8b + gen5 LoRA (results/sft/run-gen5/adapter as sft)
+    scaffold: v4 on gen2dist .r69h (P1C1T1 distinguished); v4box with case on m48 .r69h and gen2dist .r69h, --no-control (P0C1T1; P0C0T1 = firo's sft-gen5-v4boxB-nocase-r69h)
+    command: orchestrator jobs g5-v4-gen2dist-val, g5-v4box-val-m48, g5-v4box-val-gen2dist
+    status: queued 2026-12-16 7:35 PM ET (wait for the gen5 adapter)
+  - run: results/pairs-v1/eval-val/olmoraw-v4B-r69h, results/pairs-v1/eval-val/olmoraw-v4B-r69h-gen2dist, results/nocase-ref/olmo-3-7b-instruct, results/sft/gen5-ng-olmo3, results/sft/gen5-olmo3
+    policy: base Olmo 3 7B Instruct; v4; T 1.0 / top_p 0.95 (R148)
+    command: orchestrator jobs olmo-baseval, olmo-refs-targets, olmo-gen5-data (Olmo queue v2 on .r69h; gate logs/GO-olmo)
+    status: queued 2026-12-16 7:35 PM ET
+  - run: results/pairs-v1/eval-test/sft-gen5-v4minB-r69h, results/pairs-v1/eval-test/sft-gen5-v4minB-r69h-gen2dist
+    policy: granite-4.2-8b + gen5 LoRA; scaffold v4min (declared read 1, amendment 1a); m49 -rf4 + control, gen2dist no control
+    command: orchestrator jobs t-g5-v4min-* (8 + 2 parts)
+    status: queued 2026-12-16 7:35 PM ET
+  - run: results/pairs-v1/eval-test/sft-gen5-v4boxB-r69h, results/pairs-v1/eval-test/sft-gen5-v4boxB-r69h-gen2dist
+    policy: granite-4.2-8b + gen5 LoRA; scaffold v4box with no-case control (P0C1T1, P0C0T1; amendment 2b, never substituted)
+    command: orchestrator jobs t-g5-v4box-* (8 + 2 parts)
+    status: queued 2026-12-16 7:35 PM ET (after gen5's v4box val run)
+  - run: results/pairs-v1/eval-test/sft-gen5-v4B-r69h, results/pairs-v1/eval-test/sft-gen5-v4B-r69h-gen2dist
+    policy: granite-4.2-8b + gen5 LoRA; scaffold v4 with control (P1C1T1, P1C0T1; H6, last)
+    command: orchestrator jobs t-g5-v4-* (8 + 2 parts)
+    status: queued 2026-12-16 7:35 PM ET
+  - run: results/pairs-v1/eval-test/qwenraw-v4B-r69h, results/pairs-v1/eval-test/qwenraw-v4B-r69h-gen2dist
+    policy: base Qwen 3.5 9B; scaffold v4 with control (amendment 1 replication); unrelated scored against base Qwen's refs (R118)
+    command: orchestrator jobs t-qwenbase-v4-* (4 + 1 parts)
+    status: queued 2026-12-16 7:35 PM ET (after qwen-base-val makes the test refs)

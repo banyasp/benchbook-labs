@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Test split, opened ONCE. v2 (Claude, GPU-queue executor, 2026-12-16 7:25 PM ET): amendment-2 cells and runs (audit RF1,
-# RF4). v1 (pre-amendment cells, one local DP=3 server) is scripts/versions/test_once_runbook.v1-pre-amendment-cells.sh.
+# RF4). v3 (7:50 PM ET): runs.yaml check on the run stem (parts), non-zero exit if any read fails. v1 (pre-amendment cells, one local DP=3 server) is scripts/versions/test_once_runbook.v1-pre-amendment-cells.sh.
 #
 # Declared in docs/TEST-DECLARATION-2026-12-15.md (amendments 1, 1a, 1b, 2, 2a):
 #   cells  M = data/datasets/pairs-v1/backflip-repair/cells-test-m49.r69h-rf4.json (.r69h with the 2 RF4 duplicates
@@ -63,16 +63,16 @@ ev() {  # $1 run, $2 model key, $3 scaffold, $4 cells, rest: extra flags
     local tag="p${PART%/*}of${PART#*/}"; mkdir -p $T/_parts
     run=$run-$tag; part_cells $cells $T/_parts/$run.json || return 1; cells=$T/_parts/$run.json
   fi
-  grep -qF "$T/$run" measurements/runs.yaml || { say "!! no runs.yaml entry for $T/$run: not started"; return 1; }
+  grep -qF "$T/${run%-p*of*}" measurements/runs.yaml || { say "!! no runs.yaml entry for $T/${run%-p*of*}: not started"; FAIL=$((FAIL + 1)); return 1; }
   mkdir -p $T/$run
-  curl -sf $URL/models > $T/$run/served-models.json || { say "!! endpoint $URL down"; return 1; }
+  curl -sf $URL/models > $T/$run/served-models.json || { say "!! endpoint $URL down"; FAIL=$((FAIL + 1)); return 1; }
   if [ -n "${LORA_EXPECT:-}" ] && ! grep -q "$LORA_EXPECT" $T/$run/served-models.json; then
-    say "!! served adapter does not match LORA_EXPECT=$LORA_EXPECT"; return 1; fi
+    say "!! served adapter does not match LORA_EXPECT=$LORA_EXPECT"; FAIL=$((FAIL + 1)); return 1; fi
   say "eval start $run ($model $sc, $(basename $cells) $*)"
   env BENCHBOOK_MODEL_POLICY__BASE_URL=$URL .venv/bin/python -m eval.allpairs run --run $T/$run --cells $cells \
     --model $model --mode B --scaffold $sc -k 4 --max-tokens 8000 --concurrency $CONC --allow-test-x2 "$@" \
     >> logs/eval-test-$run.log 2>&1
-  local rc=$?
+  local rc=$?; [ $rc = 0 ] || FAIL=$((FAIL + 1))
   say "eval end $run rc=$rc samples=$(wc -l < $T/$run/samples.jsonl 2>/dev/null || echo 0) errors=$(wc -l < $T/$run/errors.jsonl 2>/dev/null || echo 0)"
   return $rc
 }
@@ -86,7 +86,7 @@ both() {  # $1 run stem, $2 model key, $3 scaffold, $4 which (m49|gen2dist|both)
   esac
 }
 
-W=${2:-both}
+W=${2:-both}; FAIL=0
 case "${1:-}" in
   base-v4)           both base-v4B base v4 $W ;;
   base-v4box)        both base-v4boxB base v4box $W ;;
@@ -101,3 +101,4 @@ case "${1:-}" in
   qwensft-v4)        both qwensft-v4B qwensft v4 $W ;;
   *) echo "usage: URL=... $0 base-v4|base-v4box|gen5-v4min|gen5-v4box|gen5-v4box-nocase|gen5-v4|qwenbase-v4|qwenbase-v4box|qwensft-v4min|qwensft-v4box|qwensft-v4 [m49|gen2dist|both]"; exit 2 ;;
 esac
+exit $FAIL

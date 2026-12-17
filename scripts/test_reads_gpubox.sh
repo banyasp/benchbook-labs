@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SUPERSEDED 2026-12-16 7:35 PM ET by the orchestrator (scripts/orchestrator/); never ran a read (stopped while waiting).
 # Test reads on a gpubox (Claude, GPU-queue executor, 2026-12-16 ~7:30 PM ET; docs/ops/gpu-queue-20261216.md tiers C-E).
 # One vLLM server with data parallelism over the given GPUs of ONE pinned box (never looked up by tag: two boxes carry
 # benchbook=gpubox), an SSH tunnel to firo, then scripts/test_once_runbook.sh reads in order (client + Jev on firo).

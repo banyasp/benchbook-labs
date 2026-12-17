@@ -1,0 +1,29 @@
+# Orchestrator self-test queue (2026-12-16). Run with a separate state/events/status (see README "Tests").
+jobs:
+  - id: test-tiny-real
+    priority: 1
+    owner: orchestrator
+    gpus: 1
+    box: gpubox-2
+    gpu_ids: [0]
+    script: scripts/orchestrator/serve_and_run.sh
+    args: ["K=1 bash scripts/orchestrator/ev.sh results/orchestrator-smoke/run-tiny base v4box results/orchestrator-smoke/cells-2.json --no-control"]
+    env: {MODEL: ibm-granite/granite-4.2-8b, NAME: granite-4.2-8b}
+    est_hours: 0.2
+    max_retries: 0
+    progress: [results/orchestrator-smoke/run-tiny/samples.jsonl]
+  - id: test-forced-fail
+    priority: 2
+    owner: orchestrator
+    gpus: 0
+    command: "echo forced failure; exit 3"
+    est_hours: 0.01
+    max_retries: 2
+  - id: test-after-fail
+    priority: 3
+    owner: orchestrator
+    gpus: 0
+    command: "echo should never start"
+    est_hours: 0.01
+    max_retries: 0
+    deps: {jobs: [test-forced-fail]}

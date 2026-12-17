@@ -1,0 +1,85 @@
+# GPU-queue orchestrator
+
+Written by Claude (GPU-queue executor) on Wed 2026-12-16, from Peter's orchestration requirements (relayed by main
+~7:40 PM ET): work keeps moving when no agent is awake. A daemon on firo runs the queue on the gpuboxes. It never
+schedules on firo's GPU, never stops firo and never terminates an instance.
+
+## Files
+| path | what |
+|---|---|
+| `scripts/orchestrator/orchestrator.py` | the daemon (one tick every 60 s) |
+| `scripts/orchestrator/watchdog.sh` | until-loop restarter; pidfiles `docs/ops/orchestrator/{watchdog,daemon}.pid` |
+| `scripts/orchestrator/serve_and_run.sh` | generic GPU job: vLLM on the job's GPUs of one named box (DP = #GPUs), SSH tunnel to firo, client commands on firo; exit code = number of failed commands |
+| `scripts/orchestrator/ev.sh` | one `eval.allpairs` run; refuses a run with no `measurements/runs.yaml` entry; saves `<run>/served-models.json` |
+| `scripts/orchestrator/make_jobs.py` | wrote the initial queue from `docs/ops/gpu-queue-20261216.md` (run once; refuses to overwrite) |
+| `docs/ops/orchestrator/jobs.yaml` | **the queue** (edit here) |
+| `docs/ops/orchestrator/state.json` | per-job status, attempts, pid, box, GPUs, start, ETA; per-box idle timer |
+| `docs/ops/orchestrator/events.jsonl` | start, done, fail, retry, hung, unhung, cancelled, box-idle, box-busy, box-stopped, tracked-*, daemon-start/stop/restart, tick-error |
+| `docs/ops/gpu-queue-status.md` | regenerated every tick: each GPU's job, start and ETA; the queue; the last events |
+| `logs/orch/<job>.a<attempt>.log` (+ `.rc`) | each attempt's output and exit code (box-only, gitignored) |
+
+## Start / stop / inspect
+```
+cd /home/ubuntu/benchbook-labs
+nohup bash scripts/orchestrator/watchdog.sh >> logs/orch/watchdog.log 2>&1 &     # start (add --dry-stop to never stop boxes)
+touch docs/ops/orchestrator/STOP                                                    # stop daemon + watchdog; running jobs continue
+cat docs/ops/gpu-queue-status.md; tail -n 20 docs/ops/orchestrator/events.jsonl    # inspect
+python3 scripts/orchestrator/orchestrator.py --once --dry-run --state /tmp/s.json --events /tmp/e.jsonl --status /tmp/st.md   # what would start now
+```
+A restarted daemon re-reads `state.json` and re-adopts running jobs by pid (jobs run in their own sessions).
+
+## The queue (`jobs.yaml`)
+Each job: `id`, `priority` (lower = sooner; equal = file order), `owner` (`orchestrator`, or an agent name for a tracked
+job), `gpus` (0 = a CPU step on firo), `box` (`any` | `gpubox-1` | `gpubox-2`; `firo` is never scheduled), optional
+`gpu_ids` (pin), `script` + `args` or `command`, `env` (MODEL, NAME, LORA, LORA_NAME for `serve_and_run.sh`), `deps`
+(`jobs`: ids that must be done; `files`: paths that must exist; `not_running`: pgrep patterns; `after_et`:
+"YYYY-MM-DD HH:MM"), `max_retries`, `est_hours`, `progress` (globs whose growth counts as progress), `note`.
+- **Add a job:** append an entry (new unique id) with its runs.yaml entry written first. The next tick picks it up.
+- **Cancel:** add `cancel: true` (a running job's process group gets SIGTERM; its GPUs are released).
+- **Park:** `hold: true`; remove it to release. Held jobs are placeholders (Qwen/Olmo training needs a box-side
+  training runner that is not written yet; Llama 3.1 8B and Ministral are tier-I placeholders).
+- **Tracked jobs** (`track:`): other agents' jobs. Read-only: status from `pgrep` on firo / a done file; their GPUs are
+  reserved (`reserve`) while they run, and while waiting until `reserve_until_et` (or forever if none), unless
+  `release_log` [file, text] shows the release line.
+
+## Rules the daemon applies
+- **Boxes by name only** (`docs/ops/boxes.json`, `scripts/box_ip.sh`); never the shared `benchbook=gpubox` tag.
+- **Free GPU** = box READY, < 1,000 MiB used, no compute process, no `/home/ubuntu/GPU_CLAIMS/gpu<N>` file, not
+  reserved by a tracked job, not used by a running orchestrator job. Before launch it writes the claim files
+  (`<job id> <time> orchestrator`) and removes them when the job ends.
+- **Order:** highest priority first; a job that does not fit leaves the GPUs to lower-priority jobs (backfill).
+  Test reads are 1-GPU X1 parts, so nothing waits for a whole box.
+- **Retries:** exit code != 0 → retry after 5 min × 2^(attempt−1), up to `max_retries`, then `failed` (dependents stay
+  blocked). eval.allpairs resumes, so a retry only generates the missing replies (no repeated Jev spend).
+- **Hung:** a running job whose log and progress files have not grown for 30 min gets a `hung` event (not killed).
+- **Idle stop:** a gpubox with no running job, no tracked reservation, no GPU process, no claim and no pending /
+  blocked / retrying job that could run there, for 20 min → `aws ec2 stop-instances` (never terminate) + `box-stopped`.
+  A pending job blocked on a file that never appears keeps the box up (conservative): cancel or hold it.
+- Outputs are written on firo by the clients; nothing is copied back from a box.
+
+## Tests (2026-12-16; see "Test record" below)
+`docs/ops/orchestrator/tests/jobs-test.yaml` with a scratch state/events/status, `--interval 15 --idle-min 1
+--dry-stop --backoff-scale 0.005`: (1) a tiny real job on gpubox-2 GPU 0 (2 val cells, k 1, `--no-control`, run dir
+`results/orchestrator-smoke/run-tiny`); (2) a forced failure (`exit 3`, max_retries 2) and a dependent job that must
+stay blocked; (3) gpubox-2 idle once the test jobs end → `box-idle`, then `box-stopped` with `dry: true` (no AWS call).
+Plus a `--once --dry-run` on the real queue.
+
+## Test record
+Run Wed 2026-12-16 7:31-7:35 PM ET (clock: event `ts` from `TZ=America/New_York`), by the executor. Records:
+`docs/ops/orchestrator/tests/events-test-20261216.jsonl`, `tests/state-test-20261216.json`; job logs
+`logs/orch/test-*.a<n>.{log,rc}` (box-only).
+- **Dry run on the real queue** (`--once --dry-run`, 7:30 PM): tracked jobs read correctly (gen5 training / evals running,
+  box smoke done, box-r69h running, Qwen kernels running); it would start basepatch, qwen-base-val and test parts p1, p2
+  of base-v4 on gpubox-2 GPUs 0-3, nothing on gpubox-1 (all four GPUs reserved by tracked jobs). VERIFIED (events).
+- **Tiny real job** on gpubox-2 GPU 0: started 7:31:43, done 7:33:16 (0.03 h): `results/orchestrator-smoke/run-tiny`
+  has 2 samples, 0 errors, `served-models.json` lists granite-4.2-8b; afterwards GPU 0 at 0 MiB, no claim file, no tmux
+  server on the box. VERIFIED (`wc -l`, `ls /home/ubuntu/GPU_CLAIMS`, `nvidia-smi`, `tmux ls`).
+- **Daemon restart / re-adoption:** the daemon was killed and restarted at 7:32:38 while the tiny job ran; the new
+  daemon (not the job's parent) saw it finish through its rc file. VERIFIED (`done` event from daemon pid 1036487).
+- **Forced failure** (`exit 3`, max_retries 2): fail rc 3 → retry → fail → retry → fail `final: true` (3 attempts), and
+  the dependent job stayed `blocked` ("job test-forced-fail failed"). VERIFIED (events 7:32:40-7:34:09).
+  Bug found and fixed before this run: `exit` inside the command ended the wrapper before it wrote the rc file (rc read
+  as 99); commands now run in a subshell. Also: children are now reaped (no zombies).
+- **Idle box** (`--idle-min 1 --dry-stop`): `box-idle` gpubox-2 7:33:34 (after its last GPU job), `box-stopped` with
+  `dry: true` 7:34:44; EC2 state afterwards `running` (no AWS stop call). VERIFIED (events; `aws ec2 describe-instances`).
+- Not tested live: a real stop-instances call, the hung event (30 min), cancel-kill of a running job.
