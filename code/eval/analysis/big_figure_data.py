@@ -260,14 +260,16 @@ def main():
         keys = ("replies", "chose_case_verdict", "correct", "no_choice")
         checks[f"copy_{cid}_vs_copy.json[{run}]"] = {"mine": {k: mine.get(k, 0) for k in keys}, "copy.json": {k: ref.get(k, 0) for k in keys},
                                                       "pass": all(mine.get(k, 0) == ref.get(k, 0) for k in keys)}
-    lc = next(c for c in conds if c.id == "luna-P1C1T0")
+    # refresh (2026-12-17): rebuild an API condition that is complete when read (a run still writing differs between reads)
+    kid = next(cid for cid in ("nova-P1C1T0", "luna-P1C1T0") if cid in PVJ["conditions"] and not PVJ["conditions"][cid].get("partial"))
+    lc = next(c for c in conds if c.id == kid)
     re_ = cond_numbers(lc, data[lc.id], T, REF.get(lc.model, {}), s2, a.B)
     pj = PVJ["conditions"][lc.id]
     diffs = [(r, re_["rels"][r]["S"], pj["rels"][r]["S"], round(re_["rels"][r]["acc"], 6), round(pj["rels"][r]["acc"], 6))
              for r in pj["rels"] if (re_["rels"][r]["S"], re_["rels"][r]["N"], round(re_["rels"][r]["acc"], 6), [round(v, 6) for v in re_["rels"][r]["ci"]])
              != (pj["rels"][r]["S"], pj["rels"][r]["N"], round(pj["rels"][r]["acc"], 6), [round(v, 6) for v in pj["rels"][r]["ci"]])]
     fd = [k for k in pj["families"] if round(re_["families"][k]["acc"], 6) != round(pj["families"][k]["acc"], 6)]
-    checks["rebuild_luna-P1C1T0_vs_paper-val.json"] = {"rels_checked": len(pj["rels"]), "families_checked": len(pj["families"]),
+    checks[f"rebuild_{kid}_vs_paper-val.json"] = {"rels_checked": len(pj["rels"]), "families_checked": len(pj["families"]),
                                                        "rel_diffs": diffs, "family_diffs": fd, "pass": not diffs and not fd}
     print(json.dumps(checks, indent=1))
     if a.check:

@@ -82,12 +82,14 @@ TRAIN_LINE = ("Reason analogically from the case to your decision. Write your st
 CANDS = [
     {"key": "T0P0", "code": "T0·P0", "label": "base · short box prompt", "harness": "v4box",
      "case": "P0C1T0", "nocase": "P0C0T0", "e0": "P0C0T0E0"},
+    {"key": "T0P0E0", "code": "T0·P0·E0", "label": "base · short box prompt · no equities (amendment 2l)", "harness": "v4box",
+     "case": "P0C1T0E0", "nocase": "P0C0T0E0"},
     {"key": "T0P1", "code": "T0·P1", "label": "base · detailed prompt", "harness": "v4",
      "case": "P1C1T0", "nocase": "P1C0T0"},
     {"key": "T1P0", "code": "T1·P0→P0", "label": "gen5 SFT · inferred with its training prompt", "harness": "v4min",
      "case": "PminC1T1", "nocase": "P0C0T1", "nocase_harness": "v4box", "nocase_note": L1_NOTE},
     {"key": "T1P1", "code": "T1·P1→P1", "label": "SFT trained on the detailed prompt · detailed prompt", "harness": "v4",
-     "case": "P1tC1T1", "nocase": "P1tC0T1", "missing": "not trained yet"},
+     "case": "P1tC1T1", "nocase": "P1tC0T1", "nocase_harness": "v4box", "nocase_note": L1_NOTE, "missing": "not trained yet"},
 ]
 API_CANDS = [{"key": "P0", "code": "P0", "label": "short box prompt", "harness": "v4box", "case": "P0C1T0", "nocase": "P0C0T0", "e0": "P0C0T0E0"},
              {"key": "P1", "code": "P1", "label": "detailed prompt", "harness": "v4", "case": "P1C1T0", "nocase": "P1C0T0"}]
@@ -96,7 +98,7 @@ OTHER = [{"key": "X", "code": "T1·P0→P1", "label": "crossed cell: gen5 SFT ·
 RECORDS_ONLY_EXTRA = {"o-P0C1T1"}   # Olmo SFT + box + case (big-figure.json): the same kind as paper_val's records_only box cells
 BF_EXTRA = {"o-P0C1T1", "o-P0C0T1", "q-P1C1T1", "q-P1C0T1"}   # copied from big-figure.json as saved
 OPEN = [("g", "Granite 4.2 8B", "primary model; SFT = gen5"), ("q", "Qwen 3.5 9B", "replication; SFT = Qwen gen5"),
-        ("l", "Llama 3.1 8B", "replication; SFT = Llama gen5"), ("o", "Olmo 3 7B", "replication; SFT = Olmo gen5 (O92 adapter)")]
+        ("l", "Llama 3.1 8B", "replication; SFT = Llama gen5"), ("o", "Olmo 3 7B", "replication; SFT = Olmo gen5, retrained olmo3b adapter (all 2,183 rows)")]
 API = [("luna", "GPT-6 Luna"), ("nova", "Amazon Nova 2 Lite"), ("haiku", "Claude Haiku 5.5"), ("gemfl", "Gemini 3.5 Flash-Lite")]
 RELS = [("self", "Own case", "O"), ("neighbor", "In-domain neighbor", "F"), ("transfer", "Cross-domain transfer", "F"),
         ("noflip", "Non-flip edit", "F"), ("xd_neighbor", "Cross-domain neighbor", "F"), ("xd_noflip", "Cross-domain non-flip edit", "F"),
@@ -119,10 +121,6 @@ EXTRA_STAR = ("computed by this page's builder with eval.analysis.paper_val's ow
               "reference); replies as stored, scored allpairs-scoring-v5.1 (not re-scored to v5.3; M77 found v5.3 changed "
               "choices only for Olmo and Granite v4min no-case replies among the runs it covered — RECORD)")
 EXTRA = [  # id, model, P, C, T, E, label, runs
-    ("haiku-P1C0T0", "api", "P1", "C0", "T0", "E1", "Claude Haiku 5.5, detailed v4, no case",
-     [("haiku55-v4-16k", "orig"), ("haiku55-v4-16k-gen2dist", "orig"), ("haiku55-v4-16k-randfix", "orig")]),
-    ("haiku-P1C1T0", "api", "P1", "C1", "T0", "E1", "Claude Haiku 5.5, detailed v4, case",
-     [("haiku55-v4-16k", "orig"), ("haiku55-v4-16k-gen2dist", "orig"), ("haiku55-v4-16k-randfix", "orig")]),
     ("gemfl-P1C0T0", "api", "P1", "C0", "T0", "E1", "Gemini 3.5 Flash-Lite, detailed v4, no case",
      [("gemini35fl-v4-16k", "orig"), ("gemini35fl-v4-16k-gen2dist", "orig")]),
     ("gemfl-P1C1T0", "api", "P1", "C1", "T0", "E1", "Gemini 3.5 Flash-Lite, detailed v4, case",
@@ -187,7 +185,12 @@ def extra_conditions(pv, B):
     P.configure("val")
     T, changed, ctl = P.targets()
     # known-answer check: the same path must reproduce paper_val's saved Luna P1 numbers
-    known = {c.id: c for c in P.conditions() if c.id in ("luna-P1C1T0", "luna-P1C0T0")}
+    # refresh (2026-12-17): check on API conditions that are complete when read (a run still writing would differ between
+    # paper_val's read and this one); Nova 2 Lite P1 first, Luna P1 when complete
+    pick = [cid for cid in ("nova-P1C1T0", "nova-P1C0T0", "luna-P1C1T0", "luna-P1C0T0")
+            if cid in pv["conditions"] and not pv["conditions"][cid].get("partial")][:2]
+    known = {c.id: c for c in P.conditions() if c.id in pick}
+    assert known, "no complete API condition for the known-answer check"
     check = {}
     for cid, c in known.items():
         mine, _ = cond_entry(P, c, T, changed, ctl, B)
@@ -208,7 +211,7 @@ def extra_conditions(pv, B):
         if diffs:
             raise SystemExit(f"known-answer check FAILED for {cid}: {diffs[:8]} (paper_val code and its saved output disagree; "
                              "re-run eval.analysis.paper_val first)")
-    print("known-answer check (Luna P1 via this builder == paper-val.json):", json.dumps(check))
+    print("known-answer check (API P1 via this builder == paper-val.json):", json.dumps(check))
     out, covs = {}, {}
     for cid, model, Pp, C, Tt, E, label, runs in EXTRA:
         c = P.Cond(cid, model, Pp, C, Tt, E, label, runs, star=EXTRA_STAR)
@@ -242,8 +245,8 @@ def build(test_flag: bool, B: int):
     pa = json.load(open(PV / "path-audit.json"))
     extra, extra_cov, check = extra_conditions(pv, B)
     bf = json.load(open(PV / "big-figure.json"))
-    bfx = {k: v for k, v in bf["extra_conditions"].items() if k in BF_EXTRA and not v.get("status")}
-    assert not set(bfx) & set(pv["conditions"]), "big-figure.json extra overlaps paper-val.json"
+    # refresh (2026-12-17): paper_val now lists some of these ids itself (e.g. o-P0C0T1 = the olmo3b adapter); paper_val wins
+    bfx = {k: v for k, v in bf["extra_conditions"].items() if k in BF_EXTRA and not v.get("status") and k not in pv["conditions"]}
     conds = {**pv["conditions"], **extra, **bfx}
     cov = {**cov, **extra_cov, **{k: bf["coverage"][k] for k in bfx if k in bf["coverage"]}}
     notes, note_id = {}, {}
@@ -259,7 +262,7 @@ def build(test_flag: bool, B: int):
         ns = []
         if c.get("star"):
             ns.append(note(c["star"]))
-        if cid.startswith("o-") and c["T"] == "T1":
+        if cid.startswith("o-") and c["T"] == "T1" and any(r.startswith("olmosft-gen5") for r in c.get("runs", [])):   # first adapter only
             ns.append(note(O92))
         pn = partial_note(cov.get(cid), c.get("missing_runs"))
         partial = bool(pn) or bool(c.get("missing_runs"))
@@ -279,6 +282,8 @@ def build(test_flag: bool, B: int):
                 col[k] = f"{pre}-{cd[k]}" if f"{pre}-{cd[k]}" in C else None
         if model:
             col["model"] = model
+        if col.get("missing") and any(col.get(k) and C[col[k]].get("runs") for k in ("case", "nocase")):
+            col.pop("missing")                         # the runs have landed (e.g. T1·P1→P1)
         return col
     for pre, lab, sub in OPEN:
         other = [oc for oc in (cand_col(pre, o) for o in OTHER) if oc.get("case") or oc.get("nocase")]
@@ -287,6 +292,11 @@ def build(test_flag: bool, B: int):
     for pre, lab in API:
         for cd in API_CANDS:
             col = cand_col(pre, cd, lab)
+            blk = pv.get("blocked", {}).get(f"{pre}-{cd['case']}")
+            if blk:                                    # e.g. Claude Haiku 5.5 P1 (main, 2026-12-17)
+                col = {**{k: v for k, v in col.items() if k not in ("case", "nocase", "e0")}, "missing": blk}
+                api_cols.append(col)
+                continue
             if any(col.get(k) for k in ("case", "nocase", "e0")):
                 api_cols.append(col)
     blocks.append({"id": "api", "label": "API models (untrained)", "sub": "candidates = model × prompt (short box P0 / detailed P1); no SFT",

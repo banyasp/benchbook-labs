@@ -44,7 +44,7 @@ R = json.load(open(PV / "paper-val.json"))
 COV = json.load(open(PV / "coverage.json"))
 BF = json.load(open(PV / "big-figure.json"))
 E = html.escape
-C = {**R["conditions"], **{k: v for k, v in BF["extra_conditions"].items() if not v.get("status")}}
+C = {**{k: v for k, v in BF["extra_conditions"].items() if not v.get("status")}, **R["conditions"]}   # paper_val wins (refresh)
 COVA = {**COV, **{k: v for k, v in BF["coverage"].items() if k not in COV}}
 SIG = R["seed_sd_upper_pts"]
 
@@ -85,7 +85,8 @@ CANDS = [{"key": "T0P0", "code": "T0·P0", "label": "base · short box prompt (v
          {"key": "T0P1", "code": "T0·P1", "label": "base · detailed prompt (v4)", "slot": 3, "case": "P1C1T0", "nocase": "P1C0T0"},
          {"key": "T1P0", "code": "T1·P0→P0", "label": "gen5 SFT · its training prompt (v4min)", "slot": 7,
           "case": "PminC1T1", "nocase": "P0C0T1", "l1": True},
-         {"key": "T1P1", "code": "T1·P1→P1", "label": "SFT trained on the detailed prompt · v4", "slot": 5, "missing": "not trained yet"}]
+         {"key": "T1P1", "code": "T1·P1→P1", "label": "SFT trained on the detailed prompt · v4", "slot": 5, "missing": "not trained yet",
+          "case": "P1tC1T1", "nocase": "P1tC0T1", "l1": True}]
 L1 = ("Scored with the box prompt (v4box), not the training prompt v4min; see limitation L1 (docs/paper/LIMITATIONS.md, "
       "amendment 2j). Under v4min with no case the trained model writes a layout the scorer cannot read (records only).")
 RECORDS_ONLY_EXTRA = ["o-P0C1T1"]
@@ -204,7 +205,10 @@ def plain_bar(pre, suf):
 def cand_bar(pre, cd, group, mode):
     if pre in API_ROWS and cd["key"].startswith("T1"):
         return {"miss": "untrained (API)"}
-    if cd.get("missing"):
+    blk = R.get("blocked", {}).get(f"{pre}-{cd.get('case')}")
+    if blk:
+        return {"miss": blk}
+    if cd.get("missing") and not any(C.get(f"{pre}-{cd.get(k)}", {}).get("runs") for k in ("case", "nocase")):
         return {"miss": cd["missing"]}
     if group == "NC":
         b = plain_bar(pre, cd["nocase"])

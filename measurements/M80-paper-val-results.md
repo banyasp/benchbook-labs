@@ -164,3 +164,21 @@ H5m +72.4 [+63.1, +81.1]; Llama gen5 v4min should-depart 82.2%, no case 0/300. Q
 - Schema diff in `paper-val.json` (told main): conditions carry `records_only`; `byfamily` drops `S5box`, `Sbox-vs-v4min`;
   `tax` keys renamed again; `case_effect` levels renamed (`T1·P0`, `T1[P1]·P1`, `crossed (secondary)`, `qwen T1·P0`,
   `llama T1·P0`; `P0T1`, `P1T1`, `PminT1` removed).
+
+## Update 2026-12-17, 12:28-12:45 PM ET (refresh command; new val runs; amendments 2k-2m)
+- `docs/site/refresh_results.sh` (one command, VAL only): paper_val --split val, big_figure_data, build_results_grid,
+  build_big_figure, build_results_val, apply_nav; prints the result-page files to publish and a cell diff
+  (`docs/site/refresh_diff.py` OLD NEW). Measured runtime 45-63 s (four runs, 12:34-12:40 PM ET).
+- paper_val v4 (v3 kept: `versions/paper_val.v3-2i2j.py`): bootstrap draws cached per (X1 count, B, seed) with the
+  generator state restored, so every number is identical to drawing anew: VERIFIED (rerun vs the 11:14 AM ET output: 0
+  differences outside one condition whose runs had changed on disk); runtime ~3 min -> ~45 s. Parted runs join the parts
+  that exist and mark the missing ones (partial). New conditions: g-P0C1T0E0 (base box case, no equities; amendment 2l;
+  + its E1 − E0 secondary per family / relationship), gen5-p1 for Granite / Qwen / Llama (v4 case + box no-case, L1),
+  Olmo olmo3b adapter (v4min case + box no-case; replaces the O92 adapter in o-PminC1T1), API on .r69h (Luna / Nova P0
+  and P1, Haiku 5.5 P0; Haiku P1 listed as "blocked by provider"). Crossed cell records only (amendment 2m; S6cross
+  removed). Conditions carry `partial`; paper-val.json gains `blocked`, `equities_case`.
+- Minimal edits to the grid / big-figure builders (versions kept): paper_val wins over big-figure.json extras with the same
+  id; the T0·P0·E0 grid column; T1·P1→P1 shows data once its runs exist; Haiku P1 "blocked by provider"; the builders'
+  known-answer checks use a complete API condition (Nova 2 Lite P1) because a run still writing differs between reads.
+- Checks (VERIFIED, refresh output 12:38-12:39 PM ET): between consecutive refreshes only partial conditions changed
+  (g-P0C1T0E0, luna-P1C1T0); grid known-answer check on Nova P1 0 differences; no condition unplaced.

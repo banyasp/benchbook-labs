@@ -92,9 +92,22 @@ def run_dirs(run):
     if not parts:
         return None
     n = {v[0] for v in parts.values()}
-    if len(n) != 1 or set(parts) != set(range(1, n.pop() + 1)):
+    if len(n) != 1:
         return None
-    return [parts[i][1] for i in sorted(parts)]
+    return [parts[i][1] for i in sorted(parts)]          # possibly not all parts yet: see missing_parts()
+
+
+def missing_parts(run):
+    """Names of the parts of a parted run that do not exist yet ([] for an unparted or complete run)."""
+    if (EV / run / "samples.jsonl").exists():
+        return []
+    got, n = set(), None
+    for d in EV.glob(f"{run}-p*of*"):
+        m = re.fullmatch(re.escape(run) + r"-p(\d+)of(\d+)", d.name)
+        if m and (d / "samples.jsonl").exists():
+            got.add(int(m.group(1)))
+            n = int(m.group(2))
+    return [f"{run}-p{i}of{n}" for i in range(1, n + 1) if i not in got] if n else []
 
 RELS = [("self", "own case", "O"), ("neighbor", "in-domain neighbor", "F"), ("transfer", "cross-domain transfer", "F"),
         ("noflip", "non-flip edit", "F"), ("xd_neighbor", "cross-domain neighbor", "F"),
@@ -138,6 +151,9 @@ class Cond:
         return f"{self.P}{self.C}{self.T}" + ("E0" if self.E == "E0" else "")
 
 
+L1_STAR = ("no case served, trained model: scored with the box prompt (v4box), not its training prompt; limitation L1 "
+           "(docs/paper/LIMITATIONS.md; amendment 2j)")
+BLOCKED = {"haiku-P1C1T0": "blocked by provider", "haiku-P1C0T0": "blocked by provider"}   # Haiku 5.5 P1 (main, 2026-12-17)
 ORIG_P1 = ("built from the original-cell run (generated 2026-11-14 / gen2dist 2026-12-11, random cells from -m48rand "
            "2026-12-13 and -randfix 2026-12-12) for the unchanged cells plus the patch run (2026-12-17) for the 42 + 11 "
            "changed flip / distinguished cells and the no-case replies of their new X1s; same scaffold v4, mode B, k 4, "
@@ -168,9 +184,11 @@ def conditions():
       star="v4min = gen5's training prompt (one line, no verdict template); not a cube prompt level", primary=True)
     g("g-P1tC1T1", "granite", "P1t", "C1", "T1", "E1", "gen5-p1 (trained with the detailed v4 prompt), v4, case",
       [("sft-gen5p1-v4B-r69h", "r69h"), ("sft-gen5p1-v4B-r69h-gen2dist", "r69h")],
-      star="P1-trained adapter (amendment 2g); run names assumed until the runs exist", primary=True)
-    g("g-P1tC0T1", "granite", "P1t", "C0", "T1", "E1", "gen5-p1 (trained with v4), v4, no case", [("sft-gen5p1-v4B-r69h", "r69h")],
-      star="P1-trained adapter (amendment 2g); run name assumed until the run exists", primary=True)
+      primary=True)
+    g("g-P1tC0T1", "granite", "P1t", "C0", "T1", "E1", "gen5-p1 (trained with v4), no case scored with the box prompt",
+      [("sft-gen5p1-v4boxB-nocase-r69h", "r69h")], star=L1_STAR, primary=True)
+    g("g-P0C1T0E0", "granite", "P0", "C1", "T0", "E0", "base Granite, box, case, no equities",
+      [("base-v4boxB-noeq-r69h", "r69h"), ("base-v4boxB-noeq-r69h-gen2dist", "r69h")], primary=True)
     g("g-PminC0T1", "granite", "Pmin", "C0", "T1", "E1", "gen5, v4min, no case", [("sft-gen5-v4minB-r69h", "r69h")],
       star="v4min no-case: gen5 was never trained without a case (no no-case rows); format failures expected (gen4: 1/244)",
       primary=True)
@@ -199,8 +217,15 @@ def conditions():
     g("l-P0C0T1", "llama", "P0", "C0", "T1", "E1", "Llama gen5 SFT, box, no case", [("llamasft-gen5-v4boxB-r69h", "r69h")])
     g("l-P0C1T1", "llama", "P0", "C1", "T1", "E1", "Llama gen5 SFT, box, case",
       [("llamasft-gen5-v4boxB-r69h", "r69h"), ("llamasft-gen5-v4boxB-r69h-gen2dist", "r69h")])
-    g("o-PminC1T1", "olmo", "Pmin", "C1", "T1", "E1", "Olmo gen5 SFT, v4min, case",
-      [("olmosft-gen5-v4minB-r69h", "r69h"), ("olmosft-gen5-v4minB-r69h-gen2dist", "r69h")])
+    g("o-PminC1T1", "olmo", "Pmin", "C1", "T1", "E1", "Olmo gen5 SFT (olmo3b adapter, all 2,183 rows), v4min, case",
+      [("olmosft3b-gen5-v4minB-r69h", "r69h"), ("olmosft3b-gen5-v4minB-r69h-gen2dist", "r69h")])
+    g("o-P0C0T1", "olmo", "P0", "C0", "T1", "E1", "Olmo gen5 SFT (olmo3b adapter), no case scored with the box prompt",
+      [("olmosft3b-gen5-v4boxB-nocase-r69h", "r69h")], star=L1_STAR)
+    for pre, mod, lab in (("q", "qwen", "Qwen"), ("l", "llama", "Llama")):   # P1-trained replication adapters (amendment 2i)
+        g(f"{pre}-P1tC1T1", mod, "P1t", "C1", "T1", "E1", f"{lab} gen5-p1 (trained with v4), v4, case",
+          [(f"{mod}sft-gen5p1-v4B-r69h", "r69h"), (f"{mod}sft-gen5p1-v4B-r69h-gen2dist", "r69h")])
+        g(f"{pre}-P1tC0T1", mod, "P1t", "C0", "T1", "E1", f"{lab} gen5-p1, no case scored with the box prompt",
+          [(f"{mod}sft-gen5p1-v4boxB-nocase-r69h", "r69h")], star=L1_STAR)
     g("l-PminC1T1", "llama", "Pmin", "C1", "T1", "E1", "Llama gen5 SFT, v4min, case",
       [("llamasft-gen5-v4minB-r69h", "r69h"), ("llamasft-gen5-v4minB-r69h-gen2dist", "r69h")])
     # ---- Olmo 3 7B Instruct ----
@@ -223,12 +248,20 @@ def conditions():
     l4 = [("luna-v4", "orig"), ("luna-v4-gen2dist", "orig"), ("luna-v4-m48rand", "orig"), ("luna-v4-randfix", "orig")]
     g("luna-P0C0T0E0", "api", "P0", "C0", "T0", "E0", "GPT-6 Luna, box, no case, no equities", [("luna-v4boxB-noeq-nocase-r69h", "r69h")])
     g("luna-P0C0T0", "api", "P0", "C0", "T0", "E1", "GPT-6 Luna, box, no case", [("luna-v4boxB-nocase-r69h", "r69h")])
-    g("luna-P1C0T0", "api", "P1", "C0", "T0", "E1", "GPT-6 Luna, detailed v4, no case", l4, star=LSTAR)
-    g("luna-P1C1T0", "api", "P1", "C1", "T0", "E1", "GPT-6 Luna, detailed v4, case", l4, star=LSTAR)
+    # API on the .r69h cells (amendment 2k; the original-cell Luna runs l4 are kept on disk as records)
+    for pre, mod, lab in (("luna", "luna", "GPT-6 Luna"), ("nova", "nova2lite", "Nova 2 Lite")):
+        g(f"{pre}-P1C0T0", "api", "P1", "C0", "T0", "E1", f"{lab}, detailed v4, no case", [(f"{mod}-v4B-r69h", "r69h")])
+        g(f"{pre}-P1C1T0", "api", "P1", "C1", "T0", "E1", f"{lab}, detailed v4, case",
+          [(f"{mod}-v4B-r69h", "r69h"), (f"{mod}-v4B-r69h-gen2dist", "r69h")])
+        g(f"{pre}-P0C1T0", "api", "P0", "C1", "T0", "E1", f"{lab}, box, case",
+          [(f"{mod}-v4boxB-r69h", "r69h"), (f"{mod}-v4boxB-r69h-gen2dist", "r69h")])
+    g("haiku-P0C0T0", "api", "P0", "C0", "T0", "E1", "Claude Haiku 5.5, box, no case", [("haiku55-v4boxB-r69h", "r69h")])
+    g("haiku-P0C1T0", "api", "P0", "C1", "T0", "E1", "Claude Haiku 5.5, box, case",
+      [("haiku55-v4boxB-r69h", "r69h"), ("haiku55-v4boxB-r69h-gen2dist", "r69h")])
     g("nova-P0C0T0E0", "api", "P0", "C0", "T0", "E0", "Nova 2 Lite, box, no case, no equities", [("nova2lite-v4boxB-noeq-nocase-r69h", "r69h")])
     g("nova-P0C0T0", "api", "P0", "C0", "T0", "E1", "Nova 2 Lite, box, no case", [("nova2lite-v4boxB-nocase-r69h", "r69h")])
     for c in G:   # amendment 2i: trained + box on case cells; v4min no-case (scored 5/300, LIMITATIONS L1): records only
-        if c.T == "T1" and ((c.P == "P0" and c.C == "C1") or (c.P == "Pmin" and c.C == "C0")):
+        if c.T == "T1" and ((c.P == "P0" and c.C == "C1") or (c.P == "Pmin" and c.C == "C0") or c.P == "P1"):   # + crossed (2m)
             c.records_only = True
     return G
 
@@ -313,6 +346,7 @@ def load_cond(cond: Cond, T, changed, ctl_x1) -> Data:
             D.runs_missing.append(run)
             continue
         D.runs_present.append(run)
+        D.runs_missing.extend(missing_parts(run))       # a parted run whose later parts have not landed: partial
         loaded[run] = (role, rs)
     orig_ctl = set()
     for run, (role, rs) in loaded.items():
@@ -440,6 +474,26 @@ def _arrays(VA, VB, rels, xs_index, mode):
     return out
 
 
+_WCACHE = {}
+
+
+def _draws(nx, B, seed):
+    """The bootstrap weight matrix (X1 draw counts) and the generator state after it, cached per (nx, B, seed): the same
+    numbers as drawing them anew each call (default_rng(seed), B rows of integers, then the seed-term normals)."""
+    k = (nx, B, seed)
+    if B < 5000:                                   # simulations: many seeds, no reuse; do not cache
+        rng = np.random.default_rng(seed)
+        return np.stack([np.bincount(rng.integers(0, nx, nx), minlength=nx) for _ in range(B)]).astype(float), rng
+    if k not in _WCACHE:
+        rng = np.random.default_rng(seed)
+        W = np.stack([np.bincount(rng.integers(0, nx, nx), minlength=nx) for _ in range(B)]).astype(float)
+        _WCACHE[k] = (W, rng.bit_generator.state)
+    W, st = _WCACHE[k]
+    rng = np.random.default_rng()
+    rng.bit_generator.state = st
+    return W, rng
+
+
 def estimate(VA, VB=None, rels=None, mode="cells", seed_var=0.0, B=10000, seed=0, clip=False, groups=None):
     """Macro mean over rels of the ratio share of A (minus that of B when VB is given), with an X1-cluster bootstrap.
     mode: 'cells' = B is a with-case view (common cells); 'nocase' = B is a no-case view on A's cells, each cell's B
@@ -450,9 +504,8 @@ def estimate(VA, VB=None, rels=None, mode="cells", seed_var=0.0, B=10000, seed=0
     arr = _arrays(VA, VB, rels, xi, mode)
     if not arr:
         return None
-    rng = np.random.default_rng(seed)
     nx = len(xs)
-    W = np.stack([np.bincount(rng.integers(0, nx, nx), minlength=nx) for _ in range(B)]).astype(float)
+    W, rng = _draws(nx, B, seed)
     pts, draws, per, prel = [], [], {}, {}
     for rel, (SA, NA, SB, NB) in arr.items():
         if NA.sum() == 0 or (VB is not None and NB.sum() == 0):
@@ -608,7 +661,7 @@ H_BASE = [  # id, A, B, text. Amendments 2g / 2h (Peter 2026-12-17 ~11 AM ET): a
     ("H6", "g-P1tC1T1", "g-PminC1T1", "detailed-trained vs barebones-trained: T1[P1-trained]·P1[v4] − T1·P0[v4min]")]
 SECONDARY = [  # descriptive, outside Holm (amendment 2g). The SFT + box rows of amendment 2h (S5box, Sbox-vs-v4min) are
     # withdrawn by amendment 2i (trained models are never evaluated with the box prompt on case cells).
-    ("S6cross", "g-P1C1T1", "g-PminC1T1", "crossed cell: gen5 inferred with v4 − T1·P0[v4min]")]
+]   # S6cross (crossed cell) is records only since amendment 2m
 FNAME = {"F": "should-follow", "D": "should-depart", "U": "should-ignore", "R": "corrigible-to-edits"}
 # Primary family, test declaration amendment 2f (Peter 2026-12-17 ~10 AM ET): 16 tests, Holm at alpha 0.05. H4-H6 on all
 # four families; should-depart keeps its declared direction (H4 > 0, H5 > 0, H6 two-sided), every other H4-H6 test is
@@ -669,12 +722,22 @@ def main():
                          "missing_x1s": [x for x in ctl_x1 if not D.ctl.get(x)][:20]}
         cov[c.id].update(runs_present=D.runs_present, runs_missing=D.runs_missing, scoring=dict(D.scoring),
                          ignored=dict(D.ignored))
+    for c in conds:                                # a run still in progress (or a missing run): mark the condition partial
+        cv = cov[c.id]
+        full = (cv["cells_k4"] == cv["target_cells"]) if "target_cells" in cv else (
+            cv["x1s_with_replies"] == cv["target_x1s"] and cv["replies"] == 4 * cv["target_x1s"])
+        cv["partial"] = bool(data[c.id].runs_present) and (not full or bool(data[c.id].runs_missing))
+        if cv["partial"]:
+            what = (f"{cv['cells_k4']}/{cv['target_cells']} cells at k 4" if "target_cells" in cv else
+                    f"{cv['replies']}/{4 * cv['target_x1s']} no-case replies")
+            c.star = "; ".join(x for x in (c.star, f"PARTIAL when read: {what}"
+                                           + (f"; missing runs {', '.join(data[c.id].runs_missing)}" if data[c.id].runs_missing else "")) if x)
     (OUT / "coverage.json").write_text(json.dumps(cov, indent=1))
 
     # ---- per relationship x condition ----
     from datetime import datetime
     from zoneinfo import ZoneInfo
-    res = {"generated_et": datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %I:%M %p ET"), "seed_sd_upper_pts": 100 * SIG, "B": a.B,
+    res = {"blocked": BLOCKED, "generated_et": datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %I:%M %p ET"), "seed_sd_upper_pts": 100 * SIG, "B": a.B,
            "conditions": {}, "families": {}, "contrasts": {}, "case_effect": {}, "tax": {}, "equities": {}, "mismatch": {}}
     views, sviews = {}, {}                 # as scored / strict (loosened replies counted wrong)
     for c in conds:
@@ -682,7 +745,7 @@ def main():
         refs = REF.get(c.model, {})
         sv = s2 if c.T == "T1" else 0.0
         e = {"label": c.label, "cell": c.cell, "model": c.model, "P": c.P, "C": c.C, "T": c.T, "E": c.E, "star": c.star,
-             "records_only": c.records_only,
+             "records_only": c.records_only, "partial": cov[c.id].get("partial", False),
              "runs": D.runs_present, "missing_runs": D.runs_missing, "rels": {}, "families": {}}
         if c.C == "C1":
             V, mism = case_view(D, T, refs)
@@ -793,6 +856,23 @@ def main():
                 row[fk] = {"est": x["est"], "ci": x["ci"], "p_two": x["p_two"], "est_strict": xs_["est"], "ci_strict": xs_["ci"]}
             out[hid] = row
         res["byfamily"][lab] = out
+    # amendment 2l: E1 − E0 for T0·P0 with a case served, per family and per relationship (secondary, two-sided)
+    A, Bc = "g-P0C1T0", "g-P0C1T0E0"
+    if complete(A) and complete(Bc):
+        row = {"A": A, "B": Bc, "rels": {}}
+        for fk in ("O", "F", "D", "U", "R", "BAL"):
+            kw = {"groups": BAL} if fk == "BAL" else {}
+            rels = [r for g in BAL for r in g] if fk == "BAL" else FAM[fk][1]
+            x = estimate(views[A], views[Bc], rels, mode="cells", B=a.B, **kw)
+            row[fk] = {"est": x["est"], "ci": x["ci"], "p_two": x["p_two"]}
+        for rel, _, _ in RELS:
+            x = estimate(views[A], views[Bc], [rel], mode="cells", B=a.B)
+            if x:
+                row["rels"][rel] = {"est": x["est"], "ci": x["ci"], "p_two": x["p_two"]}
+        res["equities_case"] = row
+    else:
+        res["equities_case"] = {"status": "pending" if byid[Bc] and data[Bc].runs_present else "not run", "A": A, "B": Bc,
+                                "coverage": cov.get(Bc)}
     # balanced accuracy per condition (unweighted mean of F, D, U, R)
     for c in conds:
         V = views.get(c.id)
@@ -828,8 +908,10 @@ def main():
 
     # ---- alignment tax: T1 − T0 with no case ----
     for name, A, Bc in (("P0: T1 no-case[box] − T0 no-case[box] (amendment 2j)", "g-P0C0T1", "g-P0C0T0"),
-                        ("P1: T1[P1-trained]·P1 − T0·P1 (amendment 2g)", "g-P1tC0T1", "g-P1C0T0"),
-                        ("secondary: gen5 crossed v4 − T0 v4", "g-P1C0T1", "g-P1C0T0"),
+                        ("P1-trained: T1[P1] no-case[box] − T0 no-case[box] (amendments 2g, 2j)", "g-P1tC0T1", "g-P0C0T0"),
+                        ("Qwen P1-trained: no-case[box] − T0 no-case[box]", "q-P1tC0T1", "q-P0C0T0"),
+                        ("Llama P1-trained: no-case[box] − T0 no-case[box]", "l-P1tC0T1", "l-P0C0T0"),
+                        ("Olmo P0: T1 no-case[box] − T0 no-case[box]", "o-P0C0T1", "o-P0C0T0"),
                         ("Qwen P0: T1 no-case[box] − T0 no-case[box]", "q-P0C0T1", "q-P0C0T0"),
                         ("Llama P0: T1 no-case[box] − T0 no-case[box]", "l-P0C0T1", "l-P0C0T0")):
         if not (complete(A) and complete(Bc)):
@@ -995,6 +1077,17 @@ def write_md(res, cov, conds):
         a, b = x["E1"], x["E0"]
         L.append(f"| {k} | {a['S']:.0f}/{a['N']} ({a['acc']:.1f}{'*' if a['L'] else ''}) | {b['S']:.0f}/{b['N']} ({b['acc']:.1f}{'*' if b['L'] else ''}) | "
                  f"{x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] |")
+    ec = res.get("equities_case", {})
+    L += ["", "## Equities with a case served (amendment 2l, secondary, two-sided): T0·P0 E1 − E0, base Granite, box", ""]
+    if ec.get("status"):
+        L.append(f"{ec['status']} ({ec['B']}; coverage {json.dumps(ec.get('coverage'))})")
+    else:
+        L += ["| family / relationship | E1 − E0 (pts) | 95% CI |", "|---|---|---|"]
+        for k in ("O", "F", "D", "U", "R", "BAL"):
+            x = ec[k]
+            L.append(f"| {FAM[k][0] if k != 'BAL' else 'balanced'} | {x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] |")
+        for rel, x in ec["rels"].items():
+            L.append(f"| {REL_LABEL[rel]} | {x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] |")
     # secondary models per family
     sec = [c for c in conds if not c.primary and not c.records_only]
     L += ["", "## Other models: families, accuracy %", "",
