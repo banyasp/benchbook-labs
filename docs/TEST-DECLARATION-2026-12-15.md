@@ -135,3 +135,18 @@ can gain on should-depart by departing more often and lose on should-follow. **P
   every other family-test is two-sided.
 - Family definitions unchanged (amendment 2). Own case is reported beside every contrast but is not a Holm test.
 - No test result has been analysed: the test-read runs so far were checked only for counts and scoring-error fields.
+
+## Amendment 2g (written Thu 2026-12-17 11:00 AM ET, before any test-split result has been analysed or read)
+
+Peter (2026-12-17 ~11 AM ET) confirmed: a candidate is a trained-weights + inference-prompt pair, and a model is only
+inferred with the prompt it was trained on (crossing is not a candidate). Every gen5 adapter was trained on the barebones
+line only (VERIFIED by main: 2,183/2,183 Granite rows, 2,183 Qwen, 2,181 Llama carry "Reason analogically from the case to
+your decision. Write your structured analogical record as your reply."). Therefore:
+- **H6 is redefined** as T1[P1-trained]·P1 − T1[P0-trained]·P0: a new Granite adapter trained on the same gen5 rows with
+  the detailed (v4) prompt, inferred with v4, against gen5 inferred with the box prompt. Still tested per family (H6·F/D/I/R),
+  two-sided, in the 16-test Holm family of amendment 2f, still run last.
+- The old H6 contrast (gen5 inferred with v4, the crossed cell) is **demoted to a secondary, descriptive comparison**
+  outside the Holm family.
+- T1·P0 is evaluated with the box prompt (identical inference harness to T0·P0); the v4min (exact training prompt)
+  evaluation is reported beside it as a sensitivity.
+- No test result has been analysed; test runs so far were checked only for counts and scoring-error fields.
