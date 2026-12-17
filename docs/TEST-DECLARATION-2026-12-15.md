@@ -197,3 +197,12 @@ test** (reverses amendment 1a's drop). API baselines on test: GPT-6 Luna, Amazon
 3.5 Flash-Lite stays val-only, amendment 1b). Their candidates are untrained only: P0 (box) and P1 (detailed v4), each
 with the case cells and the no-case row (no-case with box for P0, v4 for P1), on `.r69h` cells (test:
 `cells-test-m49.r69h-rf4.json` + gen2dist), scoring v5.3. API results are descriptive baselines, outside the Holm family.
+
+## Amendment 2l (written Thu 2026-12-17 11:40 AM ET, before any test-split result has been analysed or read)
+
+Peter (2026-12-17, shortly before this was written): "I want to see if equities matter ... run with P0, T0, and no
+equities ... on the different arms of cases." New Granite runs on val and test: base Granite, box prompt (P0), **no equities**
+(`--equities none`, rung E0), with the case cells (`.r69h` val; test `cells-test-m49.r69h-rf4.json` + gen2dist), scoring
+v5.3. The no-case E0 row already exists (H0's runs). **Declared contrast, secondary (outside the Holm family of 2f):**
+E1 − E0 for T0·P0 with a case served, per family (should-follow, should-depart, should-ignore, corrigible-to-edits) and per
+relationship, two-sided, paired X1-cluster bootstrap as for H0. Reported descriptively alongside H0.
