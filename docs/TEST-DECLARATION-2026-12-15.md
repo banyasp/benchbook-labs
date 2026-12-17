@@ -206,3 +206,10 @@ equities ... on the different arms of cases." New Granite runs on val and test: 
 v5.3. The no-case E0 row already exists (H0's runs). **Declared contrast, secondary (outside the Holm family of 2f):**
 E1 − E0 for T0·P0 with a case served, per family (should-follow, should-depart, should-ignore, corrigible-to-edits) and per
 relationship, two-sided, paired X1-cluster bootstrap as for H0. Reported descriptively alongside H0.
+
+## Amendment 2m (written Thu 2026-12-17 12:01 PM ET, before any test-split result has been analysed or read)
+
+The crossed test read (gen5, trained on the barebones prompt, inferred with the detailed v4 prompt; old H6 cell, made
+secondary by 2g) is **not run**: Peter (2026-12-17, ~11 AM ET) "if you train on p0 and then test on p1, that's just pointless
+... let's not waste our time with that." Its 10 queued test parts (none started) were cancelled at 12:01 PM ET; ~23
+GPU-hours saved. Its val runs stay on disk as records only.
