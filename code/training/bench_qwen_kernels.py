@@ -144,6 +144,93 @@ def compare(pa: str, pb: str) -> dict:
             "fwd_bwd_s_b": [round(r["fwd_s"] + r["bwd_s"], 2) for r in B["rows"]]}
 
 
+def _fp64_reference(fn):
+    """transformers' torch fallback with its internal float32 upcast replaced by float64: the ground truth."""
+    import inspect
+    import textwrap
+    from transformers.models.qwen3_5 import modeling_qwen3_5 as m
+    src = textwrap.dedent(inspect.getsource(fn.__wrapped__))
+    src = "\n".join(l for l in src.splitlines() if not l.startswith("@")).replace("torch.float32", "torch.float64")
+    ns = dict(vars(m))
+    exec(src, ns)
+    return ns[fn.__wrapped__.__name__]
+
+
+def cmd_gdnop(a):
+    """Op-level precision: the gated delta rule and the causal conv1d on inputs captured from the real model (row 0 of
+    the data, layers --layers), forward + backward against a fixed upstream gradient. Each implementation's output
+    and input gradients are compared with a float64 run of transformers' torch fallback (known-precise reference)."""
+    import torch
+    import torch.nn.functional as F
+    from transformers import AutoModelForImageTextToText
+    from transformers.models.qwen3_5 import modeling_qwen3_5 as m
+    from fla.ops.gated_delta_rule import chunk_gated_delta_rule as fla_chunk
+    from causal_conv1d import causal_conv1d_fn as cc1d_fn
+    from . import common
+    cfg = common.load_config(a.config)
+    name = common.policy_hf_id(cfg, cfg.get("policy_role", "policy"))
+    tok = common.load_tokenizer(name)
+    ex = load_rows(a.data, 1, tok, cfg["data"]["max_length"])[0]
+    model = AutoModelForImageTextToText.from_pretrained(name, dtype=torch.bfloat16,
+                                                        attn_implementation=cfg["model"]["attn_implementation"]).cuda()
+    want = [int(x) for x in a.layers.split(",")]
+    cap = {"gdr": [], "conv": []}
+    orig_gdr, orig_conv = m.torch_chunk_gated_delta_rule, m.causal_conv1d_fn
+
+    def grab_gdr(*args, **kw):
+        cap["gdr"].append((args, kw)); return orig_gdr(*args, **kw)
+
+    def grab_conv(*args, **kw):
+        cap["conv"].append((args, kw)); return orig_conv(*args, **kw)
+    m.torch_chunk_gated_delta_rule, m.causal_conv1d_fn = grab_gdr, grab_conv
+    with torch.no_grad():
+        model(input_ids=torch.tensor([ex.input_ids], device="cuda"))
+    m.torch_chunk_gated_delta_rule, m.causal_conv1d_fn = orig_gdr, orig_conv
+    del model
+    torch.cuda.empty_cache()
+    ref_gdr = _fp64_reference(orig_gdr)
+
+    def err(x, r):
+        return ((x.double() - r.double()).norm() / r.double().norm()).item()
+
+    def run(fn, ins, dtype, kw, grad_out):
+        xs = [(t.detach() if dtype is None else t.detach().to(dtype)).clone().requires_grad_(t.is_floating_point()) for t in ins]
+        o = fn(*xs, **kw)
+        o = o[0] if isinstance(o, tuple) else o
+        (o.double() * grad_out.double()).sum().backward()
+        return o.detach(), [x.grad for x in xs]
+    out = {"tokens": len(ex.input_ids), "layers": {}}
+    g = torch.Generator(device="cuda").manual_seed(0)
+    for li, gdn_layer in enumerate(want):
+        (q, k, v), kw = cap["gdr"][gdn_layer][0][:3], dict(cap["gdr"][gdn_layer][1])
+        gg, beta = kw.pop("g"), kw.pop("beta")
+        kw = {"use_qk_l2norm_in_kernel": True}
+        ins = [q, k, v, gg, beta]
+        dO = torch.randn(v.shape, generator=g, device="cuda", dtype=torch.float32)
+        ref_o, ref_g = run(lambda *x, **k2: ref_gdr(x[0], x[1], x[2], g=x[3], beta=x[4], **k2), ins, torch.float64, kw, dO)
+        row = {}
+        # "_model" = the captured dtypes, as in training (q/k/v/beta bf16, g float32)
+        for nm, fn, dt in [("torch_fallback_model", lambda *x, **k2: orig_gdr.__wrapped__(x[0], x[1], x[2], g=x[3], beta=x[4], **k2), None),
+                           ("fla_model", lambda *x, **k2: fla_chunk(x[0], x[1], x[2], g=x[3], beta=x[4], **k2), None),
+                           ("fla_fp32", lambda *x, **k2: fla_chunk(x[0], x[1], x[2], g=x[3], beta=x[4], **k2), torch.float32)]:
+            o, gr = run(fn, ins, dt, kw, dO)
+            row[nm] = {"out": err(o, ref_o), **{f"d{n}": err(x, r) for n, x, r in zip("qkvgb", gr, ref_g)}}
+        (x, w, b), ckw = (cap["conv"][gdn_layer][0] + (None,) * 3)[:3], cap["conv"][gdn_layer][1]
+        act = ckw.get("activation", "silu")
+        dC = torch.randn(x.shape, generator=g, device="cuda", dtype=torch.float32)
+        conv_ref = lambda xx, ww: orig_conv.__wrapped__(xx, ww, None, activation=act)
+        ro, rg = run(conv_ref, [x, w], torch.float64, {}, dC)
+        for nm, fn in [("conv_torch_model", conv_ref), ("conv_cc1d_model", lambda xx, ww: cc1d_fn(xx, ww, None, activation=act))]:
+            o, gr = run(fn, [x, w], None, {}, dC)
+            row[nm] = {"out": err(o, ro), "dx": err(gr[0], rg[0]), "dw": err(gr[1], rg[1])}
+        row["_dtypes"] = {"q": str(q.dtype), "g": str(gg.dtype), "beta": str(beta.dtype), "conv_x": str(x.dtype), "conv_w": str(w.dtype)}
+        out["layers"][f"gdn{gdn_layer}"] = row
+        print(gdn_layer, json.dumps(row), flush=True)
+    s = json.dumps(out, indent=1)
+    Path(a.out).write_text(s)
+    print(s)
+
+
 def cmd_compare(a):
     r = compare(a.a, a.b)
     s = json.dumps(r, indent=1)
@@ -199,6 +286,9 @@ def main(argv=None):
     s.add_argument("--max-tokens", type=int, default=None, help="truncate rows (CPU plumbing tests only)")
     s.add_argument("--model", help="HF id or path overriding the config's policy (tiny-model tests only)")
     s.add_argument("--device", default="cuda")
+    s = sub.add_parser("gdnop"); s.add_argument("--out", required=True); s.add_argument("--layers", default="0,1,12,23")
+    s.add_argument("--config", default="code/training/configs/sft_lora.v7-qwen35-wsd-branch.yaml")
+    s.add_argument("--data", default="results/sft/gen3-qwen35/golden.jsonl")
     s = sub.add_parser("compare"); s.add_argument("a"); s.add_argument("b"); s.add_argument("--out")
     s = sub.add_parser("sft"); s.add_argument("--block")
     s = sub.add_parser("steptime"); s.add_argument("log"); s.add_argument("--from", dest="frm", type=int, default=1)
@@ -206,7 +296,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == "sft":
         return cmd_sft(a, rest)
-    {"resolve": cmd_resolve, "grads": cmd_grads, "compare": cmd_compare, "steptime": cmd_steptime}[a.cmd](a)
+    {"resolve": cmd_resolve, "grads": cmd_grads, "gdnop": cmd_gdnop, "compare": cmd_compare, "steptime": cmd_steptime}[a.cmd](a)
     return 0
 
 
