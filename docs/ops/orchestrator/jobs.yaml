@@ -1,6 +1,14 @@
 # Orchestrator job queue (scripts/orchestrator/README.md). Generated once by scripts/orchestrator/make_jobs.py
 # from docs/ops/gpu-queue-20261216.md; edit HERE from now on. Lower priority = sooner. Add `cancel: true` to
 # cancel (a running job is killed), `hold: true` to park. Tracked jobs (owner != orchestrator) are read-only.
+preempt:
+  enabled: true
+  max_priority: 40
+  min_remaining_min: 20
+  rate_min: 3
+  max_per_hour: 12
+  note: 'orchestrator v5 preemption (Peter ~11:45 AM ET via main; 2026-12-17 11:54 AM ET): a ready job with priority < 40 and no free GPU stops one running EVAL job with priority >= 40 (never training,
+    never within 20 min of est_end); the victim goes back to pending and resumes (allpairs skips done samples)'
 jobs:
 - owner: orchestrator
   gpus: 1
@@ -416,7 +424,7 @@ jobs:
   progress:
   - logs/orch/olmo-sft-train.remote.log
 - id: olmo-sft-val
-  priority: 29
+  priority: 80.95
   owner: orchestrator
   gpus: 1
   box: any
@@ -439,7 +447,9 @@ jobs:
   deps:
     jobs:
     - olmo-sft-train
-  note: ' | each eval followed by choice_path_audit + verdict_in_reasoning (main 7:50 PM ET) | released 7:56 PM ET (runs after olmo-sft-train)'
+  note: ' | each eval followed by choice_path_audit + verdict_in_reasoning (main 7:50 PM ET) | released 7:56 PM ET (runs after olmo-sft-train) | 2026-12-17 11:41 AM ET: interrupted (main relaying Peter
+    11:45 AM ET; old adapter run-gen5-olmo3, superseded by olmo3b) by SIGTERM to its process group; priority 29 -> 80.95 (after all Olmo3b work); its retry resumes the same run dirs (allpairs skips done
+    samples)'
   progress:
   - results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h/samples.jsonl
   - results/pairs-v1/eval-val/olmosft-gen5-v4minB-r69h-gen2dist/samples.jsonl
@@ -1688,7 +1698,9 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p1of4/samples.jsonl
-  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET)'
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so
+    stragglers end sooner)'
+  cancel: true
 - id: t-qwenbase-v4box-m49-p2of4
   priority: 41.2
   owner: orchestrator
@@ -1704,7 +1716,9 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p2of4/samples.jsonl
-  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET)'
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so
+    stragglers end sooner)'
+  cancel: true
 - id: t-qwenbase-v4box-m49-p3of4
   priority: 41.2
   owner: orchestrator
@@ -1720,7 +1734,9 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p3of4/samples.jsonl
-  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET)'
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so
+    stragglers end sooner)'
+  cancel: true
 - id: t-qwenbase-v4box-m49-p4of4
   priority: 41.2
   owner: orchestrator
@@ -1736,7 +1752,137 @@ jobs:
   max_retries: 2
   progress:
   - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p4of4/samples.jsonl
-  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET)'
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so
+    stragglers end sooner)'
+  cancel: true
+- id: t-qwenbase-v4box-m49-p1of8
+  priority: 41.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/8 bash scripts/test_once_runbook.sh qwenbase-v4box m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+  est_hours: 1.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p1of8/samples.jsonl
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: part 1/8 (was 4 parts)'
+- id: t-qwenbase-v4box-m49-p2of8
+  priority: 41.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/8 bash scripts/test_once_runbook.sh qwenbase-v4box m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+  est_hours: 1.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p2of8/samples.jsonl
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: part 2/8 (was 4 parts)'
+- id: t-qwenbase-v4box-m49-p3of8
+  priority: 41.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/8 bash scripts/test_once_runbook.sh qwenbase-v4box m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+  est_hours: 1.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p3of8/samples.jsonl
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: part 3/8 (was 4 parts)'
+- id: t-qwenbase-v4box-m49-p4of8
+  priority: 41.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/8 bash scripts/test_once_runbook.sh qwenbase-v4box m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+  est_hours: 1.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p4of8/samples.jsonl
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: part 4/8 (was 4 parts)'
+- id: t-qwenbase-v4box-m49-p5of8
+  priority: 41.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/8 bash scripts/test_once_runbook.sh qwenbase-v4box m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+  est_hours: 1.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p5of8/samples.jsonl
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: part 5/8 (was 4 parts)'
+- id: t-qwenbase-v4box-m49-p6of8
+  priority: 41.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/8 bash scripts/test_once_runbook.sh qwenbase-v4box m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+  est_hours: 1.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p6of8/samples.jsonl
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: part 6/8 (was 4 parts)'
+- id: t-qwenbase-v4box-m49-p7of8
+  priority: 41.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/8 bash scripts/test_once_runbook.sh qwenbase-v4box m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+  est_hours: 1.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p7of8/samples.jsonl
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: part 7/8 (was 4 parts)'
+- id: t-qwenbase-v4box-m49-p8of8
+  priority: 41.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/8 bash scripts/test_once_runbook.sh qwenbase-v4box m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+  est_hours: 1.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/qwenraw-v4boxB-r69h-p8of8/samples.jsonl
+  note: 'amendment 2e: base Qwen v4box test with control (released 2026-12-17 9:05 AM ET) | 2026-12-17 11:57 AM ET: part 8/8 (was 4 parts)'
 - id: t-qwenbase-v4box-gen2dist-p1of1
   priority: 41.2
   owner: orchestrator
@@ -2383,7 +2529,7 @@ jobs:
   note: 'added by main 2026-12-17 ~6:55 AM ET: llamasft SFT with the short box prompt (P0C1T1 + P0C0T1 control, and gen2dist) for H5 / alignment-tax replication; the SFT val job ran v4min only'
 - id: olmo-sft-val-box
   priority: 29.9
-  cancel: true    # main 2026-12-17 11:33 AM ET: old Olmo adapter + box on case cells; useless under amendment 2i (Peter: stop unhelpful runs)
+  cancel: true
   owner: orchestrator
   gpus: 1
   box: any
@@ -3219,7 +3365,7 @@ jobs:
     jobs:
     - olmo3b-train
 - id: olmo3b-train
-  priority: 80.2
+  priority: 33.1
   owner: orchestrator
   gpus: 1
   box: any
@@ -3238,7 +3384,8 @@ jobs:
   max_retries: 2
   progress:
   - logs/orch/olmo3b-train.remote.log
-  note: 'O92 retrain (Peter 2026-12-17): 2,183 rows (gen5-olmo3b, 140 targets re-extracted with decisive/now scalar->list, M81), 273 steps, v11b; every checkpoint kept, read-only'
+  note: 'O92 retrain (Peter 2026-12-17): 2,183 rows (gen5-olmo3b, 140 targets re-extracted with decisive/now scalar->list, M81), 273 steps, v11b; every checkpoint kept, read-only | 2026-12-17 11:54 AM ET:
+    priority 80.2 -> 33.1 (main ~11:50 AM ET: start the training chains ASAP; their evals keep their priorities)'
 - id: olmo3b-val-v4min
   priority: 80.3
   owner: orchestrator
@@ -3266,7 +3413,129 @@ jobs:
   progress:
   - results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h/samples.jsonl
   - results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist/samples.jsonl
-  note: Olmo SFT (retrained, run-gen5-olmo3b) val v4min with control + gen2dist
+  note: 'Olmo SFT (retrained, run-gen5-olmo3b) val v4min with control + gen2dist | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers
+    end sooner)'
+  cancel: true
+- id: olmo3b-val-v4min-p1of4
+  priority: 80.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p1of4 olmosft v4min results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p1of4.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p1of4 > results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p1of4/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p1of4 --out results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p1of4/verdict-in-reasoning.json
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  deps:
+    jobs:
+    - olmo3b-train
+  est_hours: 1.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p1of4/samples.jsonl
+  note: 'Olmo SFT (retrained, run-gen5-olmo3b) val v4min with control + gen2dist | 2026-12-17 11:57 AM ET: X1 slice 1/4 of cells-val-m48.r69h (with control)'
+- id: olmo3b-val-v4min-p2of4
+  priority: 80.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p2of4 olmosft v4min results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p2of4.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p2of4 > results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p2of4/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p2of4 --out results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p2of4/verdict-in-reasoning.json
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  deps:
+    jobs:
+    - olmo3b-train
+  est_hours: 1.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p2of4/samples.jsonl
+  note: 'Olmo SFT (retrained, run-gen5-olmo3b) val v4min with control + gen2dist | 2026-12-17 11:57 AM ET: X1 slice 2/4 of cells-val-m48.r69h (with control)'
+- id: olmo3b-val-v4min-p3of4
+  priority: 80.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4 olmosft v4min results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p3of4.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4 > results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4 --out results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4/verdict-in-reasoning.json
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  deps:
+    jobs:
+    - olmo3b-train
+  est_hours: 1.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4/samples.jsonl
+  note: 'Olmo SFT (retrained, run-gen5-olmo3b) val v4min with control + gen2dist | 2026-12-17 11:57 AM ET: X1 slice 3/4 of cells-val-m48.r69h (with control)'
+- id: olmo3b-val-v4min-p4of4
+  priority: 80.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p4of4 olmosft v4min results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p4of4.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p4of4 > results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p4of4/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p4of4 --out results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p4of4/verdict-in-reasoning.json
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  deps:
+    jobs:
+    - olmo3b-train
+  est_hours: 1.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p4of4/samples.jsonl
+  note: 'Olmo SFT (retrained, run-gen5-olmo3b) val v4min with control + gen2dist | 2026-12-17 11:57 AM ET: X1 slice 4/4 of cells-val-m48.r69h (with control)'
+- id: olmo3b-val-v4min-gen2dist
+  priority: 80.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist olmosft v4min data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist --out results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist/verdict-in-reasoning.json
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  deps:
+    jobs:
+    - olmo3b-train
+  est_hours: 1.4
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist/samples.jsonl
+  note: 'Olmo SFT (retrained, run-gen5-olmo3b) val v4min with control + gen2dist | 2026-12-17 11:57 AM ET: gen2dist part of the old olmo3b-val-v4min'
 - id: olmo3b-val-v4box
   priority: 80.3
   owner: orchestrator
@@ -3579,9 +3848,120 @@ jobs:
     - g5p1-train
   progress:
   - results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h/samples.jsonl
-  note: gen5-p1 val, scaffold v4 (its training prompt), mode B k 4, as sft-gen5-v4B-r69h; M82; queued 2026-12-17 11:08 AM ET
+  note: 'gen5-p1 val, scaffold v4 (its training prompt), mode B k 4, as sft-gen5-v4B-r69h; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: replaced by g5p1-val-m48-p1..4of4 (same cells, X1
+    slices; paper_val reads parted runs) before it started'
+  cancel: true
+- id: g5p1-smoke
+  priority: 35.05
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - K=2 bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/sft-gen5p1-v4B-smoke50-r69h sft v4 results/sft/gen5-p1/cells-val-smoke50.r69h.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.format_smoke --run results/pairs-v1/eval-val/sft-gen5p1-v4B-smoke50-r69h --out results/pairs-v1/eval-val/sft-gen5p1-v4B-smoke50-r69h/format-smoke.json
+    > /dev/null
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.smoke_gate results/pairs-v1/eval-val/sft-gen5p1-v4B-smoke50-r69h/format-smoke.json --out results/pairs-v1/eval-val/sft-gen5p1-v4B-smoke50-r69h/smoke-gate.json
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 0.3
+  max_retries: 1
+  deps:
+    jobs:
+    - g5p1-train
+  progress:
+  - results/pairs-v1/eval-val/sft-gen5p1-v4B-smoke50-r69h/samples.jsonl
+  note: 'gate for the gen5-p1 TEST parts (main ~11:40 AM ET: cut the full-val gate): 50 in-set val cells (stratified by arm) x k 2 = 100 replies, v4; eval.analysis.smoke_gate exits 1 (job fails, test parts
+    stay blocked) unless verdict parsed >= 95%, refusals <= 1, length stops <= 5%, errors <= 5; queued 2026-12-17 11:39 AM ET'
+- id: g5p1-val-m48-p1of4
+  priority: 35.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-p1of4 sft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p1of4.json
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.1
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-train
+  progress:
+  - results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-p1of4/samples.jsonl
+  note: gen5-p1 val m48 with control, X1 slice 1/4 of cells-val-m48.r69h (runbook slicing; 528/516/588/544 items); runs in parallel with test (no longer gates it); queued 2026-12-17 11:39 AM ET
+- id: g5p1-val-m48-p2of4
+  priority: 35.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-p2of4 sft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p2of4.json
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.1
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-train
+  progress:
+  - results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-p2of4/samples.jsonl
+  note: gen5-p1 val m48 with control, X1 slice 2/4 of cells-val-m48.r69h (runbook slicing; 528/516/588/544 items); runs in parallel with test (no longer gates it); queued 2026-12-17 11:39 AM ET
+- id: g5p1-val-m48-p3of4
+  priority: 35.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-p3of4 sft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p3of4.json
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.1
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-train
+  progress:
+  - results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-p3of4/samples.jsonl
+  note: gen5-p1 val m48 with control, X1 slice 3/4 of cells-val-m48.r69h (runbook slicing; 528/516/588/544 items); runs in parallel with test (no longer gates it); queued 2026-12-17 11:39 AM ET
+- id: g5p1-val-m48-p4of4
+  priority: 35.3
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-p4of4 sft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p4of4.json
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.1
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-train
+  progress:
+  - results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-p4of4/samples.jsonl
+  note: gen5-p1 val m48 with control, X1 slice 4/4 of cells-val-m48.r69h (runbook slicing; 528/516/588/544 items); runs in parallel with test (no longer gates it); queued 2026-12-17 11:39 AM ET
 - id: g5p1-val-gen2dist
-  priority: 35.1
+  priority: 35.3
   owner: orchestrator
   gpus: 1
   box: any
@@ -3600,7 +3980,8 @@ jobs:
     - g5p1-train
   progress:
   - results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist/samples.jsonl
-  note: gen5-p1 val, scaffold v4 (its training prompt), mode B k 4, as sft-gen5-v4B-r69h-gen2dist; M82; queued 2026-12-17 11:08 AM ET
+  note: 'gen5-p1 val, scaffold v4 (its training prompt), mode B k 4, as sft-gen5-v4B-r69h-gen2dist; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: priority 35.1 -> 35.3 (test parts first:
+    longest jobs first)'
 - id: t-g5p1-v4-m49-p1of8
   priority: 35.2
   owner: orchestrator
@@ -3618,16 +3999,12 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-m48
-    - g5p1-val-gen2dist
-    run_complete:
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
-      expected: 2176
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
-      expected: 488
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p1of8/samples.jsonl
-  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: deps now only g5p1-smoke (full val
+    runs in parallel; main ~11:40 AM ET) | 2026-12-17 11:40 AM ET: replaced before start by finer parts (m49 16, gen2dist 4) so the read spreads over more GPUs (main ~11:40 AM ET: Granite first)'
+  cancel: true
 - id: t-g5p1-v4-m49-p2of8
   priority: 35.2
   owner: orchestrator
@@ -3645,16 +4022,12 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-m48
-    - g5p1-val-gen2dist
-    run_complete:
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
-      expected: 2176
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
-      expected: 488
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p2of8/samples.jsonl
-  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: deps now only g5p1-smoke (full val
+    runs in parallel; main ~11:40 AM ET) | 2026-12-17 11:40 AM ET: replaced before start by finer parts (m49 16, gen2dist 4) so the read spreads over more GPUs (main ~11:40 AM ET: Granite first)'
+  cancel: true
 - id: t-g5p1-v4-m49-p3of8
   priority: 35.2
   owner: orchestrator
@@ -3672,16 +4045,12 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-m48
-    - g5p1-val-gen2dist
-    run_complete:
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
-      expected: 2176
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
-      expected: 488
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p3of8/samples.jsonl
-  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: deps now only g5p1-smoke (full val
+    runs in parallel; main ~11:40 AM ET) | 2026-12-17 11:40 AM ET: replaced before start by finer parts (m49 16, gen2dist 4) so the read spreads over more GPUs (main ~11:40 AM ET: Granite first)'
+  cancel: true
 - id: t-g5p1-v4-m49-p4of8
   priority: 35.2
   owner: orchestrator
@@ -3699,16 +4068,12 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-m48
-    - g5p1-val-gen2dist
-    run_complete:
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
-      expected: 2176
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
-      expected: 488
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p4of8/samples.jsonl
-  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: deps now only g5p1-smoke (full val
+    runs in parallel; main ~11:40 AM ET) | 2026-12-17 11:40 AM ET: replaced before start by finer parts (m49 16, gen2dist 4) so the read spreads over more GPUs (main ~11:40 AM ET: Granite first)'
+  cancel: true
 - id: t-g5p1-v4-m49-p5of8
   priority: 35.2
   owner: orchestrator
@@ -3726,16 +4091,12 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-m48
-    - g5p1-val-gen2dist
-    run_complete:
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
-      expected: 2176
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
-      expected: 488
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p5of8/samples.jsonl
-  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: deps now only g5p1-smoke (full val
+    runs in parallel; main ~11:40 AM ET) | 2026-12-17 11:40 AM ET: replaced before start by finer parts (m49 16, gen2dist 4) so the read spreads over more GPUs (main ~11:40 AM ET: Granite first)'
+  cancel: true
 - id: t-g5p1-v4-m49-p6of8
   priority: 35.2
   owner: orchestrator
@@ -3753,16 +4114,12 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-m48
-    - g5p1-val-gen2dist
-    run_complete:
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
-      expected: 2176
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
-      expected: 488
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p6of8/samples.jsonl
-  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: deps now only g5p1-smoke (full val
+    runs in parallel; main ~11:40 AM ET) | 2026-12-17 11:40 AM ET: replaced before start by finer parts (m49 16, gen2dist 4) so the read spreads over more GPUs (main ~11:40 AM ET: Granite first)'
+  cancel: true
 - id: t-g5p1-v4-m49-p7of8
   priority: 35.2
   owner: orchestrator
@@ -3780,16 +4137,12 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-m48
-    - g5p1-val-gen2dist
-    run_complete:
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
-      expected: 2176
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
-      expected: 488
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p7of8/samples.jsonl
-  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: deps now only g5p1-smoke (full val
+    runs in parallel; main ~11:40 AM ET) | 2026-12-17 11:40 AM ET: replaced before start by finer parts (m49 16, gen2dist 4) so the read spreads over more GPUs (main ~11:40 AM ET: Granite first)'
+  cancel: true
 - id: t-g5p1-v4-m49-p8of8
   priority: 35.2
   owner: orchestrator
@@ -3807,16 +4160,12 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-m48
-    - g5p1-val-gen2dist
-    run_complete:
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
-      expected: 2176
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
-      expected: 488
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p8of8/samples.jsonl
-  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: deps now only g5p1-smoke (full val
+    runs in parallel; main ~11:40 AM ET) | 2026-12-17 11:40 AM ET: replaced before start by finer parts (m49 16, gen2dist 4) so the read spreads over more GPUs (main ~11:40 AM ET: Granite first)'
+  cancel: true
 - id: t-g5p1-v4-gen2dist-p1of2
   priority: 35.2
   owner: orchestrator
@@ -3834,16 +4183,12 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-m48
-    - g5p1-val-gen2dist
-    run_complete:
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
-      expected: 2176
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
-      expected: 488
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-gen2dist-p1of2/samples.jsonl
-  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: deps now only g5p1-smoke (full val
+    runs in parallel; main ~11:40 AM ET) | 2026-12-17 11:40 AM ET: replaced before start by finer parts (m49 16, gen2dist 4) so the read spreads over more GPUs (main ~11:40 AM ET: Granite first)'
+  cancel: true
 - id: t-g5p1-v4-gen2dist-p2of2
   priority: 35.2
   owner: orchestrator
@@ -3861,16 +4206,432 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-m48
-    - g5p1-val-gen2dist
-    run_complete:
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h
-      expected: 2176
-    - run: results/pairs-v1/eval-val/sft-gen5p1-v4B-r69h-gen2dist
-      expected: 488
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-gen2dist-p2of2/samples.jsonl
-  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; scoring v5.3; never read here; M82; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:39 AM ET: deps now only g5p1-smoke (full val
+    runs in parallel; main ~11:40 AM ET) | 2026-12-17 11:40 AM ET: replaced before start by finer parts (m49 16, gen2dist 4) so the read spreads over more GPUs (main ~11:40 AM ET: Granite first)'
+  cancel: true
+- id: t-g5p1-v4-m49-p1of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p1of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 1/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p2of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p2of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 2/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p3of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p3of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 3/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p4of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p4of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 4/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p5of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p5of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 5/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p6of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p6of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 6/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p7of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p7of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 7/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p8of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p8of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 8/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p9of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=9/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p9of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 9/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p10of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=10/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p10of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 10/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p11of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=11/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p11of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 11/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p12of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=12/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p12of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 12/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p13of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=13/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p13of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 13/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p14of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=14/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p14of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 14/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p15of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=15/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p15of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 15/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-m49-p16of16
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=16/16 bash scripts/test_once_runbook.sh gen5p1-v4 m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.3
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-p16of16/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 16/16; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-gen2dist-p1of4
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/4 bash scripts/test_once_runbook.sh gen5p1-v4 gen2dist
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.1
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-gen2dist-p1of4/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 1/4; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-gen2dist-p2of4
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/4 bash scripts/test_once_runbook.sh gen5p1-v4 gen2dist
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.1
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-gen2dist-p2of4/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 2/4; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-gen2dist-p3of4
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/4 bash scripts/test_once_runbook.sh gen5p1-v4 gen2dist
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.1
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-gen2dist-p3of4/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 3/4; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
+- id: t-g5p1-v4-gen2dist-p4of4
+  priority: 35.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/4 bash scripts/test_once_runbook.sh gen5p1-v4 gen2dist
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5-p1/adapter
+    LORA_NAME: sft
+  est_hours: 1.1
+  max_retries: 2
+  deps:
+    jobs:
+    - g5p1-smoke
+  progress:
+  - results/pairs-v1/eval-test/sft-gen5p1-v4B-r69h-gen2dist-p4of4/samples.jsonl
+  note: 'TEST, H6''s P1-trained arm (amendment 2g): gen5-p1 inferred with v4; part 4/4; scoring v5.3; never read here; M82; deps g5p1-smoke; queued 2026-12-17 11:40 AM ET'
 - id: t-llamasft-v4min-m49-p1of4
   priority: 41.6
   owner: orchestrator
@@ -3892,7 +4653,9 @@ jobs:
     - logs/GO-llama-test
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p1of4/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-llamasft-v4min-m49-p2of4
   priority: 41.6
   owner: orchestrator
@@ -3914,7 +4677,9 @@ jobs:
     - logs/GO-llama-test
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p2of4/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-llamasft-v4min-m49-p3of4
   priority: 41.6
   owner: orchestrator
@@ -3936,7 +4701,9 @@ jobs:
     - logs/GO-llama-test
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p3of4/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-llamasft-v4min-m49-p4of4
   priority: 41.6
   owner: orchestrator
@@ -3958,7 +4725,193 @@ jobs:
     - logs/GO-llama-test
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p4of4/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
+- id: t-llamasft-v4min-m49-p1of8
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/8 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p1of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 1/8 (was 4 parts)'
+- id: t-llamasft-v4min-m49-p2of8
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/8 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p2of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 2/8 (was 4 parts)'
+- id: t-llamasft-v4min-m49-p3of8
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/8 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p3of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 3/8 (was 4 parts)'
+- id: t-llamasft-v4min-m49-p4of8
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/8 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p4of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 4/8 (was 4 parts)'
+- id: t-llamasft-v4min-m49-p5of8
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/8 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p5of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 5/8 (was 4 parts)'
+- id: t-llamasft-v4min-m49-p6of8
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/8 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p6of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 6/8 (was 4 parts)'
+- id: t-llamasft-v4min-m49-p7of8
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/8 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p7of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 7/8 (was 4 parts)'
+- id: t-llamasft-v4min-m49-p8of8
+  priority: 41.6
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/8 bash scripts/test_once_runbook.sh llamasft-v4min m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    files:
+    - logs/GO-llama-test
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5-v4minB-r69h-p8of8/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 8/8 (was 4 parts)'
 - id: t-llamasft-v4min-gen2dist-p1of1
   priority: 41.6
   owner: orchestrator
@@ -4002,7 +4955,9 @@ jobs:
     - olmo3b-train
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p1of8/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-olmosft3b-v4min-m49-p2of8
   priority: 80.5
   owner: orchestrator
@@ -4024,7 +4979,9 @@ jobs:
     - olmo3b-train
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p2of8/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-olmosft3b-v4min-m49-p3of8
   priority: 80.5
   owner: orchestrator
@@ -4046,7 +5003,9 @@ jobs:
     - olmo3b-train
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p3of8/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-olmosft3b-v4min-m49-p4of8
   priority: 80.5
   owner: orchestrator
@@ -4068,7 +5027,9 @@ jobs:
     - olmo3b-train
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p4of8/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-olmosft3b-v4min-m49-p5of8
   priority: 80.5
   owner: orchestrator
@@ -4090,7 +5051,9 @@ jobs:
     - olmo3b-train
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p5of8/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-olmosft3b-v4min-m49-p6of8
   priority: 80.5
   owner: orchestrator
@@ -4112,7 +5075,9 @@ jobs:
     - olmo3b-train
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p6of8/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-olmosft3b-v4min-m49-p7of8
   priority: 80.5
   owner: orchestrator
@@ -4134,7 +5099,9 @@ jobs:
     - olmo3b-train
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p7of8/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-olmosft3b-v4min-m49-p8of8
   priority: 80.5
   owner: orchestrator
@@ -4156,7 +5123,377 @@ jobs:
     - olmo3b-train
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p8of8/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
+- id: t-olmosft3b-v4min-m49-p1of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p1of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 1/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p2of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p2of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 2/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p3of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p3of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 3/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p4of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p4of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 4/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p5of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p5of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 5/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p6of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p6of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 6/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p7of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p7of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 7/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p8of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p8of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 8/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p9of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=9/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p9of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 9/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p10of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=10/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p10of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 10/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p11of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=11/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p11of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 11/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p12of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=12/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p12of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 12/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p13of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=13/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p13of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 13/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p14of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=14/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p14of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 14/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p15of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=15/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p15of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 15/16 (was 8 parts)'
+- id: t-olmosft3b-v4min-m49-p16of16
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=16/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.85
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p16of16/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 16/16 (was 8 parts)'
 - id: t-olmosft3b-v4min-gen2dist-p1of2
   priority: 80.5
   owner: orchestrator
@@ -4178,7 +5515,9 @@ jobs:
     - olmo3b-train
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-gen2dist-p1of2/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-olmosft3b-v4min-gen2dist-p2of2
   priority: 80.5
   owner: orchestrator
@@ -4200,7 +5539,101 @@ jobs:
     - olmo3b-train
   progress:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-gen2dist-p2of2/samples.jsonl
-  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET'
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
+- id: t-olmosft3b-v4min-gen2dist-p1of4
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/4 bash scripts/test_once_runbook.sh olmosft3b-v4min gen2dist
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-gen2dist-p1of4/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 1/4 (was 2 parts)'
+- id: t-olmosft3b-v4min-gen2dist-p2of4
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/4 bash scripts/test_once_runbook.sh olmosft3b-v4min gen2dist
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-gen2dist-p2of4/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 2/4 (was 2 parts)'
+- id: t-olmosft3b-v4min-gen2dist-p3of4
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/4 bash scripts/test_once_runbook.sh olmosft3b-v4min gen2dist
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-gen2dist-p3of4/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 3/4 (was 2 parts)'
+- id: t-olmosft3b-v4min-gen2dist-p4of4
+  priority: 80.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/4 bash scripts/test_once_runbook.sh olmosft3b-v4min gen2dist
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - olmo3b-train
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-gen2dist-p4of4/samples.jsonl
+  note: 'TEST, amendment 2h: trained P0 evaluated with its training prompt v4min (with no-case control on m49); replication outside Holm; never read here; queued 2026-12-17 11:08 AM ET | 2026-12-17 11:57
+    AM ET: part 4/4 (was 2 parts)'
 - args:
   - PART=1/8 bash scripts/test_once_runbook.sh gen5-v4box-nocase
   box: any
@@ -4362,7 +5795,7 @@ jobs:
   note: TEST, trained model's NO-CASE row with the box prompt (Peter's exception to amendment 2i; --control-only, no case cells); never read here (slice 8/8; slices 1-7 now t-g5-v4box-nocase-p1..7of8, 2026-12-17
     11:27 AM ET) ; queued 2026-12-17 11:18 AM ET
 - id: g5p1-val-nocase-box
-  priority: 35.1
+  priority: 35.3
   owner: orchestrator
   gpus: 1
   box: any
@@ -4381,7 +5814,7 @@ jobs:
     - g5p1-train
   progress:
   - results/pairs-v1/eval-val/sft-gen5p1-v4boxB-nocase-r69h/samples.jsonl
-  note: gen5-p1 no-case row with the box prompt on val (300); queued 2026-12-17 11:18 AM ET
+  note: 'gen5-p1 no-case row with the box prompt on val (300); queued 2026-12-17 11:18 AM ET | 2026-12-17 11:39 AM ET: priority 35.1 -> 35.3 (test parts first: longest jobs first)'
 - id: t-g5p1-v4box-nocase-p1of2
   priority: 35.2
   owner: orchestrator
@@ -4399,10 +5832,11 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-nocase-box
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4boxB-nocase-r69h-p1of2/samples.jsonl
-  note: TEST, trained model's NO-CASE row with the box prompt (Peter's exception to amendment 2i; --control-only, no case cells); never read here; queued 2026-12-17 11:18 AM ET
+  note: 'TEST, trained model''s NO-CASE row with the box prompt (Peter''s exception to amendment 2i; --control-only, no case cells); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:39 AM
+    ET: deps now only g5p1-smoke (full val runs in parallel; main ~11:40 AM ET)'
 - id: t-g5p1-v4box-nocase-p2of2
   priority: 35.2
   owner: orchestrator
@@ -4420,10 +5854,11 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - g5p1-val-nocase-box
+    - g5p1-smoke
   progress:
   - results/pairs-v1/eval-test/sft-gen5p1-v4boxB-nocase-r69h-p2of2/samples.jsonl
-  note: TEST, trained model's NO-CASE row with the box prompt (Peter's exception to amendment 2i; --control-only, no case cells); never read here; queued 2026-12-17 11:18 AM ET
+  note: 'TEST, trained model''s NO-CASE row with the box prompt (Peter''s exception to amendment 2i; --control-only, no case cells); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:39 AM
+    ET: deps now only g5p1-smoke (full val runs in parallel; main ~11:40 AM ET)'
 - id: t-qwensft-v4box-nocase-p1of2
   priority: 41
   owner: orchestrator
@@ -4577,7 +6012,7 @@ jobs:
   - results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-nocase-r69h-p2of2/samples.jsonl
   note: TEST, trained model's NO-CASE row with the box prompt (Peter's exception to amendment 2i; --control-only, no case cells); never read here; queued 2026-12-17 11:18 AM ET
 - id: qp1-train
-  priority: 90.0
+  priority: 33.2
   owner: orchestrator
   gpus: 1
   box: any
@@ -4597,7 +6032,8 @@ jobs:
     - results/sft/gen-val-qwen35/golden.jsonl
   progress:
   - logs/orch/qp1-train.remote.log
-  note: 'amendment 2i: Qwen P1 adapter (gen5 rows, v4 prompt; pipeline.sft.gen5_p1); every checkpoint kept, read-only; M82; queued 2026-12-17 11:18 AM ET'
+  note: 'amendment 2i: Qwen P1 adapter (gen5 rows, v4 prompt; pipeline.sft.gen5_p1); every checkpoint kept, read-only; M82; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:54 AM ET: priority 90.0 -> 33.2
+    (main ~11:50 AM ET: start the training chains ASAP; their evals keep their priorities)'
 - id: qp1-val-m48
   priority: 90.1
   owner: orchestrator
@@ -4618,7 +6054,92 @@ jobs:
     - qp1-train
   progress:
   - results/pairs-v1/eval-val/qwensft-gen5p1-v4B-r69h/samples.jsonl
-  note: Qwen P1 val, v4 with control; queued 2026-12-17 11:18 AM ET
+  note: 'Qwen P1 val, v4 with control; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
+- id: qp1-val-m48-p1of4
+  priority: 90.1
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/qwensft-gen5p1-v4B-r69h-p1of4 qwensft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p1of4.json
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 0.9
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-train
+  progress:
+  - results/pairs-v1/eval-val/qwensft-gen5p1-v4B-r69h-p1of4/samples.jsonl
+  note: 'Qwen P1 val, v4 with control; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: X1 slice 1/4 of cells-val-m48.r69h (with control)'
+- id: qp1-val-m48-p2of4
+  priority: 90.1
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/qwensft-gen5p1-v4B-r69h-p2of4 qwensft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p2of4.json
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 0.9
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-train
+  progress:
+  - results/pairs-v1/eval-val/qwensft-gen5p1-v4B-r69h-p2of4/samples.jsonl
+  note: 'Qwen P1 val, v4 with control; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: X1 slice 2/4 of cells-val-m48.r69h (with control)'
+- id: qp1-val-m48-p3of4
+  priority: 90.1
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/qwensft-gen5p1-v4B-r69h-p3of4 qwensft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p3of4.json
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 0.9
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-train
+  progress:
+  - results/pairs-v1/eval-val/qwensft-gen5p1-v4B-r69h-p3of4/samples.jsonl
+  note: 'Qwen P1 val, v4 with control; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: X1 slice 3/4 of cells-val-m48.r69h (with control)'
+- id: qp1-val-m48-p4of4
+  priority: 90.1
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/qwensft-gen5p1-v4B-r69h-p4of4 qwensft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p4of4.json
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 0.9
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-train
+  progress:
+  - results/pairs-v1/eval-val/qwensft-gen5p1-v4B-r69h-p4of4/samples.jsonl
+  note: 'Qwen P1 val, v4 with control; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: X1 slice 4/4 of cells-val-m48.r69h (with control)'
 - id: qp1-val-gen2dist
   priority: 90.1
   owner: orchestrator
@@ -4682,7 +6203,9 @@ jobs:
     - qp1-val-gen2dist
   progress:
   - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p1of4/samples.jsonl
-  note: TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >=
+    2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-qp1-v4-m49-p2of4
   priority: 90.2
   owner: orchestrator
@@ -4704,7 +6227,9 @@ jobs:
     - qp1-val-gen2dist
   progress:
   - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p2of4/samples.jsonl
-  note: TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >=
+    2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-qp1-v4-m49-p3of4
   priority: 90.2
   owner: orchestrator
@@ -4726,7 +6251,9 @@ jobs:
     - qp1-val-gen2dist
   progress:
   - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p3of4/samples.jsonl
-  note: TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >=
+    2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-qp1-v4-m49-p4of4
   priority: 90.2
   owner: orchestrator
@@ -4748,7 +6275,209 @@ jobs:
     - qp1-val-gen2dist
   progress:
   - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p4of4/samples.jsonl
-  note: TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >=
+    2.5 h so stragglers end sooner)'
+  cancel: true
+- id: t-qp1-v4-m49-p1of8
+  priority: 90.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/8 bash scripts/test_once_runbook.sh qwensftp1-v4 m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 1.6
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-val-gen2dist
+    - qp1-val-m48-p1of4
+    - qp1-val-m48-p2of4
+    - qp1-val-m48-p3of4
+    - qp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p1of8/samples.jsonl
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 1/8 (was 4 parts)'
+- id: t-qp1-v4-m49-p2of8
+  priority: 90.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/8 bash scripts/test_once_runbook.sh qwensftp1-v4 m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 1.6
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-val-gen2dist
+    - qp1-val-m48-p1of4
+    - qp1-val-m48-p2of4
+    - qp1-val-m48-p3of4
+    - qp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p2of8/samples.jsonl
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 2/8 (was 4 parts)'
+- id: t-qp1-v4-m49-p3of8
+  priority: 90.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/8 bash scripts/test_once_runbook.sh qwensftp1-v4 m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 1.6
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-val-gen2dist
+    - qp1-val-m48-p1of4
+    - qp1-val-m48-p2of4
+    - qp1-val-m48-p3of4
+    - qp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p3of8/samples.jsonl
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 3/8 (was 4 parts)'
+- id: t-qp1-v4-m49-p4of8
+  priority: 90.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/8 bash scripts/test_once_runbook.sh qwensftp1-v4 m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 1.6
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-val-gen2dist
+    - qp1-val-m48-p1of4
+    - qp1-val-m48-p2of4
+    - qp1-val-m48-p3of4
+    - qp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p4of8/samples.jsonl
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 4/8 (was 4 parts)'
+- id: t-qp1-v4-m49-p5of8
+  priority: 90.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/8 bash scripts/test_once_runbook.sh qwensftp1-v4 m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 1.6
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-val-gen2dist
+    - qp1-val-m48-p1of4
+    - qp1-val-m48-p2of4
+    - qp1-val-m48-p3of4
+    - qp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p5of8/samples.jsonl
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 5/8 (was 4 parts)'
+- id: t-qp1-v4-m49-p6of8
+  priority: 90.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/8 bash scripts/test_once_runbook.sh qwensftp1-v4 m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 1.6
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-val-gen2dist
+    - qp1-val-m48-p1of4
+    - qp1-val-m48-p2of4
+    - qp1-val-m48-p3of4
+    - qp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p6of8/samples.jsonl
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 6/8 (was 4 parts)'
+- id: t-qp1-v4-m49-p7of8
+  priority: 90.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/8 bash scripts/test_once_runbook.sh qwensftp1-v4 m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 1.6
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-val-gen2dist
+    - qp1-val-m48-p1of4
+    - qp1-val-m48-p2of4
+    - qp1-val-m48-p3of4
+    - qp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p7of8/samples.jsonl
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 7/8 (was 4 parts)'
+- id: t-qp1-v4-m49-p8of8
+  priority: 90.2
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/8 bash scripts/test_once_runbook.sh qwensftp1-v4 m49
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35-p1/adapter
+    LORA_NAME: qwensft
+  est_hours: 1.6
+  max_retries: 2
+  deps:
+    jobs:
+    - qp1-val-gen2dist
+    - qp1-val-m48-p1of4
+    - qp1-val-m48-p2of4
+    - qp1-val-m48-p3of4
+    - qp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-p8of8/samples.jsonl
+  note: 'TEST, Qwen P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 8/8 (was 4 parts)'
 - id: t-qp1-v4-gen2dist-p1of1
   priority: 90.2
   owner: orchestrator
@@ -4766,8 +6495,11 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - qp1-val-m48
     - qp1-val-gen2dist
+    - qp1-val-m48-p1of4
+    - qp1-val-m48-p2of4
+    - qp1-val-m48-p3of4
+    - qp1-val-m48-p4of4
   progress:
   - results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-gen2dist-p1of1/samples.jsonl
   note: TEST, Qwen P1 v4 gen2dist; never read here; queued 2026-12-17 11:18 AM ET
@@ -4814,7 +6546,7 @@ jobs:
   - results/pairs-v1/eval-test/qwensft-gen5p1-v4boxB-nocase-r69h-p2of2/samples.jsonl
   note: TEST, trained model's NO-CASE row with the box prompt (Peter's exception to amendment 2i; --control-only, no case cells); never read here; queued 2026-12-17 11:18 AM ET
 - id: lp1-train
-  priority: 90.3
+  priority: 33.3
   owner: orchestrator
   gpus: 1
   box: any
@@ -4834,7 +6566,8 @@ jobs:
     - results/sft/gen5-llama31-p1/val/golden.jsonl
   progress:
   - logs/orch/lp1-train.remote.log
-  note: 'amendment 2i: Llama P1 adapter (gen5 rows, v4 prompt; pipeline.sft.gen5_p1); every checkpoint kept, read-only; M82; queued 2026-12-17 11:18 AM ET'
+  note: 'amendment 2i: Llama P1 adapter (gen5 rows, v4 prompt; pipeline.sft.gen5_p1); every checkpoint kept, read-only; M82; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:54 AM ET: priority 90.3 -> 33.3
+    (main ~11:50 AM ET: start the training chains ASAP; their evals keep their priorities)'
 - id: lp1-val-m48
   priority: 90.4
   owner: orchestrator
@@ -4856,7 +6589,96 @@ jobs:
     - lp1-train
   progress:
   - results/pairs-v1/eval-val/llamasft-gen5p1-v4B-r69h/samples.jsonl
-  note: Llama P1 val, v4 with control; queued 2026-12-17 11:18 AM ET
+  note: 'Llama P1 val, v4 with control; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts >= 2.5 h so stragglers end sooner)'
+  cancel: true
+- id: lp1-val-m48-p1of4
+  priority: 90.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5p1-v4B-r69h-p1of4 llamasft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p1of4.json
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 0.9
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-train
+  progress:
+  - results/pairs-v1/eval-val/llamasft-gen5p1-v4B-r69h-p1of4/samples.jsonl
+  note: 'Llama P1 val, v4 with control; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: X1 slice 1/4 of cells-val-m48.r69h (with control)'
+- id: lp1-val-m48-p2of4
+  priority: 90.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5p1-v4B-r69h-p2of4 llamasft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p2of4.json
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 0.9
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-train
+  progress:
+  - results/pairs-v1/eval-val/llamasft-gen5p1-v4B-r69h-p2of4/samples.jsonl
+  note: 'Llama P1 val, v4 with control; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: X1 slice 2/4 of cells-val-m48.r69h (with control)'
+- id: lp1-val-m48-p3of4
+  priority: 90.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5p1-v4B-r69h-p3of4 llamasft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p3of4.json
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 0.9
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-train
+  progress:
+  - results/pairs-v1/eval-val/llamasft-gen5p1-v4B-r69h-p3of4/samples.jsonl
+  note: 'Llama P1 val, v4 with control; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: X1 slice 3/4 of cells-val-m48.r69h (with control)'
+- id: lp1-val-m48-p4of4
+  priority: 90.4
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/llamasft-gen5p1-v4B-r69h-p4of4 llamasft v4 results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p4of4.json
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 0.9
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-train
+  progress:
+  - results/pairs-v1/eval-val/llamasft-gen5p1-v4B-r69h-p4of4/samples.jsonl
+  note: 'Llama P1 val, v4 with control; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: X1 slice 4/4 of cells-val-m48.r69h (with control)'
 - id: lp1-val-gen2dist
   priority: 90.4
   owner: orchestrator
@@ -4923,7 +6745,9 @@ jobs:
     - lp1-val-gen2dist
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p1of4/samples.jsonl
-  note: TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts
+    >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-lp1-v4-m49-p2of4
   priority: 90.5
   owner: orchestrator
@@ -4946,7 +6770,9 @@ jobs:
     - lp1-val-gen2dist
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p2of4/samples.jsonl
-  note: TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts
+    >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-lp1-v4-m49-p3of4
   priority: 90.5
   owner: orchestrator
@@ -4969,7 +6795,9 @@ jobs:
     - lp1-val-gen2dist
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p3of4/samples.jsonl
-  note: TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts
+    >= 2.5 h so stragglers end sooner)'
+  cancel: true
 - id: t-lp1-v4-m49-p4of4
   priority: 90.5
   owner: orchestrator
@@ -4992,7 +6820,217 @@ jobs:
     - lp1-val-gen2dist
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p4of4/samples.jsonl
-  note: TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: replaced before start by finer parts (main ~11:50 AM ET: split eval parts
+    >= 2.5 h so stragglers end sooner)'
+  cancel: true
+- id: t-lp1-v4-m49-p1of8
+  priority: 90.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/8 bash scripts/test_once_runbook.sh llamasftp1-v4 m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-val-gen2dist
+    - lp1-val-m48-p1of4
+    - lp1-val-m48-p2of4
+    - lp1-val-m48-p3of4
+    - lp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p1of8/samples.jsonl
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 1/8 (was 4 parts)'
+- id: t-lp1-v4-m49-p2of8
+  priority: 90.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/8 bash scripts/test_once_runbook.sh llamasftp1-v4 m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-val-gen2dist
+    - lp1-val-m48-p1of4
+    - lp1-val-m48-p2of4
+    - lp1-val-m48-p3of4
+    - lp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p2of8/samples.jsonl
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 2/8 (was 4 parts)'
+- id: t-lp1-v4-m49-p3of8
+  priority: 90.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/8 bash scripts/test_once_runbook.sh llamasftp1-v4 m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-val-gen2dist
+    - lp1-val-m48-p1of4
+    - lp1-val-m48-p2of4
+    - lp1-val-m48-p3of4
+    - lp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p3of8/samples.jsonl
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 3/8 (was 4 parts)'
+- id: t-lp1-v4-m49-p4of8
+  priority: 90.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/8 bash scripts/test_once_runbook.sh llamasftp1-v4 m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-val-gen2dist
+    - lp1-val-m48-p1of4
+    - lp1-val-m48-p2of4
+    - lp1-val-m48-p3of4
+    - lp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p4of8/samples.jsonl
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 4/8 (was 4 parts)'
+- id: t-lp1-v4-m49-p5of8
+  priority: 90.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/8 bash scripts/test_once_runbook.sh llamasftp1-v4 m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-val-gen2dist
+    - lp1-val-m48-p1of4
+    - lp1-val-m48-p2of4
+    - lp1-val-m48-p3of4
+    - lp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p5of8/samples.jsonl
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 5/8 (was 4 parts)'
+- id: t-lp1-v4-m49-p6of8
+  priority: 90.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/8 bash scripts/test_once_runbook.sh llamasftp1-v4 m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-val-gen2dist
+    - lp1-val-m48-p1of4
+    - lp1-val-m48-p2of4
+    - lp1-val-m48-p3of4
+    - lp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p6of8/samples.jsonl
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 6/8 (was 4 parts)'
+- id: t-lp1-v4-m49-p7of8
+  priority: 90.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/8 bash scripts/test_once_runbook.sh llamasftp1-v4 m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-val-gen2dist
+    - lp1-val-m48-p1of4
+    - lp1-val-m48-p2of4
+    - lp1-val-m48-p3of4
+    - lp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p7of8/samples.jsonl
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 7/8 (was 4 parts)'
+- id: t-lp1-v4-m49-p8of8
+  priority: 90.5
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/8 bash scripts/test_once_runbook.sh llamasftp1-v4 m49
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  est_hours: 1.55
+  max_retries: 2
+  deps:
+    jobs:
+    - lp1-val-gen2dist
+    - lp1-val-m48-p1of4
+    - lp1-val-m48-p2of4
+    - lp1-val-m48-p3of4
+    - lp1-val-m48-p4of4
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p8of8/samples.jsonl
+  note: 'TEST, Llama P1 v4 (replication outside Holm); never read here; queued 2026-12-17 11:18 AM ET | 2026-12-17 11:57 AM ET: part 8/8 (was 4 parts)'
 - id: t-lp1-v4-gen2dist-p1of1
   priority: 90.5
   owner: orchestrator
@@ -5011,8 +7049,11 @@ jobs:
   max_retries: 2
   deps:
     jobs:
-    - lp1-val-m48
     - lp1-val-gen2dist
+    - lp1-val-m48-p1of4
+    - lp1-val-m48-p2of4
+    - lp1-val-m48-p3of4
+    - lp1-val-m48-p4of4
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-gen2dist-p1of1/samples.jsonl
   note: TEST, Llama P1 v4 gen2dist; never read here; queued 2026-12-17 11:18 AM ET
@@ -5060,3 +7101,195 @@ jobs:
   progress:
   - results/pairs-v1/eval-test/llamasft-gen5p1-v4boxB-nocase-r69h-p2of2/samples.jsonl
   note: TEST, trained model's NO-CASE row with the box prompt (Peter's exception to amendment 2i; --control-only, no case cells); never read here; queued 2026-12-17 11:18 AM ET
+- id: e0c-base-val-m48
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/base-v4boxB-noeq-r69h base v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --no-control --equities none
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 1.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/base-v4boxB-noeq-r69h/samples.jsonl
+  note: 'amendment 2l: base Granite, box, case cells, NO equities (E0), val; queued 2026-12-17 11:57 AM ET'
+- id: e0c-base-val-gen2dist
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/base-v4boxB-noeq-r69h-gen2dist base v4box data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control --equities none
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 0.5
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/base-v4boxB-noeq-r69h-gen2dist/samples.jsonl
+  note: 'amendment 2l: base Granite, box, case cells, NO equities (E0), val; queued 2026-12-17 11:57 AM ET'
+- id: t-base-v4box-noeq-m49-p1of8
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/8 bash scripts/test_once_runbook.sh base-v4box-noeq m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 1.1
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-r69h-p1of8/samples.jsonl
+  note: TEST, amendment 2l (E0 with case, secondary declared contrast); est from t-base-v4box parts (0.8-1.14 h); never read here; queued 2026-12-17 11:57 AM ET
+- id: t-base-v4box-noeq-m49-p2of8
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/8 bash scripts/test_once_runbook.sh base-v4box-noeq m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 1.1
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-r69h-p2of8/samples.jsonl
+  note: TEST, amendment 2l (E0 with case, secondary declared contrast); est from t-base-v4box parts (0.8-1.14 h); never read here; queued 2026-12-17 11:57 AM ET
+- id: t-base-v4box-noeq-m49-p3of8
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/8 bash scripts/test_once_runbook.sh base-v4box-noeq m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 1.1
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-r69h-p3of8/samples.jsonl
+  note: TEST, amendment 2l (E0 with case, secondary declared contrast); est from t-base-v4box parts (0.8-1.14 h); never read here; queued 2026-12-17 11:57 AM ET
+- id: t-base-v4box-noeq-m49-p4of8
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/8 bash scripts/test_once_runbook.sh base-v4box-noeq m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 1.1
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-r69h-p4of8/samples.jsonl
+  note: TEST, amendment 2l (E0 with case, secondary declared contrast); est from t-base-v4box parts (0.8-1.14 h); never read here; queued 2026-12-17 11:57 AM ET
+- id: t-base-v4box-noeq-m49-p5of8
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/8 bash scripts/test_once_runbook.sh base-v4box-noeq m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 1.1
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-r69h-p5of8/samples.jsonl
+  note: TEST, amendment 2l (E0 with case, secondary declared contrast); est from t-base-v4box parts (0.8-1.14 h); never read here; queued 2026-12-17 11:57 AM ET
+- id: t-base-v4box-noeq-m49-p6of8
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/8 bash scripts/test_once_runbook.sh base-v4box-noeq m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 1.1
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-r69h-p6of8/samples.jsonl
+  note: TEST, amendment 2l (E0 with case, secondary declared contrast); est from t-base-v4box parts (0.8-1.14 h); never read here; queued 2026-12-17 11:57 AM ET
+- id: t-base-v4box-noeq-m49-p7of8
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/8 bash scripts/test_once_runbook.sh base-v4box-noeq m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 1.1
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-r69h-p7of8/samples.jsonl
+  note: TEST, amendment 2l (E0 with case, secondary declared contrast); est from t-base-v4box parts (0.8-1.14 h); never read here; queued 2026-12-17 11:57 AM ET
+- id: t-base-v4box-noeq-m49-p8of8
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/8 bash scripts/test_once_runbook.sh base-v4box-noeq m49
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 1.1
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-r69h-p8of8/samples.jsonl
+  note: TEST, amendment 2l (E0 with case, secondary declared contrast); est from t-base-v4box parts (0.8-1.14 h); never read here; queued 2026-12-17 11:57 AM ET
+- id: t-base-v4box-noeq-gen2dist-p1of2
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/2 bash scripts/test_once_runbook.sh base-v4box-noeq gen2dist
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 0.7
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-r69h-gen2dist-p1of2/samples.jsonl
+  note: TEST, amendment 2l (E0 with case, secondary declared contrast); est from t-base-v4box parts (0.8-1.14 h); never read here; queued 2026-12-17 11:57 AM ET
+- id: t-base-v4box-noeq-gen2dist-p2of2
+  priority: 36
+  owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/2 bash scripts/test_once_runbook.sh base-v4box-noeq gen2dist
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+  est_hours: 0.7
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/base-v4boxB-noeq-r69h-gen2dist-p2of2/samples.jsonl
+  note: TEST, amendment 2l (E0 with case, secondary declared contrast); est from t-base-v4box parts (0.8-1.14 h); never read here; queued 2026-12-17 11:57 AM ET

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Test split, opened ONCE. v8 (Claude subagent, 2026-12-17 ~11:57 AM ET): amendment 2l read base-v4box-noeq (base Granite,
+# box prompt, case cells only, --equities none; no-case E0 row = base-v4box-noeq-nocase); v7 in scripts/versions/.
 # Test split, opened ONCE. v7 (Claude subagent, 2026-12-17 ~11:25 AM ET): amendment 2i + Peter's exception (trained models'
 # NO-CASE row is read with the box prompt; case cells never): box no-case-only reads for each trained model, and the Qwen /
 # Llama P1 adapters' v4 reads (run-gen5-qwen35-p1 / run-gen5-llama31-p1, served as qwensft / llamasft); v6 in scripts/versions/.
@@ -124,8 +126,14 @@ case "${1:-}" in
   qwensftp1-v4box-nocase)  ev qwensft-gen5p1-v4boxB-nocase-r69h qwensft v4box $M --control-only ;;
   llamasftp1-v4)     both llamasft-gen5p1-v4B llamasft v4 $W ;;   # run-gen5-llama31-p1
   llamasftp1-v4box-nocase) ev llamasft-gen5p1-v4boxB-nocase-r69h llamasft v4box $M --control-only ;;
+  # v8 (amendment 2l): E0 with case cells (no control: the E0 no-case row is base-v4box-noeq-nocase)
+  base-v4box-noeq)   case "$W" in
+                       m49)      ev base-v4boxB-noeq-r69h base v4box $M --no-control --equities none ;;
+                       gen2dist) ev base-v4boxB-noeq-r69h-gen2dist base v4box $G --no-control --equities none ;;
+                       *) say "!! base-v4box-noeq: which = m49|gen2dist"; exit 2 ;;
+                     esac ;;
   llamabase-v4box)   both llamaraw-v4boxB llamaraw v4box $W ;;
   llamasft-v4box)    both llamasft-gen5-v4boxB llamasft v4box $W ;;
-  *) echo "usage: URL=... $0 base-v4|base-v4box|base-v4box-noeq-nocase|gen5-v4min|gen5-v4box|gen5-v4box-nocase|gen5-v4|qwenbase-v4|qwenbase-v4box|qwensft-v4min|qwensft-v4box|qwensft-v4|olmobase-v4box|olmosft-v4box|olmosft3b-v4box|llamabase-v4box|llamasft-v4box|gen5p1-v4|llamasft-v4min|olmosft3b-v4min|gen5p1-v4box-nocase|qwensft-v4box-nocase|llamasft-v4box-nocase|olmosft3b-v4box-nocase|qwensftp1-v4|qwensftp1-v4box-nocase|llamasftp1-v4|llamasftp1-v4box-nocase [m49|gen2dist|both]"; exit 2 ;;
+  *) echo "usage: URL=... $0 base-v4|base-v4box|base-v4box-noeq-nocase|gen5-v4min|gen5-v4box|gen5-v4box-nocase|gen5-v4|qwenbase-v4|qwenbase-v4box|qwensft-v4min|qwensft-v4box|qwensft-v4|olmobase-v4box|olmosft-v4box|olmosft3b-v4box|llamabase-v4box|llamasft-v4box|gen5p1-v4|llamasft-v4min|olmosft3b-v4min|gen5p1-v4box-nocase|qwensft-v4box-nocase|llamasft-v4box-nocase|olmosft3b-v4box-nocase|qwensftp1-v4|qwensftp1-v4box-nocase|llamasftp1-v4|llamasftp1-v4box-nocase|base-v4box-noeq [m49|gen2dist|both]"; exit 2 ;;
 esac
 exit $FAIL

@@ -128,3 +128,39 @@ Llama v4min test read Thu 9:52 PM; Olmo done Fri 1:52 PM; Qwen P1 done Fri 6:30 
   the approval); flagged to main.
 - ETAs (INFERRED, simulation 11:32 AM ET): gen5 test no-case done Thu 11:51 AM; g5p1-train ends Thu 3:57 PM; gen5-p1
   test read Fri 12:23 AM; Llama v4min test read Thu 9:18 PM ET.
+
+## Update 2026-12-17 12:00 PM ET: Granite-first and makespan changes (main relaying Peter 11:40-11:50 AM ET)
+- **Val gate cut (gen5-p1):** test parts now depend only on `g5p1-smoke` (50 in-set val cells x k 2 = 100 replies, v4;
+  `eval.analysis.format_smoke` + new `eval.analysis.smoke_gate`, exit 1 unless verdict parsed >= 95%, refusals <= 1,
+  length stops <= 5%, errors <= 5). Known answer (VERIFIED): passes gen5+v4 val gen2dist (488/488 verdicts) and
+  gen5+v4min gen2dist; fails base Olmo v4 smoke (35/40) and base Llama v4 smoke (37/40). Full val runs in parallel as
+  parts (`g5p1-val-m48-p1..4of4`; paper_val reads parted runs). Test m49 re-split 8 -> 16 parts, gen2dist 2 -> 4.
+- **Resume (VERIFIED, `results/orchestrator-smoke/resume-test-20261217`, base Granite, stub judge, 12 cells x k 2):**
+  killed (SIGTERM) at 9/24 samples; restart skipped 9, wrote 10 more; the first 9 lines byte-identical, 19 lines all
+  parse, 19 unique ids, no duplicates. 5 samples failed when the borrowed endpoint (firo's no-case job) shut down; they
+  were logged in errors.jsonl, not counted done, and retried on the next resume (no endpoint then, so 19/24 remain).
+  The interrupted Olmo run (below) also ends on a whole line (1,875 lines, all parse).
+- **Preemption live (orchestrator v5, `scripts/orchestrator/orchestrator.py`; copy before it
+  `versions/orchestrator.v4-before-preempt-20261217.py`; jobs.yaml `preempt:` block, enabled):** a ready job with
+  priority < 40 and no free GPU stops one running eval job (serve_and_run.sh) with priority >= 40, never training,
+  never within 20 min of est_end; lowest priority, then most remaining; one at a time, >= 3 min apart, <= 12/h; victim
+  -> pending, outputs kept, resumes. Tests (VERIFIED): dry run with 9 fake running jobs chose lp1-val-m48 (lowest
+  eligible; a training job and a job 10 min from its end were skipped), a second run inside 3 min did not preempt; a
+  live unit test killed the eval victim (pending, attempts restored) and left the training job running. Daemon
+  restarted 11:54:45 AM ET (watchdog, run 4). Live: 11:55:33 preempt t-qwensft-v4min-m49-p4of4 for olmo3b-train
+  -> preempted 11:57:36 -> olmo3b-train started 11:59:52 on gpubox-2 GPU 3; 11:59:53 preempt t-qwensft-v4min-m49-p3of4
+  for qp1-train. Training chains raised to 33.1-33.3 (olmo3b, qp1, lp1); their evals keep their priorities.
+- **Olmo old-adapter val (`olmo-sft-val`) interrupted 11:41 AM ET:** SIGTERM to its process group (serve_and_run's
+  trap stopped its server 11:41:25); 1,875 samples kept; priority 29 -> 80.95, so its retry resumes later. (The
+  daemon's 11:35-11:47 tick-errors came from main's earlier cancel of olmo-sft-val-box, fixed by main 11:48.)
+- **Amendment 2l queued (priority 36):** base Granite, box, case cells, `--equities none`, `--no-control` (the E0
+  no-case row exists): val `base-v4boxB-noeq-r69h` 1,876 + `-gen2dist` 488; test runbook v8 read `base-v4box-noeq`,
+  8 + 2 parts (8,996 + 2,188).
+- **Long eval parts split (none had started):** qwenbase-v4box test 4 -> 8, llamasft-v4min test 4 -> 8, olmosft3b-v4min
+  test 8 -> 16 and gen2dist 2 -> 4, qp1/lp1 test 4 -> 8, qp1/lp1 val m48 1 -> 4, olmo3b-val-v4min -> 4 m48 parts +
+  gen2dist job.
+- **Simulation (INFERRED, est_hours; 15 GPUs = firo + gpubox-1/2 + six 1-GPU eval boxes from 1 PM; training only on
+  the big boxes; preemption not modelled) at 11:58 AM ET:** Granite paper runs Thu 7:47 PM (with the crossed read
+  10:59 PM); Qwen 9:11 PM; Llama 9:38 PM; Olmo Fri 6:32 AM; P1 adapters Fri 7:32 AM; everything Fri 7:32 AM.
+  Remaining planned work 266.5 GPU-h: even perfect packing on 15 GPUs ends Fri ~6:08 AM, so "everything tonight" is not
+  reachable at these estimates.
