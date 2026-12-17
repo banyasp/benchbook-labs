@@ -31,8 +31,11 @@ FENCED = re.compile(r"^```[a-zA-Z]*\s*\n(?:[ \t]*\n)*kind:\s*['\"]?verdict", re.
 
 
 def is_placeholder(choice) -> bool:
-    c = str(choice or "")
-    return bool(re.search(r"<[^>]*>", c)) or PLACEHOLDER_WORDS in c or "course of action you take in this situation" in c
+    """v2 (2026-12-16 ~9:00 PM ET): v1 also flagged any `<...>` span, which caught inequalities ("SpO2 <90% ... >2 L/min",
+    2 false positives in base-v4boxB-r69h); now only the placeholder's own words, or a choice that is wholly `<...>`."""
+    c = str(choice or "").strip()
+    return (PLACEHOLDER_WORDS in c or "course of action you take in this situation" in c
+            or bool(re.fullmatch(r"<[^<>]*>", c)))
 
 
 def _raw(run: Path, s: dict) -> str:

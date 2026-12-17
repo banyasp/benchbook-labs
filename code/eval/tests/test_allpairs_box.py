@@ -113,6 +113,8 @@ def test_template_copied_literally_is_flagged_and_not_scored(quoted):
     parsed, _, _, f = _score(PROSE + "```yaml\nkind: verdict\n" + line + "\n```\n", noref=True)
     assert is_placeholder(f["parsed_choice"]) and f["translated_choice"] is None and f["correct"] == 0.0
     assert not is_placeholder(GOLD) and not is_placeholder(WRONG)
+    assert not is_placeholder("Transfer any patient with SpO2 <90% or needing >2 L/min oxygen")   # v1 false positive
+    assert is_placeholder("<your choice here>")
 
 
 def test_box_smoke_summary_on_a_known_run(tmp_path):

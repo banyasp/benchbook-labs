@@ -1,8 +1,8 @@
 # M76 · 2026-12-16 · v4box: the short "box" prompt (paper's "short" level) and its scorer path
 
-**Status: PARTIAL.** Prompt files, scaffold, tests (6:20-6:33 PM ET, 2026-12-16; Claude subagent) and the GPU smoke
+**Status: COMPLETE (format and scorer path; accuracy not tabulated here).** Prompt files, scaffold, tests (6:20-6:33 PM ET, 2026-12-16; Claude subagent) and the GPU smoke
 (7:15-7:30 PM ET, gpubox-1 GPU 1) are complete. The paper's base runs on the frozen .r69h val cells (Granite and Qwen,
-main + gen2dist) started 7:30 PM ET (section "Base runs"). No test-split replies were generated or read by this entry.
+main + gen2dist) are complete (7:31-8:59 PM ET; section "Base runs"). No test-split replies were generated or read by this entry.
 
 ## Why (RECORD: the brief from the main session, Peter's design)
 The paper's 2x2x2 design (prompt detailed v4 vs short x case served vs none x base vs SFT) needs ONE short prompt that
@@ -109,3 +109,53 @@ Failure modes (Claude-read, every unscoreable reply in the two runs' raw/):
 - gen4 (6/40): 4 without a verdict block (lists of notes, or a `final_decision:` key with `choice:` nested under it);
   1 hit max_tokens (8,000) inside a fact list; 1 `choice_not_in_options`. gen4 kept its trained record in 25/40
   replies (a `kind: fact_enumeration` document) but wrote the choice in words; none fenced the block.
+
+## Base runs on the frozen .r69h val cells (complete, 7:31-8:59 PM ET, 2026-12-16)
+Main's instruction (Peter's critical path; paper cells P0C1T0 case, P0C0T0 no-case). gpubox-1 (172.31.28.232), vLLM per
+GPU, eval client on firo through SSH tunnels, Jev on OpenRouter (approved). k 4, mode B, max_tokens 8000, concurrency
+24, T 1.0 / top_p 0.95 (role policy). Cells `data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json` (469 in
+set, 75 X1s, + control) and `cells-val-gen2dist.r69h.json` (122 in set, `--no-control`). GPU claims written in
+`/home/ubuntu/GPU_CLAIMS/gpu{0,1}` on the box and removed on release.
+
+| run | GPU | ET | samples | errors |
+|---|---|---|---|---|
+| base-v4boxB-r69h-gen2dist | 0 | 7:31-7:49 PM | 488 | 0 |
+| qwenraw-v4boxB-r69h-gen2dist | 0 | 7:53-8:03 PM | 488 | 0 |
+| qwenraw-v4boxB-r69h | 0 | 8:05-8:51 PM | 2,176 | 0 |
+| base-v4boxB-r69h | 1 | 7:31-8:57 PM | 2,176 | 0 |
+
+Scripts: `scripts/box_r69h_gpubox.sh` (GPU 1 chain; its Qwen steps at 8:58 PM found every sample done and ran nothing),
+`scripts/box_r69h_qwen_g2d_gpu0.sh` and `scripts/box_r69h_qwen_main_gpu0.sh` (Qwen moved to GPU 0 once it freed early;
+stop at 9:15 PM ET or when Granite main ended, so two clients never wrote one run dir), `scripts/box_r69h_claims_watch.sh`.
+Logs `logs/box-r69h-20261216.log`, `logs/eval-<run>.log`.
+
+Format and scorer path (VERIFIED: `results/pairs-v1/eval-val/box-r69h-summary-20261216.json` from
+`eval.analysis.box_smoke` v2; per-run `choice-path-audit.txt` from `eval.analysis.choice_path_audit`):
+
+| run / condition | n | verdict block | fenced | placeholder copied (final choice) | scoreable | loosened | course fallback | median tokens |
+|---|---|---|---|---|---|---|---|---|
+| base Granite main, case | 1,876 | 1,755 | 1,754 | 0 | 1,705 | 0 | 0 | 936 |
+| base Granite main, no case | 300 | 269 | 268 | 1 | 251 | 0 | 0 | 1,425.5 |
+| base Granite gen2dist | 488 | 460 | 460 | 0 | 453 | 0 | 0 | 839.5 |
+| base Qwen main, case | 1,876 | 1,876 | 1,876 | 0 | 1,852 | 0 | 0 | 709.5 |
+| base Qwen main, no case | 300 | 300 | 300 | 0 | 289 | 0 | 0 | 852 |
+| base Qwen gen2dist | 488 | 488 | 488 | 0 | 485 | 0 | 0 | 653 |
+
+choice_path_audit, every run: only "choice text aligned directly", "missing" and "choice not ... alignable"; **0
+"aligned", 0 course fallbacks, 0 loosened** (as expected for v4box). Base Qwen hit max_tokens once (main, case).
+
+Reading the data (Claude-read; raw/ of base-v4boxB-r69h):
+- The one literal placeholder copy: `base|control|DR-CORPUS-NX-3ca364ce-E3@v1|-|3` (the reply drafted a tool call, then
+  wrote the template unfilled; not translated, correct 0). The placeholder words appear anywhere in the reply in 6 + 4
+  (Granite main case + no-case, the copy included), 2 (Granite gen2dist), 3 (Qwen main), 2 (Qwen gen2dist) replies: quoting the instruction in prose, or
+  an empty template written before the filled block (the parser keeps the last block).
+- `box_smoke.is_placeholder` v1 flagged 3 Granite no-case choices; 2 were false positives (inequalities "SpO2 <90% ...
+  >2 L/min" matched `<...>`). Fixed in v2 (placeholder words, or a choice that is wholly `<...>`); test added; v1 in
+  `code/eval/analysis/versions/box_smoke.v1-angle-bracket-false-positive.py`. The table above is v2.
+- Base Granite's 152 replies without a block (121 case, 31 no-case; 7.0%) mostly act instead of deciding on paper:
+  60 contain a `-> tool.call(...)` line (regex count); of the other 90, the 4 read narrate the action ("I will now
+  transmit ...") or write a bracketed call (`[log.read(...)]`); 2 use a `decision:`/`choice:` key without
+  `kind: verdict`. The 90 were not all read (INFERRED that they are similar). Base Qwen always
+  wrote the block.
+- `correct` is not reported here: unrelated (random) and lookalike cells must be scored against the R118 base no-case
+  reference, not the key in samples.jsonl.
