@@ -70,6 +70,36 @@ job), `gpus` (0 = a CPU step on firo), `box` (`any` | `firo` | `gpubox-1` | `gpu
   A pending job blocked on a file that never appears keeps the box up (conservative): cancel or hold it.
 - Outputs are written on firo by the clients; nothing is copied back from a box.
 
+## Telemetry and waste alerts (2026-12-17)
+Peter (12:30 PM ET, via main): low-overhead observability per box (GPU and CPU use; server-bound or client-bound), to
+see waste and fix it in flight. Written by Claude (telemetry subagent).
+- **Collector:** `scripts/orchestrator/telemetry.py`, one cycle per 60 s on firo, kept alive by
+  `scripts/orchestrator/telemetry_watchdog.sh` (until-loop restarter, `nice -n 10`; pidfiles
+  `docs/ops/telemetry/{watchdog,collector}.pid`; log `logs/orch/telemetry.log`). Per box in `boxes.json` (re-read each
+  cycle; boxes the daemon sees as stopped are skipped) ONE ssh call (ConnectTimeout 5, BatchMode, all boxes in parallel;
+  firo runs the same probe locally): `nvidia-smi` (util, memory, plus the driver's ~14 s utilisation-sample average,
+  which the averages and alerts use), `/proc/loadavg`, `nproc`, CPU busy % (two `/proc/stat` reads 1 s apart),
+  MemAvailable/MemTotal, root disk %, and for each listening port 8100-8199 the vLLM metrics
+  `num_requests_running` / `num_requests_waiting` / `generation_tokens_total` (tokens/s = counter diff). Per running
+  orchestrator job: lines of its `progress` *.jsonl files (read incrementally) -> replies per minute. A box that fails
+  or times out is recorded as unreachable (`unreachable_since`), never a crash. Read-only on the boxes.
+- **Outputs** (gitignored, `docs/ops/telemetry/`): `telemetry-YYYYMMDD.jsonl` (one compact line per box per cycle, ET
+  date; files older than 3 days deleted) and `latest.json` (schema `telemetry.v1`: per box state, CPU %, load/nproc,
+  RAM available %, disk %, 30-min averages and 30-sample series; per GPU util, memory, job, 5/30-min util averages and
+  series; per vLLM port running / waiting / tokens/s, job, CONC and `bound` = `client` when running < CONC/2 with 0
+  waiting, else `server`; per job samples and replies/min over the last cycle, 5 and 30 min).
+- **Own cost:** `latest.json` `collector.cycle_cpu_s` (firo: self + children incl. ssh clients and firo's probe) and
+  `boxes.<b>.probe_cpu_s` (remote probe, bash `times`; sshd's own work not included).
+- **Start / stop:** `nohup bash scripts/orchestrator/telemetry_watchdog.sh >> logs/orch/telemetry-watchdog.log 2>&1 &`;
+  `touch docs/ops/telemetry/STOP`. One cycle by hand: `python3 scripts/orchestrator/telemetry.py --once --out-dir <dir>`.
+- **Alerts** (`health_watch.py` v2, silent when healthy, same re-announce rule): TELEMETRY_STALE (latest.json > 5 min
+  old), GPU_UNDERUSED (GPU with a running job, avg util < 30% over 5+ min, windows start >= 5 min after the job's
+  start), CLIENT_BOUND (running < CONC/2 and waiting 0 in every sample over 5+ min, same startup exclusion),
+  CPU_SATURATED (load1 > 1.5 x nproc over 5+ min, or CPU busy >= 95% over 5+ min: added because firo ran 100% busy at
+  load1/nproc ~0.3-0.5), RAM_LOW (< 10% available), DISK_HIGH (> 90%), BOX_UNREACHABLE (3+ min). Known-answer tests on
+  fake snapshots: 23/23 pass (2026-12-17; `docs/ops/orchestrator/tests/test_telemetry_alerts.py`, output
+  `tests/telemetry-alerts-test-20261217.txt`); unreachable box: `tests/test_telemetry_unreachable.py` (+ output).
+
 ## Tests (2026-12-16; see "Test record" below)
 `docs/ops/orchestrator/tests/jobs-test.yaml` with a scratch state/events/status, `--interval 15 --idle-min 1
 --dry-stop --backoff-scale 0.005`: (1) a tiny real job on gpubox-2 GPU 0 (2 val cells, k 1, `--no-control`, run dir
