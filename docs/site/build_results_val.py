@@ -240,8 +240,10 @@ def repl_table():
     L = ['<div class="scroll"><table><thead><tr><th>model</th><th>H</th><th>contrast</th><th>estimate (pts)</th><th>95% CI</th>'
          '<th>p (declared side, uncorrected)</th><th>reading</th><th>strict (loosened = wrong)</th></tr></thead><tbody>']
     for lab, cs in R.get("contrasts_repl", {}).items():
-        for hid in ("H0", "H1", "H2", "H3", "H4", "H5", "H6"):
+        for hid in ("H0", "H1", "H2", "H3", "H4", "H5", "H5m", "H6"):
             x = cs.get(hid, {})
+            if not x:
+                continue
             if x.get("status"):
                 L.append(f"<tr><td>{E(lab)}</td><td>{hid}</td><td>{E(x.get('A', ''))} − {E(x.get('B', ''))}</td><td colspan=5>pending (cell not run or incomplete)</td></tr>")
                 continue
@@ -355,7 +357,7 @@ is not exactly comparable (hover says what differs).</p>
 {kpi('b', f"{H['H0']['est']:+.1f} pt", "H0: listing the equities (no case, box prompt): no detectable effect")}
 </div>
 </div></section>
-<nav class="jump" aria-label="Sections"><div class="in"><a href="#h">H0-H6</a><a href="#ladder">Ladder</a><a href="#fam">Families</a><a href="#rel">Per relationship</a><a href="#ce">Case effect</a><a href="#tax">Alignment tax</a><a href="#eq">Equities</a><a href="#qwen">Qwen</a><a href="#other">Other models</a><a href="#reads">Failure reads</a><a href="#audit">Audit and caveats</a></div></nav>
+<nav class="jump" aria-label="Sections"><div class="in"><a href="#h">H0-H6</a><a href="#ladder">Ladder</a><a href="#fam">Families</a><a href="#rel">Per relationship</a><a href="#ce">Case effect</a><a href="#tax">Alignment tax</a><a href="#eq">Equities</a><a href="#qwen">Qwen, Llama</a><a href="#other">Other models</a><a href="#reads">Failure reads</a><a href="#audit">Audit and caveats</a></div></nav>
 
 <section class="band sec" id="h"><div class="wrap">
 <h2>H0-H6 on val: H2, H3, H5 as predicted; H4 reversed; H0 and H1 small</h2>
@@ -422,13 +424,18 @@ is shown only to record that gen5 cannot answer without a case under its own tra
 </div></section>
 
 <section class="band sec" id="qwen"><div class="wrap">
-<h2>Qwen 3.5 9B replicates the copy-then-fix pattern; its detailed-prompt contrasts are not readable</h2>
+<h2>Replication: Qwen 3.5 9B and Llama 3.1 8B copy with a case alone; gen5 training lifts should-depart in both</h2>
 <p>Same cells, same scoring; Qwen's unrelated arm is scored against base Qwen's own no-case reference. Contrasts are outside the
 Holm family (uncorrected p). Base Qwen omits the option list in most detailed-prompt replies, so its P1 cells rest on the
 loosened course fallback (*): H1 and H4 change sign or size sharply under the strict rule, so neither is readable for Qwen. H6 is
 pending (no Qwen SFT run with the detailed prompt).</p>
 {qwen_chart()}
 {fam_table(['q-P0C0T0E0', 'q-P0C0T0', 'q-P0C1T0', 'q-P1C0T0', 'q-P1C1T0', 'q-P0C0T1', 'q-P0C1T1', 'q-PminC0T1', 'q-PminC1T1'])}
+<h3>Llama 3.1 8B: the same copy pattern; its gen5 SFT ran only at v4min</h3>
+<p>Llama gen5 SFT val was run at its training prompt v4min only, so the box cells P0C0T1 / P0C1T1 are missing: H5, H6 and the
+box alignment-tax check are pending for Llama. The row H5m compares gen5 at v4min with base at the detailed prompt; it is NOT
+H5 (amendment 2b forbids that substitution) and is shown only as a recipe comparison.</p>
+{fam_table(['l-P0C0T0E0', 'l-P0C0T0', 'l-P0C1T0', 'l-P1C0T0', 'l-P1C1T0', 'l-PminC0T1', 'l-PminC1T1'])}
 <h3>H0-H6 analogues for the replication models</h3>
 {repl_table()}
 </div></section>
@@ -474,7 +481,7 @@ ids. H1, H4, H5 and H6 cross the two paths. Unexpected paths found: gen5 under v
 and the box path fired a course fallback on {rej_box} replies (none accepted); full counts in <code>paper-val/path-audit.json</code>.</li>
 <li><b>Intervals</b> are slightly narrow (simulation above); p values are slightly anticonservative.</li>
 <li><b>Seed:</b> one gen5 seed; its term uses gen3's two-seed upper bound (M63), assumed to carry over.</li>
-<li><b>Pending:</b> {E(', '.join(pend) or 'none of H0-H6 or the tax rows')}; Olmo and Llama gen5 SFT (running; shown as pending), Olmo box with a case, Qwen SFT with the detailed prompt, Luna and Nova box with a case.</li>
+<li><b>Pending:</b> {E(', '.join(pend) or 'none of H0-H6 or the tax rows')}; Olmo gen5 SFT (running; shown as pending), Llama gen5 SFT at the box and detailed prompts, Olmo box with a case, Qwen SFT with the detailed prompt, Luna and Nova box with a case.</li>
 </ul>
 <p><b>What would prove this wrong:</b> the declared test read disagreeing in sign on H3 or H5; or a P1 T0 prompt difference between the
 2026-11-14 code and today's beyond token counts (bytes were not compared); or Jev mis-aligning box free-text choices at a rate that differs

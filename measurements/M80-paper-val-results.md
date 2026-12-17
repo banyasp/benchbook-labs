@@ -106,3 +106,12 @@ model (outside Holm, uncorrected p) with a strict column (loosened = wrong); Gra
 Qwen H0 −1.7 [−7.0, +4.0]; H1 −2.3 [−9.3, +4.3] (strict −44.0); H2 +26.4 [+17.5, +36.4]; H3 −30.6 [−39.7, −21.3];
 H4 +7.1 [+2.4, +11.6] (strict −12.9); H5 +43.2 [+34.4, +52.3] (strict +63.1); H6 pending. Qwen tax (box, no case)
 −11.0 [−20.7, −1.2] (O93). Granite H6 strict −7.8 [−11.6, −4.6]. Llama / Olmo SFT: running, pending.
+
+## Update 2026-12-17, 6:48-6:55 AM ET (Llama replication; main's request)
+Llama gen5 SFT val finished 6:32 AM ET (RECORD: main; orchestrator `llama-sft-val`). Runs `llamasft-gen5-v4minB-r69h`
+(+`-gen2dist`) checked (llamasft, v4min, pilot2, 469 / 122 in-set cells), complete, stored v5.3. Added conditions
+`l-PminC0T1` and a side row H5m for every replication model (gen5 at v4min minus base detailed + case; NOT H5, amendment
+2b). VERIFIED (`paper-val/paper-val.md`, 6:48 AM ET): Llama H0 −2.7 [−9.0, +3.3]; H1 +4.3 [−4.7, +13.0]; H2 +31.6
+[+22.9, +40.8]; H3 −52.4 [−61.4, −43.3]; H4 −0.9 [−4.2, +2.3]; H5 / H6 / box tax pending (no box or v4 SFT run);
+H5m +72.4 [+63.1, +81.1]; Llama gen5 v4min should-depart 82.2%, no case 0/300. Qwen H5m +45.1 [+36.0, +54.6]
+(strict +65.1). Olmo SFT: running, pending.

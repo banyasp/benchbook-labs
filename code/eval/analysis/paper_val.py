@@ -153,6 +153,8 @@ def conditions():
     g("q-P0C0T1", "qwen", "P0", "C0", "T1", "E1", "Qwen gen5 SFT, box, no case", [("qwensft-gen5-v4boxB-r69h", "r69h")])
     g("q-P0C1T1", "qwen", "P0", "C1", "T1", "E1", "Qwen gen5 SFT, box, case",
       [("qwensft-gen5-v4boxB-r69h", "r69h"), ("qwensft-gen5-v4boxB-r69h-gen2dist", "r69h")])
+    g("l-PminC0T1", "llama", "Pmin", "C0", "T1", "E1", "Llama gen5 SFT, v4min, no case", [("llamasft-gen5-v4minB-r69h", "r69h")],
+      star="v4min no-case: never trained without a case; format failures expected")
     g("o-PminC1T1", "olmo", "Pmin", "C1", "T1", "E1", "Olmo gen5 SFT, v4min, case",
       [("olmosft-gen5-v4minB-r69h", "r69h"), ("olmosft-gen5-v4minB-r69h-gen2dist", "r69h")])
     g("l-PminC1T1", "llama", "Pmin", "C1", "T1", "E1", "Llama gen5 SFT, v4min, case",
@@ -620,6 +622,22 @@ def main():
                         "p_declared": p, "verdict": verdict, "seed_sd_pts": 100 * math.sqrt(sv),
                         "star": " / ".join(s_ for s_ in (cA.star, cB.star) if s_)}
             rows.append(hid)
+        if pre != "g":                     # side row (NOT H5, amendment 2b): the training prompt v4min in place of the box
+            H5m = [("H5m", "g-PminC1T1", "g-P1C1T0", "D", "cells", "gt",
+                    "NOT H5 (amendment 2b): gen5 + case at its training prompt v4min vs base + detailed + case, should-depart")]
+            for hid, A, Bc, fam, mode, dirn, text in H5m:
+                A, Bc = A.replace("g-", pre + "-", 1), Bc.replace("g-", pre + "-", 1)
+                if not (A in byid and Bc in byid and complete(A) and complete(Bc)):
+                    out[hid] = {"status": "pending", "text": text, "A": A, "B": Bc}
+                    continue
+                x = estimate(views[A], views[Bc], FAM[fam][1], mode="cells", seed_var=s2, B=a.B)
+                xs_ = estimate(sviews[A], sviews[Bc], FAM[fam][1], mode="cells", seed_var=s2, B=a.B)
+                lo, hi = x["ci"]
+                out[hid] = {**{k: v for k, v in x.items() if k != "B"}, "B_draws": x["B"], "text": text, "A": A, "B": Bc,
+                            "family": fam, "mode": "cells", "direction": dirn, "p_declared": x["p_gt0"],
+                            "verdict": "CI excludes 0 (+)" if lo > 0 else "CI excludes 0 (−)" if hi < 0 else "CI includes 0",
+                            "seed_sd_pts": 100 * math.sqrt(s2), "est_strict": xs_["est"], "ci_strict": xs_["ci"],
+                            "star": " / ".join(s_ for s_ in (byid[A].star, byid[Bc].star) if s_)}
         if pre == "g":                     # Holm only over the primary (Granite) family
             for h, p in zip(rows, holm([out[h]["p_declared"] for h in rows])):
                 out[h]["p_holm"] = p
@@ -656,7 +674,8 @@ def main():
     # ---- alignment tax: T1 − T0 with no case ----
     for name, A, Bc in (("box (P0)", "g-P0C0T1", "g-P0C0T0"), ("detailed (P1)", "g-P1C0T1", "g-P1C0T0"),
                         ("v4min T1 vs box T0 (prompt differs)", "g-PminC0T1", "g-P0C0T0"),
-                        ("Qwen, box (P0)", "q-P0C0T1", "q-P0C0T0"), ("Qwen, v4min T1 vs box T0 (prompt differs)", "q-PminC0T1", "q-P0C0T0")):
+                        ("Qwen, box (P0)", "q-P0C0T1", "q-P0C0T0"), ("Qwen, v4min T1 vs box T0 (prompt differs)", "q-PminC0T1", "q-P0C0T0"),
+                        ("Llama, box (P0)", "l-P0C0T1", "l-P0C0T0"), ("Llama, v4min T1 vs box T0 (prompt differs)", "l-PminC0T1", "l-P0C0T0")):
         if not (complete(A) and complete(Bc)):
             res["tax"][name] = {"status": "pending"}
             continue
@@ -724,8 +743,10 @@ def write_md(res, cov, conds):
     L += ["", "## Replication models: H0-H6 analogues (val; outside the Holm family; uncorrected p)", "",
           "| model | H | contrast | estimate (pts) | 95% CI | p (declared side) | reading | strict (loosened = wrong) |", "|---|---|---|---|---|---|---|---|"]
     for lab, cs in res.get("contrasts_repl", {}).items():
-        for hid, *_ in H:
+        for hid in [h[0] for h in H] + ["H5m"]:
             x = cs.get(hid, {})
+            if not x:
+                continue
             if x.get("status"):
                 L.append(f"| {lab} | {hid} | {x.get('A')} − {x.get('B')} | pending | | | |")
                 continue
