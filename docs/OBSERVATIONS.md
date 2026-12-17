@@ -1416,7 +1416,7 @@ decision (Q) before any weighing.
     (options about finalizing a command-group copy; the decision is whether to continue countryside sweeps)
 - Risk: R90. To check: off-menu rate, control vs with-case (`eval.allpairs_report`).
 
-### O91 · 2026-12-17 · Olmo SFT trained on 2,043 of 2,183 gen5 rows: 140 not_governed rows had no usable base-Olmo no-case target
+### O92 · 2026-12-17 · Olmo SFT trained on 2,043 of 2,183 gen5 rows: 140 not_governed rows had no usable base-Olmo no-case target
 - `pipeline.sft.onpolicy_swap assemble` (log `logs/orch/olmo-gen5-data.a1.log`, 2026-12-17 5:18 AM ET read by main): not_governed_kept 94,
   **dropped_no_target 140**; arms random 56 and lookalike 38 vs gen5's random/lookalike rows. Base Olmo's own F/K-prefilled
   no-case verdicts (`results/sft/gen5-ng-olmo3/wv.jsonl`) gave no choice for those cells (`None` in `logs/gen5-ng-olmo3-wv.log`),
@@ -1425,3 +1425,4 @@ decision (Q) before any weighing.
   results are not like-for-like with gen5 / Qwen / Llama. Report Olmo's unrelated-arm numbers with this caveat.
   Possible fix (not run): extract the targets with the v5.3 reasoning-block rule and retrain (~3.3 GPU-h).
 - Sources: `results/sft/gen5-olmo3/`, `results/sft/run-gen5-olmo3/dropped_max_length.json` (n_rows 2,043, 0 length drops).
+- *Renumbered O91 → O92 on 2026-12-17 (main session): O91 was already taken by the repaired-val-cells observation.*
