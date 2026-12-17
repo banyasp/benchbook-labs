@@ -116,7 +116,7 @@ Llama gen5 SFT val finished 6:32 AM ET (RECORD: main; orchestrator `llama-sft-va
 H5m +72.4 [+63.1, +81.1]; Llama gen5 v4min should-depart 82.2%, no case 0/300. Qwen H5m +45.1 [+36.0, +54.6]
 (strict +65.1). Olmo SFT: running, pending.
 
-## Update 2026-12-17, 10:11-10:30 AM ET (amendment 2f: 16-test primary family; per-family H4-H6 + balanced; Llama box SFT)
+## Update 2026-12-17, 10:11-10:25 AM ET (amendment 2f: 16-test primary family; per-family H4-H6 + balanced; Llama box SFT)
 - `eval.analysis.paper_val`: the primary family is now amendment 2f's 16 tests (H0, H1, H2·F, H3·D, H4/H5/H6 x F, D, U, R;
   should-depart keeps its declared side, every other H4-H6 test two-sided; Holm over 16), with own case beside each.
   Secondary: H4-H6 per family plus a balanced score (unweighted mean of F, D, U, R; two-level macro in `estimate(groups=)`).
