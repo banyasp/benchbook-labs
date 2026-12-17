@@ -39,6 +39,10 @@ KEY = "/home/ubuntu/.ssh/id_ed25519_gpubox"
 SSH = ["ssh", "-i", KEY, "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes"]
 BOXES = json.loads((ROOT / "docs/ops/boxes.json").read_text())
 GPUBOXES = [b for b in BOXES if b.startswith("gpubox-")]
+# v3 (main 2026-12-17 ~5:50 AM ET): firo's GPU 0 is schedulable for GPU jobs too (first choice: firo runs anyway), through
+# SSH to its own private IP and the separate work dir /home/ubuntu/benchbook-gpuq, with the same claim / process checks.
+# firo is never stopped by the idle rule (that loop covers GPUBOXES only).
+SCHED = (["firo"] if "firo" in BOXES else []) + GPUBOXES
 LOGDIR = ROOT / "logs/orch"
 
 
@@ -97,7 +101,9 @@ class Orchestrator:
         info = {"ec2": st, "gpus": {}, "ready": False}
         if st != "running":
             return info
-        script = ("test -f /home/ubuntu/GPUBOX_READY && echo READY; "
+        ready = ("test -x /home/ubuntu/benchbook-labs/.venv/bin/vllm && echo READY; " if name == "firo"   # no marker on firo
+                 else "test -f /home/ubuntu/GPUBOX_READY && echo READY; ")
+        script = (ready +
                   "nvidia-smi --query-gpu=index,uuid,memory.used --format=csv,noheader,nounits; echo ---; "
                   "nvidia-smi --query-compute-apps=gpu_uuid,pid --format=csv,noheader; echo ---; "
                   "for f in /home/ubuntu/GPU_CLAIMS/gpu*; do [ -f $f ] && echo \"$(basename $f) $(cat $f)\"; done; true")
@@ -340,7 +346,7 @@ class Orchestrator:
     def tick(self):
         self.jobs = self.load_jobs()
         byid = {j["id"]: j for j in self.jobs}
-        boxes = {b: self.read_box(b) for b in GPUBOXES}
+        boxes = {b: self.read_box(b) for b in SCHED}
         self.state["boxes_seen"] = {b: {"ec2": v["ec2"], "ready": v["ready"],
                                         "gpus": v["gpus"], **({"ssh": v["ssh"]} if "ssh" in v else {})} for b, v in boxes.items()}
         # tracked jobs
@@ -373,7 +379,7 @@ class Orchestrator:
                 s["status"] = "pending"
         # launch
         resv = self.reservations()
-        free = {b: self.free_gpus(b, boxes[b], resv) for b in GPUBOXES}
+        free = {b: self.free_gpus(b, boxes[b], resv) for b in SCHED}
         for j in self.jobs:
             s = self.js(j["id"])
             if j.get("track") or j.get("hold") or j.get("cancel") or s["status"] not in ("pending", "blocked"):
@@ -387,10 +393,10 @@ class Orchestrator:
             n = int(j.get("gpus", 1))
             if n == 0:
                 self.launch(j, "local", []); continue
-            cands = [j["box"]] if j.get("box", "any") not in ("any", None) else GPUBOXES
+            cands = [j["box"]] if j.get("box", "any") not in ("any", None) else SCHED
             for b in cands:
-                if b not in GPUBOXES:
-                    continue                                           # never firo
+                if b not in SCHED:
+                    continue
                 fg = [g for g in free[b] if not j.get("gpu_ids") or int(g) in j["gpu_ids"]]
                 if len(fg) >= n:
                     take = fg[:n]
@@ -448,7 +454,7 @@ class Orchestrator:
              "`docs/ops/gpu-queue-20261216.md`. Queue: `docs/ops/orchestrator/jobs.yaml`; state `state.json`; events "
              "`events.jsonl` (same folder). ETAs = start + the job's `est_hours` (INFERRED from the plan's rates). Test "
              "results are never read by the orchestrator (it reads exit codes, log growth and GPU state only).", ""]
-        for b in GPUBOXES:
+        for b in SCHED:
             info = boxes[b]; bs = self.state["boxes"].get(b, {})
             L.append(f"## {b} ({BOXES[b]['instance']}, {BOXES[b]['ip']}): EC2 {info['ec2']}, "
                      f"{'READY' if info.get('ready') else 'not ready'}"

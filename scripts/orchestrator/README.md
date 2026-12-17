@@ -1,8 +1,8 @@
 # GPU-queue orchestrator
 
 Written by Claude (GPU-queue executor) on Wed 2026-12-16, from Peter's orchestration requirements (relayed by main
-~7:40 PM ET): work keeps moving when no agent is awake. A daemon on firo runs the queue on the gpuboxes. It never
-schedules on firo's GPU, never stops firo and never terminates an instance.
+~7:40 PM ET): work keeps moving when no agent is awake. A daemon on firo runs the queue on the gpuboxes and (since 2026-12-17 5:52 AM ET, main's request) on firo's GPU 0. It
+never stops firo and never terminates an instance.
 
 ## Files
 | path | what |
@@ -32,7 +32,7 @@ A restarted daemon re-reads `state.json` and re-adopts running jobs by pid (jobs
 
 ## The queue (`jobs.yaml`)
 Each job: `id`, `priority` (lower = sooner; equal = file order), `owner` (`orchestrator`, or an agent name for a tracked
-job), `gpus` (0 = a CPU step on firo), `box` (`any` | `gpubox-1` | `gpubox-2`; `firo` is never scheduled), optional
+job), `gpus` (0 = a CPU step on firo), `box` (`any` | `firo` | `gpubox-1` | `gpubox-2`; `any` tries firo first, as it runs anyway), optional
 `gpu_ids` (pin), `script` + `args` or `command`, `env` (MODEL, NAME, LORA, LORA_NAME for `serve_and_run.sh`), `deps`
 (`jobs`: ids that must be done; `files`: paths that must exist; `run_complete`: [{run, expected}] = that run's samples.jsonl has >= expected lines and no `eval.allpairs run --run <run>` process is alive; `not_running`: pgrep patterns; `after_et`:
 "YYYY-MM-DD HH:MM"), `max_retries`, `est_hours`, `progress` (globs whose growth counts as progress), `note`.
@@ -47,6 +47,10 @@ job), `gpus` (0 = a CPU step on firo), `box` (`any` | `gpubox-1` | `gpubox-2`; `
   `release_log` [file, text] shows the release line.
 
 ## Rules the daemon applies
+- **firo (v3/v4, 2026-12-17):** schedulable for GPU jobs through SSH to its own private IP (172.31.40.39) and the work
+  dir `/home/ubuntu/benchbook-gpuq` (nothing written into the live repo except run outputs through the client path);
+  READY = `.venv/bin/vllm` present (no marker file); same claim (`/home/ubuntu/GPU_CLAIMS/gpu0`) and process / memory
+  checks, so it is never used while any process holds its GPU; never stopped by the idle rule (gpuboxes only).
 - **Boxes by name only** (`docs/ops/boxes.json`, `scripts/box_ip.sh`); never the shared `benchbook=gpubox` tag.
 - **Free GPU** = box READY, < 1,000 MiB used, no compute process, no `/home/ubuntu/GPU_CLAIMS/gpu<N>` file, not
   reserved by a tracked job, not used by a running orchestrator job. Before launch it writes the claim files
@@ -112,4 +116,8 @@ Run Wed 2026-12-16 7:31-7:35 PM ET (clock: event `ts` from `TZ=America/New_York`
   - `run_complete`: a finished run at its count -> met; base-v4boxB-r69h 1955/2176 -> blocked; a run with a live
     allpairs process -> blocked; a missing run -> blocked. Live: rs53-qwenraw-v4boxB-r69h started 8:51:02 PM on it.
   - Daemon restarted onto the new code 8:50:59 PM (watchdog); all six running jobs re-adopted, no fail/hung events.
+- **firo as a target (2026-12-17 5:49-5:53 AM ET), VERIFIED:** dry run from a copy of the live state would start the
+  top pending part `t-g5-v4min-m49-p5of8` on firo GPU 0; a tiny real job pinned to firo (`tests/jobs-firo-test.yaml`,
+  2 cells, k 1): rc 0, 2 samples, 0 errors, 5:49:18-5:51:37; afterwards firo GPU 0 MiB, no claim, no tmux, no tunnel;
+  no box-idle/box-stopped event for firo. Live daemon restarted 5:52:26; first firo job started 5:52:32.
 - Not tested live: a real stop-instances call, the hung event (30 min), cancel-kill of a running job.

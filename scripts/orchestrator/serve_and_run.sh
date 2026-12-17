@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# v4 (2026-12-17 ~5:55 AM ET): BOXNAME=firo allowed (SSH to its own private IP, work dir /home/ubuntu/benchbook-gpuq). v3 in versions/.
 # v3 (2026-12-16 ~8:50 PM ET): ensure_model.sh weights check, fail-fast health wait, tunnel log, SERVE_ENV. v2 in versions/.
 # EDIT ONLY BY ATOMIC REPLACE (write a copy, then mv): running jobs are executing this file.
 # Generic GPU job for the orchestrator (scripts/orchestrator/orchestrator.py). Serves ONE model with vLLM on the given
@@ -22,7 +23,8 @@ KEY=~/.ssh/id_ed25519_gpubox; WT=/home/ubuntu/benchbook-gpuq; SESSION=bb-gpuq-$R
 say() { echo "$(TZ=America/New_York date '+%F %T %Z') [$JOB] $*"; }
 BOX=$(bash scripts/box_ip.sh $BOXNAME) || { say "!! box $BOXNAME not running"; exit 90; }
 S="ssh -i $KEY -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o BatchMode=yes -o ServerAliveInterval=30 ubuntu@$BOX"
-$S "test -f /home/ubuntu/GPUBOX_READY && test -x $MAIN/.venv/bin/vllm" || { say "!! $BOXNAME not READY"; exit 91; }
+MARK="test -f /home/ubuntu/GPUBOX_READY && "; [ "$BOXNAME" = firo ] && MARK=""   # v4: firo has no READY marker
+$S "${MARK}test -x $MAIN/.venv/bin/vllm" || { say "!! $BOXNAME not READY"; exit 91; }
 $S "mkdir -p $WT/adapters" || exit 92
 # v3: weights checked (snapshot present, no dangling links, du -L >= 1 GB) and synced with their blobs if needed
 bash scripts/orchestrator/ensure_model.sh $BOX $MODEL || { say "!! weights of $MODEL not usable on $BOXNAME"; exit 97; }

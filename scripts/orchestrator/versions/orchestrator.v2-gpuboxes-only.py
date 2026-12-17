@@ -1,0 +1,520 @@
+#!/usr/bin/env python3
+"""GPU-queue orchestrator daemon (Claude, GPU-queue executor, 2026-12-16; Peter's orchestration requirements via main
+~7:40 PM ET). Runs on firo; never schedules on firo's GPU and never stops firo. See scripts/orchestrator/README.md.
+
+Every --interval seconds:
+  1. reads each gpubox (docs/ops/boxes.json, by name; never the shared tag): EC2 state, nvidia-smi memory and compute
+     processes per GPU, /home/ubuntu/GPU_CLAIMS/gpu<N>;
+  2. updates job states: orchestrator jobs by pid + rc file; tracked jobs (other agents) by pgrep on firo / done files;
+  3. marks a running job HUNG when none of its log and progress files has grown for --hung-min minutes (event only);
+  4. starts the highest-priority ready job that fits on free GPUs (claims them first; lower-priority jobs backfill);
+     retries a failed job with backoff (5 min x 2^(n-1)) up to max_retries;
+  5. stops a gpubox (aws ec2 stop-instances, never terminate) after --idle-min minutes with no running job, no tracked
+     reservation, no GPU process and no pending job that could ever run there (--dry-stop: log only);
+  6. writes docs/ops/orchestrator/state.json, appends docs/ops/orchestrator/events.jsonl, regenerates
+     docs/ops/gpu-queue-status.md.
+
+    python3 scripts/orchestrator/orchestrator.py [--once] [--dry-run] [--dry-stop] [--jobs F] [--state F] [--events F]
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import yaml
+
+ROOT = Path("/home/ubuntu/benchbook-labs")
+ET = ZoneInfo("America/New_York")
+KEY = "/home/ubuntu/.ssh/id_ed25519_gpubox"
+SSH = ["ssh", "-i", KEY, "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes"]
+BOXES = json.loads((ROOT / "docs/ops/boxes.json").read_text())
+GPUBOXES = [b for b in BOXES if b.startswith("gpubox-")]
+LOGDIR = ROOT / "logs/orch"
+
+
+def now() -> float:
+    return time.time()
+
+
+def et(t: float | None = None) -> str:
+    return dt.datetime.fromtimestamp(t if t is not None else now(), ET).strftime("%a %Y-%m-%d %-I:%M:%S %p %Z")
+
+
+def et_short(t: float | None) -> str:
+    return "-" if not t else dt.datetime.fromtimestamp(t, ET).strftime("%a %-I:%M %p")
+
+
+def parse_et(s: str) -> float:
+    return dt.datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=ET).timestamp()
+
+
+def sh(cmd: list[str] | str, timeout: int = 40) -> tuple[int, str]:
+    try:
+        p = subprocess.run(cmd, shell=isinstance(cmd, str), capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout
+    except subprocess.TimeoutExpired:
+        return 124, ""
+
+
+class Orchestrator:
+    def __init__(self, a):
+        self.a = a
+        self.jobs_path, self.state_path, self.events_path = Path(a.jobs), Path(a.state), Path(a.events)
+        self.state = json.loads(self.state_path.read_text()) if self.state_path.exists() else {"jobs": {}, "boxes": {}}
+        self.state.setdefault("jobs", {}); self.state.setdefault("boxes", {})
+        self.procs: dict[int, subprocess.Popen] = {}
+
+    # ---------------------------------------------------------------- records
+    def event(self, ev: str, job: str | None = None, **kw):
+        rec = {"ts": et(), "t": round(now()), "event": ev, **({"job": job} if job else {}), **kw,
+               **({"dry_run": True} if self.a.dry_run else {})}
+        with open(self.events_path, "a") as f:
+            f.write(json.dumps(rec) + "\n")
+        print(json.dumps(rec), flush=True)
+
+    def save(self):
+        self.state["updated"] = et()
+        tmp = self.state_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.state, indent=1))
+        tmp.replace(self.state_path)
+
+    # ---------------------------------------------------------------- boxes
+    def read_box(self, name: str) -> dict:
+        b = BOXES[name]
+        rc, out = sh(["aws", "ec2", "describe-instances", "--region", "us-east-1", "--instance-ids", b["instance"],
+                      "--query", "Reservations[0].Instances[0].State.Name", "--output", "text"])
+        st = out.strip() if rc == 0 else "unknown"
+        info = {"ec2": st, "gpus": {}, "ready": False}
+        if st != "running":
+            return info
+        script = ("test -f /home/ubuntu/GPUBOX_READY && echo READY; "
+                  "nvidia-smi --query-gpu=index,uuid,memory.used --format=csv,noheader,nounits; echo ---; "
+                  "nvidia-smi --query-compute-apps=gpu_uuid,pid --format=csv,noheader; echo ---; "
+                  "for f in /home/ubuntu/GPU_CLAIMS/gpu*; do [ -f $f ] && echo \"$(basename $f) $(cat $f)\"; done; true")
+        rc, out = sh(SSH + [f"ubuntu@{b['ip']}", script])
+        if rc != 0:
+            info["ssh"] = f"rc {rc}"
+            return info
+        lines = out.splitlines()
+        info["ready"] = bool(lines and lines[0] == "READY")
+        sec, uu = 0, {}
+        for ln in lines[1 if info["ready"] else 0:]:
+            if ln == "---":
+                sec += 1; continue
+            if sec == 0 and ln.strip():
+                i, u, m = [x.strip() for x in ln.split(",")]
+                info["gpus"][i] = {"mem": int(m), "procs": 0, "claim": None}; uu[u] = i
+            elif sec == 1 and ln.strip():
+                u = ln.split(",")[0].strip()
+                if u in uu:
+                    info["gpus"][uu[u]]["procs"] += 1
+            elif sec == 2 and ln.strip():
+                g, _, c = ln.partition(" ")
+                gi = g.replace("gpu", "")
+                if gi in info["gpus"]:
+                    info["gpus"][gi]["claim"] = c.strip()
+        return info
+
+    # ---------------------------------------------------------------- jobs
+    def load_jobs(self) -> list[dict]:
+        d = yaml.safe_load(self.jobs_path.read_text()) or {}
+        jobs = d.get("jobs") or []
+        ids = [j["id"] for j in jobs]
+        dup = {i for i in ids if ids.count(i) > 1}
+        if dup:
+            raise SystemExit(f"duplicate job ids in {self.jobs_path}: {sorted(dup)}")
+        return sorted(jobs, key=lambda j: (j.get("priority", 999), ids.index(j["id"])))
+
+    def js(self, jid: str) -> dict:
+        return self.state["jobs"].setdefault(jid, {"status": "pending", "attempts": 0})
+
+    def tracked_status(self, j: dict) -> str:
+        t = j.get("track") or {}
+        if t.get("done_file") and (ROOT / t["done_file"]).exists() and not self._pgrep(t.get("pgrep")):
+            return "done"
+        if t.get("pgrep") and self._pgrep(t["pgrep"]):
+            return "running"
+        if t.get("done_when_gone") and self.js(j["id"]).get("seen_running"):
+            return "done"
+        return "waiting"
+
+    @staticmethod
+    def _pgrep(pat: str | None) -> bool:
+        return bool(pat) and sh(["pgrep", "-f", pat])[0] == 0
+
+    def reservations(self) -> dict[tuple[str, str], str]:
+        """(box, gpu) -> tracked job id, for GPUs other agents hold or will hold."""
+        out = {}
+        for j in self.jobs:
+            t = j.get("track")
+            if not t or not t.get("reserve"):
+                continue
+            st = self.js(j["id"])["status"]
+            until = t.get("reserve_until_et")
+            active = st == "running" or (st == "waiting" and (not until or now() < parse_et(until)))
+            if t.get("release_log") and (ROOT / t["release_log"][0]).exists() and \
+                    t["release_log"][1] in (ROOT / t["release_log"][0]).read_text(errors="replace"):
+                active = False
+            if active:
+                for g in t["reserve"].get("gpus", []):
+                    out[(t["reserve"]["box"], str(g))] = j["id"]
+        return out
+
+    def deps_met(self, j: dict) -> tuple[bool, str]:
+        d = j.get("deps") or {}
+        for jid in d.get("jobs", []):
+            s = self.js(jid)["status"]
+            if s != "done":
+                return False, f"job {jid} {s}"
+        for f in d.get("files", []):
+            if not (ROOT / f).exists():
+                return False, f"file {f}"
+        for pat in d.get("not_running", []):
+            if self._pgrep(pat):
+                return False, f"process {pat}"
+        for rc in d.get("run_complete", []):
+            # one run finished (main 2026-12-16 ~8:50 PM ET: depend on the run a job needs, not a whole tracked script):
+            # samples.jsonl has >= expected lines AND no eval.allpairs process is writing that run.
+            sp = ROOT / rc["run"] / "samples.jsonl"
+            try:
+                with open(sp, "rb") as f:
+                    n = sum(1 for _ in f)
+            except OSError:
+                n = 0
+            if n < int(rc["expected"]):
+                return False, f"run {rc['run']} {n}/{rc['expected']}"
+            if self._pgrep(f"eval.allpairs run --run .*{rc['run']} "):
+                return False, f"run {rc['run']} still has its eval process"
+        if d.get("after_et") and now() < parse_et(d["after_et"]):
+            return False, f"after {d['after_et']}"
+        return True, ""
+
+    def dep_dead(self, j: dict) -> bool:
+        """True if a job dependency can never complete (failed for good or cancelled)."""
+        for jid in (j.get("deps") or {}).get("jobs", []):
+            if self.js(jid)["status"] in ("failed", "cancelled"):
+                return True
+        return False
+
+    # ---------------------------------------------------------------- running jobs
+    def check_running(self, j: dict):
+        s = self.js(j["id"])
+        pid = s.get("pid")
+        alive = False
+        if pid in self.procs:                                  # our own child: reap it (no zombies)
+            if self.procs[pid].poll() is not None:
+                self.procs.pop(pid)
+                pid = None
+        if pid:
+            try:
+                os.kill(pid, 0)
+                cmd = Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace")
+                alive = j["id"] in cmd
+            except (ProcessLookupError, FileNotFoundError, PermissionError):
+                alive = False
+        if alive:
+            # v2 hung rule (main 2026-12-16 ~8:45 PM ET): progress = growth of the job's `progress` files only (lines of
+            # *.jsonl, e.g. samples.jsonl; bytes of other files), never the job's own log, which grows with tunnel
+            # "Connection refused" chatter while a dead server is probed. Jobs without `progress` fall back to their log.
+            val = self.progress_value(j, s)
+            if val != s.get("prog_val"):
+                s["prog_val"], s["prog_t"] = val, now()
+            mt = s.get("prog_t") or s["started"]
+            s["last_progress"] = mt
+            hung = now() - mt > self.a.hung_min * 60
+            if hung and not s.get("hung"):
+                s["hung"] = True
+                self.event("hung", j["id"], box=s.get("box"), gpus=s.get("gpus"),
+                           detail=f"no progress-file growth since {et_short(mt)}")
+            elif not hung and s.get("hung"):
+                s["hung"] = False
+                self.event("unhung", j["id"])
+            return
+        rcf = Path(s["log"]).with_suffix(".rc")
+        rc = int(rcf.read_text().strip() or 99) if rcf.exists() else 99
+        s.update(ended=now(), rc=rc, pid=None)
+        self.release(s)
+        if rc == 0:
+            s["status"] = "done"
+            self.event("done", j["id"], box=s.get("box"), gpus=s.get("gpus"), hours=round((now() - s["started"]) / 3600, 2))
+        elif s["attempts"] <= j.get("max_retries", 1):
+            back = 300 * 2 ** (s["attempts"] - 1) * self.a.backoff_scale
+            s.update(status="retry_wait", next_try=now() + back)
+            self.event("fail", j["id"], rc=rc, log=s["log"])
+            self.event("retry", j["id"], attempt=s["attempts"] + 1, at=et_short(s["next_try"]))
+        else:
+            s["status"] = "failed"
+            self.event("fail", j["id"], rc=rc, log=s["log"], final=True)
+
+    @staticmethod
+    def progress_value(j: dict, s: dict) -> int:
+        if j.get("progress"):
+            files = [p for g in j["progress"] for p in ROOT.glob(g)]
+        else:
+            files = [Path(s["log"])]
+        v = 0
+        for p in files:
+            try:
+                if p.suffix == ".jsonl":
+                    with open(p, "rb") as f:
+                        v += sum(1 for _ in f)
+                else:
+                    v += p.stat().st_size
+            except OSError:
+                pass
+        return v
+
+    def release(self, s: dict):
+        if not s.get("box") or s["box"] == "local" or self.a.dry_run:
+            return
+        ip = BOXES[s["box"]]["ip"]
+        gl = " ".join(str(g) for g in s.get("gpus", []))
+        jid = s["claim_id"]
+        sh(SSH + [f"ubuntu@{ip}", f"for g in {gl}; do grep -q '^{jid} ' /home/ubuntu/GPU_CLAIMS/gpu$g 2>/dev/null "
+                                  f"&& rm -f /home/ubuntu/GPU_CLAIMS/gpu$g; done; true"])
+
+    # ---------------------------------------------------------------- launching
+    def free_gpus(self, box: str, info: dict, resv: dict) -> list[str]:
+        if not info.get("ready"):
+            return []
+        busy = {str(g) for s in self.state["jobs"].values() if s.get("status") == "running" and s.get("box") == box
+                for g in s.get("gpus", [])}
+        out = []
+        for g, v in sorted(info["gpus"].items(), key=lambda kv: int(kv[0])):
+            if g in busy or (box, g) in resv or v["mem"] >= 1000 or v["procs"] > 0 or v["claim"]:
+                continue
+            out.append(g)
+        return out
+
+    def launch(self, j: dict, box: str, gpus: list[str]):
+        s = self.js(j["id"])
+        s["attempts"] += 1
+        LOGDIR.mkdir(parents=True, exist_ok=True)
+        log = LOGDIR / f"{j['id']}.a{s['attempts']}.log"
+        bi = GPUBOXES.index(box) + 1 if box in GPUBOXES else 0
+        g0 = int(gpus[0]) if gpus else 0
+        env = {"JOB": j["id"], "BOXNAME": box, "GPUS": ",".join(gpus), "GPU": gpus[0] if gpus else "",
+               "RPORT": str(8100 + g0), "LPORT": str(18100 + 10 * bi + g0), **{k: str(v) for k, v in (j.get("env") or {}).items()}}
+        if "script" in j:
+            cmd = f"bash {shlex.quote(j['script'])} " + " ".join(shlex.quote(x) for x in j.get("args", []))
+        else:
+            cmd = j["command"]
+        claim_id = j["id"]
+        if self.a.dry_run:
+            self.event("start", j["id"], box=box, gpus=gpus, cmd=cmd[:300], attempt=s["attempts"])
+            s["attempts"] -= 1
+            return
+        if box != "local":
+            ip = BOXES[box]["ip"]
+            stamp = et()
+            rc, _ = sh(SSH + [f"ubuntu@{ip}", "mkdir -p /home/ubuntu/GPU_CLAIMS && " + " && ".join(
+                f"echo {shlex.quote(claim_id + ' ' + stamp + ' orchestrator')} > /home/ubuntu/GPU_CLAIMS/gpu{g}" for g in gpus)])
+            if rc != 0:
+                self.event("claim-failed", j["id"], box=box, gpus=gpus)
+                s["attempts"] -= 1
+                return
+        wrapped = f"cd {ROOT} && export {' '.join(f'{k}={shlex.quote(v)}' for k, v in env.items())} && ( {cmd} ); " \
+                  f"echo $? > {shlex.quote(str(log.with_suffix('.rc')))}"
+        log.with_suffix(".rc").unlink(missing_ok=True)
+        with open(log, "a") as lf:
+            lf.write(f"# orchestrator job {j['id']} attempt {s['attempts']} {et()} box {box} gpus {gpus}\n# {cmd}\n")
+        p = subprocess.Popen(["bash", "-c", f"# orchjob={j['id']}\n" + wrapped], stdout=open(log, "a"),
+                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+        self.procs[p.pid] = p
+        s.update(status="running", pid=p.pid, box=box, gpus=gpus, started=now(), log=str(log), claim_id=claim_id,
+                 hung=False, rc=None, prog_val=None, prog_t=None, est_end=now() + 3600 * float(j.get("est_hours", 1)))
+        self.event("start", j["id"], box=box, gpus=gpus, attempt=s["attempts"], pid=p.pid, log=str(log),
+                   eta=et_short(s["est_end"]))
+
+    # ---------------------------------------------------------------- one tick
+    def tick(self):
+        self.jobs = self.load_jobs()
+        byid = {j["id"]: j for j in self.jobs}
+        boxes = {b: self.read_box(b) for b in GPUBOXES}
+        self.state["boxes_seen"] = {b: {"ec2": v["ec2"], "ready": v["ready"],
+                                        "gpus": v["gpus"], **({"ssh": v["ssh"]} if "ssh" in v else {})} for b, v in boxes.items()}
+        # tracked jobs
+        for j in self.jobs:
+            if j.get("track"):
+                s = self.js(j["id"])
+                new = self.tracked_status(j)
+                if new == "running":
+                    s["seen_running"] = True
+                if new != s["status"]:
+                    self.event(f"tracked-{new}", j["id"], owner=j.get("owner"))
+                    s["status"] = new
+        # orchestrator jobs: cancel / running / retry
+        for j in self.jobs:
+            if j.get("track"):
+                continue
+            s = self.js(j["id"])
+            if j.get("cancel") and s["status"] in ("pending", "retry_wait", "blocked", "hold"):
+                s["status"] = "cancelled"; self.event("cancelled", j["id"])
+            if s["status"] == "running":
+                if j.get("cancel") and s.get("pid") and not self.a.dry_run:
+                    os.killpg(os.getpgid(s["pid"]), signal.SIGTERM)
+                    self.event("cancel-kill", j["id"], pid=s["pid"])
+                self.check_running(j)
+            elif s["status"] == "retry_wait" and now() >= s.get("next_try", 0):
+                s["status"] = "pending"
+            elif s["status"] in ("pending", "blocked", "hold") and j.get("hold"):
+                s["status"] = "hold"
+            elif s["status"] == "hold" and not j.get("hold"):
+                s["status"] = "pending"
+        # launch
+        resv = self.reservations()
+        free = {b: self.free_gpus(b, boxes[b], resv) for b in GPUBOXES}
+        for j in self.jobs:
+            s = self.js(j["id"])
+            if j.get("track") or j.get("hold") or j.get("cancel") or s["status"] not in ("pending", "blocked"):
+                continue
+            ok, why = self.deps_met(j)
+            if not ok:
+                if s["status"] != "blocked" or s.get("why") != why:
+                    s.update(status="blocked", why=why)
+                continue
+            s["status"], s["why"] = "pending", ""
+            n = int(j.get("gpus", 1))
+            if n == 0:
+                self.launch(j, "local", []); continue
+            cands = [j["box"]] if j.get("box", "any") not in ("any", None) else GPUBOXES
+            for b in cands:
+                if b not in GPUBOXES:
+                    continue                                           # never firo
+                fg = [g for g in free[b] if not j.get("gpu_ids") or int(g) in j["gpu_ids"]]
+                if len(fg) >= n:
+                    take = fg[:n]
+                    self.launch(j, b, take)
+                    free[b] = [g for g in free[b] if g not in take]
+                    break
+            else:
+                s["why"] = "waiting for GPUs"
+        self.idle_boxes(boxes, resv)
+        self.save()
+        self.write_status(boxes, resv)
+
+    # ---------------------------------------------------------------- idle stop
+    def idle_boxes(self, boxes: dict, resv: dict):
+        for b in GPUBOXES:
+            info = boxes[b]
+            bs = self.state["boxes"].setdefault(b, {})
+            if info["ec2"] != "running":
+                bs.pop("idle_since", None); continue
+            running = any(s.get("status") == "running" and s.get("box") == b for s in self.state["jobs"].values())
+            reserved = any(k[0] == b for k in resv)
+            procs = any(v["procs"] > 0 for v in info["gpus"].values())
+            claims = any(v["claim"] for v in info["gpus"].values())
+            could = False
+            for j in self.jobs:
+                if j.get("track") or j.get("cancel") or j.get("hold"):
+                    continue
+                st = self.js(j["id"])["status"]
+                if st in ("pending", "blocked", "retry_wait") and not self.dep_dead(j) and \
+                        j.get("box", "any") in ("any", b) and int(j.get("gpus", 1)) > 0:
+                    could = True; break
+            busy = running or reserved or procs or claims or could or not info.get("ready")
+            if busy:
+                if "idle_since" in bs:
+                    bs.pop("idle_since"); self.event("box-busy", box=b)
+                continue
+            if "idle_since" not in bs:
+                bs["idle_since"] = now(); self.event("box-idle", box=b)
+            elif now() - bs["idle_since"] >= self.a.idle_min * 60:
+                if self.a.dry_stop or self.a.dry_run:
+                    if not bs.get("would_stop_logged"):
+                        bs["would_stop_logged"] = True
+                        self.event("box-stopped", box=b, dry=True, detail="dry-stop: would run aws ec2 stop-instances")
+                    continue
+                rc, out = sh(["aws", "ec2", "stop-instances", "--region", "us-east-1", "--instance-ids", BOXES[b]["instance"]])
+                self.event("box-stopped", box=b, instance=BOXES[b]["instance"], rc=rc)
+                bs.pop("idle_since", None)
+
+    # ---------------------------------------------------------------- status page
+    def write_status(self, boxes: dict, resv: dict):
+        if self.a.no_status:
+            return
+        L = ["# GPU queue status (orchestrator)", "",
+             f"Regenerated by `scripts/orchestrator/orchestrator.py` every {self.a.interval} s; **updated {et()}**. Plan: "
+             "`docs/ops/gpu-queue-20261216.md`. Queue: `docs/ops/orchestrator/jobs.yaml`; state `state.json`; events "
+             "`events.jsonl` (same folder). ETAs = start + the job's `est_hours` (INFERRED from the plan's rates). Test "
+             "results are never read by the orchestrator (it reads exit codes, log growth and GPU state only).", ""]
+        for b in GPUBOXES:
+            info = boxes[b]; bs = self.state["boxes"].get(b, {})
+            L.append(f"## {b} ({BOXES[b]['instance']}, {BOXES[b]['ip']}): EC2 {info['ec2']}, "
+                     f"{'READY' if info.get('ready') else 'not ready'}"
+                     + (f", idle since {et_short(bs['idle_since'])}" if bs.get("idle_since") else ""))
+            L += ["| GPU | MiB | job | owner | since | ETA |", "|---|---|---|---|---|---|"]
+            for g, v in sorted(info["gpus"].items(), key=lambda kv: int(kv[0])):
+                run = [(jid, s) for jid, s in self.state["jobs"].items() if s.get("status") == "running"
+                       and s.get("box") == b and str(g) in [str(x) for x in s.get("gpus", [])]]
+                if run:
+                    jid, s = run[0]
+                    L.append(f"| {g} | {v['mem']} | {jid}{' (HUNG)' if s.get('hung') else ''} | orchestrator | "
+                             f"{et_short(s['started'])} | {et_short(s.get('est_end'))} |")
+                elif (b, g) in resv:
+                    L.append(f"| {g} | {v['mem']} | {resv[(b, g)]} | tracked | - | - |")
+                else:
+                    L.append(f"| {g} | {v['mem']} | {'(process)' if v['procs'] else ''}{v['claim'] or ''} | - | - | - |")
+            L.append("")
+        L += ["## Queue (priority order)", "| pri | job | status | box / GPUs | why / ETA | attempts |", "|---|---|---|---|---|---|"]
+        for j in self.jobs:
+            s = self.js(j["id"])
+            where = f"{s.get('box', j.get('box', 'any'))} {','.join(map(str, s.get('gpus', [])))}" if s.get("box") else j.get("box", "any")
+            info = et_short(s.get("est_end")) if s["status"] == "running" else (s.get("why") or "")
+            if j.get("track"):
+                info = f"owner {j.get('owner')}"
+            L.append(f"| {j.get('priority')} | {j['id']} | {s['status']} | {where} | {info} | {s.get('attempts', 0)} |")
+        L += ["", "## Last events", "```"]
+        try:
+            L += [ln.rstrip() for ln in open(self.events_path).readlines()[-15:]]
+        except FileNotFoundError:
+            pass
+        L.append("```")
+        Path(self.a.status).write_text("\n".join(L) + "\n")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--jobs", default=str(ROOT / "docs/ops/orchestrator/jobs.yaml"))
+    ap.add_argument("--state", default=str(ROOT / "docs/ops/orchestrator/state.json"))
+    ap.add_argument("--events", default=str(ROOT / "docs/ops/orchestrator/events.jsonl"))
+    ap.add_argument("--status", default=str(ROOT / "docs/ops/gpu-queue-status.md"))
+    ap.add_argument("--interval", type=int, default=60)
+    ap.add_argument("--idle-min", type=float, default=20)
+    ap.add_argument("--hung-min", type=float, default=30)
+    ap.add_argument("--backoff-scale", type=float, default=1.0, help="tests: shrink the retry backoff")
+    ap.add_argument("--once", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="decide and log, but launch nothing and stop nothing")
+    ap.add_argument("--dry-stop", action="store_true", help="never stop a box; log the stop it would do")
+    ap.add_argument("--no-status", action="store_true")
+    a = ap.parse_args()
+    o = Orchestrator(a)
+    o.event("daemon-start", pid=os.getpid(), dry_run=a.dry_run, dry_stop=a.dry_stop, jobs=a.jobs)
+    stop = Path(a.events).parent / "STOP"
+    while True:
+        if stop.exists() and not a.once:
+            o.event("daemon-stop", detail=f"{stop} exists")
+            break
+        try:
+            o.tick()
+        except SystemExit:
+            raise
+        except Exception as e:  # noqa: BLE001  never die on one bad tick
+            o.event("tick-error", detail=f"{type(e).__name__}: {e}"[:400])
+        if a.once:
+            break
+        time.sleep(a.interval)
+
+
+if __name__ == "__main__":
+    main()

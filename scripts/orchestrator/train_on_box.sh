@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# v4 (2026-12-17 ~5:55 AM ET): BOXNAME=firo allowed (SSH to its own private IP, work dir /home/ubuntu/benchbook-gpuq). v3 in versions/.
 # v3 (2026-12-16 ~9 PM ET): weights via ensure_model.sh (snapshot + blobs). v2 in versions/.
 # Box-side SFT for the orchestrator (Claude, GPU-queue executor, 2026-12-16). Trains training.sft_lora on ONE named gpubox
 # and brings the run folder back to firo as a NEW folder (refuses to overwrite). Keep-every-checkpoint rule: the
@@ -17,7 +18,8 @@ say() { echo "$(TZ=America/New_York date '+%F %T %Z') [$JOB] $*"; }
 [ -e $OUT ] && { say "!! $OUT exists on firo; refusing to overwrite"; exit 70; }
 BOX=$(bash scripts/box_ip.sh $BOXNAME) || { say "!! box $BOXNAME not running"; exit 90; }
 S="ssh -i $KEY -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o BatchMode=yes -o ServerAliveInterval=30 ubuntu@$BOX"
-$S "test -f /home/ubuntu/GPUBOX_READY && test -x $MAIN/$VENV/bin/python" || { say "!! $BOXNAME not READY or no $VENV"; exit 91; }
+MARK="test -f /home/ubuntu/GPUBOX_READY && "; [ "$BOXNAME" = firo ] && MARK=""   # v4: firo has no READY marker
+$S "${MARK}test -x $MAIN/$VENV/bin/python" || { say "!! $BOXNAME not READY or no $VENV"; exit 91; }
 RT=$WT/train/$JOB; PIDF=$RT/pid; RCF=$RT/rc; RLOG=$RT/train.log
 if $S "test -f $RCF"; then
   say "box run already finished (rc $($S cat $RCF)); syncing only"
