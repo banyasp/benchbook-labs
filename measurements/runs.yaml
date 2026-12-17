@@ -14,6 +14,9 @@
 # Known non-orthogonality: max_tokens differs (Granite C 12000, Granite A 20000, Luna 16000); Luna schema got the
 # mode-C line ("write the YAML inside your thinking", meaningless for a hidden-reasoning API model), Luna guided/free
 # the v2 mode-A line.
+# Provenance (2026-12-17, main): runs whose eval client ran ON an eval-only box (scripts/orchestrator/serve_and_run_local.sh)
+# log their model calls to results/provenance-box/<job>.jsonl, not results/provenance.jsonl. Read both together; they are
+# merged once the runs are over.
 
 defaults:
   cells: pilot2            # results/transfer/pilot2/cells.json: 28 X1, 123 cells (28 self, 40 transfer, 27 flip, 28 decoy) + no case
@@ -1800,6 +1803,18 @@ runs:
     command: "orchestrator jobs t-base-v4box-noeq-m49-p{1..8}of8, t-base-v4box-noeq-gen2dist-p{1,2}of2 (runbook v8 read base-v4box-noeq)"
     status: "queued 2026-12-17 ~11:57 AM ET (priority 36; TEST: never read by the writer)"
     measurement: M82
+  - run: results/orchestrator-smoke/run-evalbox-local-gpubox-8
+    policy: "Granite 4.2 8B + LoRA results/sft/run-gen5/adapter (sft) on gpubox-8 (g6e.xlarge, eval-only)"
+    scaffold: "v4, k 4, --no-control (then the same command again: resume must add 0 samples)"
+    cells: results/orchestrator-smoke/cells-2.json
+    command: "orchestrator job test-local-client-g8 (scripts/orchestrator/serve_and_run_local.sh: eval client on the box, outputs synced back to firo)"
+    status: "end-to-end test of the box-local client only (not an experiment); entered 2026-12-17 12:14 PM ET by the eval-box subagent"
+  - run: results/orchestrator-smoke/run-evalbox-local2-gpubox-8
+    policy: "Granite 4.2 8B + LoRA results/sft/run-gen5/adapter (sft) on gpubox-8"
+    scaffold: v4, k 16, --no-control
+    cells: results/orchestrator-smoke/cells-2.json
+    command: "orchestrator jobs test-local-client-g8b (cancelled mid-run on purpose: SIGTERM path) and test-local-client-g8c (resume to completion); serve_and_run_local.sh v3, SYNC_S 20"
+    status: "test of the box-local client only (not an experiment); entered 2026-12-17 12:27 PM ET by the eval-box subagent"
   # M84 (2026-12-17, Claude subagent; Peter's decision ~12:15 PM ET relayed by main): capability suite v2 for our models,
   # scripts/orchestrator/capability_v2.sh. 8 benchmarks: dnli, bbq (2000, sample shuffle 7), MuSR cot in all 3 domains,
   # faitheval_ua, ifeval (flags as M44/M72) + GSM8K (500, 0-shot), MMLU-Pro (1,000, sample shuffle 7), GPQA-diamond

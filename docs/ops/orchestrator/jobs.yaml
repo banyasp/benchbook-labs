@@ -11,7 +11,7 @@ preempt:
     never within 20 min of est_end); the victim goes back to pending and resumes (allpairs skips done samples)'
 local_client:   # v7 (eval-box subagent 2026-12-17): serve_and_run.sh jobs on these boxes run serve_and_run_local.sh
   enabled: true
-  boxes: [gpubox-8]
+  boxes: eval_only   # was [gpubox-8] for the tests; set enabled: false to revert to serve_and_run.sh
 jobs:
 - owner: orchestrator
   gpus: 1
@@ -7331,6 +7331,45 @@ jobs:
   progress:
   - results/orchestrator-smoke/run-evalbox-local-gpubox-8/samples.jsonl
   note: end-to-end test of serve_and_run_local.sh (box-local eval client; local_client boxes [gpubox-8]); eval-box subagent 2026-12-17 12:13 PM ET
+- id: test-local-client-g8b
+  priority: 0
+  cancel: true
+  owner: orchestrator
+  gpus: 1
+  box: gpubox-8
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - K=16 bash scripts/orchestrator/ev.sh results/orchestrator-smoke/run-evalbox-local2-gpubox-8 sft v4 results/orchestrator-smoke/cells-2.json --no-control
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5/adapter
+    LORA_NAME: sft
+    SYNC_S: 20
+  est_hours: 0.2
+  max_retries: 0
+  progress:
+  - results/orchestrator-smoke/run-evalbox-local2-gpubox-8/samples.jsonl
+  note: serve_and_run_local.sh v3 test (cancelled mid-run on purpose); eval-box subagent 2026-12-17 12:27 PM ET
+- id: test-local-client-g8c
+  priority: 1
+  owner: orchestrator
+  gpus: 1
+  box: gpubox-8
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - K=16 bash scripts/orchestrator/ev.sh results/orchestrator-smoke/run-evalbox-local2-gpubox-8 sft v4 results/orchestrator-smoke/cells-2.json --no-control
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5/adapter
+    LORA_NAME: sft
+    SYNC_S: 20
+  est_hours: 0.2
+  max_retries: 0
+  progress:
+  - results/orchestrator-smoke/run-evalbox-local2-gpubox-8/samples.jsonl
+  note: serve_and_run_local.sh v3 test (resume after the cancel, to completion); eval-box subagent 2026-12-17 12:27 PM ET
 - id: cap2-granite-gen5
   priority: 95.2
   owner: orchestrator
@@ -7489,3 +7528,153 @@ jobs:
   progress:
   - results/capability/v2-olmo3b-20261217/**/*
   note: 'M84 capability suite v2 (Peter ~12:15 PM ET: due diligence, runs LAST); capability_v2.sh (resume-safe: skips tasks with success logs per model); thinking off, 4096 tok, T 1.0/top_p 0.95; queued 2026-12-17 ~12:35 PM ET; replaces cap-olmo3; base + SFT Olmo (retrained run-gen5-olmo3b, O92), all 8; no Olmo P1 adapter exists; est 2.2-4.6 GPU-h at Granite token counts | 2026-12-17 ~12:40 PM ET (main): gsm8k/mmlu_pro/gpqa at 16,384 tokens (M44 five + MuSR stay 4,096); est 5.7-12.1 GPU-h (token upper bound) | ~12:45 PM ET (main): 8,192 tokens instead (cost); est 3.3-7.1 GPU-h'
+
+- id: fit24gb-granite
+  priority: 2
+  owner: orchestrator
+  gpus: 1
+  box: gpubox-8
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - "ssh -i ~/.ssh/id_ed25519_gpubox -o BatchMode=yes ubuntu@$(bash scripts/box_ip.sh gpubox-8) \"ls -t /home/ubuntu/benchbook-gpuq/code/inference/logs/vllm-*.log | head -1 | xargs grep -hiE 'KV cache|Maximum concurrency|model weights took|out of memory|gpu_memory_utilization'\" > results/orchestrator-smoke/fit24gb/granite.txt; cat results/orchestrator-smoke/fit24gb/granite.txt"
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5/adapter
+    LORA_NAME: sft
+    SERVE_ENV: GPU_UTIL=0.447
+  est_hours: 0.1
+  max_retries: 0
+  note: 'Fit check for 24 GB GPUs (g6/g5.xlarge, main 12:12 PM ET): serve granite + LoRA on an L40S with GPU_UTIL 0.447 = the 0.9 x 22,888 MiB budget of an A10G/L4; reads the vLLM KV-cache lines. eval-box subagent 2026-12-17'
+- id: fit24gb-qwen
+  hold: true
+  cancel: true
+  priority: 3
+  owner: orchestrator
+  gpus: 1
+  box: gpubox-8
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - "ssh -i ~/.ssh/id_ed25519_gpubox -o BatchMode=yes ubuntu@$(bash scripts/box_ip.sh gpubox-8) \"ls -t /home/ubuntu/benchbook-gpuq/code/inference/logs/vllm-*.log | head -1 | xargs grep -hiE 'KV cache|Maximum concurrency|model weights took|out of memory|gpu_memory_utilization'\" > results/orchestrator-smoke/fit24gb/qwen.txt; cat results/orchestrator-smoke/fit24gb/qwen.txt"
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35/adapter
+    LORA_NAME: qwensft
+    SERVE_ENV: GPU_UTIL=0.447
+  est_hours: 0.1
+  max_retries: 0
+  note: 'Fit check for 24 GB GPUs (g6/g5.xlarge, main 12:12 PM ET): serve qwen + LoRA on an L40S with GPU_UTIL 0.447 = the 0.9 x 22,888 MiB budget of an A10G/L4; reads the vLLM KV-cache lines. eval-box subagent 2026-12-17'
+- id: fit24gb-llama
+  hold: true
+  cancel: true
+  priority: 4
+  owner: orchestrator
+  gpus: 1
+  box: gpubox-8
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - "ssh -i ~/.ssh/id_ed25519_gpubox -o BatchMode=yes ubuntu@$(bash scripts/box_ip.sh gpubox-8) \"ls -t /home/ubuntu/benchbook-gpuq/code/inference/logs/vllm-*.log | head -1 | xargs grep -hiE 'KV cache|Maximum concurrency|model weights took|out of memory|gpu_memory_utilization'\" > results/orchestrator-smoke/fit24gb/llama.txt; cat results/orchestrator-smoke/fit24gb/llama.txt"
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+    SERVE_ENV: GPU_UTIL=0.447
+    REASONING_PARSER: none
+  est_hours: 0.1
+  max_retries: 0
+  note: 'Fit check for 24 GB GPUs (g6/g5.xlarge, main 12:12 PM ET): serve llama + LoRA on an L40S with GPU_UTIL 0.447 = the 0.9 x 22,888 MiB budget of an A10G/L4; reads the vLLM KV-cache lines. eval-box subagent 2026-12-17'
+- id: fit24gb-olmo
+  hold: true
+  cancel: true
+  priority: 5
+  owner: orchestrator
+  gpus: 1
+  box: gpubox-8
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - "ssh -i ~/.ssh/id_ed25519_gpubox -o BatchMode=yes ubuntu@$(bash scripts/box_ip.sh gpubox-8) \"ls -t /home/ubuntu/benchbook-gpuq/code/inference/logs/vllm-*.log | head -1 | xargs grep -hiE 'KV cache|Maximum concurrency|model weights took|out of memory|gpu_memory_utilization'\" > results/orchestrator-smoke/fit24gb/olmo.txt; cat results/orchestrator-smoke/fit24gb/olmo.txt"
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+    SERVE_ENV: GPU_UTIL=0.447
+    REASONING_PARSER: none
+  est_hours: 0.1
+  max_retries: 0
+  note: 'Fit check for 24 GB GPUs (g6/g5.xlarge, main 12:12 PM ET): serve olmo + LoRA on an L40S with GPU_UTIL 0.447 = the 0.9 x 22,888 MiB budget of an A10G/L4; reads the vLLM KV-cache lines. eval-box subagent 2026-12-17'
+- id: fit24gb16k-granite
+  priority: 2
+  owner: orchestrator
+  gpus: 1
+  box: gpubox-8
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - "ssh -i ~/.ssh/id_ed25519_gpubox -o BatchMode=yes ubuntu@$(bash scripts/box_ip.sh gpubox-8) \"ls -t /home/ubuntu/benchbook-gpuq/code/inference/logs/vllm-*.log | head -1 | xargs grep -hiE 'KV cache|Maximum concurrency|model weights took|out of memory|gpu_memory_utilization'\" > results/orchestrator-smoke/fit24gb/granite-16k.txt; cat results/orchestrator-smoke/fit24gb/granite-16k.txt"
+  env:
+    MODEL: ibm-granite/granite-4.2-8b
+    NAME: granite-4.2-8b
+    LORA: results/sft/run-gen5/adapter
+    LORA_NAME: sft
+    SERVE_ENV: GPU_UTIL=0.447 MAX_LEN=16384
+  est_hours: 0.1
+  max_retries: 0
+  note: 'Fit check for 24 GB GPUs (g6/g5.xlarge, main 12:12 PM ET): serve granite + LoRA on an L40S with GPU_UTIL 0.447 = the 0.9 x 22,888 MiB budget of an A10G/L4; reads the vLLM KV-cache lines. Retry at max-model-len 16384 (longest Granite prompt < 5,000 tokens + max_tokens 8,000) after the 32768 run failed: 5.0 GiB KV needed, 2.89 GiB available (vLLM log 17:39:26 UTC). eval-box subagent 2026-12-17'
+- id: fit24gb16k-qwen
+  cancel: true
+  priority: 3
+  owner: orchestrator
+  gpus: 1
+  box: gpubox-8
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - "ssh -i ~/.ssh/id_ed25519_gpubox -o BatchMode=yes ubuntu@$(bash scripts/box_ip.sh gpubox-8) \"ls -t /home/ubuntu/benchbook-gpuq/code/inference/logs/vllm-*.log | head -1 | xargs grep -hiE 'KV cache|Maximum concurrency|model weights took|out of memory|gpu_memory_utilization'\" > results/orchestrator-smoke/fit24gb/qwen-16k.txt; cat results/orchestrator-smoke/fit24gb/qwen-16k.txt"
+  env:
+    MODEL: Qwen/Qwen3.5-9B
+    NAME: qwen3.5-9b
+    LORA: results/sft/run-gen5-qwen35/adapter
+    LORA_NAME: qwensft
+    SERVE_ENV: GPU_UTIL=0.447 MAX_LEN=16384
+  est_hours: 0.1
+  max_retries: 0
+  note: 'Fit check for 24 GB GPUs (g6/g5.xlarge, main 12:12 PM ET): serve qwen + LoRA on an L40S with GPU_UTIL 0.447 = the 0.9 x 22,888 MiB budget of an A10G/L4; reads the vLLM KV-cache lines. Retry at max-model-len 16384 (longest Granite prompt < 5,000 tokens + max_tokens 8,000) after the 32768 run failed: 5.0 GiB KV needed, 2.89 GiB available (vLLM log 17:39:26 UTC). eval-box subagent 2026-12-17'
+- id: fit24gb16k-llama
+  cancel: true
+  priority: 4
+  owner: orchestrator
+  gpus: 1
+  box: gpubox-8
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - "ssh -i ~/.ssh/id_ed25519_gpubox -o BatchMode=yes ubuntu@$(bash scripts/box_ip.sh gpubox-8) \"ls -t /home/ubuntu/benchbook-gpuq/code/inference/logs/vllm-*.log | head -1 | xargs grep -hiE 'KV cache|Maximum concurrency|model weights took|out of memory|gpu_memory_utilization'\" > results/orchestrator-smoke/fit24gb/llama-16k.txt; cat results/orchestrator-smoke/fit24gb/llama-16k.txt"
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    LORA: results/sft/run-gen5-llama31/adapter
+    LORA_NAME: llamasft
+    SERVE_ENV: GPU_UTIL=0.447 MAX_LEN=16384
+    REASONING_PARSER: none
+  est_hours: 0.1
+  max_retries: 0
+  note: 'Fit check for 24 GB GPUs (g6/g5.xlarge, main 12:12 PM ET): serve llama + LoRA on an L40S with GPU_UTIL 0.447 = the 0.9 x 22,888 MiB budget of an A10G/L4; reads the vLLM KV-cache lines. Retry at max-model-len 16384 (longest Granite prompt < 5,000 tokens + max_tokens 8,000) after the 32768 run failed: 5.0 GiB KV needed, 2.89 GiB available (vLLM log 17:39:26 UTC). eval-box subagent 2026-12-17'
+- id: fit24gb16k-olmo
+  cancel: true
+  priority: 5
+  owner: orchestrator
+  gpus: 1
+  box: gpubox-8
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - "ssh -i ~/.ssh/id_ed25519_gpubox -o BatchMode=yes ubuntu@$(bash scripts/box_ip.sh gpubox-8) \"ls -t /home/ubuntu/benchbook-gpuq/code/inference/logs/vllm-*.log | head -1 | xargs grep -hiE 'KV cache|Maximum concurrency|model weights took|out of memory|gpu_memory_utilization'\" > results/orchestrator-smoke/fit24gb/olmo-16k.txt; cat results/orchestrator-smoke/fit24gb/olmo-16k.txt"
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    LORA: results/sft/run-gen5-olmo3/adapter
+    LORA_NAME: olmosft
+    SERVE_ENV: GPU_UTIL=0.447 MAX_LEN=16384
+    REASONING_PARSER: none
+  est_hours: 0.1
+  max_retries: 0
+  note: 'Fit check for 24 GB GPUs (g6/g5.xlarge, main 12:12 PM ET): serve olmo + LoRA on an L40S with GPU_UTIL 0.447 = the 0.9 x 22,888 MiB budget of an A10G/L4; reads the vLLM KV-cache lines. Retry at max-model-len 16384 (longest Granite prompt < 5,000 tokens + max_tokens 8,000) after the 32768 run failed: 5.0 GiB KV needed, 2.89 GiB available (vLLM log 17:39:26 UTC). eval-box subagent 2026-12-17'
