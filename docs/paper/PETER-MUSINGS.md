@@ -84,3 +84,12 @@ pending.*
 > place." (2026-12-17, shortly before 11:11 AM ET)
 
 > "the model has to be good at all of the arms, not just that particular group." (2026-12-17 ~10 AM ET, on H4–H6)
+
+## 2026-12-17, about 12:53 PM ET — no equity ablation on trained models
+
+*Context: Claude proposed evaluating the trained model with its equities list removed (T1·P0·E0, eval only, no
+training) to test "equities matter once trained".*
+
+> We're not going to run training without the equities because, fundamentally, the structure of reasoning that we're
+> training includes equities. We're not going to remove them because then that's out of distribution for the model
+> harness co-design that we're training, so don't worry about that.
