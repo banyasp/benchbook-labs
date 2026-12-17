@@ -1,6 +1,6 @@
 # M82 · gen5-p1: gen5's rows with the detailed v4 prompt (amendment 2g) and the amendment-2h queue
 
-**Status:** PARTIAL. Data built and checked 2026-12-17 ~10:55-11:05 AM ET; training (`g5p1-train`), val and test
+**Status:** PARTIAL (updated 11:20 AM ET, see the last section). Data built and checked 2026-12-17 ~10:55-11:05 AM ET; training (`g5p1-train`), val and test
 reads queued 11:08 AM ET, not started. Update this entry when `results/sft/run-gen5-p1` exists and when the val runs
 finish (test runs: counts and scoring-error fields only). Written 11:09 AM ET by a Claude subagent (for main).
 Labels: VERIFIED = command + saved output named; RECORD = read in a named record; INFERRED = my estimate.
@@ -76,3 +76,38 @@ stubbed (it captures `ep.prompt_text`, the string sent to vLLM, then stops).
   "(deleted)").
 - ETA (INFERRED, `docs/site/build_gpuq_page.py` simulation at 11:08 AM ET, est_hours only): g5p1-train 11:15 AM-3:33 PM,
   val to 7:33 PM, gen5-p1 test read complete Fri 12:52 AM ET.
+
+## Update 2026-12-17 11:20 AM ET: amendment 2i, Peter's no-case exception, Qwen / Llama P1 data
+Amendment 2i (commit 43e7a8d86, RECORD; its header says written 11:11 AM ET but quotes Peter at "~11:20 AM ET", later
+than the header): trained models never read case cells with the box prompt. Exception (Peter, relayed by main this morning,
+RECORD): the trained models' NO-CASE row is read with the box prompt.
+
+**Cancelled 11:11 AM ET (19 jobs, none had started; VERIFIED: status page shows `cancelled`, the 7 running parts still
+`running`):** t-g5-v4box-m49-p8of8, t-g5-v4box-gen2dist-p1of2, -p2of2; t-llamasft-v4box-m49-p1..4of4,
+-gen2dist-p1of1; olmo3b-val-v4box; t-olmosft3b-v4box-m49-p1..8of8, -gen2dist-p1..2of2. Running t-g5-v4box-m49-p1..7of8
+continue (records; their control phase is reused as the gen5 test no-case row for X1 slices 1-7).
+
+**Box no-case coverage (val m48 .r69h: 75 X1 x 4 = 300; test m49 rf4: 374 X1 x 4 = 1,496), counts VERIFIED with
+`code/eval/analysis/run_counts.py`, results never read:**
+| model | val | test |
+|---|---|---|
+| Granite gen5 | exists: sft-gen5-v4boxB-nocase-r69h 300 | slices 1-7 in running parts (control so far 92/94/94/93/88/47/47 of 188 each at 11:12 AM); slice 8 queued `t-g5-v4box-nocase-p8of8` (34) |
+| Qwen gen5 | exists: control of qwensft-gen5-v4boxB-r69h 300 | queued `t-qwensft-v4box-nocase-p1..2of2` (41) |
+| Llama gen5 | exists: control of llamasft-gen5-v4boxB-r69h 300 | queued `t-llamasft-v4box-nocase-p1..2of2` (41.6) |
+| Olmo3b | queued `olmo3b-val-nocase-box` (80.3) | queued `t-olmosft3b-v4box-nocase-p1..2of2` (80.5) |
+| gen5-p1 | queued `g5p1-val-nocase-box` (35.1) | queued `t-g5p1-v4box-nocase-p1..2of2` (35.2) |
+| Qwen P1 / Llama P1 | queued `qp1-` / `lp1-val-nocase-box` (90.1 / 90.4) | queued `t-qp1-` / `t-lp1-v4box-nocase-*` (90.2 / 90.5) |
+No-case-only jobs use `--control-only` (allpairs `pairs_schedule`: control items only, no case cells); test runbook v7
+reads `*-v4box-nocase`. A PART slice is the same X1 slice in every read (sorted in-set X1s of the same file).
+
+**Qwen / Llama P1 data (VERIFIED, `results/sft/gen5-{qwen35,llama31}-p1/check-*.json`):** (a) 2,183 / 2,181 rows, ids
+in order; (b) completions and prefill 2,183/2,183, 2,181/2,181; (c) allpairs `qwensft` / `llamasft` v4 = converted v4min,
+10/10 each (same 5 val cells + controls), and training rows end to end 5/5 v4min and 5/5 v4 each (Llama under its repo
+no-date template); (d) only the instructions block differs 2,183/2,183, 2,181/2,181 (Llama val 299/299); (e) max 10,922
+(Qwen tokenizer) / 10,629 (Llama), 0 over 16,000, 0 format rejects. Qwen's val-loss set stays results/sft/gen-val-qwen35
+(as run-gen5-qwen35): its prompts are an OLDER v4 render (`check-v4-block` 0/296 match the current v4 block); eval loss
+only. Configs v15 (v12 copy, .venv-qwen) and v16 (v13 copy). Train est 4.3 h / 3.5 h (INFERRED: past train hours x
+median-token ratio). Chains at 90-90.5 (after every Olmo job).
+
+**ETAs (INFERRED, `build_gpuq_page.simulate` at 11:20 AM ET, est_hours only):** gen5-p1 test read Fri 12:16 AM;
+Llama v4min test read Thu 9:52 PM; Olmo done Fri 1:52 PM; Qwen P1 done Fri 6:30 PM; Llama P1 done Fri 10:22 PM.

@@ -1,0 +1,91 @@
+# LoRA SFT, v16-llama31-gen5-p1 (Claude subagent, 2026-12-17 ~11:20 AM ET; amendment 2i: Llama P1 adapter approved at low
+# priority): a copy of v13-llama31-8b with ONLY the data changed: results/sft/gen5-llama31-p1/golden.jsonl = gen5-llama31's
+# 2,181 rows (same ids, order, targets) with the v4min line replaced by the v4 scaffold, byte-identical to eval.allpairs
+# --model llamasft --scaffold v4 under Llama's repo (no-date) template (pipeline.sft.gen5_p1 --family llama; checks
+# results/sft/gen5-llama31-p1/check-*.json); val-loss data results/sft/gen5-llama31-p1/val/golden.jsonl (gen2-val-llama31,
+# same transform). Output results/sft/run-gen5-llama31-p1. (v13 header follows.)
+# LoRA SFT for Llama 3.1 8B Instruct, v13-llama31-8b (Claude subagent, 2026-12-17; fourth open policy after Granite,
+# Qwen, Olmo; Peter wants it trained if GPU time allows because reviewers know it). A copy of v10-gen5-1ep with only
+# the model changed:
+#   - policy_role policy_llama31 (config/models.yaml) -> meta-llama/Llama-3.1-8B-Instruct, revision 0e9e39f2 in /data/hf;
+#   - AutoModelForCausalLM (LlamaForCausalLM); Granite's LoRA target list applies as is (meta-device listing,
+#     2026-12-17: 32 each of q/k/v/o/gate/up/down_proj, no other Linear but lm_head; M78);
+#   - data: gen5 with the not_governed rows' reasoning + verdict replaced by BASE LLAMA's own no-case verdict
+#     (pipeline.sft.gen3_ng wv --tokenizer meta-llama/Llama-3.1-8B-Instruct, assembled by pipeline.sft.onpolicy_swap),
+#     then re-rendered with Llama's chat template (training.retemplate; mode B: no think block, the generation prompt
+#     ends at "<|start_header_id|>assistant<|end_header_id|>\n\n"); the SFT encoder appends eos `<|eot_id|>`, which is
+#     the token Llama's template closes every turn with (code/harness/tests/test_llama_templates.py);
+#   - the tokenizer has no pad token: TRL's SFTTrainer pads with eos and the collator pads labels with -100 (batch 1
+#     anyway); attention_mask 0 on padding;
+#   - eval data: results/sft/gen2/val re-rendered for Llama (results/sft/gen2-val-llama31/golden.jsonl).
+# warmup 14 and num_decay_steps 27 are v10's (273 steps on 2,183 rows); a not_governed row with no accepted Llama
+# target is dropped, so the step count can fall by at most ceil(dropped / 8). Everything else as v10.
+#
+#   PYTHONPATH=code .venv/bin/python -m training.sft_lora --config code/training/configs/sft_lora.v13-llama31-8b.yaml \
+#       --data results/sft/gen5-llama31/golden.jsonl --eval-data results/sft/gen2-val-llama31/golden.jsonl \
+#       --out results/sft/run-gen5-llama31
+# (v10 header follows.)
+# LoRA SFT, v10-gen5-1ep (Claude subagent, 2026-12-16; pipeline.sft.gen5_assemble, option (a), Peter ~6:30 PM ET): results/sft/gen5 = gen4 with the M69-repaired FLIP-FAMILY rows on the repaired X1 (164 same_domain_flip / transfer_flip regenerated on .r69g; 42 distinguished on .r69f: {'reused generated target (identical prompt)': 40, 'new target (option-a/run)': 2}), every other row gen4's; dropped 61 (47 unrepaired back-flip, 14 case-record leaks) + 11 distinguished whose back-flip was repaired only in a transfer parent. 2183 rows, one epoch -> 273 steps (gen4 282); warmup 14, decay 27, seed 0, sequential. Everything else as v9 (M72).
+# (v9 header follows.)
+# LoRA SFT, v9-gen4-1ep (gen4-mixture-v1; written by pipeline.sft.gen4_assemble): v8-first-1ep on results/sft/gen4 (2255 rows, 282 steps), warmup 14 (5%), cosine decay over the last 28 (10%). Everything else as v8.
+# (v8 header follows.)
+# LoRA SFT, v8-first-1ep (2026-12-13, Claude): v5 (WSD, sequential order) on the gen3 SFT-side rows only (results/sft/gen3-first), 1 epoch(s), cosine decay over the last 26 steps (~10%), no --branch-save. Epoch comparison before RL (reports/SFT epochs before RL.md).
+# (v5 header follows.)
+# design (reviews 27, 28). Use with training.order_for_branch data and `--branch-save`. Otherwise identical to v4.
+# (v4 header follows.)
+# LoRA SFT, v4 (2026-11-14): the defaults for gen2 and later. Same as v3 (gen1) except:
+#   - ONE epoch (Peter, 2026-11-14): each training row is seen once. In gen1 (M16) epoch 2 cut the training loss by
+#     ~0.05 but validation loss by only ~0.004, and validation entropy kept falling: the second pass mostly fit the
+#     training rows again.
+#   - checkpoints every 50 steps (each validation point has a checkpoint), all kept (no save_total_limit).
+#   - no data path: pass --data (and --eval-data if the val targets change) for the generation being trained.
+# The cosine schedule now decays to 0 over one epoch, so a one-epoch run is not the same model as gen1's checkpoint-300
+# (whose learning rate was still ~half its peak at step 300).
+#
+#   PYTHONPATH=code .venv/bin/python -m training.sft_lora --config code/training/configs/sft_lora.v4-1epoch.yaml \
+#       --data results/sft/<gen>/golden.jsonl --out results/sft/run-<gen>
+#
+# Sizing: rows are <= ~11.4k tokens (prompt ~6.3k median, reply ~2.5k median), so the logits (11.4k x 100k vocab) are
+# ~2.3 GB bf16 + the fp32 upcast; fine without liger-kernel at batch 1 with gradient checkpointing.
+policy_role: policy_llama31
+hf_ids:
+  llama-3.1-8b-instruct: meta-llama/Llama-3.1-8B-Instruct
+
+model:
+  attn_implementation: sdpa
+
+data:
+  path: results/sft/gen5-llama31-p1/golden.jsonl   # v16 (the runner also passes --data)
+  eval_path: results/sft/gen5-llama31-p1/val/golden.jsonl   # v16 (the runner also passes --eval-data)
+  require_mode: B              # targets have no thinking block (Peter, 2026-11-13)
+  max_length: 16000            # longer rows are DROPPED (never truncated) and logged
+  verify_format: true
+  drop_report_share_fail: 0.02
+
+lora:
+  r: 16                        # serve.sh LORA_RANK must be >= r
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+train:
+  learning_rate: 1.0e-4
+  num_train_epochs: 1          # v8: epoch comparison (Peter raised it 2026-12-13)
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 8
+  warmup_steps: 14              # v8: absolute (5% of one epoch), so the 1- and 2-epoch runs share an identical prefix
+  lr_scheduler_type: warmup_stable_decay   # v5: flat after warmup, decay only at the end (num_decay_steps set by --branch-save: last 10% of steps)
+  lr_scheduler_kwargs: {decay_type: cosine, min_lr_ratio: 0.0, num_decay_steps: 27}
+  train_sampling_strategy: sequential      # v5: keep the first/second order from training.order_for_branch
+  weight_decay: 0.0
+  bf16: true
+  gradient_checkpointing: true
+  use_liger_kernel: false
+  logging_steps: 5
+  eval_strategy: steps
+  eval_steps: 50
+  save_strategy: steps
+  save_steps: 50
+  save_total_limit: null   # keep every checkpoint (Peter, 2026-11-14)
+  seed: 0

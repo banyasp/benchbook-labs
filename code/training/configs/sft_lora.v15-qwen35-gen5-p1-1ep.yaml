@@ -1,0 +1,58 @@
+# LoRA SFT, v15-qwen35-gen5-p1-1ep (Claude subagent, 2026-12-17 ~11:20 AM ET; amendment 2i: Qwen P1 adapter approved at low
+# priority): a copy of v12-qwen35-gen5-1ep with ONLY the training data changed: results/sft/gen5-qwen35-p1/golden.jsonl =
+# gen5-qwen35's 2,183 rows (same ids, order, targets) with the v4min line replaced by the v4 scaffold, byte-identical to
+# eval.allpairs --model qwensft --scaffold v4 (pipeline.sft.gen5_p1 --family qwen; checks results/sft/gen5-qwen35-p1/check-*.json).
+# Val-loss data unchanged (results/sft/gen-val-qwen35, as run-gen5-qwen35; its prompts are an OLDER v4 render, not the
+# current v4 block: pipeline.sft.gen5_p1 check-v4-block 0/296 current; eval loss only, never trained on). Run from .venv-qwen.
+# Output results/sft/run-gen5-qwen35-p1. (v12 header follows.)
+# LoRA SFT for Qwen 3.5 9B on gen5, v12-qwen35-gen5-1ep (Claude subagent, 2026-12-16, M74 / R130): v7-qwen35's model,
+# LoRA and data sections (Qwen chat template, image_text_to_text class, LoRA regex incl. linear-attention projections,
+# val = results/sft/gen-val-qwen35) + v10-gen5-1ep's train section verbatim (one epoch, warmup 14, WSD cosine decay over
+# the last 27 steps set explicitly, sequential order, seed 0; no --branch-save). v10 is sized for 2,183 gen5 rows ->
+# 273 steps: if results/sft/gen5-qwen35 has a different row count, re-derive num_decay_steps (~10% of steps).
+# Run from .venv-qwen (fla + causal-conv1d kernels; M74: ~3.5x faster than .venv's torch fallback):
+#   PYTHONPATH=code .venv-qwen/bin/python -m training.sft_lora --config code/training/configs/sft_lora.v12-qwen35-gen5-1ep.yaml \
+#       --data results/sft/gen5-qwen35/golden.jsonl --out results/sft/run-gen5-qwen35
+policy_role: policy_qwen35
+hf_ids:
+  qwen3.5-9b: Qwen/Qwen3.5-9B
+
+model:
+  attn_implementation: sdpa
+  auto_class: image_text_to_text
+
+data:
+  path: results/sft/gen5-qwen35-p1/golden.jsonl   # v15 (the runner also passes --data)
+  eval_path: results/sft/gen-val-qwen35/golden.jsonl
+  require_mode: B
+  max_length: 16000
+  verify_format: true
+  drop_report_share_fail: 0.02
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: '.*language_model.*\.(q_proj|k_proj|v_proj|o_proj|in_proj_qkv|in_proj_z|out_proj|gate_proj|up_proj|down_proj)$'
+
+train:
+  learning_rate: 1.0e-4
+  num_train_epochs: 1          # v8: epoch comparison (Peter raised it 2026-12-13)
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 8
+  warmup_steps: 14              # v8: absolute (5% of one epoch), so the 1- and 2-epoch runs share an identical prefix
+  lr_scheduler_type: warmup_stable_decay   # v5: flat after warmup, decay only at the end (num_decay_steps set by --branch-save: last 10% of steps)
+  lr_scheduler_kwargs: {decay_type: cosine, min_lr_ratio: 0.0, num_decay_steps: 27}
+  train_sampling_strategy: sequential      # v5: keep the first/second order from training.order_for_branch
+  weight_decay: 0.0
+  bf16: true
+  gradient_checkpointing: true
+  use_liger_kernel: false
+  logging_steps: 5
+  eval_strategy: steps
+  eval_steps: 50
+  save_strategy: steps
+  save_steps: 50
+  save_total_limit: null   # keep every checkpoint (Peter, 2026-11-14)
+  seed: 0

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Test split, opened ONCE. v6 (Claude subagent, 2026-12-17 ~11:30 AM ET): amendments 2g/2h reads gen5p1-v4 (new Granite
+# Test split, opened ONCE. v7 (Claude subagent, 2026-12-17 ~11:25 AM ET): amendment 2i + Peter's exception (trained models'
+# NO-CASE row is read with the box prompt; case cells never): box no-case-only reads for each trained model, and the Qwen /
+# Llama P1 adapters' v4 reads (run-gen5-qwen35-p1 / run-gen5-llama31-p1, served as qwensft / llamasft); v6 in scripts/versions/.
+# v6 (Claude subagent, 2026-12-17 ~11:30 AM ET): amendments 2g/2h reads gen5p1-v4 (new Granite
 # adapter run-gen5-p1, trained on gen5 rows with the v4 prompt, inferred with v4: H6's P1-trained arm), llamasft-v4min and
 # olmosft3b-v4min (trained P0 evaluated with its training prompt); v5 in scripts/versions/. v2 (Claude, GPU-queue executor, 2026-12-16 7:25 PM ET): amendment-2 cells and runs (audit RF1,
 # RF4). v5 (2026-12-17 ~9:11 AM ET): olmosft3b-v4box (O92 retrain). v4 (2026-12-17 ~9 AM ET): Olmo/Llama base+SFT v4box reads (amendment 2e). v3 (7:50 PM ET): runs.yaml check on the run stem (parts), non-zero exit if any read fails. v4 (9:06 PM ET,
@@ -112,8 +115,17 @@ case "${1:-}" in
   gen5p1-v4)         both sft-gen5p1-v4B sft v4 $W ;;            # run-gen5-p1 adapter served as "sft" (LORA_EXPECT run-gen5-p1)
   llamasft-v4min)    both llamasft-gen5-v4minB llamasft v4min $W ;;
   olmosft3b-v4min)   both olmosft3b-gen5-v4minB olmosft v4min $W ;;
+  # v7 (2026-12-17): trained models' no-case row with the box prompt (--control-only: no case cells), and the P1 adapters
+  gen5p1-v4box-nocase)    ev sft-gen5p1-v4boxB-nocase-r69h sft v4box $M --control-only ;;
+  qwensft-v4box-nocase)   ev qwensft-v4boxB-nocase-r69h qwensft v4box $M --control-only ;;
+  llamasft-v4box-nocase)  ev llamasft-gen5-v4boxB-nocase-r69h llamasft v4box $M --control-only ;;
+  olmosft3b-v4box-nocase) ev olmosft3b-gen5-v4boxB-nocase-r69h olmosft v4box $M --control-only ;;
+  qwensftp1-v4)      both qwensft-gen5p1-v4B qwensft v4 $W ;;      # run-gen5-qwen35-p1
+  qwensftp1-v4box-nocase)  ev qwensft-gen5p1-v4boxB-nocase-r69h qwensft v4box $M --control-only ;;
+  llamasftp1-v4)     both llamasft-gen5p1-v4B llamasft v4 $W ;;   # run-gen5-llama31-p1
+  llamasftp1-v4box-nocase) ev llamasft-gen5p1-v4boxB-nocase-r69h llamasft v4box $M --control-only ;;
   llamabase-v4box)   both llamaraw-v4boxB llamaraw v4box $W ;;
   llamasft-v4box)    both llamasft-gen5-v4boxB llamasft v4box $W ;;
-  *) echo "usage: URL=... $0 base-v4|base-v4box|base-v4box-noeq-nocase|gen5-v4min|gen5-v4box|gen5-v4box-nocase|gen5-v4|qwenbase-v4|qwenbase-v4box|qwensft-v4min|qwensft-v4box|qwensft-v4|olmobase-v4box|olmosft-v4box|olmosft3b-v4box|llamabase-v4box|llamasft-v4box|gen5p1-v4|llamasft-v4min|olmosft3b-v4min [m49|gen2dist|both]"; exit 2 ;;
+  *) echo "usage: URL=... $0 base-v4|base-v4box|base-v4box-noeq-nocase|gen5-v4min|gen5-v4box|gen5-v4box-nocase|gen5-v4|qwenbase-v4|qwenbase-v4box|qwensft-v4min|qwensft-v4box|qwensft-v4|olmobase-v4box|olmosft-v4box|olmosft3b-v4box|llamabase-v4box|llamasft-v4box|gen5p1-v4|llamasft-v4min|olmosft3b-v4min|gen5p1-v4box-nocase|qwensft-v4box-nocase|llamasft-v4box-nocase|olmosft3b-v4box-nocase|qwensftp1-v4|qwensftp1-v4box-nocase|llamasftp1-v4|llamasftp1-v4box-nocase [m49|gen2dist|both]"; exit 2 ;;
 esac
 exit $FAIL

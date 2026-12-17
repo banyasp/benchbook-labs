@@ -1701,3 +1701,36 @@ runs:
     status: "queued 2026-12-17 11:08 AM ET at priority 80.5 (Olmo last; the olmosft3b-v4box parts move to 80.85, secondary). TEST: never read by the writer"
   - run: "status note (no new run): results/pairs-v1/eval-test/sft-gen5-v4B-r69h(-gen2dist) = the crossed cell, secondary per amendment 2g (priority 45 -> 79.1, not cancelled); results/pairs-v1/eval-test/sft-gen5-v4boxB-r69h(-gen2dist) secondary per amendment 2h (parts not yet started 34 -> 79.0; running parts untouched)"
     status: "2026-12-17 11:08 AM ET"
+  # Amendment 2i + Peter's no-case exception (Claude subagent, entered 2026-12-17 11:15 AM ET, before the jobs below are
+  # queued). Trained models never read case cells with the box prompt; their NO-CASE row is read with the box prompt
+  # (v4min no-case replies are mostly unreadable). Unstarted trained box parts cancelled 11:11 AM ET (19 jobs; M82).
+  - run: "results/pairs-v1/eval-test/sft-gen5-v4boxB-nocase-r69h (part -p8of8 only: X1 slice 8/8 of cells-test-m49.r69h-rf4, 47 X1s x 4)"
+    policy: "granite-4.2-8b + gen5 LoRA (sft); T 1.0 / top_p 0.95"
+    scaffold: "v4box, NO case (--control-only); slices 1-7 of the no-case row come from the running case+control parts results/pairs-v1/eval-test/sft-gen5-v4boxB-r69h-p{1..7}of8 (their control phase)"
+    command: "orchestrator job t-g5-v4box-nocase-p8of8 (PART=8/8 bash scripts/test_once_runbook.sh gen5-v4box-nocase)"
+    status: "queued 2026-12-17 ~11:20 AM ET (TEST: never read by the writer)"
+    measurement: M82
+  - run: "results/pairs-v1/eval-val/sft-gen5p1-v4boxB-nocase-r69h, results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-nocase-r69h, results/pairs-v1/eval-val/qwensft-gen5p1-v4boxB-nocase-r69h, results/pairs-v1/eval-val/llamasft-gen5p1-v4boxB-nocase-r69h"
+    policy: "Granite + run-gen5-p1 (sft); Olmo 3 7B + run-gen5-olmo3b (olmosft, REASONING_PARSER none); Qwen 3.5 9B + run-gen5-qwen35-p1 (qwensft); Llama 3.1 8B + run-gen5-llama31-p1 (llamasft, REASONING_PARSER none); T 1.0 / top_p 0.95"
+    scaffold: "v4box, NO case (--control-only); cells-val-m48.r69h.json (75 X1s x k 4 = 300 each); mode B, max_tokens 8000"
+    command: "orchestrator jobs g5p1-val-nocase-box, olmo3b-val-nocase-box, qp1-val-nocase-box, lp1-val-nocase-box (ev.sh ... --control-only)"
+    status: "queued 2026-12-17 ~11:20 AM ET"
+    measurement: M82
+  - run: "results/pairs-v1/eval-test/sft-gen5p1-v4boxB-nocase-r69h, results/pairs-v1/eval-test/qwensft-v4boxB-nocase-r69h, results/pairs-v1/eval-test/llamasft-gen5-v4boxB-nocase-r69h, results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-nocase-r69h, results/pairs-v1/eval-test/qwensft-gen5p1-v4boxB-nocase-r69h, results/pairs-v1/eval-test/llamasft-gen5p1-v4boxB-nocase-r69h (parts -p1of2 / -p2of2)"
+    policy: "trained models as named: gen5-p1 (sft), gen5 Qwen (qwensft run-gen5-qwen35), gen5 Llama (llamasft run-gen5-llama31), Olmo3b (olmosft run-gen5-olmo3b), Qwen P1, Llama P1"
+    scaffold: "v4box, NO case (--control-only); cells-test-m49.r69h-rf4 (374 X1s x 4 = 1,496 each); scoring v5.3"
+    command: "orchestrator jobs t-<model>-v4box-nocase-p{1,2}of2 (runbook v7 reads gen5p1-v4box-nocase, qwensft-v4box-nocase, llamasft-v4box-nocase, olmosft3b-v4box-nocase, qwensftp1-v4box-nocase, llamasftp1-v4box-nocase)"
+    status: "queued 2026-12-17 ~11:20 AM ET (TEST: never read by the writer)"
+    measurement: M82
+  - run: "results/sft/gen5-qwen35-p1, results/sft/run-gen5-qwen35-p1, results/sft/gen5-llama31-p1, results/sft/run-gen5-llama31-p1"
+    policy: "Qwen 3.5 9B + LoRA (config sft_lora.v15-qwen35-gen5-p1-1ep = v12 with only the training data changed; .venv-qwen); Llama 3.1 8B + LoRA (sft_lora.v16-llama31-gen5-p1 = v13 with only the data paths changed)"
+    scaffold: "training prompt v4 instead of v4min on gen5-qwen35's 2,183 / gen5-llama31's 2,181 rows (same ids, order, targets; pipeline.sft.gen5_p1 --family qwen / llama); val-loss: Qwen results/sft/gen-val-qwen35 unchanged (as run-gen5-qwen35), Llama results/sft/gen5-llama31-p1/val (gen2-val-llama31 transformed)"
+    command: "pipeline.sft.gen5_p1 build/check/check-allpairs/check-train-e2e (--family qwen|llama); orchestrator jobs qp1-train, lp1-train (train_on_box.sh; every checkpoint kept, read-only)"
+    status: "data built 2026-12-17 ~11:13 AM ET; training queued ~11:20 AM ET at priority >= 90 (after Olmo; Peter: low priority, triage later)"
+    measurement: M82
+  - run: "results/pairs-v1/eval-val/qwensft-gen5p1-v4B-r69h, results/pairs-v1/eval-val/qwensft-gen5p1-v4B-r69h-gen2dist, results/pairs-v1/eval-val/llamasft-gen5p1-v4B-r69h, results/pairs-v1/eval-val/llamasft-gen5p1-v4B-r69h-gen2dist; results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h, results/pairs-v1/eval-test/qwensft-gen5p1-v4B-r69h-gen2dist, results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h, results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-gen2dist (parts)"
+    policy: "Qwen P1 (run-gen5-qwen35-p1 as qwensft), Llama P1 (run-gen5-llama31-p1 as llamasft, REASONING_PARSER none); T 1.0 / top_p 0.95"
+    scaffold: "v4 (their training prompt); val m48 .r69h with control + gen2dist --no-control; test m49 .r69h-rf4 with control + gen2dist; k 4, mode B; replication outside Holm"
+    command: "orchestrator jobs qp1-val-*, lp1-val-*, t-qp1-v4-*, t-lp1-v4-* (runbook v7 reads qwensftp1-v4, llamasftp1-v4)"
+    status: "queued 2026-12-17 ~11:20 AM ET at priority >= 90 (TEST: never read by the writer)"
+    measurement: M82
