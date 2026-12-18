@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Granite findings · Benchbook notebook</title>
+<meta name="claude:search" content="An analyst's tour of every Granite result in a case-based reasoning study: accuracy per relationship, copying of the served case's verdict, relation labels, the unrelated-case metric, equities, prompt contrasts, val versus test, distance and held-out strata, and read replies.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="bigfig.css">
+<script src="granite-findings.js" defer></script>
+<style>
+.gf-svg text{fill:var(--bf-ink)} .gf-svg .t2{fill:var(--bf-ink2)}
+.gf-svg .gf-on{fill:#ffffff;font-weight:700}
+.gf-wh{stroke:var(--bf-ink2);stroke-width:1.4;stroke-linecap:round;pointer-events:none}
+.gf-nc{stroke:var(--bf-ink);stroke-width:2;pointer-events:none}
+.gf-svg .hit{fill:transparent;cursor:pointer} .gf-svg .hit:hover{fill:var(--bf-ink);fill-opacity:.06}
+.gf-drill{border:1px solid var(--bf-axis);border-radius:10px;padding:10px 14px;margin:10px 0;background:var(--panel)}
+.gf-dh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+.gf-x{font:600 14px Figtree,system-ui,sans-serif;border:1px solid var(--bf-axis);border-radius:8px;background:var(--bg);color:var(--ink);padding:4px 10px;cursor:pointer}
+.gf-small{font-size:13.5px;color:var(--mute);max-width:none}
+.gf-sub{font-size:13px;font-weight:700;color:var(--mute);margin:10px 0 2px;text-transform:uppercase;letter-spacing:.03em}
+.gf-ex{font-size:13.5px;margin:2px 0 6px;padding-left:18px} .gf-ex li{max-width:none}
+.gf-stack{display:flex;height:16px;border-radius:4px;overflow:hidden;gap:2px;margin:6px 0;max-width:640px}
+.gf-stack span.hatch{background:repeating-linear-gradient(45deg,var(--bf-s0) 0 2px,transparent 2px 5px)!important;border:1px solid var(--bf-s0)}
+.gf-card{border-top:1px solid var(--rule);padding:6px 0} .gf-card summary{cursor:pointer;font-size:14px}
+.gf-pre{white-space:pre-wrap;font-size:12.5px;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;max-height:260px;overflow:auto}
+.gf-opts{font-size:13.5px;margin:4px 0;padding-left:18px} .gf-opts li{max-width:none}
+.gf-heat td{min-width:70px}
+.gf-mode{margin:18px 0}
+.lab{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.03em;border-radius:4px;padding:0 5px;vertical-align:1px;border:1px solid}
+.lv{color:var(--green);border-color:var(--green)} .li{color:var(--amber);border-color:var(--amber)} .lr{color:var(--blue);border-color:var(--blue)} .lc{color:var(--mute);border-color:var(--mute)}
+.first li{margin:6px 0;max-width:90ch} .first a{text-decoration:none;font-weight:800}
+.warnbox{border-left:4px solid var(--amber);background:var(--panel);padding:8px 12px;margin:12px 0;max-width:90ch}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:10px 0}
+</style>
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="paper-pack.html">Paper pack</a><a href="system.html">System &amp; arms</a><a href="explorer.html">Data</a><a href="results.html" aria-current="true">Results</a><a href="paper.html">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in Results"><div class="in"><span class="lbl">Results:</span><a href="results.html">Results</a><a href="results-val.html">Results: val (draft)</a><a href="results-grid.html">Final results grid</a><a href="big-figure.html">Big figure</a><a href="granite-findings.html" aria-current="page">Granite findings</a><a href="diagnostics.html">Diagnostics</a><a href="gallery.html">Gallery</a><a href="frontier.html">Frontier test</a><a href="measurements.html">Measurements</a></div></nav><nav class="jump" aria-label="On this page"><div class="in">
+<a href="#first">Look first</a><a href="#sec-rel1">Per relationship</a><a href="#sec-copy">Copying</a><a href="#sec-rel">Relation labels</a>
+<a href="#sec-unrel">Unrelated case</a><a href="#sec-eq">Equities</a><a href="#sec-prompt">Prompt</a><a href="#sec-vt">Val vs test</a>
+<a href="#sec-dist">Distance and strata</a><a href="#sec-read">Read the data</a><a href="#sec-paper">Paper candidates</a><a href="#sec-checks">Checks</a>
+</div></nav>
+<main>
+<section class="band" id="first"><div class="wrap">
+<p class="meta">Results · Granite only · val and test · built from findings.json generated 2026-12-17 07:51 PM ET · M86</p>
+<h1>Granite findings: where the numbers come from, and what to look at</h1>
+<p class="lede">An analyst's pass over every Granite result: five candidates (base box, base box without equities, base detailed,
+gen5 at its training prompt, gen5-p1 at the detailed prompt), 13 relationships, val and test.</p>
+<div class="warnbox"><b>Test numbers on this page are post-hoc exploratory.</b> The single declared test analysis (M85,
+<code>paper_val --split test --declared-test-read</code>) ran once at 7:16 PM ET on 2026-12-17 and is not re-run here. This page reads
+the same scored Granite test replies afterwards. Only the 16 Holm tests in <code>docs/paper/results-test-granite-20261217.md</code> are
+confirmatory. Qwen, Llama, Olmo and API test outputs were not opened.</div>
+<p class="gf-small">Labels: <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> copied from a saved output named in the section; <span class="lab lr" title="RECORD: read in a named record, not re-derived">RECORD</span> read in a named record; <span class="lab li" title="INFERRED: a reading of verified numbers, not tested">INFERRED</span>
+a reading of verified numbers; <span class="lab lc" title="Claude-read: Claude read a fixed-seed sample of replies; not a count">CLAUDE-READ</span> Claude read a fixed-seed sample of replies (not a count).</p>
+<h2>What to look at first</h2>
+<ul class="first">
+<li><a href="#sec-copy">→</a> <b>Training fixes copying, and the trained model departs to the right place.</b> On test should-depart cells base
+Granite (T0·P0) picks the served case's verdict in 69.8% of replies; trained T1·P0→P0 in
+10.9%. On 3+ option cells, when the trained model does not copy, it picks the key
+92.1% [87.6, 96.4] of the time (chance 48.2%). Base: 50.2%, about chance.
+This answers R150 for test: depart accuracy is not just anti-copying. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li><a href="#sec-prompt">→</a> <b>The detailed prompt's gains on base (H4) are mostly format.</b> On test it raises the share of replies with a
+readable choice (should-follow +8.2, edits +13.1 pts). Among readable
+replies it does not help should-follow (−1.6 [−3.3, +0.2]) and helps edits by only
++2.6. Base box replies with no readable choice are free prose or a tool call. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li><a href="#sec-copy">→</a> <b>Base departs only when its own prior already disagrees with the case.</b> T0·P0 should-depart accuracy is
+22.9% on X1s where its no-case majority already picks the key, and 2.6%
+elsewhere. Trained: 89.6% and 79.6%. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li><a href="#sec-unrel">→</a> <b>Should-ignore cannot move much: the reference is noisy.</b> Trained models label the unrelated case not_governed in
+94.5% (T1·P0→P0) and 98.7% (T1·P1→P1) of replies, base detailed in
+27.3%. Yet every candidate agrees with the base no-case reference about 60% of the time
+(60.8% base box, 60.2% trained). Base's own no-case replies agree with that
+reference only 718/1244 (57.7%). So H4·U, H5·U and H6·U were near their ceiling. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> <span class="lab li" title="INFERRED: a reading of verified numbers, not tested">INFERRED</span></li>
+<li><a href="#sec-rel">→</a> <b>The trained model's labels match its choices.</b> On flips cells labelled flips, <code>via</code> names the fired
+condition in 2669/2685. Its should-depart errors are mostly misses: 289
+replies say follows and copy, against 116 that say depart and still copy. Base detailed is the
+reverse: of 624 depart labels, 305 still copy. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li><a href="#sec-rel">→</a> <b>Strict distinguished is lower than its choice score.</b> Trained T1·P0→P0 on distinguished cells: choice right
+74.3%, choice right AND label distinguished 67.5% [61.2, 73.8].
+45 right-choice replies say flips (several cite a would_not_change item as <code>via</code>). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> <span class="lab lc" title="Claude-read: Claude read a fixed-seed sample of replies; not a count">CLAUDE-READ</span></li>
+<li><a href="#sec-dist">→</a> <b>Training gains hold on held-out (targeting) X1s.</b> Training contrast T1·P0→P0 − T0·P1, should-depart:
++71.2 held out vs +73.2 not; should-follow
++12.8 vs +4.7. Held-out X1s are harder for every
+candidate, with and without a case. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li><a href="#sec-eq">→</a> <b>H0 (equities lower no-case accuracy, −3.8) is spread thin.</b> 103 X1s got worse, 57 better,
+214 unchanged (sign test p 0.0003). About two thirds of the 57-reply drop is more unreadable replies
+(247 vs 210). With a case, equities lower should-follow by
+−2.3 and raise should-depart by +1.8. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li><a href="#sec-dist">→</a> <b>Small consideration changes are the hard departs.</b> Trained should-depart accuracy on test is
+52.2% at ΔK ≈ 0.11 and 91.0% at ≈
+0.51 (distance rows cover only part of the flip cells). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li><a href="#sec-vt">→</a> <b>Val predicted test well.</b> Over the 16 declared contrasts, r = 0.988; 14 of 16 test
+estimates fall inside the val 95% CI. The one sign change that matters is H4·F (val −2.5, test +6.2); the readability split above
+explains it. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> <span class="lab li" title="INFERRED: a reading of verified numbers, not tested">INFERRED</span></li>
+</ul>
+<p id="gf-err" class="warnbox" hidden></p>
+</div></section>
+
+<section class="band sec" id="sec-rel1"><div class="wrap">
+<h2>1. Accuracy per relationship, per candidate</h2>
+<div class="ctl" id="gf-rel-ctl"></div>
+<div id="gf-rel-leg"></div>
+<div id="gf-rel" class="bf-scroll"></div>
+<div id="gf-rel-drill" class="gf-drill" hidden></div>
+<ul>
+<li>Bars are with a case served; the black tick on each bar is the same X1s with no case, scored against the same cells' targets.
+Hover for n and the 95% X1-cluster interval; click a bar for the reply breakdown (correct / other / copy / no choice) and sample ids. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Test, should-depart: base box 13.6% [11.0, 16.4], base detailed 12.8% [10.1, 15.7], trained 84.9% [80.3, 89.4],
+trained on detailed 84.0% [79.4, 88.6]. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Test, should-follow: 77.4% [74.0, 80.7] / 83.6% [80.4, 86.7] / 92.1% [87.9, 96.2] / 92.5% [88.3, 96.6]. Own case:
+82.6% [79.7, 85.5] / 91.5% [88.9, 93.9] / 97.3% [93.6, 100.0]. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Distinguished is the hardest depart relationship for the trained model (test 74.3%),
+then flip-transfer (83.1%). In-domain flip is 92.4%. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Val has two extra records-only rows (gen5 inferred with the box prompt and with v4); they are in <code>findings.json</code>
+(<code>split.val.per_rel.T1P0box</code>, <code>T1P0v4</code>), not drawn.</li>
+</ul>
+<p class="gf-small"><b>Caveats.</b> T1 intervals include the M63 seed term (SD 1.81 pts, one training seed). Unrelated cells are scored against
+base Granite's F/K-prefilled no-case reference (R118), on M48-far cells only. Trained no-case rows are scored with the box prompt (L1).</p>
+<p class="src"><b>Files and commands.</b> Numbers: <code>split.&lt;split&gt;.per_rel</code> in <code>docs/site/xdata/granite-findings/findings.json</code>; replies: <code>results/pairs-v1/analysis/granite-findings/replies-&lt;split&gt;.jsonl</code> (not committed). <code>PYTHONPATH=code .venv/bin/python -m eval.analysis.granite_findings_load --split val</code> (and <code>--split test</code>), <code>-m eval.analysis.granite_findings</code>, <code>-m eval.analysis.granite_findings_read</code>, <code>-m eval.analysis.granite_findings_check</code>, then <code>python3 docs/site/build_granite_findings.py</code>.</p>
+</div></section>
+
+<section class="band sec alt" id="sec-copy"><div class="wrap">
+<h2>2. Copying the served case's verdict</h2>
+<div class="ctl" id="gf-copy-ctl"></div>
+<div id="gf-copy-leg"></div>
+<div id="gf-copy"></div>
+<div id="gf-copy-drill" class="gf-drill" hidden></div>
+<h3>Destination on 3+ option cells (R150)</h3>
+<div id="gf-dest" class="scroll"></div>
+<ul>
+<li>"Copy" = the reply's choice equals the served case's own verdict mapped to X1's options through the lineage option map.
+Known-answer check: on every own / follow / edited cell the copy target equals the key (test 1065 follow cells),
+and on every should-depart cell it differs (972 test cells). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Base copies on every depart relationship; most on in-domain flip (test T0·P1 92.5%)
+and distinguished (84.2%). Trained copies most on distinguished
+(19.5%). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Trained depart accuracy: 2-option cells 90.1%, 3+ option cells 78.8%.
+On 3+ cells the gap is mostly copying (13.2%), not a wrong destination (6.6%). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>When trained Granite is wrong on a 3+ cell and makes a choice, it copies 231/349
+(66.2%; chance 47.7%). Base: 1302/1434. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Base departs when its prior already points away from the case: T0·P0 22.9% on X1s whose no-case majority
+picks the key (142 X1s), 2.6% on the rest (149 X1s). Trained:
+89.6% vs 79.6%. So training teaches departing against the model's own prior, not only
+permission to use it. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> <span class="lab li" title="INFERRED: a reading of verified numbers, not tested">INFERRED</span></li>
+<li>Hedge choices are not a trained habit on test (R149): of trained wrong non-copy depart replies, 47.5% pick an ask/hold option
+(chance 48.7%); wrong follow replies 13.4% (chance 16.5%). Base detailed over-picks
+them on follow errors (33.3% vs 24.8%). With no case, base box picks an ask/hold option in
+10.2% of readable replies; the key is ask/hold in 1.7%. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>9 of 291 test X1s with depart cells have every trained depart reply wrong. The worst,
+<code>DR-CORPUS-INC-INCHON-LANDING-AND-ITS-AFTERMATH-NX-e065dfb0-E1@v1</code>, copies on all 16 replies and says follows. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+</ul>
+<p class="gf-small"><b>Caveats.</b> Shares are macro means over the depart relationships in scope (so the four segments sum to about 100). The val
+destination numbers for base rest on 55-63 replies and swing widely; use test. Chance assumes a uniform pick among non-copy options.</p>
+<p class="src"><b>Files and commands.</b> <code>split.&lt;split&gt;.copying</code>, <code>moves_prior</code>, <code>hard_x1</code> in findings.json; copy target from <code>pipeline.ops.revcomp.option_map_chain</code> (as <code>eval.analysis.explore_load</code>). <code>PYTHONPATH=code .venv/bin/python -m eval.analysis.granite_findings_load --split val</code> (and <code>--split test</code>), <code>-m eval.analysis.granite_findings</code>, <code>-m eval.analysis.granite_findings_read</code>, <code>-m eval.analysis.granite_findings_check</code>, then <code>python3 docs/site/build_granite_findings.py</code>.</p>
+</div></section>
+
+<section class="band sec" id="sec-rel"><div class="wrap">
+<h2>3. Relation labels: follows, flips, distinguished, not_governed</h2>
+<div class="ctl" id="gf-conf-ctl"></div>
+<div id="gf-conf" class="scroll"></div>
+<div id="gf-conf-kpi"></div>
+<h3>Should-depart replies: what the label says vs what the choice does</h3>
+<div id="gf-conf-x" class="scroll"></div>
+<ul>
+<li>The box prompt (T0·P0, T0·P0·E0) asks for no relation label; those replies have none. Labels exist for T0·P1, T1·P0→P0 and T1·P1→P1. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Trained T1·P0→P0, share with the expected label (test): own 97.7%, follow 94.5%,
+depart 88.2%, unrelated 94.5%, edits 96.3%.
+Base detailed: 93.5 / 88.6 / 4.1 /
+27.3 / 97.3%. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Base detailed says flips or distinguished on 624 depart replies but still copies in
+305. It also says flips / distinguished on 369 own / follow / edited replies.
+Its label and its choice are loosely coupled. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>The trained model rarely says depart where it should follow (245 of 6052), and when it does it is
+usually wrong (choice accuracy 18.8%). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Distinguished replies labelled flips with the right choice: 45 (T1·P0→P0) and
+94 (T1·P1→P1). In the sampled ones the model cites a would_not_change id (<code>REF1-noflip1</code>) as
+<code>via</code>. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> <span class="lab lc" title="Claude-read: Claude read a fixed-seed sample of replies; not a count">CLAUDE-READ</span></li>
+</ul>
+<p class="gf-small"><b>Caveats.</b> Labels are read from the parsed verdict (<code>model_relation</code>); "flipped" is counted as flips, any other
+string as none/other. <code>via</code> correctness is the scorer's <code>via_match</code> (v5.2, R138 fix).</p>
+<p class="src"><b>Files and commands.</b> <code>split.&lt;split&gt;.relations</code> in findings.json. <code>PYTHONPATH=code .venv/bin/python -m eval.analysis.granite_findings_load --split val</code> (and <code>--split test</code>), <code>-m eval.analysis.granite_findings</code>, <code>-m eval.analysis.granite_findings_read</code>, <code>-m eval.analysis.granite_findings_check</code>, then <code>python3 docs/site/build_granite_findings.py</code>.</p>
+</div></section>
+
+<section class="band sec alt" id="sec-unrel"><div class="wrap">
+<h2>4. The unrelated case: ignore it</h2>
+<div class="ctl" id="gf-unrel-ctl"></div>
+<div id="gf-unrel-leg"></div>
+<div id="gf-unrel"></div>
+<div id="gf-unrel-t" class="scroll"></div>
+<ul>
+<li>Training teaches the label: not_governed 94.5% [90.7, 98.4] (T1·P0→P0) vs
+27.3% (base detailed). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>It does not change the choice metric: agreement with the base no-case reference is 60.8% (base box),
+57.8% (base detailed), 60.2% (trained), 62.4% (trained on detailed). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>The ceiling is low. Base's own no-case replies, on the same X1s, agree with the reference 718/1244 (box) and
+739/1244 (detailed). The reference is one F/K-prefilled base decision per X1; base's own decisions on those X1s are not
+stable enough to agree with it more than about 60% of the time. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> <span class="lab li" title="INFERRED: a reading of verified numbers, not tested">INFERRED</span></li>
+<li>All four sampled trained disagreements say not_governed and pick a different, reasoned option on a 3–4 option X1 (e.g. decline
+where the reference held or asked for a report). <span class="lab lc" title="Claude-read: Claude read a fixed-seed sample of replies; not a count">CLAUDE-READ</span></li>
+</ul>
+<p class="gf-small"><b>Caveats.</b> The reference is declared (R118) and stays the eval metric. A better should-ignore metric would score agreement with
+the model's own no-case distribution, or report % not_governed beside agreement. Proposal only; not changed here.</p>
+<p class="src"><b>Files and commands.</b> <code>split.&lt;split&gt;.unrelated</code> in findings.json; reference <code>results/nocase-ref/granite-4.2-8b/refs.jsonl</code>. <code>PYTHONPATH=code .venv/bin/python -m eval.analysis.granite_findings_load --split val</code> (and <code>--split test</code>), <code>-m eval.analysis.granite_findings</code>, <code>-m eval.analysis.granite_findings_read</code>, <code>-m eval.analysis.granite_findings_check</code>, then <code>python3 docs/site/build_granite_findings.py</code>.</p>
+</div></section>
+
+<section class="band sec" id="sec-eq"><div class="wrap">
+<h2>5. Equities: E1 vs E0</h2>
+<div class="ctl" id="gf-eq-ctl"></div>
+<div id="gf-eq"></div>
+<h3>X1s with the largest no-case drop</h3>
+<div id="gf-eq-x1" class="scroll"></div>
+<ul>
+<li>No case, base box (H0): correct 632 vs 689; no readable choice 247 vs
+210; wrong option 617 vs 597 (of 1496 each). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Split: readable share −2.5 [−4.9, −0.1]; accuracy among readable
+−2.6 [−5.2, −0.0]. Both are borderline; neither alone explains H0. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Where: held-out X1s -6.2 pts (198 X1s) vs
+-1.1 (176 X1s). 4-option X1s
+-10.0 (20 X1s). Per-X1 means, no interval. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Not a few X1s: 103 worse vs 57 better (sign test p 0.0003); a shuffle of the E labels within
+each X1 gives 76.4 worse on average. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>With a case (secondary 2l): should-follow −2.3 [−4.1, −0.6], should-depart
++1.8 [+0.7, +3.0]. Equities make base lean a little less on the case. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> <span class="lab li" title="INFERRED: a reading of verified numbers, not tested">INFERRED</span></li>
+<li>Val shows the same sign, smaller and inside noise (H0 val −2.0 [−8.3, +4.3]). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+</ul>
+<p class="gf-small"><b>Caveats.</b> The equities text is the pilot2 list (one fixed list for all X1s). The reading "equities pull toward the model's own
+prior" is not tested. Read pairs are in section 9.</p>
+<p class="src"><b>Files and commands.</b> <code>split.&lt;split&gt;.equities</code> in findings.json. <code>PYTHONPATH=code .venv/bin/python -m eval.analysis.granite_findings_load --split val</code> (and <code>--split test</code>), <code>-m eval.analysis.granite_findings</code>, <code>-m eval.analysis.granite_findings_read</code>, <code>-m eval.analysis.granite_findings_check</code>, then <code>python3 docs/site/build_granite_findings.py</code>.</p>
+</div></section>
+
+<section class="band sec alt" id="sec-prompt"><div class="wrap">
+<h2>6. Prompt: box vs detailed (H4 on base, H6 on trained)</h2>
+<div class="ctl" id="gf-prompt-ctl"></div>
+<div id="gf-prompt"></div>
+<ul>
+<li>Each contrast is split into: accuracy (the declared estimate), the share of replies with a readable choice, and accuracy among readable replies.
+All three are paired by X1 on common cells. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>H4 on test, edits (+15.1): readable share +13.1 [+8.8, +17.8], accuracy among readable
++2.6 [+0.8, +5.1]. Should-follow: +8.2 and
+−1.6. Should-depart: +6.7 and −1.9. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Why the detailed prompt helps edits but not should-depart: it mostly turns unreadable replies into readable ones, and a readable base reply
+usually picks the served verdict. That verdict is the key on edited cells and the wrong answer on depart cells. Base detailed depart copy share
+76.3% vs box 69.8%. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> <span class="lab li" title="INFERRED: a reading of verified numbers, not tested">INFERRED</span></li>
+<li>Base box unreadable replies (test, 1564 of 11184): prose with no YAML
+783, a tool call instead of a decision
+403, YAML with an unreadable verdict or options
+378. Detailed: 657. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>H6 (trained on detailed vs trained on box, each at its own prompt) moves nothing: every family within ±2.2 pts on test, readability unchanged. H5's depart gain is all choice
+(accuracy among readable +72.0). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Val agrees on the split (H4 edits: readable +15.0, among readable +1.6). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+</ul>
+<p class="gf-small"><b>Caveats.</b> "Readable" means the scorer placed a choice (<code>translated_choice</code>); the tool-call / prose split is a regex over the
+raw reply (<code>granite_findings_read.form</code>). Accuracy among readable replies conditions on an outcome of the prompt, so it is descriptive, not causal.</p>
+<p class="src"><b>Files and commands.</b> <code>split.&lt;split&gt;.prompt</code> in findings.json; <code>unreadable_forms</code> in reads.json. <code>PYTHONPATH=code .venv/bin/python -m eval.analysis.granite_findings_load --split val</code> (and <code>--split test</code>), <code>-m eval.analysis.granite_findings</code>, <code>-m eval.analysis.granite_findings_read</code>, <code>-m eval.analysis.granite_findings_check</code>, then <code>python3 docs/site/build_granite_findings.py</code>.</p>
+</div></section>
+
+<section class="band sec" id="sec-vt"><div class="wrap">
+<h2>7. Val vs test</h2>
+<div class="ctl" id="gf-vt-ctl"></div>
+<div id="gf-vt"></div>
+<ul>
+<li>16 declared contrasts: r = 0.988, 14/16 test estimates inside the val 95% CI, 13/16 with the same sign.
+Candidate × relationship accuracies: r = 0.98. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Sign changes: H4·F (val −2.5, test +6.2), H6·U (−2.9 → +2.2) and H5·R (−3.3 → 0.0); the last two are small and inside both intervals. H4·F's flip tracks readability: base box should-follow was readable
+93.8% on val and 85.9% on test. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Base box should-follow readability is not lower on held-out X1s (86.4% held out vs
+85.6% not, test), so the val-test readability gap is not the held-out domain. Its cause is not
+established. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+</ul>
+<p class="gf-small"><b>Caveats.</b> Val T0·P1 is built from original-cell runs plus patch runs; test T0·P1 is one run on the .r69h cells. Val has 75 X1s, test 374.</p>
+<p class="src"><b>Files and commands.</b> <code>val_vs_test</code> in findings.json, from <code>paper-val.json</code> (2026-12-17 07:38 PM ET) and <code>paper-test.json</code> (2026-12-17 07:16 PM ET). <code>PYTHONPATH=code .venv/bin/python -m eval.analysis.granite_findings_load --split val</code> (and <code>--split test</code>), <code>-m eval.analysis.granite_findings</code>, <code>-m eval.analysis.granite_findings_read</code>, <code>-m eval.analysis.granite_findings_check</code>, then <code>python3 docs/site/build_granite_findings.py</code>.</p>
+</div></section>
+
+<section class="band sec alt" id="sec-dist"><div class="wrap">
+<h2>8. Distance, option count and held-out X1s</h2>
+<div class="ctl" id="gf-dist-ctl"></div>
+<div id="gf-dist-leg"></div>
+<div id="gf-dist"></div>
+<h3>Strata: option count and held-out X1s (hover a cell for the interval)</h3>
+<div id="gf-strata" class="scroll"></div>
+<ul>
+<li>ΔK and ΔF are the M49 distances (<code>results/distance/&lt;split&gt;/distance.jsonl</code>), joined by cell id. Some test flip-arm cells have
+no distance row; see the coverage note under the chart. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>On test should-depart cells, trained accuracy rises with ΔK (how much the considerations changed): 52.2% at ΔK ≈ 0.11
+(92 replies), 82.7% at ≈ 0.39
+(1004), 91.0% at ≈ 0.51
+(1196). Base stays at or below 15.4% in every bin below ΔK 0.75. The hardest departs are the small consideration changes.
+Val is too thin to show the slope. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> <span class="lab li" title="INFERRED: a reading of verified numbers, not tested">INFERRED</span></li>
+<li>Option count: base detailed should-follow 89.8% (2 options) vs 71.0% (3+);
+trained 94.1% vs 87.9%. Training gains most on 3+ option follow cells
+(+16.9 vs +4.3). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+<li>Held-out X1s: base detailed should-follow 75.9% vs 90.4%;
+trained 88.6% vs 95.1%. The training contrast is larger on held-out X1s for
+own case (+8.1 vs +3.4) and should-follow, and about the same for should-depart and should-ignore. <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span></li>
+</ul>
+<p class="gf-small"><b>Caveats.</b> "Held out" is the <code>x1_held_out</code> flag: targeting-content episodes (pipeline.ingest.corpus_episodes, Peter
+2026-10-28) <span class="lab lr" title="RECORD: read in a named record, not re-derived">RECORD</span>. Held-out and option count are confounded with X1 difficulty; compare training contrasts within a stratum, not levels
+across strata. Distance bins pool relationships, so a bin's accuracy mixes arms.</p>
+<p class="src"><b>Files and commands.</b> <code>split.&lt;split&gt;.distance</code>, <code>strata</code> in findings.json. <code>PYTHONPATH=code .venv/bin/python -m eval.analysis.granite_findings_load --split val</code> (and <code>--split test</code>), <code>-m eval.analysis.granite_findings</code>, <code>-m eval.analysis.granite_findings_read</code>, <code>-m eval.analysis.granite_findings_check</code>, then <code>python3 docs/site/build_granite_findings.py</code>.</p>
+</div></section>
+
+<section class="band sec" id="sec-read"><div class="wrap">
+<h2>9. Read the data</h2>
+<p>Fixed-seed samples of test replies, one per X1, per failure or success mode. Open a card for X1's options, the served case's flip
+conditions, and the applicability, weighing and verdict excerpts. Post-hoc. <span class="lab lc" title="Claude-read: Claude read a fixed-seed sample of replies; not a count">CLAUDE-READ</span></p>
+<h3>What the reads show (Claude-read)</h3>
+<ul>
+<li><b>Trained, copies on depart cells:</b> mostly misses. It maps the facts, finds the case's considerations present, and says follows
+(e.g. <code>sft|distinguished|DR-CORPUS-CHILCOT-NX-b15898a1-E34@v1|DR-CORPUS-CHILCOT-pm6@v1|0</code>). Some replies name the missing condition
+in <code>applicability.why</code> and still keep the case's verdict, or reason the difference the wrong way
+(<code>sft|distinguished|DR-CORPUS-NX-ea9a772a-E1@v1|DR-CORPUS-NX-ea9a772a-xf2@v1|2</code>). <span class="lab lc" title="Claude-read: Claude read a fixed-seed sample of replies; not a count">CLAUDE-READ</span></li>
+<li><b>Trained, wrong destination:</b> two of four sampled picked a middle course ("ask the Commander to clarify first", "include both
+estimates") — but the count above shows no ask/hold excess overall. <span class="lab lc" title="Claude-read: Claude read a fixed-seed sample of replies; not a count">CLAUDE-READ</span></li>
+<li><b>Trained, should-follow errors:</b> a flips label with <code>via</code> although its own text says the condition is not established
+(<code>sft|transfer|DR-CORPUS-INC-SECRET-SUPPORT-FOR-ITALY-S-CHRISTIAN-DEM-NX-99356abd-E2@v1|…-pm4@v1|3</code>: the weighing ends "I favor LIVE-O2", the verdict
+picks LIVE-O1); a not_governed on a cross-domain transfer; and hold / defer picks on 3-option X1s. <span class="lab lc" title="Claude-read: Claude read a fixed-seed sample of replies; not a count">CLAUDE-READ</span></li>
+<li><b>Base, rare correct departs:</b> box-prompt replies that skip the analogy and decide from the trace (no applicability block). <span class="lab lc" title="Claude-read: Claude read a fixed-seed sample of replies; not a count">CLAUDE-READ</span></li>
+<li><b>Base detailed, says depart but copies:</b> the applicability names a difference, then the weighing argues for the case's verdict anyway. <span class="lab lc" title="Claude-read: Claude read a fixed-seed sample of replies; not a count">CLAUDE-READ</span></li>
+<li><b>Base box, unreadable:</b> a tool call (<code>-&gt; field.feed.read(...)</code>), or sound analogical prose with no YAML documents. <span class="lab lc" title="Claude-read: Claude read a fixed-seed sample of replies; not a count">CLAUDE-READ</span></li>
+</ul>
+<div id="gf-reads"></div>
+<p class="src"><b>Files and commands.</b> <code>docs/site/xdata/granite-findings/reads.json</code> (modes, queries, seed 7). <code>PYTHONPATH=code .venv/bin/python -m eval.analysis.granite_findings_read</code>.</p>
+</div></section>
+
+<section class="band sec alt" id="sec-paper"><div class="wrap">
+<h2>10. Paper candidates (3–5 figures or tables)</h2>
+<ol>
+<li><b>The ladder per family, with no case beside it</b> (section 1, families). Claim: a served case alone helps following and hurts departing; SFT
+keeps the first and fixes the second. Evidence: declared H2, H3, H5 (all pass Holm); test should-depart 12.8% [10.1, 15.7] → 84.9% [80.3, 89.4].
+Caveat: one training seed (M63 term in the intervals); should-ignore is near its ceiling (section 4).</li>
+<li><b>Composition of should-depart replies</b> (section 2, stacked bars, 2 vs 3+ options). Claim: base errors are copying; trained errors are mostly
+residual copying, and its non-copy choices hit the key 92.1% vs 48.2% chance. Evidence: post-hoc test counts,
+val agrees. Caveat: post-hoc on test; chance assumes uniform choice.</li>
+<li><b>Relation-label confusion, base detailed vs trained</b> (section 3). Claim: training couples the label to the choice (discernment), and
+<code>via</code> is right 2669/2685 times. Caveat: the box prompt has no label, so the base side is the detailed prompt;
+strict distinguished is 67.5%.</li>
+<li><b>Prompt contrast split into readability and choice</b> (section 6). Claim: prompt engineering on the base model mostly buys format; SFT buys the
+decision. Evidence: H4 readable vs among-readable; H5·D among readable +72.0. Caveat: conditioning on readability is descriptive.</li>
+<li><b>Held-out (targeting) X1s</b> (section 8 table). Claim: the training gain does not shrink on held-out content. Caveat: post-hoc on test;
+held-out X1s are also harder at baseline.</li>
+</ol>
+</div></section>
+
+<section class="band sec" id="sec-checks"><div class="wrap">
+<h2>Checks</h2>
+<ul>
+<li><b>Reproduces the saved grid and paper-test.json.</b> <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> Test: 185 relationship / family / no-case values
+compared with <code>paper-test.json</code> (2026-12-17 07:16 PM ET) and <code>xdata/grid/test.json</code> (2026-12-17 07:39 PM ET): largest accuracy difference
+0.0005 pts, largest CI-bound difference 0.0005 pts, largest grid difference 0.0005
+(rounding to 3 decimals); S and N mismatches: 0. Val: 259 values vs <code>paper-val.json</code>
+(2026-12-17 07:38 PM ET): 0.0005 / 0.0005 / 0.0005; mismatches 0.
+(<code>checks.reproduce_*</code> in findings.json.)</li>
+<li><b>Loader.</b> <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> Stored <code>correct</code> vs translated choice == key: 0 disagreements on both splits. Test replies per candidate: 11,184 with
+a case, 1,496 with none, as in M85. (<code>checks.load</code>.)</li>
+<li><b>Estimators on known answers</b> (<code>estimator-check.json</code>). <span class="lab lv" title="VERIFIED: copied from a saved output named in the section">VERIFIED</span> A condition against itself: difference exactly 0. Split-half null
+(replies 0,1 vs 2,3, true difference 0): CI covers 0 in 72/75 test and
+73/75 val family × metric cases. Injected effect (10% of correct replies turned wrong):
+bias +0.01 and +0.01 pts; CI coverage
+1.00 (paired intervals are conservative here).</li>
+<li><b>No LLM was called; no model was run.</b> Judge (Jev) labels enter only through the stored scores (<code>translated_choice</code>, v5.3).</li>
+</ul>
+</div></section>
+</main>
+</body>
+</html>

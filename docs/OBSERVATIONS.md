@@ -10,6 +10,21 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O96 · 2026-12-17 · Granite test (post-hoc): the detailed prompt's gains on base are format; should-ignore sits at its reference ceiling; trained non-copy departs hit the key
+Claude subagent, evening of 2026-12-17 (M86; page `docs/site/granite-findings.html`). **Post-hoc on the test replies** (the declared
+read M85 is not re-run). Numbers copied from `results/pairs-v1/analysis/granite-findings/findings.json`.
+- **H4 is mostly readability.** Base P1 − P0 on test: readable share should-follow +8.2, edits +13.1, depart +6.7 pts; accuracy among
+  readable replies −1.6, +2.6, −1.9. Base box unreadable replies (1,564 of 11,184) are prose without YAML (783), a tool call instead
+  of a decision (403; e.g. `base|revised|DR-AUT-001-r1@v1|DR-AUT-001-pm3@v1|0`, raw
+  `results/pairs-v1/eval-test/base-v4boxB-r69h-p1of8/raw/base_revised_DR-AUT-001-r1_v1_DR-AUT-001-pm3_v1_0.txt`) or unreadable YAML (378).
+- **Should-ignore ceiling.** Every candidate agrees with the R118 reference about 60% (57.8-62.4%), while base's own no-case
+  replies agree with it 718/1244 (box) and 739/1244 (detailed). Trained models say not_governed 94.5% / 98.7%.
+- **R150 / R149 on test.** On 3+ option depart cells, trained non-copy choices pick the key 92.1% [87.6, 96.4] (chance 48.2%);
+  wrong non-copy depart choices are ask/hold at chance (47.5% vs 48.7%). Trained depart errors are mostly misses (289 say follows and
+  copy vs 116 say depart and copy).
+- **Base departs only when its prior does:** 22.9% depart accuracy on X1s whose own no-case majority picks the key, 2.6% elsewhere.
+Sources: `reads.json` (sample ids per mode), `findings.json` (`copying`, `prompt`, `unrelated`, `moves_prior`).
+
 ### O95 · 2026-12-17 · An SFT target cites the wrong case consideration in its reasoning, and a consideration rests on a detail no live fact states
 Found while choosing the paper's appendix example (Claude subagent, 2026-12-17, about 7:15 PM ET; times from
 `TZ=America/New_York date`). Row `sft-G2D-PV1-full-02465` in `results/sft/gen5/golden.jsonl` (cell `G2D-PV1-full-02465`,
