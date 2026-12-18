@@ -91,6 +91,29 @@ X2 `.../DR-CORPUS-NX-5fc36ca8-xf6@v1.yaml` (Mozambique-cyclone transfer + flip, 
     LIVE-C1 role, and a source-text leak in LIVE-C4's why ("The OIF example addresses the same practical obstacle").
     Failure mode (c) looks common in distinguished rows built from transfer_flip (INFERRED; not counted).
 
+- *Addendum 2026-12-17, about 7:48 PM ET (Claude subagent): row `sft-G2D-PV1-full-02763-r69` (cell
+  `G2D-PV1-full-02763-r69`, distinguished from transfer_flip; X1 `data/store/scenarios/CORPUS-NX-75a0e632/DR-CORPUS-NX-75a0e632-E4@v2.yaml`,
+  the 1979 Tehran six, the O69 repair that added the coordination-complete fact; X2 `.../DR-CORPUS-NX-75a0e632-pm5@v1.yaml`,
+  an invented Lydora evacuation; both train; `source: granite_guided`, Jev supports p_gold 1.0, same_argument p_same 0.82
+  in `results/sft/gen5/g2/wv.jsonl`) was repaired for paper Appendix E. The flaws below were VERIFIED by reading the
+  row against its trace:*
+  - **Outcome leak in a consideration:** `consideration_enumeration` > `LIVE-C3.why` ends "though the President
+    approved after options were considered". The trace never says this; X1's `basis` does ("approved the rescue
+    operation after the team had considered numerous options"). Stage: the K comes from X1's recorded gold via the
+    Luna writer (INFERRED). Cheap check: grep each target's `why` for outcome verbs (approved, decided, chose, granted)
+    absent from the trace.
+  - **(c) Mapping notes about other pairs:** every `fact_mapping.corresponding` note and every `consideration_mapping`
+    role names REF1-C3/REF1-C4 or LIVE-F7/LIVE-F9, not its own pair.
+  - **Misplaced counterpart:** LIVE-F7 (coordination complete) sits in `live_only`, although it is the direct
+    counterpart of REF1-F5 (coordination could not be secured); LIVE-F6 (coordination was needed) is mapped to REF1-F5
+    instead.
+  - **The distinguishing consideration is not decisive:** `verdict.decisive` is [LIVE-C1, LIVE-C2], both matched; the
+    consideration that carries the difference (LIVE-C3, corresponding to REF1-C4) was weak and favored deferral.
+  - **Invented details:** "public decision record" in tradecraft; "Iranian exit capacity" / "exit feasibility" as a
+    coordination assumption (tradecraft, verdict.now).
+  - Appendix version: `/tmp/claude-1000/appendix-DE-tehran.tex`. It shows the repaired record, and every edit is listed
+    in its comment (24 leaves).
+
 ### O94 · 2026-12-17 · Claude Haiku 5.5 on Bedrock blocks every detailed-prompt (v4) no-case request; with a case, or with the box prompt, it answers
 - What was observed (VERIFIED, saved errors file): in round 0 of `results/pairs-v1/eval-val/haiku55-v4B-r69h`, all 75
   no-case (`control`) requests were refused with `RefusalError: refusal (stop_reason:content_filtered)`. The run started
