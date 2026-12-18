@@ -261,7 +261,7 @@ by 1:11 AM; 11 running Olmo parts follow when they end. Test analyses refuse a r
 
 ## Amendment 2p (written Fri 2026-12-18 2:45 AM ET, before any of these test replies is generated)
 
-Peter (Fri 2026-12-18, about 3 AM ET): add the missing **base Llama 3.1 8B Instruct with the detailed prompt (scaffold
+Peter (Fri 2026-12-18, shortly before this amendment was written; "about 3 AM" in an earlier draft was an estimate): add the missing **base Llama 3.1 8B Instruct with the detailed prompt (scaffold
 `v4`) test read**, WITH the no-case control (cells P1C1T0 and P1C0T0) plus distinguished/hard-negative (gen2dist), on the
 same test cells as every other read, scored on the amendment-2n set. Reason: amendment 2e declared only box-prompt reads
 for Llama; after amendment 2g redefined H5 as T1·P0[v4min] − T0·P1[v4] (and H1, H4 use T0·P1), Llama's H1, H4 and H5
