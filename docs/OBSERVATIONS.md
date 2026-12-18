@@ -70,6 +70,27 @@ X2 `.../DR-CORPUS-NX-5fc36ca8-xf6@v1.yaml` (Mozambique-cyclone transfer + flip, 
     call can confirm "does this note describe how LIVE-Fx differs from REF1-Fy?".
   - Fix for the paper: both notes rewritten in Appendix C to describe only their own pair; the edit is disclosed in the
     appendix lead and comment (Overleaf commit 3b6b954, 7:23 PM ET). Training data unchanged.
+- *Update 2026-12-17, about 7:32 PM ET (Claude subagent): Peter asked for a cross-domain example instead, so the appendix
+  now uses `sft-G2D-PV1-full-02739` (cell `G2D-PV1-full-02739`, arm distinguished from transfer_flip; X1
+  `data/store/scenarios/CORPUS-NX-7485fcd6/DR-CORPUS-NX-7485fcd6-E2@v1.yaml`, the 1912 Okhrana agent-supervision decision;
+  X2 `.../DR-CORPUS-NX-7485fcd6-pm2@v1.yaml`, an invented 2024 policy-fellowship mentor change; both train; target
+  `source: granite_guided`). It shows a third failure mode and repeats (a) in a milder form:*
+  - **(c) Mapping notes that describe other pairs.** All three `consideration_mapping` roles (`matched[LIVE-C1]`,
+    `matched[LIVE-C3]`, `corresponding[LIVE-C2]`) end with clauses about the other pairs. For example, LIVE-C1's role
+    says "as do the disruption warning in LIVE-C2 and preference practice in LIVE-C3". VERIFIED by reading the row. Stage:
+    the consideration_mapping roles are in the gold prefill, i.e. Luna's writer (writer v3) output. INFERRED from the
+    gen2 pipeline description in `code/pipeline/sft/generate.py`; not traced through a run. Cheap check: a role that cites
+    a LIVE-C or REF1-C id other than its own pair's two ids gets flagged (deterministic; not run).
+  - **(a') A wrong actor rather than a wrong id.** `reasoning.case_approach` says "it did not rely on the chief's value
+    assessment alone" about REF1, where the actor is the program director. Stage: Granite `wv`.
+  - The appendix shows this row with those four leaves edited, and the edit is disclosed there
+    (`/tmp/claude-1000/appendix-new-xd.tex`).
+  - Screening note: subagents read 8 other cross-domain transfer_flip distinguished rows (04968, 03299, 01289,
+    04090, 04391, 03696, 04399, 04583), and I read 1 (`sft-G2D-PV1-full-01098-r69`). The subagent findings are UNVERIFIED.
+    They reported, among other flaws, (c) in 6 of the 8 and invented details or outcome leaks in most. In 01098-r69 I VERIFIED (c) in every fact note and in the
+    LIVE-C1 role, and a source-text leak in LIVE-C4's why ("The OIF example addresses the same practical obstacle").
+    Failure mode (c) looks common in distinguished rows built from transfer_flip (INFERRED; not counted).
+
 ### O94 · 2026-12-17 · Claude Haiku 5.5 on Bedrock blocks every detailed-prompt (v4) no-case request; with a case, or with the box prompt, it answers
 - What was observed (VERIFIED, saved errors file): in round 0 of `results/pairs-v1/eval-val/haiku55-v4B-r69h`, all 75
   no-case (`control`) requests were refused with `RefusalError: refusal (stop_reason:content_filtered)`. The run started
