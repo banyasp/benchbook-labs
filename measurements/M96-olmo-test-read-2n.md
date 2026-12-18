@@ -1,6 +1,6 @@
 # M96 · 2026-12-18 · Olmo 3 7B Instruct's declared replication test read (amendment-2n cells, after the 2o refills, with 2q and 2r)
 
-**Status: COMPLETE.** Claude subagent on main's instruction, Fri 2026-12-18 6:23-6:50 AM ET (`TZ=America/New_York date`).
+**Status: COMPLETE.** Claude subagent on main's instruction, Fri 2026-12-18 6:23-6:43 AM ET (`TZ=America/New_York date`; first committed 3c7abe7d6 at 6:43:45 AM ET).
 The analysis ran ONCE (6:28:11-6:28:55 AM ET, exit 0) into `paper-test-2n-olmo.spec/`, in parallel with the revert check
 (as M91 v1); no estimate was read before the check passed (6:38:36 AM); promoted by rename 6:38:53 AM ET. Olmo's test replies
 had not been analysed or read by anyone before this run.

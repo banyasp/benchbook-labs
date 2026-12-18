@@ -1,6 +1,6 @@
 # M93 · 2026-12-18 · Results pack: every model's evaluation data, analysed for the paper's results section
 
-*Note 2026-12-18 6:45 AM ET (Claude subagent, M96): Olmo's declared test read now exists
+*Note 2026-12-18 ~6:42 AM ET (Claude subagent, M96; committed 6:43:45 AM ET): Olmo's declared test read now exists
 (`results/pairs-v1/eval-test/paper-test-2n-olmo/`, M96); this pack has NOT been re-run with it. M96 finds trained Olmo copies
 35.0% of should-depart replies, outside this pack's "trained 11–13%", and untrained Olmo (box) 87.2%, above "65–84%".*
 
