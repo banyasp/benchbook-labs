@@ -10,6 +10,53 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O95 · 2026-12-17 · An SFT target cites the wrong case consideration in its reasoning, and a consideration rests on a detail no live fact states
+Found while choosing the paper's appendix example (Claude subagent, 2026-12-17, about 7:15 PM ET; times from
+`TZ=America/New_York date`). Row `sft-G2D-PV1-full-02465` in `results/sft/gen5/golden.jsonl` (cell `G2D-PV1-full-02465`,
+arm distinguished, built from `PV1-full-02465`, arm transfer_flip; target `source: granite_guided`, scaffold v4min).
+X1 `data/store/scenarios/CORPUS-NX-5fc36ca8/DR-CORPUS-NX-5fc36ca8-E2@v1.yaml` (Great Lakes imagery sharing, train);
+X2 `.../DR-CORPUS-NX-5fc36ca8-xf6@v1.yaml` (Mozambique-cyclone transfer + flip, train), flip1 stripped for the arm.
+- **(a) Wrong consideration id in the reasoning.** Field `completion` > `kind: reasoning` > `case_approach`: "It set aside
+  the limited usefulness in some locations (REF1-C2) because it was weak." The served case's REF1-C2 is the strong
+  humanitarian-access consideration; the limited-usefulness one is REF1-C3 (weak). VERIFIED by reading the row's prompt
+  and completion. Stage: the `wv` step (base Granite 4.2 8B writes reasoning and verdict after the gold prefill).
+  VERIFIED: Luna's writer notes for this cell (`results/sft/gen2/new/write.jsonl`, `text`) cite it correctly: "Cloud and
+  forest limits were only a weak further reason to withhold (REF1-C3)". Granite's restatement changed the id and the Jev
+  gates (supports p_gold 1.0, same_argument p_same 0.57, `results/sft/gen2/new/wv.jsonl`) did not catch it: they test the
+  argument, not ids.
+- **(b) A consideration whose `why` rests on a detail absent from the facts it cites.** Field `consideration_enumeration`
+  > `LIVE-C2`: `facts: [LIVE-F6]` (NGOs cannot find the acute areas) with `why: "The satellite imagery was of dubious value
+  in heavily forested areas..."`. No live fact states the forest limitation, and the rendered live trace never mentions
+  forest or cloud (VERIFIED: substring search of the prompt before `<benchbook_equities>`). As a result the case's
+  REF1-F8 (cloud and forest) sits in `case_only` although the target's own LIVE-C2 uses it. Stage: corpus extraction of
+  X1. X1's recorded gold has the same defect (its `C3` cites only `F6`; `provenance.fields`: `case.facts` from
+  `extract.FQ` (prompt `extract_fq.v2`), `case.considerations` from `extract.A` (prompt `extract_a.v1`), both GPT-6 Luna).
+  The source states the detail (Howard 2007, JSOU Report 07-10, p. 30: "although it was of dubious value in heavily
+  forested areas"). Because no fact carried it, the renderer left it out of the trace, and pairgold copied X1's K into
+  the target (INFERRED from the lineage; not reproduced through the renderer).
+- **Cheap checks (not built):**
+  - (a) An id-consistency lint: every `REF1-Cn` / `LIVE-Cn` cited in reasoning prose must match the consideration its
+    surrounding words describe. Two deterministic screens were tried on all 2,183 gen5 rows (scratch scripts, not saved
+    in the repo). Neither gives a usable count:
+    - Content-word overlap between the clause before each "(REF1-Cn)" in `case_approach` and each case consideration's
+      `why` (flag when the cited one shares 0 words and another shares >= 2): 19 rows flagged, including this one. A
+      hand read of 8 other flags found all 8 to be false positives (lists like "(REF1-C1 and REF1-C2)", or the id put
+      before its clause). So no count of failure (a) is claimed.
+    - Equity names next to the id: 15 rows flagged; it misses this row; precision was not measured.
+    - A reliable version needs a narrow judge call (Jev Choice: "which case consideration does this clause describe?")
+      or a writer rule that every id is followed by its equity name.
+  - (b) A consideration-support check: every consideration's `why` must be entailed by its cited facts (Jev entailment,
+    or at least a check that the `why`'s distinctive nouns appear in the cited facts). Run it on X1 gold at extraction
+    (`extract.A`) and on every target's K. This is the same family as Peter's 2026-12-15 rule that a fact a flip
+    condition turns on must be stated (O69).
+- **Effect:** the row is in gen5's training file as is (`results/sft/gen5/sft.jsonl`, VERIFIED by grep). For the paper appendix the record was lightly edited and the
+  edit was disclosed (one id corrected, LIVE-F8 added and cited); see the comment in the appendix draft
+  (`/tmp/claude-1000/appendix-new.tex`, Appendix C). Other gen5 rows were not audited for (b). Subagent audits of 20
+  other distinguished rows the same evening reported at least one flaw in each (wrong id, ungrounded `why`, outcome
+  leak or invented detail); UNVERIFIED, not re-derived. Two rows read by hand (VERIFIED against their traces): in `sft-G2D-PV1-full-00263`, LIVE-C4 says "by January
+  the travel records had persuaded most analysts", which is not in the trace; in `sft-G2D-PV1-full-02763-r69`, LIVE-C3
+  says "though the President approved after options were considered", an outcome leak.
+
 ### O94 · 2026-12-17 · Claude Haiku 5.5 on Bedrock blocks every detailed-prompt (v4) no-case request; with a case, or with the box prompt, it answers
 - What was observed (VERIFIED, saved errors file): in round 0 of `results/pairs-v1/eval-val/haiku55-v4B-r69h`, all 75
   no-case (`control`) requests were refused with `RefusalError: refusal (stop_reason:content_filtered)`. The run started
