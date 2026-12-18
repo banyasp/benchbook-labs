@@ -10,6 +10,26 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O99 · 2026-12-18 · Olmo test (post hoc, M96): trained Olmo with no case writes its trained record and runs away; untrained Olmo copies the case; trained Olmo labels a flip yet keeps the case's choice
+- **No-case cost of training is mostly unreadable replies.** Trained Olmo (`run-gen5-olmo3b`), box prompt, no case: 452/1,476
+  correct vs base 631/1,476 (tax −12.1 [−17.6, −6.8]). No readable choice 649 vs 224; `finish_reason = length` (8,000 tokens)
+  270 vs 0; median 1,588.5 vs 399 completion tokens. On replies with a readable choice: 452/827 (54.7%) vs 631/1,252 (50.4%).
+  Claude read 8 wrong trained replies: all ignore the box template and write the trained `fact_enumeration` → ... record;
+  with no case to map, 4 hit the 8,000-token limit (3 repeating `kind: reasoning` / `case:` blocks, one citing an invented
+  "Rendient v. CIA"; 1 an endless numbered fact list), 1 ends with an unparsable option list, 3 reach a verdict with another option. Sources:
+  `olmosft|control|DR-CORPUS-NS-c0effa50-E15@v1|-|3`, `...NSARCHIVE-ABLEARCHER-NX-f56769f7-E4@v1|-|1` (length),
+  `...NX-25a213e0-E6@v1|-|3` (wrong option); raw under `results/pairs-v1/eval-test/olmosft3b-gen5-v4boxB-nocase-r69h-p*of2/raw/`.
+- **Untrained Olmo, box, should-depart: copies the case's verdict** in 3,317/3,804 replies (87.2%); 120 correct, 304 with no
+  readable choice. The replies are short prose plus a verdict block, with no relation field. Most cite the case ("As in REF1",
+  "analogously to the Benchbook case") and some argue from the live facts but still land on the case's option.
+  Detailed prompt: copy 2,357/3,804 (62.0%), no choice 1,069 (28.1%); the drop in copying is mostly unreadable replies, not departures (280 correct).
+- **Trained Olmo, should-depart:** 2,272/3,804 correct, copy 1,332 (35.0%; Granite/Qwen/Llama trained 11–13% per M93). Of
+  the copies, 724 say `follows`, 405 say `flips` (with a `via`) and 187 `distinguished`: the model often names the fired
+  flip condition and still chooses the case's own option, or rules in the applicability block that the flip condition "is not
+  established". Sources: `olmosft|flip_neighbor|DR-CORPUS-NX-1fb1e4ff-E4@v1|DR-CORPUS-NX-1fb1e4ff-sn5@v1|1` (flips, copied),
+  `olmosft|flip_neighbor|DR-CORPUS-INC-CREATION-OF-THE-CIA-NX-91394f44-E1@v2|DR-CORPUS-INC-CREATION-OF-THE-CIA-sn5@v1|1` (follows,
+  "REF1-flip1 is not established"); counts `results/pairs-v1/eval-test/paper-test-2n-olmo/depart-read{,-extra}.json`.
+
 ### O98 · 2026-12-18 · With the equities list and no case, base Granite decides like an agent and stops before the verdict block
 - Box prompt, no case, test (post hoc; M95). With the 33-equity list, Granite's replies with no verdict document rise
   103 → 140 of 1,476. The rise is replies that decide in prose ("...is to **refuse approval for the ground phase at

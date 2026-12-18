@@ -16,6 +16,9 @@ of the 2n in-set cells; the extra cells are counted. The original-set inputs.jso
         # v6 (2026-12-18 ~6:20 AM ET): the Llama replication read re-run once after amendments 2p (base Llama + detailed v4
         # prompt, case + no case + gen2dist) and 2r (base Llama, box, no equities, no case) -> results/pairs-v1/eval-test/
         # paper-test-2n-llama-v2/inputs.json. The v1 read (M91, paper-test-2n-llama/) is kept unchanged. v5 in versions/.
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.test_read_inputs --model olmo
+        # v7 (2026-12-18 ~6:30 AM ET): Olmo 3 7B Instruct's declared replication test runs (amendments 2e + note, 2h-2j,
+        # 2m, 2n, 2o, 2q, 2r) -> results/pairs-v1/eval-test/paper-test-2n-olmo/inputs.json. v6 in versions/.
 """
 import argparse
 import hashlib
@@ -61,6 +64,17 @@ LLAMA_V2_RUNS = {**LLAMA_RUNS,   # v6: amendments 2p (T0·P1) and 2r (E0 rung)
                  "llamaraw-v4B-r69h": "m49", "llamaraw-v4B-r69h-gen2dist": "gen2dist",          # base, P1 (v4), case + no case (2p)
                  "llamaraw-v4boxB-noeq-nocase-r69h": "m49"}                                     # base, box, no equities, no case (2r)
 LLAMA_V2_EXCLUDED = {k: v for k, v in LLAMA_EXCLUDED.items() if k not in LLAMA_V2_RUNS}
+OLMO_RUNS = {  # Olmo 3 7B Instruct replication test runs (amendments 2e + 9:04 AM note: SFT = run-gen5-olmo3b; 2h: SFT at
+    # v4min; 2j: SFT no case with box; 2q: base + detailed v4; 2r: base, box, no equities, no case). No detailed-prompt Olmo
+    # adapter exists (results/sft has no run-gen5-olmo3*-p1), so T1[P1-trained]·P1 is absent and H6 is not testable.
+    "olmoraw-v4boxB-r69h": "m49", "olmoraw-v4boxB-r69h-gen2dist": "gen2dist",                    # base, P0 (box), case + no case
+    "olmoraw-v4B-r69h": "m49", "olmoraw-v4B-r69h-gen2dist": "gen2dist",                          # base, P1 (v4), case + no case (2q)
+    "olmoraw-v4boxB-noeq-nocase-r69h": "m49",                                                   # base, box, no equities, no case (2r)
+    "olmosft3b-gen5-v4minB-r69h": "m49", "olmosft3b-gen5-v4minB-r69h-gen2dist": "gen2dist",      # run-gen5-olmo3b, v4min (T1·P0)
+    "olmosft3b-gen5-v4boxB-nocase-r69h": "m49"}                                                 # run-gen5-olmo3b, no case, box (2j)
+OLMO_EXCLUDED = {"olmosft3b-gen5-v4boxB-r69h": "amendment 2i: trained model + box prompt on case cells (test jobs cancelled, no folder)",
+                 "olmosft-*": "the first Olmo adapter run-gen5-olmo3 (O92), replaced by run-gen5-olmo3b (amendment 2e note); no test folder",
+                 "olmosft3b-gen5p1-*": "no detailed-prompt-trained Olmo adapter exists (never trained or declared): H6 not testable for Olmo"}
 EXCLUDED = {"sft-gen5-v4boxB-r69h": "amendment 2i: trained model + box prompt on case cells, records only (7 partial parts)"}
 REFS = ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl"
 
@@ -87,7 +101,7 @@ def parts(run):
 def main():
     global OUT_DIR, RUNS, EXCLUDED, REFS
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", choices=["granite", "qwen", "llama", "llama-v2"], default="granite")
+    ap.add_argument("--model", choices=["granite", "qwen", "llama", "llama-v2", "olmo"], default="granite")
     model = ap.parse_args().model
     if model == "qwen":
         OUT_DIR, RUNS, EXCLUDED = "paper-test-2n-qwen", QWEN_RUNS, QWEN_EXCLUDED
@@ -98,6 +112,9 @@ def main():
     elif model == "llama-v2":
         OUT_DIR, RUNS, EXCLUDED = "paper-test-2n-llama-v2", LLAMA_V2_RUNS, LLAMA_V2_EXCLUDED
         REFS = ROOT / "results/nocase-ref/llama-3.1-8b-instruct/refs.jsonl"
+    elif model == "olmo":
+        OUT_DIR, RUNS, EXCLUDED = "paper-test-2n-olmo", OLMO_RUNS, OLMO_EXCLUDED
+        REFS = ROOT / "results/nocase-ref/olmo-3-7b-instruct/refs.jsonl"
     inset = {k: [c for c in json.load(open(f)) if c.get("in_set") is not False] for k, f in CELLS.items()}
     res = {"cells": {k: {"path": str(f.relative_to(ROOT)), "sha256": sha(f), "in_set": len(inset[k]),
                          "x1s": len({c["x1"] for c in inset[k]})} for k, f in CELLS.items()},

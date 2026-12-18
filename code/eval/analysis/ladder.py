@@ -2,6 +2,15 @@
 
     PYTHONPATH=code .venv/bin/python -m eval.analysis.ladder          # -> results/pairs-v1/analysis/ladder/ladder.{json,md}
 
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.ladder --add olmo   # v4: adds Olmo to the saved ladder.json
+
+v4 (2026-12-18 ~6:35 AM ET, M96): adds Olmo 3 7B (declared read paper-test-2n-olmo, amendments 2e/2q/2r). `--add olmo`
+computes ONLY Olmo and merges it into the saved ladder.json / ladder.md: Granite, Qwen and Llama are not recomputed (their
+entries are copied unchanged from the saved v3 output, kept in results/pairs-v1/analysis/ladder/versions/). Olmo has no
+rung 2 (no E0-with-case run) and no rung 6 (no detailed-prompt-trained adapter), so its 5→6 step is pending; its steps
+are 1→3, 3→4 (= declared H4), 3→5, 5→6 (pending), 1→2', 2'→3 (= declared H2/H3), as Qwen and Llama. A missing rung no
+longer raises (decl.get). v3 in versions/ (ladder.v3-before-olmo.py).
+
 v3 (2026-12-18 ~6:20 AM ET): Llama's declared read is now paper-test-2n-llama-v2 (the M91 re-run after amendments 2p/2r),
 so Llama 3→4 is checked against its declared H4 and Llama's overall 1→2' against its H0. Qwen's and Llama's overall 1→2'
 are labelled as amendment 2r's replication contrast (declared before those replies were generated; outside the Holm
@@ -28,7 +37,7 @@ is paper_val's 'nocase' mode (the X1's no-case replies scored against each cell'
 same view as the grid's baseline column (docs/site/build_results_grid.py, paper_val.nocase_view).
 
 Never re-runs or writes a declared analysis; reads the declared JSONs only to check reproduction. Never reads Olmo or API
-test runs. A run is used only if every part is complete (samples == expected from its config.json), with 0 score errors
+test runs (v4: reads Olmo's declared test runs, M96; never API runs). A run is used only if every part is complete (samples == expected from its config.json), with 0 score errors
 and no errors.jsonl lines; else its rung is 'pending'. No GPU, no LLM call.
 """
 from __future__ import annotations
@@ -49,7 +58,8 @@ EVT = ROOT / "results/pairs-v1/eval-test"
 GRID = ROOT / "docs/site/xdata/grid/test.json"
 CATS = ["O", "F", "D", "U", "R"]
 DECL = {"granite": ("paper-test-2n", "Granite 4.2 8B", "g"), "qwen": ("paper-test-2n-qwen", "Qwen 3.5 9B", "q"),
-        "llama": ("paper-test-2n-llama-v2", "Llama 3.1 8B", "l")}   # v3: was paper-test-2n-llama (M91 v1, no H0/H1/H4/H5)
+        "llama": ("paper-test-2n-llama-v2", "Llama 3.1 8B", "l"),
+        "olmo": ("paper-test-2n-olmo", "Olmo 3 7B", "o")}            # v4 (M96)   # v3: was paper-test-2n-llama (M91 v1, no H0/H1/H4/H5)
 E0_RUN = {"qwen": "qwenraw-v4boxB-noeq-nocase-r69h", "llama": "llamaraw-v4boxB-noeq-nocase-r69h"}   # amendment 2r
 L_P1_RUNS = [("llamaraw-v4B-r69h", "r69h"), ("llamaraw-v4B-r69h-gen2dist", "r69h")]                # amendment 2p
 
@@ -83,7 +93,7 @@ def conds_for(model):
     pre = DECL[model][2]
     decl = {c.id: c for c in (P.test_conditions() if model == "granite" else getattr(P, f"{model}_test_conditions")())}
     R = {1: decl.get(f"{pre}-P0C0T0E0"), 2: decl.get(f"{pre}-P0C1T0E0"), 3: decl[f"{pre}-P0C1T0"],
-         4: decl.get(f"{pre}-P1C1T0"), 5: decl[f"{pre}-PminC1T1"], 6: decl[f"{pre}-P1tC1T1"],
+         4: decl.get(f"{pre}-P1C1T0"), 5: decl[f"{pre}-PminC1T1"], 6: decl.get(f"{pre}-P1tC1T1"),
          "2'": decl[f"{pre}-P0C0T0"]}     # v2 (reordered ladder): base, box, equities, NO case (the plain no-case control)
     status = {}
     if model in E0_RUN:      # amendment 2r: not in the declared read; built as build_results_grid.test_baselines does
@@ -118,12 +128,19 @@ STEPS_R = [("1→3", 3, 1, "add the case and the equities (no rung-2 run)", "pos
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--add", choices=["olmo"], help="v4: compute only this model and merge it into the saved ladder.json")
+    add = ap.parse_args().add
     s2 = seed_sd("upper") ** 2
     now = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %I:%M %p ET")
     grid = json.load(open(GRID))
     res = {"generated_et": now, "post_hoc": True, "split": "test (amendment-2n cells)", "seed_sd_upper_pts": 100 * math.sqrt(s2),
            "categories": {k: P.FAM[k][0] for k in CATS}, "models": {}, "checks": {}}
-    for model in ("granite", "qwen", "llama"):
+    if add:
+        res = json.load(open(OUT / "ladder.json"))
+        res.setdefault("added", {})[add] = now
+    for model in ((add,) if add else ("granite", "qwen", "llama")):
         stem, lab, pre = DECL[model]
         dj = json.load(open(EVT / stem / f"{stem}.json"))
         B = dj["B"]
@@ -152,7 +169,8 @@ def main():
                 acc[k][fk] = {"acc": x["est"], "ci": x["ci"], "L": Lk}
         steps = []
         for sid, a, b, text, kind, mode in (STEPS_G if model == "granite" else STEPS_R) + STEPS_ALT:
-            pend = lambda k: f"{pre}-" + {2: "P0C1T0E0 (no run)", 4: "P1C1T0 (pending: amendment-2p run not complete)"}.get(k, "?")
+            pend = lambda k: f"{pre}-" + {2: "P0C1T0E0 (no run)", 4: "P1C1T0 (pending: amendment-2p run not complete)",
+                                          6: "P1tC1T1 (no run: no detailed-prompt-trained adapter)"}.get(k, "?")
             row = {"step": sid, "text": text, "kind": kind, "mode": mode,
                    "A": R[a].id if R[a] else pend(a), "B": R[b].id if R[b] else pend(b), "cats": {}}
             if R[a] is None or R[b] is None:
@@ -220,7 +238,7 @@ def main():
             chk["1→2' overall vs declared H0"] = {"compared": "est, ci, p_two", "differences": d}
         # known answer for the no-case ('nocase' mode) path used by 1→2 / 1→3: the declared case effect at P0 T0
         # (P0C1T0 − P0C0T0, paper_val main's case_effect) reproduced with this script's views and estimate call
-        lev = {"granite": "P0T0", "qwen": "qwen P0T0", "llama": "llama P0T0"}[model]
+        lev = {"granite": "P0T0", "qwen": "qwen P0T0", "llama": "llama P0T0", "olmo": "olmo P0T0"}[model]
         ce = dj["case_effect"][lev]
         c0 = next(c for c in (P.test_conditions() if model == "granite" else getattr(P, f"{model}_test_conditions")())
                   if c.id == f"{pre}-P0C0T0")
@@ -246,6 +264,7 @@ def main():
 
 def write_md(res):
     L = [f"# Ladder of six configurations, TEST (amendment-2n cells), per category — POST-HOC, exploratory", "",
+         ("".join(f"{m} added {t} (only {m} computed; the other models copied from the earlier output). " for m, t in res.get("added", {}).items())) +
          f"Generated {res['generated_et']} by `code/eval/analysis/ladder.py` (M94) with `eval.analysis.paper_val`'s own functions: "
          "paired X1-cluster bootstrap (B = 10,000, seed 0), trained sides add the M63 seed term "
          f"(SD {res['seed_sd_upper_pts']:.2f} pts per distinct adapter). Points, A − B, [95% CI]; **bold** = CI excludes 0. "

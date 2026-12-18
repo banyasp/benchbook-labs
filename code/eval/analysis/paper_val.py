@@ -22,6 +22,12 @@ results/pairs-v1/eval-test/. No GPU, no LLM call (reads saved, scored replies). 
         # results/pairs-v1/eval-test/paper-test-2n-llama-v2/. Adds H0, H1, H4, H5 for Llama. The v1 read (M91,
         # paper-test-2n-llama/) is kept unchanged. Conditions = llama_test_conditions(v2=True); estimator, contrasts,
         # families, seed term and statistics unchanged. v9 in versions/ (paper_val.v9-before-llama-v4.py).
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val --split test --declared-test-read --model olmo
+        # v11 (2026-12-18 ~6:30 AM ET): Olmo 3 7B Instruct's single replication test read (amendments 2e + 9:04 AM note,
+        # 2h-2j, 2m, 2n, 2o, 2q, 2r; outside the Granite Holm family, uncorrected p) -> results/pairs-v1/eval-test/
+        # paper-test-2n-olmo/; loads only Olmo runs (olmo_test_conditions). Adds the case-effect levels "olmo P0T0" and
+        # "olmo T1·P0" (pending for every other model). Estimator, contrasts, families, seed term, statistics unchanged.
+        # v10 in versions/ (paper_val.v10-before-olmo.py).
 
 Outputs (OUT = results/pairs-v1/eval-val/paper-val/): paper-val.json (every number), paper-val.md (tables),
 coverage.json (per condition: target cells, cells with replies, replies, missing), path-audit.json (scoring paths per
@@ -89,6 +95,7 @@ TEST_OUT_2N = "paper-test-2n"          # output folder AND file stem under resul
 TEST_OUT_2N_QWEN = "paper-test-2n-qwen"   # Qwen replication read (v7)
 TEST_OUT_2N_LLAMA = "paper-test-2n-llama"   # Llama replication read (v9)
 TEST_OUT_2N_LLAMA_V2 = "paper-test-2n-llama-v2"   # Llama replication read re-run after 2p/2r (v10)
+TEST_OUT_2N_OLMO = "paper-test-2n-olmo"   # Olmo replication read (v11)
 STEM = "paper-val"
 MODEL = "granite"                       # test split: whose declared read (granite = M88; qwen = replication)
 
@@ -117,6 +124,9 @@ def configure(split, ev=None, model="granite"):
         elif model == "llama-v2":
             OUT = EV / TEST_OUT_2N_LLAMA_V2
             STEM = TEST_OUT_2N_LLAMA_V2
+        elif model == "olmo":
+            OUT = EV / TEST_OUT_2N_OLMO
+            STEM = TEST_OUT_2N_OLMO
         TARGET = dict(TEST_CELLS_2N)
         CHANGED = {}
 
@@ -401,6 +411,31 @@ def llama_test_conditions(v2=False):
           [("llamaraw-v4B-r69h", "r69h"), ("llamaraw-v4B-r69h-gen2dist", "r69h")])
         g("l-P0C0T0E0", "llama", "P0", "C0", "T0", "E0", "base Llama, box, no case, no equities",
           [("llamaraw-v4boxB-noeq-nocase-r69h", "r69h")])
+    return G
+
+
+def olmo_test_conditions():
+    """Olmo 3 7B Instruct replication cells of the declared test read (amendments 2e + its 9:04 AM note, 2h-2j, 2m, 2n, 2o,
+    2q, 2r), the same cube positions as llama_test_conditions(v2=True): T0·P0 = base + box (case + no case), T0·P1 = base +
+    detailed v4 (case + no case, 2q), E0 = base + box, no equities, no case (2r), T1·P0 = run-gen5-olmo3b (all 2,183 gen5
+    rows) at its training prompt v4min (case) with its no-case row scored with the box prompt (2j). No detailed-prompt-
+    trained Olmo adapter exists (none declared), so T1[P1-trained]·P1 is absent and H6 stays pending. Not used: Olmo SFT +
+    box on case cells (2i; test jobs cancelled); the first adapter run-gen5-olmo3 (replaced, 2e note)."""
+    G = []
+    g = lambda *a, **k: G.append(Cond(*a, **k))
+    g("o-P0C0T0E0", "olmo", "P0", "C0", "T0", "E0", "base Olmo, box, no case, no equities",
+      [("olmoraw-v4boxB-noeq-nocase-r69h", "r69h")])
+    g("o-P0C0T0", "olmo", "P0", "C0", "T0", "E1", "base Olmo, box, no case", [("olmoraw-v4boxB-r69h", "r69h")])
+    g("o-P0C1T0", "olmo", "P0", "C1", "T0", "E1", "base Olmo, box, case",
+      [("olmoraw-v4boxB-r69h", "r69h"), ("olmoraw-v4boxB-r69h-gen2dist", "r69h")])
+    g("o-P1C0T0", "olmo", "P1", "C0", "T0", "E1", "base Olmo, detailed v4, no case", [("olmoraw-v4B-r69h", "r69h")])
+    g("o-P1C1T0", "olmo", "P1", "C1", "T0", "E1", "base Olmo, detailed v4, case",
+      [("olmoraw-v4B-r69h", "r69h"), ("olmoraw-v4B-r69h-gen2dist", "r69h")])
+    g("o-PminC1T1", "olmo", "Pmin", "C1", "T1", "E1", "Olmo gen5 SFT (run-gen5-olmo3b), its training prompt v4min, case",
+      [("olmosft3b-gen5-v4minB-r69h", "r69h"), ("olmosft3b-gen5-v4minB-r69h-gen2dist", "r69h")],
+      star="Olmo gen5 SFT (one seed; seed term assumed as Granite's, M63)")
+    g("o-P0C0T1", "olmo", "P0", "C0", "T1", "E1", "Olmo gen5 SFT, no case scored with the box prompt",
+      [("olmosft3b-gen5-v4boxB-nocase-r69h", "r69h")], star=L1_STAR)
     return G
 
 
@@ -804,7 +839,7 @@ def main():
     ap.add_argument("--ev", help="override the eval directory (used by the part-loader check on a val copy)")
     ap.add_argument("--spec", action="store_true",
                     help="test split only: write into <out>.spec/ (speculative; promoted by rename, never re-run)")
-    ap.add_argument("--model", choices=["granite", "qwen", "llama", "llama-v2"], default="granite",
+    ap.add_argument("--model", choices=["granite", "qwen", "llama", "llama-v2", "olmo"], default="granite",
                     help="test split only: granite = the declared primary read (M88); qwen / llama = replication reads")
     a = ap.parse_args()
     if a.split == "test" and not a.declared_test_read:
@@ -830,7 +865,8 @@ def main():
     REF = {m: load_refs(m) for m in REFS}
     conds = conditions() if SPLIT == "val" else (qwen_test_conditions() if MODEL == "qwen" else
                                                  llama_test_conditions() if MODEL == "llama" else
-                                                 llama_test_conditions(v2=True) if MODEL == "llama-v2" else test_conditions())
+                                                 llama_test_conditions(v2=True) if MODEL == "llama-v2" else
+                                                 olmo_test_conditions() if MODEL == "olmo" else test_conditions())
     data, cov = {}, {}
     for c in conds:
         D = load_cond(c, T, changed, ctl_x1)
@@ -1016,7 +1052,8 @@ def main():
     levels = [("P0T0", "g-P0C1T0", "g-P0C0T0"), ("P1T0", "g-P1C1T0", "g-P1C0T0"), ("T1·P0", "g-PminC1T1", "g-P0C0T1"),
               ("T1[P1]·P1", "g-P1tC1T1", "g-P1tC0T1"), ("crossed (secondary)", "g-P1C1T1", "g-P1C0T1"),
               ("qwen P0T0", "q-P0C1T0", "q-P0C0T0"), ("qwen T1·P0", "q-PminC1T1", "q-P0C0T1"), ("qwen P1T0", "q-P1C1T0", "q-P1C0T0"),
-              ("olmo P1T0", "o-P1C1T0", "o-P1C0T0"), ("llama P0T0", "l-P0C1T0", "l-P0C0T0"),
+              ("olmo P1T0", "o-P1C1T0", "o-P1C0T0"), ("olmo P0T0", "o-P0C1T0", "o-P0C0T0"),
+              ("olmo T1·P0", "o-PminC1T1", "o-P0C0T1"), ("llama P0T0", "l-P0C1T0", "l-P0C0T0"),
               ("llama P1T0", "l-P1C1T0", "l-P1C0T0"), ("llama T1·P0", "l-PminC1T1", "l-P0C0T1"), ("luna P1T0", "luna-P1C1T0", "luna-P1C0T0")]
     for lev, A, Bc in levels:
         if not (complete(A) and complete(Bc)):
@@ -1098,6 +1135,9 @@ def write_md(res, cov, conds):
     TAG = "VAL, EXPLORATORY" if SPLIT == "val" else "TEST, THE DECLARED READ ON THE AMENDMENT-2n CELL SET (amendments 1-2n)"
     if SPLIT == "test" and MODEL == "qwen":
         TAG = ("TEST, QWEN 3.5 9B REPLICATION READ ON THE AMENDMENT-2n CELL SET (outside the Granite Holm family; "
+               "uncorrected p; Granite sections below are empty by design)")
+    if SPLIT == "test" and MODEL == "olmo":
+        TAG = ("TEST, OLMO 3 7B REPLICATION READ ON THE AMENDMENT-2n CELL SET (outside the Granite Holm family; "
                "uncorrected p; Granite sections below are empty by design)")
     if SPLIT == "test" and MODEL in ("llama", "llama-v2"):
         TAG = ("TEST, LLAMA 3.1 8B REPLICATION READ ON THE AMENDMENT-2n CELL SET (outside the Granite Holm family; "

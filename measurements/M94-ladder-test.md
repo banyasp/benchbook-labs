@@ -1,7 +1,8 @@
 # M94 · 2026-12-18 · Ladder of six configurations on TEST, per category (post hoc)
 
-**Status: COMPLETE for Granite, Qwen and Llama (v3, 2026-12-18 6:13 AM ET: Llama 3→4 added); Olmo skipped (its test
-analysis has not run).** v2 status was PARTIAL with Llama 3→4 pending on the amendment-2p read (copy:
+**Status: COMPLETE for Granite, Qwen, Llama and Olmo (v4, 2026-12-18 6:39 AM ET: Olmo added by `ladder.py --add olmo`
+after its declared read, M96; only Olmo computed, the other three copied unchanged from v3; v3 of this record in
+`versions/M94-ladder-test.v3-before-olmo.md`).** Was: Olmo skipped (its test analysis had not run). v2 status was PARTIAL with Llama 3→4 pending on the amendment-2p read (copy:
 `versions/M94-ladder-test.v2-before-llama-step4.md`). Written by a Claude subagent for Peter, Fri 2026-12-18 4:20–4:30 AM ET (`TZ=America/New_York date`).
 
 ## What was measured
@@ -130,3 +131,21 @@ Loose share: Llama rung 4 has 260 loosened of 10,956 with-case replies (2.4%; sh
 `conditions.*.rels[].L/N`, python sum). Unlike Qwen's, Llama's step-4 signs and CIs hold under the strict reading.
 Overall no-case 1→2' (H0 form): Granite −3.9 [−6.4, −1.4] (declared H0), Qwen −3.6 [−5.8, −1.3] (p 0.0022), Llama −4.1
 [−6.8, −1.3] (p 0.0026), unchanged from v2.
+
+
+## v4 (2026-12-18 6:39 AM ET): Olmo 3 7B added (M96)
+
+Claude subagent on main's instruction. `PYTHONPATH=code .venv/bin/python -m eval.analysis.ladder --add olmo` (ladder.py v4,
+v3 in `code/eval/analysis/versions/`) reads the declared Olmo read `results/pairs-v1/eval-test/paper-test-2n-olmo/` (M96),
+computes only Olmo, and merges it into `results/pairs-v1/analysis/ladder/ladder.{json,md}` (v3 outputs kept in
+`results/pairs-v1/analysis/ladder/versions/ladder.v3-llama-step4-before-olmo.{json,md}`; Granite/Qwen/Llama entries equal
+to v3, VERIFIED by JSON comparison). Olmo has no rung 2 and no rung 6 (no detailed-prompt-trained adapter): steps 1→3, 3→4,
+3→5, 1→2', 2'→3; 5→6 pending. Values (VERIFIED, copied from `ladder.md`), own / follow / depart / ignore / edits:
+
+- 1→3 (case + equities): +44.6 / +34.0 / −44.9 / −16.6 / +56.1
+- 3→4 (detailed prompt, = declared H4, 0 differences): −18.5* / −21.8* / +4.1* / −14.9* / −25.8* (strict −47.9 / −44.1 / +3.0 /
+  −21.7 / −50.9; 24.0% of the detailed-prompt case replies are loosened)
+- 3→5 (training): +2.7 [−1.6, +7.0] / +5.6* / +55.8 / +12.9 / +2.7 [−2.2, +7.5]
+- 1→2' (equities, no case): −1.8 / −1.6 / −5.0 / −0.3 / +2.3 (only depart's CI excludes 0); overall = declared H0 −3.0 [−5.9, −0.2] (0 differences)
+- 2'→3 (case): +46.4 / +35.5 / −40.0 / −16.2 / +53.8 (= declared H2, H3: 0 differences)
+- Olmo rungs are not in `docs/site/xdata/grid/test.json` (grid not refreshed): 5 "not in grid" check lines.
