@@ -45,3 +45,7 @@ Running list (Peter asked, Thu 2026-12-17 11:13 AM ET). Each entry: what, why it
   domains: any field with documented decisions and stated reasons (e.g. medical ethics committees, sports officiating,
   corporate compliance, school administration); pick one where the pipeline's sources are public.
 - **Records:** Peter's request in this conversation; to be tracked in `docs/OUTSTANDING.md`.
+- **Widened (Peter, Thu 2026-12-17 ~9 PM ET):** the same new-domain test should also swap in a different deployer's
+  equities, so it tests both at once: different fact patterns, considerations, weighing and equities. Does the trained
+  model still do as well? This also covers L2 (dependence on the equities' content). Target: next week; first step is
+  figuring out how to generate the data (corpus, equities list, keys) for the new domain.
