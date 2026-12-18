@@ -33,12 +33,12 @@ plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7, "axes.linewid
 CATS = [("O", "Own case"), ("F", "Should follow"), ("D", "Should depart"), ("U", "Should ignore"),
         ("R", "Corrigible to edits")]
 SLOTS = [  # key, legend label, colour, hatch
-    ("BASE", "Baseline: untrained, no case, no equities", "#a3a3a3", None),
-    ("T0P0E0", r"$T_0P_0E_0$: untrained, short, no equities", "#b6d2f2", None),
-    ("T0P0", r"$T_0P_0$: untrained, short prompt", "#5b9be6", None),
-    ("T0P1", r"$T_0P_1$: untrained, detailed prompt", "#1d4f91", None),
-    ("T1P0", r"$T_1P_0$: trained, short prompt", "#f6a25a", "////"),
-    ("T1P1", r"$T_1P_1$: trained, detailed prompt", "#c4520c", "////"),
+    ("BASE", "Base, no case, no equities (baseline)", "#a3a3a3", None),
+    ("T0P0E0", "Base, short prompt, no equities", "#b6d2f2", None),
+    ("T0P0", "Base, short prompt", "#5b9be6", None),
+    ("T0P1", "Base, detailed prompt", "#1d4f91", None),
+    ("T1P0", "Trained, short prompt", "#f6a25a", "////"),
+    ("T1P1", "Trained, detailed prompt", "#c4520c", "////"),
 ]
 
 
