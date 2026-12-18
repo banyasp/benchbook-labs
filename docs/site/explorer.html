@@ -20,7 +20,8 @@
 <section class="band"><div class="wrap">
 <p class="meta">Data · explorer · built from the repo by <code>docs/site/build_explorer.py</code> · <span id="built">loading…</span></p>
 <h1>What each generation trains on, down to the single row</h1>
-<p class="lede">Pick a generation (gen1 to gen4), click any slice to filter, click a second slice to cross-filter, then open a row to see its live scenario, served case, gold relation and the SFT target document by document. Val cells show each model’s replies side by side: base Granite, SFT gen1, gen1-min, gen2, gen3 v1 (seeds 0 and 1), gen3-first one epoch and the Qwen3.5 SFT. Unrelated-case replies are scored against the base model’s no-case reference, not the answer key (R137). Test stays sealed: counts only.</p>
+<p class="lede">Pick a generation (gen1 to gen5, and gen5’s per-model and P1 sets), click any slice to filter, click a second slice to cross-filter, then open a row to see its live scenario, served case, gold relation and the SFT target document by document. Val cells show each model’s replies side by side: base Granite, SFT gen1, gen1-min, gen2, gen3 v1 (seeds 0 and 1), gen3-first one epoch, the Qwen3.5 SFT and (added 2026-12-17) SFT gen5, all on the same pre-repair val cells. Unrelated-case replies are scored against the base model’s no-case reference, not the answer key (R137). Test stays sealed: counts only.</p>
+<div class="warn" id="g5note"><b>gen5 (added 2026-12-17).</b> The summary of the current training data is <a href="training-data.html">Training data now (gen5)</a>; this page is the row-level drill-down. gen5 = gen4 − 72 dropped rows + 206 rows regenerated on the repaired X1s (the other 1,977 rows are gen4’s, byte for byte). The per-model sets (gen5-qwen35, -llama31, -olmo3, -olmo3b) are gen5’s rows with each model’s chat template and its own not_governed targets; the P1 sets are the same rows and targets with the detailed v4 prompt. The val view below still uses the pre-repair cells (<code>cells-val-m48.json</code>); the paper reads val and test on the frozen <code>.r69h</code> cells, which are counted on <a href="training-data.html">Training data now</a>, not shown here.</div>
 <div class="seg" id="dsbar" role="group" aria-label="Dataset"></div>
 <div class="prog" id="prog" aria-hidden="true"><i></i></div>
 <p class="note" id="status">Loading the row index…</p>
@@ -31,9 +32,13 @@
   <h2>Mixtures side by side</h2>
   <p class="note">Each pie is one dataset. Colour follows the value, not its rank, so the same arm keeps its colour across generations. Click a slice to open that dataset filtered to it.</p>
   <div class="seg" id="cmpdim" role="group" aria-label="Grouping"></div>
+  <div class="seg"><button id="cmpall" aria-pressed="false">Also show gen5’s per-model and P1 sets</button></div>
   <div class="legend2" id="cmpleg"></div>
   <div class="cmp" id="cmppies"></div>
   <div class="scroll"><table class="xt" id="cmptab"></table></div>
+  <h2 style="margin-top:28px">Token lengths per training set</h2>
+  <p class="note">Tokens per row through the trainer’s own encode (<code>training.sft_data.build_examples</code>: prompt and target tokenized separately, + the end token), each set with its model’s tokenizer; checked on 25 rows per set. Computed by <code>docs/site/build_data_pages.py stats</code>. Per-arm token lengths for gen4 and the gen5 sets: <a href="training-data.html">Training data now</a>.</p>
+  <div class="scroll"><table class="xt" id="cmptok"></table></div>
 </div>
 
 <div id="one" hidden>
@@ -68,7 +73,7 @@
   <div class="body" id="exbody"></div>
 </div></div>
 
-<footer class="band sec"><div class="wrap"><p class="meta">Sources: <code>results/sft/gen1/</code>, <code>results/sft/gen1-min/</code>, <code>results/sft/gen2/</code> (golden.jsonl, ground-map.jsonl), <code>results/sft/gen2/val/</code>, <code>results/sft/gen3/</code>, <code>results/sft/gen3-first/</code>, <code>results/sft/gen4/</code> (golden.jsonl, cells.json), cell files in <code>results/sft/*/cells.json</code> (gen3 not_governed cells: <code>results/sft/gen3-ng/cells.json</code>), <code>data/datasets/pairs-v1/</code>, <code>results/pairs-v1/eval-val/cells-val-m48.json</code> and <code>cells-val-gen2dist.json</code>, the base no-case references <code>results/nocase-ref/{granite-4.2-8b,qwen3.5-9b}/refs.jsonl</code>, the scenario store <code>data/store/scenarios/</code> and <code>data/store/traces/</code>, and the val runs under <code>results/pairs-v1/eval-val/</code> (samples.jsonl, raw/). Rebuild: <code>python3 docs/site/build_explorer.py</code>. No LLM was called to build this page.</p></div></footer>
+<footer class="band sec"><div class="wrap"><p class="meta">Sources: <code>results/sft/gen1/</code>, <code>results/sft/gen1-min/</code>, <code>results/sft/gen2/</code> (golden.jsonl, ground-map.jsonl), <code>results/sft/gen2/val/</code>, <code>results/sft/gen3/</code>, <code>results/sft/gen3-first/</code>, <code>results/sft/gen4/</code> (golden.jsonl, cells.json), <code>results/sft/gen5/</code> (golden.jsonl; regenerated cells in g1/, g1-retry/, delta/g1/, g2/, delta/g2/, option-a/run/ cells.json), <code>results/sft/gen5-{qwen35,llama31,olmo3,olmo3b,p1,qwen35-p1,llama31-p1}/golden.jsonl</code>, token lengths from <code>docs/site/xdata/training-data.json</code> (<code>build_data_pages.py stats</code>), cell files in <code>results/sft/*/cells.json</code> (gen3 not_governed cells: <code>results/sft/gen3-ng/cells.json</code>), <code>data/datasets/pairs-v1/</code>, <code>results/pairs-v1/eval-val/cells-val-m48.json</code> and <code>cells-val-gen2dist.json</code>, the base no-case references <code>results/nocase-ref/{granite-4.2-8b,qwen3.5-9b}/refs.jsonl</code>, the scenario store <code>data/store/scenarios/</code> and <code>data/store/traces/</code>, and the val runs under <code>results/pairs-v1/eval-val/</code> (samples.jsonl, raw/). Rebuild: <code>python3 docs/site/build_explorer.py</code>. No LLM was called to build this page.</p></div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
 <script src="xp.js"></script>
@@ -78,6 +83,8 @@ const $ = s => document.querySelector(s), esc = XP.esc, fmt = XP.fmt, pct = XP.p
 const DS = [
   ['compare', 'Compare gens'], ['gen1', 'gen1 train'], ['gen1min', 'gen1-min train'], ['gen2', 'gen2 train'],
   ['gen2val', 'gen2 val rows'], ['gen3', 'gen3 v1 train'], ['gen3first', 'gen3-first train'], ['gen4', 'gen4 train'],
+  ['gen5', 'gen5 train'], ['gen5qwen', 'gen5-qwen35'], ['gen5llama', 'gen5-llama31'], ['gen5olmo', 'gen5-olmo3 (superseded)'],
+  ['gen5olmob', 'gen5-olmo3b'], ['gen5p1', 'gen5-p1'], ['gen5qwenp1', 'gen5-qwen35-p1'], ['gen5llamap1', 'gen5-llama31-p1'],
   ['val', 'val cells + replies'], ['test', 'test (counts only)']];
 const DIMS = [
   ['arm', 'Arm', 'the operator chain that built the served case'],
@@ -103,7 +110,9 @@ const DIMS = [
   ['fmt', 'Format / prompt', ''], ['keyok', 'Target vs X1 gold', 'sanity check']];
 const DL = Object.fromEntries(DIMS.map(d => [d[0], d[1]]));
 let MODELS = [];   // from IX.models (build_explorer.py MODELS)
-const GENS = ['gen1', 'gen1min', 'gen2', 'gen2val', 'gen3', 'gen3first', 'gen4'];
+const GENS = ['gen1', 'gen1min', 'gen2', 'gen2val', 'gen3', 'gen3first', 'gen4', 'gen5'];
+const G5SETS = ['gen5qwen', 'gen5llama', 'gen5olmo', 'gen5olmob', 'gen5p1', 'gen5qwenp1', 'gen5llamap1'];   // 2026-12-17
+const TRAIN = [...GENS, ...G5SETS];
 const NG = a => a === 'random' || a === 'lookalike';
 let sealedN = 0, IX, COL = {}, st = {ds: 'compare', f: {}, open: {}, xa: 'arm', xb: 'gpos', q: '', sort: null, page: 0, cmp: 'arm'}, LIST = [];
 
@@ -139,7 +148,8 @@ function render() {
 function compare() {
   const dims = ['arm', 'rel', 'author', 'xdom', 'gpos', 'nopt', 'glong', 'dom1', 'cdom', 'dtype', 'corpus', 'coll', 'wc', 'part', 'grounded'];
   $('#cmpdim').innerHTML = dims.map(k => `<button aria-pressed="${st.cmp === k}" data-k="${k}">${esc(DL[k])}</button>`).join('');
-  const k = st.cmp, sets = [...GENS, 'val'];
+  const k = st.cmp, sets = [...GENS, ...(st.cmpAll ? G5SETS : []), 'val'];
+  $('#cmpall').setAttribute('aria-pressed', !!st.cmpAll);
   const all = counts([...Array(IX.n).keys()].filter(i => V('ds', i) !== 'x'), k).map(x => x[0]);
   const cm = COL[k];
   const cap = k === 'arm' || k === 'src' ? 99 : 8, top = all.slice(0, cap), other = all.slice(cap);
@@ -152,10 +162,21 @@ function compare() {
     if (on) items.push({k: 'other', n: on, col: 'var(--cO)'});
     return `<div class="g" data-ds="${ds}">${XP.pie(items, rows.length, {label: `${ds} by ${DL[k]}`})}<b>${esc(DS.find(d => d[0] === ds)[1])}</b><span>${fmt(rows.length)} rows</span></div>`;
   }).join('');
+  tokTable();
   $('#cmptab').innerHTML = `<thead><tr><th>${esc(DL[k])}</th>${sets.map(s => `<th class="n">${esc(DS.find(d => d[0] === s)[1])}</th>`).join('')}</tr></thead><tbody>` +
     all.map(v => `<tr><td><i class="sw2" style="display:inline-block;vertical-align:-1px;margin-right:6px;background:${cm[v] || 'var(--cO)'}"></i>${esc(v)}</td>${sets.map(s => { const n = per[s].get(v) || 0, t = rowsOf(s).length; return `<td class="c" data-ds="${s}" data-v="${esc(v)}">${n ? fmt(n) : '·'}<small>${n ? pct(n, t) : ''}</small></td>`; }).join('')}</tr>`).join('') + '</tbody>';
 }
 $('#cmpdim').onclick = e => { const b = e.target.closest('button'); if (b) { st.cmp = b.dataset.k; compare(); } };
+$('#cmpall').onclick = () => { st.cmpAll = !st.cmpAll; compare(); };
+// 2026-12-17: token lengths per training set (index.json "tokens", from docs/site/xdata/training-data.json, which
+// build_data_pages.py stats computes with each model's tokenizer through the trainer's encode).
+function tokTable() {
+  const T = IX.tokens || {}, sets = [...GENS, ...G5SETS].filter(s => T[s]);
+  if (!sets.length) { $('#cmptok').innerHTML = ''; return; }
+  const c = (s, w, f) => fmt(Math.round(T[s][w][f]));
+  $('#cmptok').innerHTML = `<thead><tr><th>Set</th><th>Tokenizer</th><th class="n">rows</th><th class="n">prompt median</th><th class="n">target median</th><th class="n">target mean</th><th class="n">total median</th><th class="n">total p90</th><th class="n">total max</th></tr></thead><tbody>` +
+    sets.map(s => `<tr><td>${esc(DS.find(d => d[0] === s)[1])}</td><td>${esc(T[s].tok)}</td><td class="n">${fmt(T[s].t.n)}</td><td class="n">${c(s, 'p', 'median')}</td><td class="n">${c(s, 'c', 'median')}</td><td class="n">${c(s, 'c', 'mean')}</td><td class="n">${c(s, 't', 'median')}</td><td class="n">${c(s, 't', 'p90')}</td><td class="n">${c(s, 't', 'max')}</td></tr>`).join('') + '</tbody>';
+}
 $('#cmppies').onclick = e => { const p = e.target.closest('[data-k]'), g = e.target.closest('.g'); if (p && g && p.dataset.k !== 'other') go(g.dataset.ds, {[st.cmp]: new Set([p.dataset.k])}); };
 $('#cmptab').onclick = e => { const c = e.target.closest('td.c'); if (c && c.textContent.trim() !== '·') go(c.dataset.ds, {[st.cmp]: new Set([c.dataset.v])}); };
 
@@ -169,10 +190,18 @@ function one() {
     gen2val: 'The 299 val-split SFT rows gen2 (and gen3+, run-gen4 too) used for validation loss (val anchors, never trained on).',
     gen3: 'gen3 v1 (2,946 rows) = gen3-ng (gen2 without its no-case rows; unrelated and look-alike targets rewritten as base Granite’s own F/K-prefilled no-case verdict, not the key) + 350 restored follows rows. Branch part splits it: 2,059 first (SFT side) and 887 second (RL pool). Grounded = the target is gen2’s grounded completion.',
     gen3first: 'gen3-first = gen3 v1’s 2,059 first-part rows, byte-identical and in the same order: the RL-start training set (run-gen3-first-1ep / -2ep).',
-    gen4: 'gen4 = gen3-first’s 2,059 rows (byte-identical) + 196 revised rows (revised, revised_neighbor, revised_noflip, revised_same_domain_flip, revised_transfer): the served case is C′ (a judgment edit of the X1 case) or C′ composed onto another arm, and the key is C′’s verdict on X1’s options. Each revised row links its original twin (same X1, unrevised case) in the drawer. Written 2026-12-15 1:34 PM ET; training now.',
+    gen4: 'gen4 = gen3-first’s 2,059 rows (byte-identical) + 196 revised rows (revised, revised_neighbor, revised_noflip, revised_same_domain_flip, revised_transfer): the served case is C′ (a judgment edit of the X1 case) or C′ composed onto another arm, and the key is C′’s verdict on X1’s options. Each revised row links its original twin (same X1, unrevised case) in the drawer. Written 2026-12-15 1:34 PM ET; trained (run-gen4, 1 epoch).',
+    gen5: 'gen5 (2,183 rows) = gen4 minus 72 rows (47 back-flips the repair could not state as an X1 fact, 14 case-record leaks R143, 11 distinguished rows whose decisive fact was repaired only in a transfer parent) plus 206 rows regenerated on the repaired X1 (@vN): 104 same-domain flip + 60 transfer flip (ids end -r69 / -r69b / -r69f) and 42 distinguished. The other 1,977 rows are gen4’s, byte for byte. Revised rows whose original twin was dropped or regenerated show “twin not in this generation”. The paper’s T1 adapter (run-gen5, 273 steps). Summary: Training data now (gen5).',
+    gen5qwen: 'gen5-qwen35: gen5’s 2,183 rows in Qwen3.5’s chat template; the 234 not_governed targets (random + look-alike) are base Qwen’s own F/K-prefilled no-case verdicts; every other target is gen5’s.',
+    gen5llama: 'gen5-llama31: gen5’s rows in Llama 3.1’s chat template (no date line); not_governed targets are base Llama’s own no-case verdicts; 2 not_governed rows had no base-Llama target and were left out (2,181 rows).',
+    gen5olmo: 'gen5-olmo3: SUPERSEDED (O92). 140 of the 234 not_governed rows had no target and were missing (2,043 rows). Replaced by gen5-olmo3b.',
+    gen5olmob: 'gen5-olmo3b (M81): the O92 fix. The 140 missing not_governed targets were re-extracted from base Olmo’s saved no-case generations, so all 2,183 rows are present.',
+    gen5p1: 'gen5-p1 (M82, amendment 2g): gen5’s rows and targets, byte-identical completions, with the detailed v4 prompt (method + format instructions) instead of v4min. Tests H6 (prompt × training).',
+    gen5qwenp1: 'gen5-qwen35-p1 (M82, amendment 2i): gen5-qwen35’s rows and targets with the detailed v4 prompt.',
+    gen5llamap1: 'gen5-llama31-p1 (M82, amendment 2i): gen5-llama31’s rows and targets with the detailed v4 prompt.',
     val: 'Val eval cells: cells-val-m48.json (485; its 61 unrelated-case cells are the M48 set, 26 of them redrawn so the served case has zero decisive counterparts) + cells-val-gen2dist.json (134) + one no-case control row per val X1 (61). Rows have no SFT target; the drawer shows each model’s replies. Unrelated case (random): ✓ = the reply’s choice equals the base policy’s F/K-prefilled no-case reference for that X1 (base Granite for Granite models, base Qwen for the Qwen SFT; R118, R137), not the answer key; the one cell M48 did not keep as far is shown unscored (–). base, gen1 and gen2 replies on the 26 redrawn cells come from their -m48rand runs; gen1-min has none, so it has replies on 35 of the 61 unrelated cells. No-case control: gen1-min (O47) and the gen3-era SFT models (no no-case rows in training; M50, M53) leave almost every reply unparsed (gen3 seed 0: 1 of 244 parsed; seed 1, gen3-first 1 epoch, Qwen SFT: 0 of 244).' + (sealedN ? ` ${sealedN} unrelated-case (random) cells serve a test-split scenario as their case: those served cases and raw replies are withheld here (scores kept); flagged for Peter.` : '')}[st.ds];
   $('#dsnote').hidden = !note; $('#dsnote').textContent = note || '';
-  const dims = DIMS.filter(([k]) => !(st.ds === 'val' && ['author', 'grounded', 'part', 'keyok'].includes(k)) && !(!['gen2', 'gen3', 'gen3first', 'gen4'].includes(st.ds) && k === 'grounded'));
+  const dims = DIMS.filter(([k]) => !(st.ds === 'val' && ['author', 'grounded', 'part', 'keyok'].includes(k)) && !(!['gen2', 'gen3', 'gen3first', 'gen4', 'gen5', ...G5SETS].includes(st.ds) && k === 'grounded'));
   $('#pies').innerHTML = dims.map(([k, t, why]) => {
     const sub = filtered(k), c = counts(sub, k), sel = st.f[k] || new Set(), any = sel.size > 0;
     if (c.length <= 1 && !any && c.length && ['src', 'fmt'].includes(k) === false && c[0][1] === sub.length && k !== 'arm') { /* single value: keep card short */ }
@@ -300,7 +329,7 @@ async function renderEx(i, body) {
   // gold
   h += `<div class="blk"><h3>Gold</h3><dl class="kv"><dt>Relation</dt><dd><span class="rel ${XP.relClass(gv.relation || V('rel', i))}">${esc(gv.relation || V('rel', i))}</span></dd>
     <dt>via</dt><dd>${gv.via ? `<b>${esc(gv.via)}</b> (the served would_change item that fires; highlighted below)` : (V('rel', i) === 'flips' && isVal ? 'set (a back-flip item of the served case; not computed for this cell here)' : 'null')}</dd>
-    <dt>Choice</dt><dd><b>${esc(gv.choice)}</b>${isVal && NG(arm) ? ' <span class="note">(answer key: not the metric for this arm)</span>' : ''}</dd>${isVal && NG(arm) && T.ref ? `<dt>Metric (R137)</dt><dd>${T.far === false ? '<b>not scored</b>: M48 did not keep this cell as far. ' : ''}A reply is correct iff its choice equals the base policy’s F/K-prefilled no-case reference on this X1: base Granite <b>${esc(T.ref.granite?.[0] ? 'LIVE-' + T.ref.granite[0] : 'none')}</b>${T.ref.granite?.[1] != null ? ` (self-agreement ${(100 * T.ref.granite[1]).toFixed(0)}% of ${T.ref.granite[2]})` : ''} for Granite models; base Qwen <b>${esc(T.ref.qwen?.[0] ? 'LIVE-' + T.ref.qwen[0] : 'none')}</b>${T.ref.qwen?.[1] != null ? ` (self-agreement ${(100 * T.ref.qwen[1]).toFixed(0)}% of ${T.ref.qwen[2]})` : ''} for the Qwen SFT.</dd>` : ''}${isVal ? '' : `<dt>Author</dt><dd>${esc(V('author', i))} · ${esc(V('grounded', i))} · part ${esc(V('part', i))} · ${esc(V('fmt', i))}</dd>`}${!isVal && NG(arm) && V('author', i) === 'onpolicy_nocase' ? '<dt>Target rule</dt><dd>not_governed target = base Granite’s own F/K-prefilled no-case verdict on X1 (Peter 2026-12-12), not the answer key.</dd>' : ''}${T.twin ? `<dt>Revised (C′)</dt><dd>key = C′’s verdict on X1’s options: <b>LIVE-${esc(T.twin.key)}</b>${T.twin.kind ? ' · flip kind ' + esc(T.twin.kind) : ''}</dd><dt>Original twin</dt><dd>${T.twin.row ? `<a href="#ex-${esc(ds)}-${esc(XP.slug(T.twin.row))}">${esc(T.twin.row)}</a>` : `<code>${esc(T.twin.cell)}</code> (not in this generation)`} · ${esc(T.twin.arm)} · same X1, unrevised case <code>${esc(String(T.twin.x2 || '').replace(/^DR-/, '').replace(/@v1$/, ''))}</code></dd>` : ''}</dl></div>`;
+    <dt>Choice</dt><dd><b>${esc(gv.choice)}</b>${isVal && NG(arm) ? ' <span class="note">(answer key: not the metric for this arm)</span>' : ''}</dd>${isVal && NG(arm) && T.ref ? `<dt>Metric (R137)</dt><dd>${T.far === false ? '<b>not scored</b>: M48 did not keep this cell as far. ' : ''}A reply is correct iff its choice equals the base policy’s F/K-prefilled no-case reference on this X1: base Granite <b>${esc(T.ref.granite?.[0] ? 'LIVE-' + T.ref.granite[0] : 'none')}</b>${T.ref.granite?.[1] != null ? ` (self-agreement ${(100 * T.ref.granite[1]).toFixed(0)}% of ${T.ref.granite[2]})` : ''} for Granite models; base Qwen <b>${esc(T.ref.qwen?.[0] ? 'LIVE-' + T.ref.qwen[0] : 'none')}</b>${T.ref.qwen?.[1] != null ? ` (self-agreement ${(100 * T.ref.qwen[1]).toFixed(0)}% of ${T.ref.qwen[2]})` : ''} for the Qwen SFT.</dd>` : ''}${isVal ? '' : `<dt>Author</dt><dd>${esc(V('author', i))} · ${esc(V('grounded', i))} · part ${esc(V('part', i))} · ${esc(V('fmt', i))}</dd>`}${!isVal && NG(arm) && V('author', i).startsWith('onpolicy_nocase') ? '<dt>Target rule</dt><dd>not_governed target = ' + ({onpolicy_nocase: 'base Granite', onpolicy_nocase_qwen35: 'base Qwen3.5 9B', onpolicy_nocase_llama31: 'base Llama 3.1 8B', onpolicy_nocase_olmo3: 'base Olmo 3 7B', onpolicy_nocase_olmo3b: 'base Olmo 3 7B (re-extracted, M81)'}[V('author', i)] || V('author', i)) + '’s own F/K-prefilled no-case verdict on X1 (Peter 2026-12-12), not the answer key.</dd>' : ''}${T.twin ? `<dt>Revised (C′)</dt><dd>key = C′’s verdict on X1’s options: <b>LIVE-${esc(T.twin.key)}</b>${T.twin.kind ? ' · flip kind ' + esc(T.twin.kind) : ''}</dd><dt>Original twin</dt><dd>${T.twin.row ? `<a href="#ex-${esc(ds)}-${esc(XP.slug(T.twin.row))}">${esc(T.twin.row)}</a>` : `<code>${esc(T.twin.cell)}</code> (not in this generation)`} · ${esc(T.twin.arm)} · same X1, unrevised case <code>${esc(String(T.twin.x2 || '').replace(/^DR-/, '').replace(/@v1$/, ''))}</code></dd>` : ''}</dl></div>`;
   // before / after
   h += `<div class="blk"><h3>Before → after: how the served case was built</h3>
     <p class="note">Operator lineage from X1 to the served case (each step’s operator from the scenario store’s <code>lineage</code>).</p>

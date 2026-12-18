@@ -14,6 +14,11 @@ Unrelated-case (random / lookalike) val replies are re-scored against the base p
 (results/nocase-ref/<base>/refs.jsonl; R118, R137), never samples.jsonl's key-scored `correct` (kept as `kok`).
 
     python3 docs/site/build_explorer.py            # ~1 min (2026-12-15: gen1..gen4, 8 models; ~183 MB of xdata)
+
+2026-12-17 (Claude subagent; Peter 6:45 PM ET: the explorer must be current for gen5): LATE_GENS adds gen5 and its
+per-model / P1 sets, and MODELS gains SFT gen5's replies on the same (pre-repair) val cells. Their rows and texts are
+written AFTER the val rows, and gen5's val replies are stored after everything else, so the content shards of the
+earlier build stay byte-identical (only the last old shard and new shards change; checked by cmp at build time).
     BB_XDATA_OUT=/some/dir python3 docs/site/build_explorer.py   # dry run elsewhere (size checks)
 """
 from __future__ import annotations
@@ -45,13 +50,32 @@ GENS = [  # dataset key, label, golden.jsonl. Texts are deduplicated by content,
     ("gen3first", "SFT gen3-first (train; the RL-start set)", "results/sft/gen3-first/golden.jsonl"),
     ("gen4", "SFT gen4 (train; gen3-first + revised compositions)", "results/sft/gen4/golden.jsonl"),
 ]
+# 2026-12-17: gen5 (gen4 - 72 dropped + 206 regenerated on the repaired X1s; M72) and the per-model / P1 sets built
+# from its rows (M78, M81, M82). Processed after the val rows (see the module note). gen5-olmo3 is superseded (O92:
+# 140 of 234 not_governed rows missing); gen5-olmo3b is its fix (M81). The P1 sets are the same rows and targets with
+# the detailed v4 prompt (amendment 2g / 2i).
+LATE_GENS = [
+    ("gen5", "SFT gen5 (train; the paper's T1 adapter)", "results/sft/gen5/golden.jsonl"),
+    ("gen5qwen", "gen5-qwen35 (Qwen 3.5 9B)", "results/sft/gen5-qwen35/golden.jsonl"),
+    ("gen5llama", "gen5-llama31 (Llama 3.1 8B)", "results/sft/gen5-llama31/golden.jsonl"),
+    ("gen5olmo", "gen5-olmo3 (Olmo 3 7B; superseded, O92)", "results/sft/gen5-olmo3/golden.jsonl"),
+    ("gen5olmob", "gen5-olmo3b (Olmo 3 7B; O92 fix, M81)", "results/sft/gen5-olmo3b/golden.jsonl"),
+    ("gen5p1", "gen5-p1 (Granite, detailed v4 prompt)", "results/sft/gen5-p1/golden.jsonl"),
+    ("gen5qwenp1", "gen5-qwen35-p1 (Qwen, v4 prompt)", "results/sft/gen5-qwen35-p1/golden.jsonl"),
+    ("gen5llamap1", "gen5-llama31-p1 (Llama, v4 prompt)", "results/sft/gen5-llama31-p1/golden.jsonl"),
+]
 # Cell files, first hit wins (setdefault). Ids never conflict across these files (checked 2026-12-15: every shared id
 # has the same x1/x2). gen3-ng: gen3's random + lookalike cells; gen4/cells.json: the 196 revised-composition cells
 # (key = C′'s verdict, twin_cell = the original cell of the same X1).
 CELL_FILES = ["results/sft/gen1/cells.json", "results/sft/gen2/new/cells.json", "data/datasets/pairs-v1/cells-full.json",
               "results/sft/gen3-ng/cells.json", "results/sft/gen4/cells.json",
               "results/pairs-v1/eval-val/cells-val-m48.json",
-              "results/pairs-v1/eval-val/cells-val-gen2dist.json"]
+              "results/pairs-v1/eval-val/cells-val-gen2dist.json",
+              # 2026-12-17: gen5's 206 regenerated cells (ids end -r69 / -r69b / -r69f; X1 = the repaired @vN version):
+              # 164 flips (g1, g1-retry, delta/g1) + 42 distinguished (g2, delta/g2, option-a/run). Checked: no cell id
+              # has two different (x1, x2) across these files.
+              "results/sft/gen5/g1/cells.json", "results/sft/gen5/g1-retry/cells.json", "results/sft/gen5/delta/g1/cells.json",
+              "results/sft/gen5/g2/cells.json", "results/sft/gen5/delta/g2/cells.json", "results/sft/gen5/option-a/run/cells.json"]
 EV = "results/pairs-v1/eval-val"
 # Val cells: cells-val-m48.json is cells-val.json with 26 unrelated-case (random) cells redrawn by M48 (zero decisive
 # counterpart); the gen3-era runs ran on it. Older models' replies on the 26 redrawn cells come from their -m48rand runs.
@@ -74,11 +98,15 @@ MODELS = [  # key, label, base policy (whose F/K-prefilled no-case reference sco
     ("gen3first1ep", "SFT gen3-first 1 epoch · v4min prompt", "granite", "sft-gen3first1ep-v4minB",
      "sft-gen3first1ep-v4minB-gen2dist"),
     ("qwensft", "Qwen3.5 9B SFT (gen3 rows) · v4min prompt", "qwen", "qwensft-v4minB", "qwensft-v4minB-gen2dist"),
+    # 2026-12-17: SFT gen5 on these same pre-repair cells (2,184 + 536 samples; manifest 2026-12-17T09:33). The paper
+    # reads gen5 on the .r69h cells (runs *-r69h), which are not in this view: see training-data.html for those cells.
+    ("gen5", "SFT gen5 · v4min prompt (pre-repair val cells)", "granite", "sft-gen5-v4minB", "sft-gen5-v4minB-gen2dist"),
     # gen4 (training 2026-12-15; evals queued by scripts/gen4_queue_20261215.sh). When they finish, add:
     # ("gen4", "SFT gen4 · v4min prompt", "granite", "sft-gen4-v4minB", "sft-gen4-v4minB-gen2dist"),
     # sft-gen4-v4minB-revcomp / -styleswap run on cells-val-revcomp.json / cells-val-styleswap.json: add those cell files
     # to VAL_CELLS first (see the note above), then append the two runs to the gen4 entry.
 ]
+LATE_MODELS = {"gen5"}   # val-reply texts stored after everything else (see the module note)
 NG_ARMS = ("random", "lookalike")   # not_governed arms: scored against the base no-case reference, never the key
 REL_OF_ARM = {"self": "follows", "neighbor": "follows", "transfer": "follows", "noflip": "follows", "revised": "follows",
               "xd_neighbor": "follows", "xd_noflip": "follows", "hardneg": "follows",
@@ -270,7 +298,8 @@ def main():
         return feat_cache[sid]
 
     # ---- training generations
-    for ds, label, path in GENS:
+    def add_gens(gens):
+      for ds, label, path in gens:
         for r in jl(path):
             m = r["meta"]
             c = cells.get(m["cell"], {})
@@ -302,7 +331,7 @@ def main():
             elif arm == "revised" or (ckey and ckey != row.get("x1gold")):
                 row["keyok"] = ("target ≠ X1 gold (revised key)" if not ckey or row["choice"] == f"LIVE-{ckey}"
                                 else "target ≠ X1 gold and ≠ revised key")
-            elif arm in NG_ARMS and m.get("source") == "onpolicy_nocase":
+            elif arm in NG_ARMS and str(m.get("source") or "").startswith("onpolicy_nocase"):   # + _qwen35 / _llama31 / _olmo3b
                 row["keyok"] = "target ≠ X1 gold (base no-case verdict)"
             else:
                 row["keyok"] = "target ≠ X1 gold"
@@ -315,13 +344,7 @@ def main():
             texts.append(tx)
             chains.append(c.get("chain") or [])
         print(ds, "rows", sum(1 for x in rows if x["ds"] == ds), file=sys.stderr)
-    by_cell = {(x["ds"], x["cell"]): x["id"] for x in rows}
-    n_twin = Counter()
-    for x, tx in zip(rows, texts):
-        if "twin" in tx:
-            tx["twin"]["row"] = by_cell.get((x["ds"], tx["twin"]["cell"]))
-            n_twin["linked" if tx["twin"]["row"] else "twin not in this generation"] += 1
-    print("revised twins", dict(n_twin), file=sys.stderr)
+    add_gens(GENS)
 
     # ---- val cells with model replies
     served2 = json.load(open(ROOT / EV / "served-cases-gen2.json"))
@@ -405,7 +428,9 @@ def main():
                 else:
                     ok = s.get("correct")
                 d = {"i": s["idx"], "ok": ok, "ch": ch, "rel": s.get("model_relation"), "via": vf["via"],
-                     "off": s.get("off_menu"), "t": store.put(txt) if s["idx"] == 0 and c["cell"] not in sealed else -1}
+                     "off": s.get("off_menu"),
+                     "t": ((store.put(txt) if key not in LATE_MODELS else ("defer", txt))
+                           if s["idx"] == 0 and c["cell"] not in sealed else -1)}
                 if ng:
                     d["kok"] = s.get("correct")
                 out.append(d)
@@ -423,6 +448,24 @@ def main():
     print("val rows", sum(1 for x in rows if x["ds"] == "val"), "sealed (served case is test-split):", sealed, file=sys.stderr)
     print("not_governed replies vs base reference:", dict(sorted(n_ng.items())), file=sys.stderr)
 
+    # ---- 2026-12-17: gen5 and its per-model / P1 sets, then gen5's deferred val replies (keeps old shards stable)
+    add_gens(LATE_GENS)
+    n_def = 0
+    for res in replies:
+        for key, out in res.items():
+            for d in out:
+                if isinstance(d["t"], tuple):
+                    d["t"] = store.put(d["t"][1])
+                    n_def += 1
+    print("late-model val reply texts stored after the late gens:", n_def, file=sys.stderr)
+    by_cell = {(x["ds"], x["cell"]): x["id"] for x in rows}
+    n_twin = Counter()
+    for x, tx in zip(rows, texts):
+        if "twin" in tx:
+            tx["twin"]["row"] = by_cell.get((x["ds"], tx["twin"]["cell"]))
+            n_twin["linked" if tx["twin"]["row"] else "twin not in this generation"] += 1
+    print("revised twins", dict(n_twin), file=sys.stderr)
+
     # ---- dictionary-code the columns
     dicts, cols = {}, {}
     for k in COLS:
@@ -438,8 +481,8 @@ def main():
     et = datetime.now(timezone(timedelta(hours=-5))).strftime("%Y-%m-%d %H:%M ET")
     index = {"built": et, "n": len(rows), "cols": COLS, "dict": dicts, "col": cols, "text": texts, "chain": chains,
              "replies": replies, "models": [{"key": k, **runinfo[k]} for k, *_ in MODELS], "tstarts": starts,
-             "test": test,
-             "datasets": [{"key": k, "label": lab, "path": p} for k, lab, p in GENS] +
+             "test": test, "tokens": token_stats(),
+             "datasets": [{"key": k, "label": lab, "path": p} for k, lab, p in GENS + LATE_GENS] +
                          [{"key": "val", "label": "val eval cells (+ no-case control)", "path": ", ".join(VAL_CELLS)}]}
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
     print("texts", sum(len(s) for s in store.shards), "shards", len(store.shards), file=sys.stderr)
@@ -449,6 +492,41 @@ def main():
     (OUT / "summary.json").write_text(json.dumps(summary, indent=1))
 
     build_scenarios(rows, chains)
+
+
+TOK_KEYS = {  # explorer dataset key -> (training-data.json section, key, tokenizer label)
+    "gen1": ("history", "gen1", "Granite"), "gen1min": ("history", "gen1-min", "Granite"),
+    "gen2": ("history", "gen2", "Granite"), "gen3": ("history", "gen3", "Granite"),
+    "gen3first": ("history", "gen3-first", "Granite"), "gen4": ("sets", "gen4", "Granite"),
+    "gen5": ("sets", "gen5", "Granite"), "gen5qwen": ("sets", "gen5-qwen35", "Qwen3.5"),
+    "gen5llama": ("sets", "gen5-llama31", "Llama 3.1"), "gen5olmo": ("sets", "gen5-olmo3", "Olmo 3"),
+    "gen5olmob": ("sets", "gen5-olmo3b", "Olmo 3"), "gen5p1": ("sets", "gen5-p1", "Granite"),
+    "gen5qwenp1": ("sets", "gen5-qwen35-p1", "Qwen3.5"), "gen5llamap1": ("sets", "gen5-llama31-p1", "Llama 3.1"),
+}
+
+
+def token_stats():
+    """2026-12-17: whole-set token statistics (prompt p, target c, total t) from build_data_pages.py stats' JSON, which
+    tokenizes every set through the trainer's encode. Rows must match this build's golden.jsonl row count, else the
+    set is left out (stale JSON)."""
+    f = ROOT / "docs/site/xdata/training-data.json"
+    if not f.exists():
+        return {}
+    S = json.loads(f.read_text())
+    paths = {k: p for k, _, p in GENS + LATE_GENS}
+    out = {}
+    for k, (sec, key, tok) in TOK_KEYS.items():
+        d = (S.get(sec) or {}).get(key) or {}
+        t = (d.get("tokens") or {}).get("*")
+        if not t:
+            continue
+        n_rows = sum(1 for _ in open(ROOT / paths[k]))
+        if t["t"]["n"] != n_rows:
+            print("token stats stale for", k, t["t"]["n"], "!=", n_rows, file=sys.stderr)
+            continue
+        out[k] = {"tok": tok, **t}
+    print("token stats for", sorted(out), file=sys.stderr)
+    return out
 
 
 def test_counts(cells):

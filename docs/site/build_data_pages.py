@@ -310,16 +310,33 @@ def cmd_stats():
 
     # --- history: earlier generations' rows per arm
     out["history"] = {}
+    tkg = toks.get("ibm-granite/granite-4.2-8b") or AutoTokenizer.from_pretrained("ibm-granite/granite-4.2-8b")
     for g in HISTORY:
         R = load(f"results/sft/{g}/golden.jsonl")
         out["history"][g] = dict(rows=len(R), arms=dict(Counter(r["meta"]["arm"] for r in R)))
+        # 2026-12-17: token lengths for the earlier (all-Granite) generations too, same encode as the sets above, so
+        # the Data explorer can compare gen1 -> gen5; checked against build_examples on 25 rows per generation.
+        P = tkg([r["prompt_text"] for r in R], add_special_tokens=False)["input_ids"]
+        Cc = tkg([r["completion"] for r in R], add_special_tokens=False)["input_ids"]
+        sample = R[:: max(1, len(R) // 25)][:25]
+        ex_s, _ = build_examples(sample, tkg, verify_format=False, max_length=None)
+        idx = {r["id"]: i for i, r in enumerate(R)}
+        ok = sum(1 for e in ex_s if e.n_prompt == len(P[idx[e.meta["id"]]]) and e.n_completion == len(Cc[idx[e.meta["id"]]]) + 1)
+        out["checks"][f"encode {g}"] = f"{ok}/{len(ex_s)} rows equal to training.sft_data.build_examples ({len(sample)} sampled)"
+        per_arm = defaultdict(lambda: dict(p=[], c=[], t=[]))
+        for r, p_, c_ in zip(R, P, Cc):
+            for a in (r["meta"].get("arm"), "*"):
+                for k, v in (("p", len(p_)), ("c", len(c_) + 1), ("t", len(p_) + len(c_) + 1)):
+                    per_arm[a][k].append(v)
+        out["history"][g]["tokens"] = {a: {k: q(v) for k, v in d.items()} for a, d in per_arm.items()}
+        print(g, len(R), "max", out["history"][g]["tokens"]["*"]["t"]["max"], flush=True)
 
     out.update(status_stats())
     STATS.parent.mkdir(exist_ok=True)
     STATS.write_text(json.dumps(out, indent=1, ensure_ascii=False))
     print(json.dumps(out["checks"], indent=1))
     print("diff", json.dumps({k: v for k, v in out["diff"].items() if k != "per_arm"}))
-    print("status", json.dumps(status))
+    print("status", json.dumps(out["status"]))   # 2026-12-17: was `status` (NameError after the JSON was written)
 
 
 # RENDER
@@ -383,6 +400,7 @@ def build():
 <div class="kpi a"><b>{D['new']}</b><span>regenerated on the repaired X1 ({pa['same_domain_flip'].get('regenerated',0)+pa['transfer_flip'].get('regenerated',0)} flip, {pa['distinguished'].get('regenerated',0)} distinguished)</span></div>
 <div class="kpi g"><b>{n(ev['val']['in_set'])} · {n(ev['test']['in_set'])}</b><span>in-set eval cells, val · test ({ev['val']['x1']} · {ev['test']['x1']} X1s)</span></div>
 </div>
+<p class="note">This is the Data section's main summary. Related: <a href="generations.html#gen5">SFT generations</a> (gen1 → gen5, the gen4 → gen5 entry with val losses per set), the <a href="explorer.html">Data explorer</a> (gen5 and every per-model / P1 set down to the single row, with token lengths for every generation), <a href="data.html">Data notes</a> (the gen1-era relationship notes, with a dated status of what is superseded), <a href="pp-data.html">Paper pack: Data</a>.</p>
 <p class="meta">Counts computed by <code>docs/site/build_data_pages.py stats</code> from the files named in each section, {E(S['clock'])}; training status from the orchestrator state of {E(S['status_time'] or '?')}. Labels: <b>V</b> = VERIFIED (computed here from the named file), <b>R</b> = RECORD (read in the named record), <b>I</b> = INFERRED.</p>
 </div></section>
 <nav class="jump" aria-label="Sections"><div class="in"><a href="#gen5">gen5 by arm</a><a href="#tokens">Token lengths</a><a href="#ng">not_governed targets</a><a href="#repair">Back-flip repair</a><a href="#sets">Per-model sets</a><a href="#prompts">Prompts</a><a href="#eval">Eval cells</a><a href="#changelog">Changelog</a><a href="#wrong">What would prove this wrong</a></div></nav>
@@ -643,7 +661,7 @@ def build():
 <ul>
 <li>A gen5 row whose prompt or completion differs from gen4's under the same id: the "identical" column says 0 such rows ({D['changed_same_id']} found) {{V}}.</li>
 <li>A per-model or P1 set whose non-not_governed reply differs from gen5's: the check above finds none {{V}}. If the Llama template had dropped date text unevenly, the "prompts with date text" count would be non-zero.</li>
-<li>A run that trains on a file other than the one named: the orchestrator job's <code>DATA</code> path is what is shown in the config column's source (<code>docs/ops/orchestrator/jobs.yaml</code>); the queued runs (<code>g5p1-train</code>, <code>qp1-train</code>, <code>lp1-train</code>, <code>olmo3b-train</code>) had not started at {E(S['status_time'] or '?')}, so their status here goes stale as soon as they start.</li>
+<li>A run that trains on a file other than the one named: the orchestrator job's <code>DATA</code> path is what is shown in the config column's source (<code>docs/ops/orchestrator/jobs.yaml</code>). {("Every set's adapter existed at stats time (" + E(S['clock']) + "), so the status column is final." ) if all(v["adapter"] for v in S["status"].values()) else ("Not trained at stats time (" + E(S['clock']) + "): " + ", ".join(f"<code>{E(k)}</code>" for k, v in S["status"].items() if not v["adapter"]) + "; their status goes stale as soon as they finish.")} <span class="lb">(2026-12-17 7 PM ET: this line was hard-coded to "queued" for g5p1 / qp1 / lp1 / olmo3b; now computed from the status scan.)</span></li>
 <li>The eval counts treat a cell as in set unless <code>in_set</code> is <code>false</code>; a runner that ignores the mark would score the out-of-set cells too (M73: <code>allpairs.py</code> did not read <code>in_set</code> before P15).</li>
 </ul>
 <p class="meta">Page built by <code>docs/site/build_data_pages.py</code> (stats {E(S['clock'])}). Old copies of the pages this changed are in <code>docs/site/versions/</code>.</p>
@@ -728,13 +746,13 @@ def page(body: str) -> str:
 
 
 POINTER = ('<!-- training-data:start (docs/site/build_data_pages.py) -->\n<section class="band"><div class="wrap"><p class="callout amber"><b>Current data (gen5, 2026-12-17):</b> '
-           'this page covers {what}. For gen5, the per-model SFT sets (Qwen, Llama, Olmo, P1), the training prompts and the frozen val/test cells see '
+           'this page covers {what}. The main summary of the current data (gen5, the per-model SFT sets (Qwen, Llama, Olmo, P1), the training prompts and the frozen val/test cells) is '
            '<a href="training-data.html">Training data now</a>.</p></div></section>\n<!-- training-data:end -->\n')
 
 
 def pointers():
-    for f, what, tag in (("generations.html", "gen1 to gen4", "v-before-training-data-pointer"),
-                         ("data.html", "the gen1-era relationships and mix", "v-before-training-data-pointer")):
+    for f, what, tag in (("generations.html", "every generation, gen1 to gen5, with the gen4 → gen5 entry", "v-before-training-data-pointer"),
+                         ("data.html", "the gen1-era relationships and mix, with a dated status (2026-12-17) of what is superseded", "v-before-training-data-pointer")):
         p = SITE / f
         t = p.read_text()
         v = SITE / "versions" / f"{p.stem}.{tag}{p.suffix}"
