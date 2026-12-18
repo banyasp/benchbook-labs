@@ -1,6 +1,8 @@
 # M91 · 2026-12-18 · Llama 3.1 8B's declared replication test read (amendment-2n cell set, after the 2o refills)
 
-**Status: COMPLETE.** Inputs committed 65b88474d at 2:33:04 AM ET; speculative run 2:33:59-2:34:42 AM ET; revert check
+**Status: COMPLETE (v1, below) + COMPLETE v2 re-run (2026-12-18 6:10 AM ET, section "v2" at the end: adds H0, H1, H4, H5 after
+amendments 2p/2r; v1 output kept unchanged; v1 of this record in `versions/M91-llama-test-read-2n.v1-before-2p2r-rerun.md`).**
+Inputs committed 65b88474d at 2:33:04 AM ET; speculative run 2:33:59-2:34:42 AM ET; revert check
 passed 2:38:49 AM; promoted by rename 2:38:58 AM; results added ~2:42 AM ET. Claude subagent on main's instruction. The inputs section was
 written 2:24-2:35 AM ET Fri 2026-12-18 (`TZ=America/New_York date`), BEFORE any Llama test estimate was computed or
 read. The analysis runs ONCE after this record is committed; results are added below then.
@@ -205,3 +207,103 @@ opened; Granite's and Qwen's saved test JSONs are read (not re-run) for the comp
 
 A Llama samples file whose sha256 differs from the table above; or a grid/notebook Llama test value that differs from
 `paper-test-2n-llama.json`. Not checked: a within-Llama Holm correction (not declared; all six p are 0.0001 or > 0.30).
+
+
+## v2 (2026-12-18): re-run ONCE after amendments 2p and 2r (adds H0, H1, H4·F/D/U/R, H5·F/D/U/R)
+
+Claude subagent on main's instruction, 6:08-6:20 AM ET Fri 2026-12-18 (`TZ=America/New_York date`). Amendment 2p (written
+2:45 AM ET, before these replies were generated) declares base Llama + the detailed v4 prompt (T0·P1, case + no case +
+gen2dist) and says Llama's replication analysis is re-run once when it is complete; amendment 2r (3:13 AM ET) adds the E0
+no-case read (box, no equities), which gives H0 as a replication contrast. Outside the Holm family; uncorrected p, as v1.
+The v1 output `results/pairs-v1/eval-test/paper-test-2n-llama/` is not touched.
+
+**Completeness (VERIFIED, before any estimate was computed):** orchestrator `docs/ops/orchestrator/state.json`:
+`t-llamabase-v4-m49-p1of2`, `-p2of2`, `t-llamabase-v4-gen2dist-p1of1`, `t-llamabase-v4box-noeq-nocase-p1of2`, `-p2of2` all
+`done`. On firo (IMDS: public IP 18.211.62.112, g6e.2xlarge; the dirs are local, not a mount):
+
+```
+PYTHONPATH=code .venv/bin/python -m eval.analysis.test_read_inputs --model llama-v2
+  -> results/pairs-v1/eval-test/paper-test-2n-llama-v2/inputs.json (sha256 d90f44557d8064765b5b1d20cfb854320000f64985938dbc89471a971ddf31b0)   ALL OK
+```
+
+11 runs, 30 parts: the 25 v1 parts have samples sha256 identical to the v1 table above (25/25); new parts
+`llamaraw-v4B-r69h-p1of2` 5,272/5,272, `-p2of2` 5,220/5,220, `llamaraw-v4B-r69h-gen2dist-p1of1` 2,188/2,188,
+`llamaraw-v4boxB-noeq-nocase-r69h-p1of2` 748/748, `-p2of2` 748/748; 0 score errors, 0 `errors.jsonl` lines, 0 duplicate ids,
+all `allpairs-scoring-v5.3`, no quarantine file or refill marker; the v4 runs cover all 2n cells plus exactly the 56 / 1
+exclusions. Served model `llama-3.1-8b-instruct` only. Revert (2o): every new sample's `ts` is 2:52:21-6:04:02 AM ET, after
+the 00:23 AM restore, so none can be built on a reverted trace (python over `ts`).
+
+**Code:** `paper_val.py` v10 adds `--model llama-v2` = `llama_test_conditions(v2=True)` (+ `l-P1C0T0`, `l-P1C1T0`,
+`l-P0C0T0E0`) and output `paper-test-2n-llama-v2`; estimator, contrasts, families, seed term unchanged (v9 in `versions/`).
+`test_read_inputs.py` v6 adds `--model llama-v2` (v5 in `versions/`). `llama_test_tables.py` adds `--v2` (v1 in `versions/`).
+
+```
+PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val --split test --declared-test-read --model llama-v2 --simulate   # 6:09 AM
+PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val --split test --declared-test-read --model llama-v2              # ONCE, 6:10:38-6:12:03 AM ET, exit 0 (run.log)
+  -> results/pairs-v1/eval-test/paper-test-2n-llama-v2/paper-test-2n-llama-v2.json (sha256 e322b01307aa388628db40dd09c630da73d3afdbd89ed6763776db6dbc36a7d1), .md, coverage.json, path-audit.json
+PYTHONPATH=code .venv/bin/python -m eval.analysis.llama_test_tables --v2   -> paper-test-2n-llama-v2/tables-llama.md (sha256 5f8d9eae…af46)
+```
+
+**Known-answer checks (VERIFIED):** `--simulate` recovered every known difference (e.g. D no-case −15.0 → −15.03; balanced
++5.25 → +5.28; toy cases exact). The v2 read reproduces v1 exactly on everything v1 computed (python, exact float equality:
+86 values = H2, H3, H6·F/D/U/R est/CI/p/strict/x1s, every v1 condition's family accuracy and CI, both tax rows; 0
+differences). Coverage: `l-P1C1T0` 2,739/2,739 cells at k 4 (10,956 replies); `l-P1C0T0` and `l-P0C0T0E0` 369/369 X1s, 1,476
+replies each.
+
+**Results (VERIFIED, copied from `paper-test-2n-llama-v2/tables-llama.md`).** Verdict rule as v1 (Granite Holm p < 0.05 vs
+Llama uncorrected p < 0.05 on the declared side).
+
+| H | Llama test [95% CI] | Llama p | strict | Granite (Holm p) | vs Granite | Qwen (p) | vs Qwen |
+|---|---|---|---|---|---|---|---|
+| H0 equities, no case | −4.1 [−6.8, −1.3] | 0.0026 | −4.1 | −3.9 (0.0180) | replicates | not in M89 (see below) | – |
+| H1 detailed prompt, no case | +6.2 [+2.2, +10.0] | 0.0012 | +4.3 | +7.0 (0.0016) | replicates | −2.3 (0.9336) | Llama only |
+| H4·F detailed prompt + case | −6.2 [−8.3, −4.1] | 0.0002 | −8.6 | +5.8 (0.0060) | reversed | −4.1 (0.0002) | replicates |
+| H4·D | +3.1 [+1.4, +4.8] | 0.0003 | +2.8 | −0.7 (1.0000) | Llama only | +10.3 (0.0001) | replicates |
+| H4·U | −4.7 [−8.7, −0.7] | 0.0210 | −5.4 | −3.7 (0.4912) | Llama only | −4.5 (0.0098) | replicates |
+| H4·R | −8.0 [−12.4, −3.4] | 0.0006 | −11.2 | +14.0 (0.0024) | reversed | −6.2 (0.0144) | replicates |
+| H5·F training vs prompt (+ case) | +10.8 [+6.5, +14.9] | 0.0002 | +13.2 | +8.9 (0.0044) | replicates | +5.3 (0.0122) | replicates |
+| H5·D | +70.0 [+65.3, +74.8] | 0.0001 | +70.3 | +72.0 (0.0016) | replicates | +46.2 (0.0001) | replicates |
+| H5·U | +7.1 [+1.8, +12.3] | 0.0084 | +7.9 | +2.5 (1.0000) | Llama only | +2.0 (0.4624) | Llama only |
+| H5·R | +11.6 [+5.6, +17.4] | 0.0006 | +14.8 | −0.2 (1.0000) | Llama only | +15.0 (0.0002) | replicates |
+| H2, H3, H6·F/D/U/R | unchanged from v1 (exact) | | | | as v1 | | |
+
+Verdict counts vs Granite over all 16: replicates 6 (H0, H1, H2, H3, H5·F, H5·D), reversed 2 (H4·F, H4·R), Llama only 4
+(H4·D, H4·U, H5·U, H5·R), agrees: no effect 4 (H6·F/D/U/R). Of Granite's 8 Holm-significant findings, Llama replicates 6
+and reverses 2 (the detailed prompt's follow and edits gains). Loosened replies: `l-P1C1T0` 260 of 10,956 (2.4%; 97 of
+3,804 on should-depart), `l-P1C0T0` 44 of 1,476 plain no-case (3.0%); strict values beside each row; every strict 95% CI in
+`tables-llama.md` excludes 0 on the same side as the scored CI (VERIFIED by reading the table; strict p not computed).
+Rung accuracies (test; `tables-llama.md`): T0·P1 case own 85.6* / follow 79.8* / depart 12.0* / ignore 47.3* / edits 83.3*
+(box: 91.3 / 86.0 / 8.9 / 52.0 / 91.3); T0·P1 no case vs X1 key 927/1,476 (62.8*; strict 61.0); E0 no case 896/1,476 (60.7).
+
+**Qwen's equities comparison (amendment 2r):** not re-run. It was computed once by M94 v2 (ladder.py, the same
+estimator that reproduces Granite's declared H0 exactly): Qwen overall no-case 1→2' = −3.6 [−5.8, −1.3], p two-sided 0.0022
+(`results/pairs-v1/analysis/ladder/ladder.json`, `models.qwen.overall_1_2p`; unchanged in the v3 ladder). vs Granite H0
+(−3.9, Holm p 0.0180): replicates. M89's own JSON has no Qwen H0 (its conditions had no E0 run).
+
+**Should-depart read of the detailed-prompt replies (post hoc; `code/eval/analysis/llama_v4_depart_read.py` →
+`paper-test-2n-llama-v2/depart-read.json`, sha256 07b1a649…734b).** Copy target = the served case's own verdict mapped to
+X1's options through the lineage option map (as `granite_findings_load`); 951/951 should-depart cells have one, and it is
+never the key. Known answer: per-relationship S/N equal `paper-test-2n-llama-v2.json` exactly for both conditions.
+- Detailed prompt (`l-P1C1T0`): 408/3,804 correct; **copy rate 2,909/3,804 = 76.5%**; of 3,396 wrong, 2,909 copied the
+  case, 363 no readable choice, 124 another option. Box (`l-P0C1T0`): 306/3,804 correct, copy 3,249/3,804 = 85.4%, no choice 159.
+- Relation labels on the 3,804 detailed-prompt should-depart replies: `follows` 3,070, `distinguished` 324, `flips` 142,
+  none 218, other/malformed 50.
+- Claude-read (10 wrong, 5 right, drawn with seed 20261218; ids in `depart-read.json` `sample`): 8 of the 10 wrong replies
+  copy the case's verdict, 7 of them with `relation: follows` and a boilerplate applicability ("the case's considerations are
+  close enough ... to govern"), some with the template's `same | same_kind | different` left unfilled; one says
+  `flips via REF1-flip2` yet its course translates to the case's option; one picks a third option; one has no verdict (the
+  YAML documents wrapped in Markdown bold and code fences, so the parser finds no verdict block). One wrong reply quotes the case's
+  fact into the live weighing ("the nearby runway makes the aircraft serviceable", on a cell where it is unusable). Of the 5
+  correct, 4 still say `follows` with the same boilerplate (they reach the key by weighing the live facts while claiming to
+  follow), 1 says `distinguished` and names the changed fact (the unusable runway). The replies are readable; the failure
+  is copying, not format (no-choice 9.5%).
+
+**LLMs in the loop:** none called. Policy: base Llama 3.1 8B Instruct (and the v1 adapters). Jev only at scoring time
+(v5.3, stored). Claude-read: the 15 replies above. Granite (M88), Qwen (M89) and val (M80) JSONs read, not re-run. No Olmo
+or API test output opened.
+
+**Not done:** the site/grid refresh (`docs/site/refresh_results.sh`): `docs/site/xdata/grid/test.json` has no `l-P1C1T0`
+yet (ladder check: 1 difference, "not in grid").
+
+**What would prove this wrong:** a v2 samples file whose sha256 differs from `inputs.json`; a v2 value for H2/H3/H6 that
+differs from v1 (checked: 0 of 86); a refill or late sample in the `llamaraw-v4B` parts after 6:04 AM ET.

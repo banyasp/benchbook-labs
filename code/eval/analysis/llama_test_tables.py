@@ -7,6 +7,10 @@ paper-test-2n/paper-test-2n.json (Granite test, M88), results/pairs-v1/eval-test
 Writes paper-test-2n-llama/tables-llama.md. No LLM, no reply is read.
 
     PYTHONPATH=code .venv/bin/python -m eval.analysis.llama_test_tables
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.llama_test_tables --v2
+        # v2 (2026-12-18 ~6:15 AM ET): the re-run after amendments 2p/2r (M91 addendum): reads paper-test-2n-llama-v2/
+        # paper-test-2n-llama-v2.json, writes paper-test-2n-llama-v2/tables-llama.md, and adds the three new candidates
+        # (base + detailed v4 with and without the case; base + box, no equities, no case). v1 in versions/.
 
 Replication rule (as M89, stated here, applied mechanically): Llama p is the uncorrected bootstrap p on the declared side
 (one-sided H1-H3, H4·D, H5·D; two-sided otherwise); significant = p < 0.05. Granite significant = Holm p < 0.05 (M88).
@@ -18,6 +22,7 @@ Replication rule (as M89, stated here, applied mechanically): Llama p is the unc
 The same rule is applied to Qwen's saved test result (M89) for the "vs Qwen" column (Granite replaced by Qwen p < 0.05).
 """
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -54,6 +59,12 @@ def verdict(g, q, ref_p="p_holm", who="Llama"):
 
 
 def main():
+    global QT, OUT, CANDS
+    if "--v2" in sys.argv[1:]:
+        QT = ROOT / "results/pairs-v1/eval-test/paper-test-2n-llama-v2/paper-test-2n-llama-v2.json"
+        OUT = ROOT / "results/pairs-v1/eval-test/paper-test-2n-llama-v2/tables-llama.md"
+        CANDS = [("l-P0C0T0E0", "T0·P0 no case, no equities (box)")] + CANDS[:2] + [
+            ("l-P1C0T0", "T0·P1 no case (v4)"), ("l-P1C1T0", "T0·P1 case (v4)")] + CANDS[2:]
     qt, gt, qq, qv = (json.load(open(p)) for p in (QT, GT, QQ, QV))
     Q, G, QW, V = (qt["contrasts_repl"]["Llama 3.1 8B"], gt["contrasts"], qq["contrasts_repl"]["Qwen 3.5 9B"],
                    qv["contrasts_repl"]["Llama 3.1 8B"])
@@ -79,7 +90,10 @@ def main():
     L += ["| candidate | " + " | ".join(CAT.values()) + " | no case vs X1 key |", "|---|" + "---|" * 7]
     for cid, lab in CANDS:
         for nm, R in (("test", qt), ("val", qv)):
-            e = R["conditions"][cid]
+            e = R["conditions"].get(cid)
+            if e is None:
+                L.append(f"| {lab}, {nm} (`{cid}`) | " + " | ".join(["not run"] * 7) + " |")
+                continue
             cells = []
             for k in CAT:
                 x = e["families"].get(k)

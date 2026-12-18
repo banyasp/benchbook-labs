@@ -12,6 +12,10 @@ of the 2n in-set cells; the extra cells are counted. The original-set inputs.jso
         # v5 (2026-12-18 ~2:30 AM ET): Llama 3.1 8B's declared replication test runs (amendments 2e, 2h-2j, 2m, 2n, 2o)
         # -> results/pairs-v1/eval-test/paper-test-2n-llama/inputs.json. v4 in versions/. Also records, per part, a
         # REFILL-DONE marker and the quarantine file's line count (2o), and refuses a part with a REFILL-PENDING marker.
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.test_read_inputs --model llama-v2
+        # v6 (2026-12-18 ~6:20 AM ET): the Llama replication read re-run once after amendments 2p (base Llama + detailed v4
+        # prompt, case + no case + gen2dist) and 2r (base Llama, box, no equities, no case) -> results/pairs-v1/eval-test/
+        # paper-test-2n-llama-v2/inputs.json. The v1 read (M91, paper-test-2n-llama/) is kept unchanged. v5 in versions/.
 """
 import argparse
 import hashlib
@@ -53,6 +57,10 @@ LLAMA_RUNS = {  # Llama 3.1 8B replication test runs (amendments 2e, 2h-2j, 2m, 
 LLAMA_EXCLUDED = {"llamasft-gen5-v4boxB-r69h": "amendment 2i: trained model + box prompt on case cells (test jobs cancelled, no folder)",
                   "llamaraw-v4B-r69h": "not declared on test (2e: base Llama with the box prompt only); H1, H4, H5 not testable for Llama",
                   "llamaraw-v4boxB-noeq-nocase-r69h": "E0 rung: declared for Granite only (2d); H0 not tested for Llama"}
+LLAMA_V2_RUNS = {**LLAMA_RUNS,   # v6: amendments 2p (T0·P1) and 2r (E0 rung)
+                 "llamaraw-v4B-r69h": "m49", "llamaraw-v4B-r69h-gen2dist": "gen2dist",          # base, P1 (v4), case + no case (2p)
+                 "llamaraw-v4boxB-noeq-nocase-r69h": "m49"}                                     # base, box, no equities, no case (2r)
+LLAMA_V2_EXCLUDED = {k: v for k, v in LLAMA_EXCLUDED.items() if k not in LLAMA_V2_RUNS}
 EXCLUDED = {"sft-gen5-v4boxB-r69h": "amendment 2i: trained model + box prompt on case cells, records only (7 partial parts)"}
 REFS = ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl"
 
@@ -79,13 +87,16 @@ def parts(run):
 def main():
     global OUT_DIR, RUNS, EXCLUDED, REFS
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", choices=["granite", "qwen", "llama"], default="granite")
+    ap.add_argument("--model", choices=["granite", "qwen", "llama", "llama-v2"], default="granite")
     model = ap.parse_args().model
     if model == "qwen":
         OUT_DIR, RUNS, EXCLUDED = "paper-test-2n-qwen", QWEN_RUNS, QWEN_EXCLUDED
         REFS = ROOT / "results/nocase-ref/qwen3.5-9b/refs.jsonl"
     elif model == "llama":
         OUT_DIR, RUNS, EXCLUDED = "paper-test-2n-llama", LLAMA_RUNS, LLAMA_EXCLUDED
+        REFS = ROOT / "results/nocase-ref/llama-3.1-8b-instruct/refs.jsonl"
+    elif model == "llama-v2":
+        OUT_DIR, RUNS, EXCLUDED = "paper-test-2n-llama-v2", LLAMA_V2_RUNS, LLAMA_V2_EXCLUDED
         REFS = ROOT / "results/nocase-ref/llama-3.1-8b-instruct/refs.jsonl"
     inset = {k: [c for c in json.load(open(f)) if c.get("in_set") is not False] for k, f in CELLS.items()}
     res = {"cells": {k: {"path": str(f.relative_to(ROOT)), "sha256": sha(f), "in_set": len(inset[k]),

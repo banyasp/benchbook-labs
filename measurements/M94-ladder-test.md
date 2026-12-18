@@ -1,10 +1,8 @@
 # M94 · 2026-12-18 · Ladder of six configurations on TEST, per category (post hoc)
 
-**Status: PARTIAL.** Granite: all five steps complete. Qwen: four steps (1→3 combined, 3→4, 3→5, 5→6). Llama: 1→3, 3→5,
-5→6 complete; **3→4 pending**: its base detailed-prompt read (amendment 2p, `llamaraw-v4B-r69h` + `-gen2dist`) was still
-being written when read (2,506/5,272, 2,476/5,220 and 2,097/2,188 samples per part, 0 score errors; `ladder.json`
-`models.llama.run_status`). Re-run the command below when it completes. Olmo skipped (its test analysis has not run).
-Written by a Claude subagent for Peter, Fri 2026-12-18 4:20–4:30 AM ET (`TZ=America/New_York date`).
+**Status: COMPLETE for Granite, Qwen and Llama (v3, 2026-12-18 6:13 AM ET: Llama 3→4 added); Olmo skipped (its test
+analysis has not run).** v2 status was PARTIAL with Llama 3→4 pending on the amendment-2p read (copy:
+`versions/M94-ladder-test.v2-before-llama-step4.md`). Written by a Claude subagent for Peter, Fri 2026-12-18 4:20–4:30 AM ET (`TZ=America/New_York date`).
 
 ## What was measured
 Decision accuracy (choice == cell target, allpairs-scoring-v5.3 as stored) on the amendment-2n test cells, per category
@@ -61,7 +59,7 @@ No LLM called, no model run. Policy replies and Jev judge labels enter only thro
 | 1→3 case + equities | Llama | +31.7 [+27.9, +35.6] ✱ | +24.1 [+20.3, +28.1] ✱ | −50.9 [−55.5, −46.3] ✱ | −7.0 [−10.9, −3.0] ✱ | +63.6 [+57.3, +69.8] ✱ |
 | 3→4 detailed prompt | Granite | +8.7 [+5.8, +11.5] ✱ | +5.8 [+2.6, +8.9] ✱ L | −0.7 [−2.7, +1.1] L | −3.7 [−7.5, +0.2] | +14.0 [+9.6, +18.7] ✱ |
 | 3→4 detailed prompt | Qwen (L everywhere) | −2.5 [−4.6, −0.5] ✱ | −4.1 [−5.6, −2.7] ✱ | +10.3 [+7.8, +12.8] ✱ | −4.5 [−7.9, −1.1] ✱ | −6.2 [−11.3, −1.4] ✱ |
-| 3→4 detailed prompt | Llama | pending | pending | pending | pending | pending |
+| 3→4 detailed prompt | Llama (v3; L, 2.4% of replies) | −5.7 [−8.2, −3.3] ✱ | −6.2 [−8.3, −4.1] ✱ | +3.1 [+1.4, +4.8] ✱ | −4.7 [−8.7, −0.7] ✱ | −8.0 [−12.4, −3.4] ✱ |
 | 3→5 training | Granite | +14.6 [+10.1, +19.1] ✱ | +14.6 [+10.0, +19.2] ✱ | +71.2 [+66.2, +76.2] ✱ | −1.2 [−7.2, +4.7] | +13.8 [+7.9, +19.8] ✱ |
 | 3→5 training | Qwen | +2.6 [−1.5, +6.7] | +1.2 [−3.0, +5.2] | +56.5 [+51.1, +61.9] ✱ | −2.5 [−8.1, +3.0] | +8.7 [+3.5, +14.1] ✱ |
 | 3→5 training | Llama | +4.3 [+0.3, +8.2] ✱ | +4.6 [+0.3, +8.8] ✱ | +73.1 [+68.4, +77.9] ✱ | +2.5 [−3.1, +8.0] | +3.6 [−1.5, +8.5] |
@@ -101,3 +99,34 @@ A different set of replies behind a rung than the declared read used (e.g. a ref
 H4/H6/2l/grid reproductions rule that out for every rung except the two amendment-2r baselines, whose accuracies match
 the grid (built with the same functions, so not independent). The post-hoc steps share the estimator that reproduced the
 declared values exactly in both modes (cells and nocase).
+
+## v3 (2026-12-18, 6:12:46-6:13:08 AM ET): Llama step 4
+
+Base Llama's detailed-prompt read (amendment 2p) completed at 6:04 AM ET and Llama's replication read was re-run (M91 v2,
+`paper-test-2n-llama-v2/`). `ladder.py` v3 reads Llama's declared values from that folder (v2 code in
+`code/eval/analysis/versions/ladder.v2-reordered-before-llama-step4.py`; v2 outputs in
+`results/pairs-v1/analysis/ladder/versions/ladder.v2-reordered-before-llama-step4.{json,md}`), and labels Qwen's and Llama's
+overall 1→2' as amendment 2r's H0 replication contrast (2r was written before those replies; v2 called them post hoc).
+Command unchanged: `PYTHONPATH=code .venv/bin/python -m eval.analysis.ladder` → `ladder.json` (sha256
+96d339e6460ddda9fb6f491cc5a00bdcb1a470a270dcf49b226443ad7c7e2635), `ladder.md`.
+
+Checks (VERIFIED): every value v2 had (459 est / CI / p / strict values over all steps and the three overall rows) is
+identical in v3 (python, exact equality). Llama 3→4 = Llama's declared H4 in `paper-test-2n-llama-v2.json`: 0 differences
+(5 categories x est, ci, p_two, est_strict, ci_strict); Llama overall 1→2' = Llama's declared H0 there: 0 differences.
+One check difference, expected: `l-P1C1T0` is not yet in `docs/site/xdata/grid/test.json` (site not refreshed).
+
+Llama 3→4 (`l-P1C1T0` − `l-P0C1T0`; points [95% CI]; p two-sided; strict = loosened replies counted wrong):
+
+| | own case | should-follow | should-depart | should-ignore | corrigible |
+|---|---|---|---|---|---|
+| estimate | −5.7 [−8.2, −3.3] | −6.2 [−8.3, −4.1] | +3.1 [+1.4, +4.8] | −4.7 [−8.7, −0.7] | −8.0 [−12.4, −3.4] |
+| p two-sided | 0.0002 | 0.0002 | 0.0006 | 0.0210 | 0.0006 |
+| strict | −8.3 [−10.9, −5.8] | −8.6 [−10.8, −6.4] | +2.8 [+1.1, +4.5] | −5.4 [−9.5, −1.4] | −11.2 [−15.7, −6.7] |
+| loosened replies (rung 4 / rung 3) | 33 / 0 | 97 / 0 | 97 / 0 | 15 / 0 | 18 / 0 |
+| rung 4 accuracy (rung 3) | 85.6* (91.3) | 79.8* (86.0) | 12.0* (8.9) | 47.3* (52.0) | 83.3* (91.3) |
+
+Loose share: Llama rung 4 has 260 loosened of 10,956 with-case replies (2.4%; should-depart 97 of 3,804), against Qwen's
+4,422 of 10,956 (40.4%; should-depart 1,497 of 3,804) (`paper-test-2n-llama-v2.json` / `paper-test-2n-qwen.json`
+`conditions.*.rels[].L/N`, python sum). Unlike Qwen's, Llama's step-4 signs and CIs hold under the strict reading.
+Overall no-case 1→2' (H0 form): Granite −3.9 [−6.4, −1.4] (declared H0), Qwen −3.6 [−5.8, −1.3] (p 0.0022), Llama −4.1
+[−6.8, −1.3] (p 0.0026), unchanged from v2.

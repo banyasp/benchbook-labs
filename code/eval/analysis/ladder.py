@@ -2,6 +2,11 @@
 
     PYTHONPATH=code .venv/bin/python -m eval.analysis.ladder          # -> results/pairs-v1/analysis/ladder/ladder.{json,md}
 
+v3 (2026-12-18 ~6:20 AM ET): Llama's declared read is now paper-test-2n-llama-v2 (the M91 re-run after amendments 2p/2r),
+so Llama 3→4 is checked against its declared H4 and Llama's overall 1→2' against its H0. Qwen's and Llama's overall 1→2'
+are labelled as amendment 2r's replication contrast (declared before those replies were generated; outside the Holm
+family), not "post hoc". Nothing else changes. v2 in versions/ (ladder.v2-reordered-before-llama-step4.py).
+
 Rungs (Granite names; E0 = no equities list, P0 box / P1 detailed v4 prompt, C case served, T0 base / T1 gen5 SFT):
   1 P0C0T0E0  base, no equities, no case (the grid's grey baseline)
   2 P0C1T0E0  base, no equities, case
@@ -44,7 +49,7 @@ EVT = ROOT / "results/pairs-v1/eval-test"
 GRID = ROOT / "docs/site/xdata/grid/test.json"
 CATS = ["O", "F", "D", "U", "R"]
 DECL = {"granite": ("paper-test-2n", "Granite 4.2 8B", "g"), "qwen": ("paper-test-2n-qwen", "Qwen 3.5 9B", "q"),
-        "llama": ("paper-test-2n-llama", "Llama 3.1 8B", "l")}
+        "llama": ("paper-test-2n-llama-v2", "Llama 3.1 8B", "l")}   # v3: was paper-test-2n-llama (M91 v1, no H0/H1/H4/H5)
 E0_RUN = {"qwen": "qwenraw-v4boxB-noeq-nocase-r69h", "llama": "llamaraw-v4boxB-noeq-nocase-r69h"}   # amendment 2r
 L_P1_RUNS = [("llamaraw-v4B-r69h", "r69h"), ("llamaraw-v4B-r69h-gen2dist", "r69h")]                # amendment 2p
 
@@ -169,7 +174,7 @@ def main():
         x = P.estimate(plain["2'"], plain[1], ["nocase"], mode="cells", seed_var=0.0, B=B)
         overall = {"step": "1→2' overall", "A": R["2'"].id, "B": R[1].id, "est": x["est"], "ci": x["ci"], "p_two": x["p_two"],
                    "excludes0": x["ci"][0] > 0 or x["ci"][1] < 0, "x1s": x["x1s"],
-                   "kind": "declared H0" if model == "granite" else "post hoc (H0 analogue; not declared for this model)"}
+                   "kind": "declared H0" if model == "granite" else "H0 replication contrast (amendment 2r; outside Holm)"}
         # ---- checks: declared H4 / H6 (byfamily) and Granite's 2l row reproduced exactly; rung accuracies == grid ----
         chk = {}
         bf = dj["byfamily"][lab]
@@ -208,8 +213,8 @@ def main():
             d = [k for k in ("est", "ci", "p_two") if json.dumps(row["cats"][fk][k]) != json.dumps(dc[h][k])]
             d += [] if (row["A"], row["B"]) == (dc[h]["A"], dc[h]["B"]) else ["conditions differ"]
             chk[f"2'→3 {P.FAM[fk][0]} vs declared {h}"] = {"compared": "est, ci, p_two", "differences": d}
-        if model == "granite":
-            h0 = dj["contrasts"]["H0"]
+        if model == "granite" or dc.get("H0", {}).get("status") is None and "H0" in dc:   # v3: Llama v2 has H0
+            h0 = dc["H0"]
             d = [k for k in ("est", "ci", "p_two") if json.dumps(overall[k]) != json.dumps(h0[k])]
             d += [] if (overall["A"], overall["B"]) == (h0["A"], h0["B"]) else ["conditions differ"]
             chk["1→2' overall vs declared H0"] = {"compared": "est, ci, p_two", "differences": d}
