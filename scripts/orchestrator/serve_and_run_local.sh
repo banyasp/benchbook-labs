@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# v4 (2026-12-18 ~12:40 AM ET, Claude revert-recovery subagent; docs/ops/revert-recovery-20261218.md): pull_back no
+# longer copies the box's results/costs/ (judge-calls.jsonl), results/costs.json, results/COSTS.md,
+# results/provenance.jsonl or any *.sqlite* over firo's. v3's pull_back rsynced the box's own judge-calls.jsonl over
+# firo's every 60 s (reproduced: a 5-line firo ledger became the box's 3 lines), so firo's Jev ledger was whichever box
+# synced last. The box's log is now mirrored to results/costs/boxes/<box>.judge-calls.jsonl and its new lines are
+# appended to firo's ledger by scripts/orchestrator/judge_log_merge.py pull-box (flock; per-box byte offset). v3 in versions/.
 # v3 (2026-12-17 12:26 PM ET): remote start `cd X || exit 1; setsid ... &` (v2's `cd X && setsid ... &` backgrounded the
 # and-list: ssh was held until the client ended, so no periodic sync, and $! was not the client's process group;
 # reproduced: 20.35 s vs 0.20 s for a 20 s job, pid = pgid only after). v2 in versions/.
@@ -18,7 +24,8 @@
 #    argument tokens under results/ (cells files; an ev.sh run dir's own files = its resume state), and a PART=i/n runbook
 #    read's *-p<i>of<n> run-dir files. Then a stamp file is written on the box.
 #  - Every SYNC_S seconds (default 60) and at the end, box -> firo: every file under results/ and logs/ newer than the stamp
-#    (so only what this command wrote; never the box's judge cache), so the daemon's progress files grow on firo.
+#    (so only what this command wrote; never the box's judge cache, results/costs/, costs.json, COSTS.md or
+#    provenance.jsonl), so the daemon's progress files grow on firo. The box's Jev log is append-merged (v4 note above).
 #    The box's provenance log goes to results/provenance-box/<job>.jsonl (BENCHBOOK_PROVENANCE), synced back like the rest.
 #    The box's judge cache is box-local (results/judge_cache.sqlite on the box; never copied back).
 #  - Other commands (audits, analyses, cp ...) run on firo as in serve_and_run.sh, after a sync-back.
@@ -55,12 +62,18 @@ if [ -n "$LORA" ]; then
   export LORA_EXPECT=$AD
 fi
 TUN=""; RPID=""; STAMP=""
-pull_back() {   # box -> firo: files under results/ and logs/ newer than this command's stamp
+pull_back() {   # box -> firo: files under results/ and logs/ newer than this command's stamp, minus firo's ledgers/caches
   [ -n "$STAMP" ] || return 0
-  local L; L=$(mktemp)
-  $S "cd $MAIN && find results logs -type f -newer $STAMP ! -name 'judge_cache.sqlite*' ! -path 'logs/orch-local/*.pid' 2>/dev/null" > $L \
-    && [ -s $L ] && rsync -a --files-from=$L -e "ssh $SO" ubuntu@$BOX:$MAIN/ $MAIN/
-  local rc=$?; rm -f $L; return $rc
+  local L rc rc2; L=$(mktemp)
+  # v4: never copy over firo's ledgers or caches (results/costs/, costs.json, COSTS.md, provenance.jsonl, *.sqlite*)
+  $S "cd $MAIN && find results logs -type f -newer $STAMP ! -name '*.sqlite*' ! -path 'results/costs/*' \
+      ! -path results/costs.json ! -path results/COSTS.md ! -path results/provenance.jsonl ! -path 'logs/orch-local/*.pid' 2>/dev/null" > $L \
+    && { [ ! -s $L ] || rsync -a --files-from=$L -e "ssh $SO" ubuntu@$BOX:$MAIN/ $MAIN/; }
+  rc=$?; rm -f $L
+  # the box's Jev call log: mirrored, and its new lines appended to firo's ledger (append-merge, never overwrite)
+  python3 $MAIN/scripts/orchestrator/judge_log_merge.py pull-box --root $MAIN --box $BOXNAME --host $BOX --ssh "ssh $SO" \
+    --remote $MAIN/results/costs/judge-calls.jsonl; rc2=$?
+  [ $rc = 0 ] && rc=$rc2; return $rc
 }
 cleanup() {
   if [ -n "$RPID" ]; then $S "kill -TERM -- -$RPID 2>/dev/null; sleep 3; kill -KILL -- -$RPID 2>/dev/null" >/dev/null 2>&1
