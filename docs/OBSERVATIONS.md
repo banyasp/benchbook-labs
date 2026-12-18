@@ -69,7 +69,7 @@ X2 `.../DR-CORPUS-NX-5fc36ca8-xf6@v1.yaml` (Mozambique-cyclone transfer + flip, 
     (flag notes that cite other LIVE-/REF1- ids, or that share most tokens with the document-level note); a cheap Jev
     call can confirm "does this note describe how LIVE-Fx differs from REF1-Fy?".
   - Fix for the paper: both notes rewritten in Appendix C to describe only their own pair; the edit is disclosed in the
-    appendix lead and comment (Overleaf commit after 7:35 PM ET). Training data unchanged.
+    appendix lead and comment (Overleaf commit 3b6b954, 7:23 PM ET). Training data unchanged.
 ### O94 · 2026-12-17 · Claude Haiku 5.5 on Bedrock blocks every detailed-prompt (v4) no-case request; with a case, or with the box prompt, it answers
 - What was observed (VERIFIED, saved errors file): in round 0 of `results/pairs-v1/eval-val/haiku55-v4B-r69h`, all 75
   no-case (`control`) requests were refused with `RefusalError: refusal (stop_reason:content_filtered)`. The run started
