@@ -258,3 +258,15 @@ by 1:11 AM; 11 running Olmo parts follow when they end. Test analyses refuse a r
   check gives 1,218 of 1,218 for its pre-revert samples. (3) The M89 analysis code read no reverted file: re-run in a scratch
   overlay with the reverted and with the restored store, its output was identical except `generated_et`. The M89 results
   stand as read.
+
+## Amendment 2p (written Fri 2026-12-18 2:45 AM ET, before any of these test replies is generated)
+
+Peter (Fri 2026-12-18, about 3 AM ET): add the missing **base Llama 3.1 8B Instruct with the detailed prompt (scaffold
+`v4`) test read**, WITH the no-case control (cells P1C1T0 and P1C0T0) plus distinguished/hard-negative (gen2dist), on the
+same test cells as every other read, scored on the amendment-2n set. Reason: amendment 2e declared only box-prompt reads
+for Llama; after amendment 2g redefined H5 as T1·P0[v4min] − T0·P1[v4] (and H1, H4 use T0·P1), Llama's H1, H4 and H5
+could not be tested (found by Llama's replication analysis, M91). Qwen already has this read (`qwenbase-v4`).
+Outside the Holm family, like all replication reads. Same model settings, sampling (T 1.0 / top_p 0.95), scoring (v5.3)
+and statistics. Llama's replication analysis is re-run once when this read is complete, adding H1, H4 and H5; the
+already-reported H2, H3, H6 values cannot change (they do not use this read). Olmo has the same gap (box-prompt reads
+only); not added here (Peter to decide).
