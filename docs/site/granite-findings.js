@@ -1,7 +1,9 @@
 /* Granite findings page (docs/site/granite-findings.html; Claude subagent, 2026-12-17 evening; M86).
    Reads xdata/granite-findings/{findings,reads,estimator-check}.json, written by code/eval/analysis/granite_findings*.py.
    TEST numbers are post-hoc exploratory (the declared test read, M85, is not re-run). Dependency-free; values are inserted
-   with textContent only. Colours: bigfig.css slots (validated there and in M86 with validate_palette.py). */
+   with textContent only. Colours: bigfig.css slots (validated there and in M86 with validate_palette.py).
+   2026-12-18 (Peter): visible labels say "category" for the relationship groups ("family" = source family); data keys
+   unchanged. Old: versions/granite-findings.v-before-categories-rename.js. */
 {
   const NS = "http://www.w3.org/2000/svg";
   const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
@@ -426,7 +428,7 @@
     [["options", ["2", "3+"], "option count of X1"], ["held_out", ["false", "true"], "held-out X1 (targeting content)"]].forEach(([sn, vals, lab]) => {
       h("div", "gf-sub", lab, t);
       const tb = h("table", "num", null, t), hr = h("tr", null, null, h("thead", null, null, tb));
-      h("th", null, "family", hr); vals.forEach(v => { F.cands.forEach(c => h("th", null, `${v === "false" ? "not held out" : v === "true" ? "held out" : v + " options"} · ${c[1]}`, hr)); h("th", null, `${v === "false" ? "not held out" : v === "true" ? "held out" : v + " options"} · T1·P0→P0 − T0·P1`, hr); });
+      h("th", null, "category", hr); vals.forEach(v => { F.cands.forEach(c => h("th", null, `${v === "false" ? "not held out" : v === "true" ? "held out" : v + " options"} · ${c[1]}`, hr)); h("th", null, `${v === "false" ? "not held out" : v === "true" ? "held out" : v + " options"} · T1·P0→P0 − T0·P1`, hr); });
       const bd = h("tbody", null, null, tb);
       F.fams.forEach(([fk, fl]) => {
         const r = h("tr", null, null, bd); h("td", null, fl, r);
@@ -456,7 +458,7 @@
   function controls() {
     const c1 = document.getElementById("gf-rel-ctl");
     seg(c1, [["test", "Test (post-hoc)"], ["val", "Val"]], st1.split, v => { st1.split = v; relChart(); }, "Split");
-    sel(c1, [["all", "All relationships"], ...F.fams.map(([k, l]) => [k, l])], st1.fam, v => { st1.fam = v; relChart(); }, "Family filter");
+    sel(c1, [["all", "All relationships"], ...F.fams.map(([k, l]) => [k, l])], st1.fam, v => { st1.fam = v; relChart(); }, "Category filter");
     legend(document.getElementById("gf-rel-leg"), [...F.cands.map(c => [col(c[0]), `${c[1]} (${c[2]})`]), ["var(--bf-ink)", "tick = same X1s with no case"]]);
     const c2 = document.getElementById("gf-copy-ctl");
     seg(c2, [["test", "Test (post-hoc)"], ["val", "Val"]], st2.split, v => { st2.split = v; copyChart(); }, "Split");
@@ -479,7 +481,7 @@
     const c8 = document.getElementById("gf-dist-ctl");
     seg(c8, [["test", "Test (post-hoc)"], ["val", "Val"]], st8.split, v => { st8.split = v; distChart(); }, "Split");
     seg(c8, [["dK", "ΔK"], ["dF", "ΔF"]], st8.axis, v => { st8.axis = v; distChart(); }, "Distance");
-    seg(c8, [["D", "should-depart"], ["F", "follow + own + edited"], ["all", "all but unrelated"]], st8.fam, v => { st8.fam = v; distChart(); }, "Family");
+    seg(c8, [["D", "should-depart"], ["F", "follow + own + edited"], ["all", "all but unrelated"]], st8.fam, v => { st8.fam = v; distChart(); }, "Category");
     legend(document.getElementById("gf-dist-leg"), F.cands.map(c => [col(c[0]), c[1]]));
   }
 

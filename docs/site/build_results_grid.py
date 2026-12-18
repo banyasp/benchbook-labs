@@ -36,6 +36,11 @@ S / N from the raw replies with its own code (baseline_check) and stops if they 
 baseline's "No case served" row equals the bottom-left cell and that its own-case row equals the plain no-case accuracy
 (scored `correct`) on the own-case X1s. Test: post-hoc exploratory. Old v6: versions/build_results_grid.v7-before-baseline-column.py.
 
+v8 (Peter, 2026-12-18, ~10:45 PM ET): user-visible text calls the relationship groups (should-follow, should-depart,
+should-ignore, corrigible-to-edits, own case, balanced) CATEGORIES, as the paper does; "family" now means only a source
+family (the split unit), and the Holm set is "the 16 declared tests". JSON keys (`families`, `fams`) are unchanged.
+Old: versions/build_results_grid.v-before-categories-rename.py.
+
 Every number is copied from eval.analysis.paper_val's saved output (results/pairs-v1/eval-val/paper-val/
 {paper-val.json, coverage.json, path-audit.json}), except: the Haiku 5.5 and Gemini 3.5 Flash-Lite columns, which
 paper_val does not cover: those are computed here WITH paper_val's own functions (load_cond, case_view, nocase_view,
@@ -129,7 +134,7 @@ RELS = [("self", "Own case", "O"), ("neighbor", "In-domain neighbor", "F"), ("tr
         ("transfer_flip", "Flip-transfer", "D"), ("distinguished", "Distinguished", "D"),
         ("random", "Unrelated case (vs base no-case reference)", "U"), ("revised", "Revised C′", "R")]
 FAMS = [("F", "Should-follow (6 relationships, macro)"), ("D", "Should-depart (4, macro)"), ("U", "Should-ignore (unrelated)"),
-        ("R", "Corrigible-to-edits (revised)"), ("BAL", "Balanced overall (mean of the 4 families)")]
+        ("R", "Corrigible-to-edits (revised)"), ("BAL", "Balanced overall (mean of the 4 categories)")]
 FAMNAME = {"O": "own case", "F": "should-follow", "D": "should-depart", "U": "should-ignore", "R": "corrigible-to-edits",
            "NC": "no-case accuracy"}
 
@@ -199,7 +204,7 @@ def hyp_desc(hid):
 HYP_LEGEND = ("Each test is a paired difference in choice accuracy (percentage points), A minus B (the condition codes in grey), "
               "on what both sides cover: the same live scenarios for H0 and H1 (each scored against its key); the same cells "
               "for H4-H6; for H2 and H3, A's case cells against the same scenarios' no-case replies scored against each cell's "
-              "key. A family value is the mean over the family's relationships. Interval = 95% percentile bootstrap that "
+              "key. A category value is the mean over the category's relationships. Interval = 95% percentile bootstrap that "
               "resamples live scenarios (X1 clusters, 10,000 draws, the same draws for both sides), widened by a training-seed "
               "term when a trained model is compared with a base model or another adapter. Holm-adjusted p over the 16 Granite "
               "tests only; Qwen, Llama and Olmo are replications, coloured by their unadjusted p.")
@@ -283,7 +288,7 @@ def extra_conditions(pv, B):
         for fk, f in ref["families"].items():
             m = mine["families"].get(fk)
             if m is None or abs(m["acc"] - f["acc"]) > 1e-9 or max(abs(a - b) for a, b in zip(m["ci"], f["ci"])) > 1e-9:
-                diffs.append(f"family {fk}")
+                diffs.append(f"category {fk}")
         check[cid] = {"compared_rels": len(ref["rels"]), "compared_families": len(ref["families"]), "differences": diffs}
         if diffs:
             raise SystemExit(f"known-answer check FAILED for {cid}: {diffs[:8]} (paper_val code and its saved output disagree; "
@@ -662,19 +667,19 @@ BODY = r"""<main>
 <section class="band"><div class="wrap">
 <p class="meta">Results · final results grid · built by <code>docs/site/build_results_grid.py</code> · <span id="built">loading…</span></p>
 <h1>Final results grid</h1>
-<p class="lede">One block per model. <b>Each column is a candidate</b>: trained weights plus an inference harness (T0 = base, T1 = SFT; P0 = short box prompt <code>v4box</code>, P1 = detailed prompt <code>v4</code>; T1·P0→P0 = gen5 SFT, trained on the barebones prompt and inferred with it, <code>v4min</code>). <b>Each row is what is served at evaluation</b>: a case in one of the case–trace relationships (then the family rows and a balanced overall), or <b>no case</b>. Choice accuracy %, val split. <b>Hover</b> a cell for its n, interval and runs; <b>click</b> for the run details.</p>
+<p class="lede">One block per model. <b>Each column is a candidate</b>: trained weights plus an inference harness (T0 = base, T1 = SFT; P0 = short box prompt <code>v4box</code>, P1 = detailed prompt <code>v4</code>; T1·P0→P0 = gen5 SFT, trained on the barebones prompt and inferred with it, <code>v4min</code>). <b>Each row is what is served at evaluation</b>: a case in one of the case–trace relationships (then the category rows and a balanced overall), or <b>no case</b>. Choice accuracy %, val split. <b>Hover</b> a cell for its n, interval and runs; <b>click</b> for the run details.</p>
 <div class="ctl">
 <div class="seg" role="group" aria-label="Split"><span class="lbl">Split</span><button id="sp-val" aria-pressed="true">Val</button><button id="sp-test" aria-pressed="false">Test (pending)</button></div>
 <div class="seg" role="group" aria-label="Colours"><span class="lbl">Colours</span><button id="cs-ryg" aria-pressed="true">Red–yellow–green</button><button id="cs-cvd" aria-pressed="false">Colour-blind safe</button></div>
 <div class="seg" role="group" aria-label="Scoring rule"><span class="lbl">Rule</span><button id="r-as" aria-pressed="true">As scored (v5.3, loosened*)</button><button id="r-strict" aria-pressed="false">Strict (loosened = wrong)</button></div>
 </div>
-<div class="tabs" role="tablist"><button role="tab" id="t-grid" aria-selected="true" aria-controls="v-grid">Served × candidates</button><button role="tab" id="t-hyp" aria-selected="false" aria-controls="v-hyp">Hypotheses H0–H6 by family</button></div>
+<div class="tabs" role="tablist"><button role="tab" id="t-grid" aria-selected="true" aria-controls="v-grid">Served × candidates</button><button role="tab" id="t-hyp" aria-selected="false" aria-controls="v-hyp">Hypotheses H0–H6 by category</button></div>
 <p class="note" id="test-banner" hidden></p>
 <div id="test-pending" class="pend" hidden><b>Test: pending.</b> <span id="test-why"></span> When main says the declared test analysis has run, regenerate with <code>--test-analysis-ran</code>; until then this page shows val only.</div>
 <div id="v-grid" role="tabpanel" aria-labelledby="t-grid">
 <div class="ctl">
 <div class="seg" role="group" aria-label="Models" id="f-models"><span class="lbl">Models</span></div>
-<label class="seg"><span class="lbl">Rows</span><select class="f" id="f-fam"><option value="all">all relationships + families</option><option value="O">own case</option><option value="F">should-follow</option><option value="D">should-depart</option><option value="U">should-ignore</option><option value="R">corrigible-to-edits</option><option value="sum">family rows only</option></select></label>
+<label class="seg"><span class="lbl">Rows</span><select class="f" id="f-fam"><option value="all">all relationships + categories</option><option value="O">own case</option><option value="F">should-follow</option><option value="D">should-depart</option><option value="U">should-ignore</option><option value="R">corrigible-to-edits</option><option value="sum">category rows only</option></select></label>
 </div>
 <div class="seg" role="group" aria-label="Candidates" id="f-conds"><span class="lbl">Candidates</span></div>
 <div class="legend"><span>0%</span><span class="bar" id="lg"></span><span>100%</span><span>· 50% = yellow; 75–100 is stretched so 93 and 98 differ visibly; the number is always printed. Hatched = no val run.</span></div>
@@ -687,7 +692,7 @@ BODY = r"""<main>
 </div>
 <div id="v-hyp" role="tabpanel" aria-labelledby="t-hyp" hidden>
 <p class="note" id="hlegend"></p>
-<p class="note">Amendment 2f (Peter, 2026-12-17 10:14 AM ET): the primary family is <b>16 tests, Holm at α 0.05, on Granite</b>: H0, H1 (no-case accuracy), H2 (should-follow), H3 (should-depart), and H4, H5, H6 each on all four families. Directional: H1 &gt; 0, H2 &gt; 0, H3 &lt; 0, H4 and H5 &gt; 0 on should-depart; everything else two-sided. Own case and the balanced overall are shown beside, never tested. Qwen, Llama and Olmo are replications <b>outside</b> the Holm family: their colours use the uncorrected p. VAL, exploratory.</p>
+<p class="note">Amendment 2f (Peter, 2026-12-17 10:14 AM ET): the primary analysis is <b>16 declared tests, Holm at α 0.05, on Granite</b>: H0, H1 (no-case accuracy), H2 (should-follow), H3 (should-depart), and H4, H5, H6 each on all four categories. Directional: H1 &gt; 0, H2 &gt; 0, H3 &lt; 0, H4 and H5 &gt; 0 on should-depart; everything else two-sided. Own case and the balanced overall are shown beside, never tested. Qwen, Llama and Olmo are replications <b>outside</b> the 16 declared tests: their colours use the uncorrected p. VAL, exploratory.</p>
 <div class="keyrow" id="hkey"></div>
 <div id="hyp"></div>
 </div>
@@ -702,7 +707,8 @@ BODY = r"""<main>
 <li><b>Cells:</b> the frozen .r69h val cells (590 in-set cells, 75 X1s), k = 4 replies per cell. Relationship accuracy = share of replies whose translated choice matches the target (the answer key; C′'s verdict for revised; for <b>unrelated</b>, the same model family's BASE no-case verdict with facts and considerations prefilled, R118, on the M48-far cells only). API models have no base reference, so their unrelated row is not scored.</li>
 <li><b>No case served (row):</b> the candidate's no-case replies on all the X1s in the val set, against each X1's key (<code>nocase_plain</code> in paper_val). For the trained candidate T1·P0→P0 this row is scored with the box prompt (<code>v4box</code>, asterisk; limitation L1, amendment 2j). <b>Diagnostic row (E0):</b> the same for base with the short box prompt and no equities list (P0C0T0E0); it exists only for base · box candidates. The per-relationship no-case baseline on the same X1s is not shown here: see the hypotheses tab and the case-effect heatmap on the Big figure page.</li>
 <li><b>Candidates:</b> T0·P0 = base + <code>v4box</code>; T0·P1 = base + <code>v4</code>; T1·P0→P0 = gen5 SFT inferred with <code>v4min</code>, its exact training prompt (every gen5 training row carries only the barebones line “<span id="tline"></span>”, RECORD: verified by main 2026-12-17; amendment 2h). T1·P1→P1 (trained on the detailed prompt) does not exist yet. gen5 + <code>v4box</code> (secondary) and the crossed cell (gen5 + <code>v4</code>) are under “Other runs”.</li>
-<li><b>Family rows:</b> macro mean over the family's relationships; balanced = mean of should-follow, should-depart, should-ignore and corrigible-to-edits.</li>
+<li><b>Category rows:</b> macro mean over the category's relationships; balanced = mean of should-follow, should-depart, should-ignore and corrigible-to-edits.</li>
+<li>Called “categories” in the paper; older records say “families”. (“Family” alone means a source family, the unit the splits are made by.)</li>
 <li><b>Intervals:</b> 95% X1-cluster bootstrap (10,000 draws); SFT columns add the training-seed term (M63 upper bound, <span id="sig"></span> pts SD).</li>
 <li><b>Generations are not shown</b> (gen1-gen4 and the gen3 variants are on <a href="diagnostics.html">Diagnostics</a>); SFT here is gen5 for every model.</li>
 </ul>
@@ -781,7 +787,7 @@ BODY = r"""<main>
     }
     const v = val(e), ns = notesFor(col, c, e, kind, id);
     const nf = ['F', 'D', 'U', 'R'].filter(f => c.families[f]).length;
-    const n = e.N != null ? `${Math.round(e.S)}/${e.N}` : kind === 'fam' && id === 'BAL' ? `${nf} families` : (e.rels ? `${e.rels.length} rel.` : '');
+    const n = e.N != null ? `${Math.round(e.S)}/${e.N}` : kind === 'fam' && id === 'BAL' ? `${nf} categories` : (e.rels ? `${e.rels.length} rel.` : '');
     return `<td class="c${useSens(col) ? ' sens' : ''}${col.baseline ? ' base' : ''}"><button style="--cbg:${BBScale.bg(v)};--cfg:${BBScale.fg(v)}" data-k="${esc(uid + '|' + kind + '|' + id)}" aria-expanded="false" aria-describedby="tip">` +
       `<b>${f1(v)}${ns.length ? '<i class="ast">*</i>' : ''}</b><span>${esc(n)}</span></button></td>`;
   }
@@ -840,7 +846,7 @@ BODY = r"""<main>
 
   function noteText(id, c, e) {
     if (id === 'loose') return `${e.L} replies in this cell were placed by the LOOSENED course fallback (v5.1: options not listed). Strict value (loosened = wrong): ${e.acc_strict != null ? f1(e.acc_strict) + '%' : 'not saved for this entry'}.`;
-    if (id === 'bal3') return 'Balanced over the families this candidate has: ' + ['F', 'D', 'U', 'R'].filter(f => c.families[f]).map(f => FAMLAB[f]).join(', ') + ' (missing: ' + ['F', 'D', 'U', 'R'].filter(f => !c.families[f]).map(f => FAMLAB[f]).join(', ') + '), so it is not comparable with a 4-family balanced value.';
+    if (id === 'bal3') return 'Balanced over the categories this candidate has: ' + ['F', 'D', 'U', 'R'].filter(f => c.families[f]).map(f => FAMLAB[f]).join(', ') + ' (missing: ' + ['F', 'D', 'U', 'R'].filter(f => !c.families[f]).map(f => FAMLAB[f]).join(', ') + '), so it is not comparable with a 4-category balanced value.';
     if (id === 'nostrict') return 'No strict value is saved for this entry; the as-scored value is shown.';
     if (id === 'l1') return (D.cands.find(x => x.nocase_note) || {}).nocase_note;
     return D.notes[id];
@@ -900,7 +906,7 @@ BODY = r"""<main>
     for (const m of D.hyp) {
       if (hidM.has(m.pre)) continue;
       const by = {}; for (const t of m.tests) by[t.id] = t;
-      h += `<div class="blk"><h3>${esc(m.model)}</h3><p class="bsub">${m.holm ? 'primary family: 16 tests, Holm at α 0.05' : 'replication, outside the Holm family: uncorrected p'}</p><div class="gw"><table class="g hm"><thead><tr><th class="rh">Contrast</th>` + COLS.map(c => `<th>${esc(c[1])}</th>`).join('') + '</tr></thead><tbody>';
+      h += `<div class="blk"><h3>${esc(m.model)}</h3><p class="bsub">${m.holm ? 'primary: 16 declared tests, Holm at α 0.05' : 'replication, outside the 16 declared tests: uncorrected p'}</p><div class="gw"><table class="g hm"><thead><tr><th class="rh">Contrast</th>` + COLS.map(c => `<th>${esc(c[1])}</th>`).join('') + '</tr></thead><tbody>';
       for (const [hid, lab] of ROWS) {
         if (hid === 'H5m' && m.holm) continue;
         const any = Object.keys(by).some(k => k === hid || k.startsWith(hid + '·'));
@@ -941,7 +947,7 @@ BODY = r"""<main>
     const {m, hid, fk, t} = findHyp(key);
     if (fk === 'O' || fk === 'BAL') {
       const info = fk === 'BAL' ? m.bal[hid] : ((t && t.own_case) || m.own[hid]);
-      return `<h4>${esc(m.model)} · ${esc(hid)} · ${fk === 'O' ? 'own case' : 'balanced (4 families)'}</h4><div class="big">${sg(info.est)} pts <span class="mu">95% CI ${sci(info.ci)}</span></div><div class="mu">Shown beside the tests; not part of the Holm family (amendment 2f).</div>`;
+      return `<h4>${esc(m.model)} · ${esc(hid)} · ${fk === 'O' ? 'own case' : 'balanced (4 categories)'}</h4><div class="big">${sg(info.est)} pts <span class="mu">95% CI ${sci(info.ci)}</span></div><div class="mu">Shown beside the tests; not one of the 16 declared tests (amendment 2f).</div>`;
     }
     if (!t || t.status === 'pending') return `<h4>${esc(m.model)} · ${esc(hid)}</h4>${t && t.desc ? '<div>' + esc(t.desc) + '</div>' : ''}<div><b>Pending</b>: ${esc(t ? t.A + ' − ' + t.B : '')} — a side has no complete val run yet.</div>`;
     const [cls, lab, why] = hypStatus(t, m.holm);
@@ -1055,7 +1061,7 @@ BODY = r"""<main>
     $('f-conds').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; hidC.has(c) ? hidC.delete(c) : hidC.add(c); b.setAttribute('aria-pressed', String(!hidC.has(c))); save(); render(); };
 
     $('notelist').innerHTML = Object.values(v.notes).map(n => `<li>${esc(n)}</li>`).join('') + '<li>Loosened replies: a cell counting replies placed by the v5.1 omitted-option-list course fallback; the hover gives how many and the strict value.</li>';
-    $('src').innerHTML = '<b>Sources:</b> ' + v.sources.map(s => '<code>' + esc(s) + '</code>').join(', ') + ' (written by <code>code/eval/analysis/paper_val.py</code>; M80, <code>docs/paper/results-val-20261217.md</code>); Haiku 5.5 and Gemini 3.5 Flash-Lite columns computed by the builder with paper_val\'s functions after a known-answer check (Luna P1 reproduced exactly: ' + esc(Object.entries(v.known_answer_check).map(([k, x]) => k + ' ' + x.compared_rels + ' relationships, ' + x.compared_families + ' families, ' + x.differences.length + ' differences').join('; ')) + '). Test declaration amendment 2f: <code>docs/TEST-DECLARATION-2026-12-15.md</code>. No test-split result is read.';
+    $('src').innerHTML = '<b>Sources:</b> ' + v.sources.map(s => '<code>' + esc(s) + '</code>').join(', ') + ' (written by <code>code/eval/analysis/paper_val.py</code>; M80, <code>docs/paper/results-val-20261217.md</code>); Haiku 5.5 and Gemini 3.5 Flash-Lite columns computed by the builder with paper_val\'s functions after a known-answer check (Luna P1 reproduced exactly: ' + esc(Object.entries(v.known_answer_check).map(([k, x]) => k + ' ' + x.compared_rels + ' relationships, ' + x.compared_families + ' categories, ' + x.differences.length + ' differences').join('; ')) + '). Test declaration amendment 2f: <code>docs/TEST-DECLARATION-2026-12-15.md</code>. No test-split result is read.';
     render();
   }).catch(err => { $('built').textContent = 'could not load data: ' + err.message; });
   addEventListener('claude:export', e => {
@@ -1084,9 +1090,9 @@ def page():
     head = tpl[: tpl.index("</head>")]
     head = re.sub(r"<title>.*?</title>", "<title>Final results grid · Benchbook notebook</title>\n"
                   '<meta name="claude:search" content="A colour-graded results grid for a research project: one block per model, '
-                  'rows are case-trace relationships and family averages, columns are the experimental conditions (training, '
+                  'rows are case-trace relationships and category averages, columns are the experimental conditions (training, '
                   'equities, prompt, case). Hover a cell for counts, interval and runs, click for run details; a second tab shows '
-                  'the hypothesis tests per family with pass or fail colouring. Like a heatmap scorecard.">', head, flags=re.S)
+                  'the hypothesis tests per category with pass or fail colouring. Like a heatmap scorecard.">', head, flags=re.S)
     head = re.sub(r'<link rel="stylesheet" href="barchart.css">\s*<script src="barchart.js" defer></script>\s*', "", head)
     hdr = re.search(r'<header class="site">.*?</header>\s*<nav class="sub".*?</nav>', tpl, re.S).group(0)
     hdr = hdr.replace(' aria-current="page"', "").replace('<a href="results-grid.html">', '<a href="results-grid.html" aria-current="page">')

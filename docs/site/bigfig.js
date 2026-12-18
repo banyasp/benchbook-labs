@@ -6,7 +6,9 @@
    v8 (Peter, 2026-12-18): Families view, val and test: a grey baseline bar first in each family group for rows that carry
    one (row.base, copied by the builder from the results grid's Baseline column; Granite), plus a 1.5px dashed reference
    line in the secondary ink across the group at its height (dataviz mark spec). Rows without a baseline keep their bars;
-   the slot stays empty so the groups line up across rows. Old: versions/bigfig.v-before-baseline-bars.js. */
+   the slot stays empty so the groups line up across rows. Old: versions/bigfig.v-before-baseline-bars.js.
+   v9 (Peter, 2026-12-18): visible text says "category" for the relationship groups (the paper's word; "family" = source
+   family); data keys unchanged. Old: versions/bigfig.v-before-categories-rename.js. */
 {
   const NS = "http://www.w3.org/2000/svg";
   const CH = 6.7, LH = 14;                  // glyph width and line height at 12px
@@ -171,7 +173,7 @@
             if (b.nc !== undefined && !g.nc) h("div", null, b.nc ? `No case on these X1s (same candidate, nothing served): ${fmt(b.nc)}` + (b.nc.x != null ? " (reply × cell views)" : " (macro)") : "No case on these X1s: no no-case run for this candidate.", tp);
             const other = b === raw ? raw.alt : raw;
             if (other) h("div", "m", (b === raw ? "Sensitivity, inferred with v4min (the exact training prompt): " : "Main value, inferred with v4box (as T0·P0): ") + (other.miss ? other.miss : fmt(other) + (other.lo != null ? ` [${f1(other.lo)}, ${f1(other.hi)}]` : "") + (other.nc ? `; its no case on these X1s ${fmt(other.nc)}` : "")), tp);
-            if (b.fam) h("div", "m", `Family: ${b.fam} (macro mean).`, tp);
+            if (b.fam) h("div", "m", `Category: ${b.fam} (macro mean).`, tp);
             for (const p of b.parts || []) h("div", "m", p, tp);
             for (const n of b.notes || []) h("div", "m", n, tp);
           });
@@ -204,7 +206,7 @@
       const i_ = h("i", null, null, s); i_.style.background = swatchCss(0, false);
       const ln = h("i", null, null, s); ln.style.cssText = "width:18px;height:0;border-radius:0;border-top:1.5px dashed var(--bf-ink2)";
       h("b", null, "B. Baseline", s);
-      s.append("base model, no case, no equities, box prompt, untrained (grey bar first in each family; dashed line = its height; Granite only; same values as the results grid's Baseline column)");
+      s.append("base model, no case, no equities, box prompt, untrained (grey bar first in each category; dashed line = its height; Granite only; same values as the results grid's Baseline column)");
       s.style.whiteSpace = "normal";
     }
     const n = h("span", null, "Hatched = no case served (last group of every row). T1·P0→P0 = gen5 SFT at its training prompt v4min (amendment 2h); its no-case bar is scored with the box prompt (*, limitation L1). API models: P0 and P1 in slots 1 and 2.", host);
@@ -338,7 +340,7 @@
           h("b", null, `${r.h} · ${p.model}`, tp);
           h("div", null, r.text, tp);
           h("div", null, `${sg(p.est)} pts, 95% CI [${sg(p.ci[0])}, ${sg(p.ci[1])}]; ${p.x1s} X1s`, tp);
-          h("div", "m", `p (declared side ${r.dir}) ${p.p.toFixed(4)}` + (p.holm != null ? `; Holm ${p.holm.toFixed(4)} (${pass ? "passes" : "does not pass"} at 0.05)` : "; outside the Holm family"), tp);
+          h("div", "m", `p (declared side ${r.dir}) ${p.p.toFixed(4)}` + (p.holm != null ? `; Holm ${p.holm.toFixed(4)} (${pass ? "passes" : "does not pass"} at 0.05)` : "; outside the 16 declared tests"), tp);
           h("div", "m", `${p.verdict}; strict rule (loosened = wrong) ${sg(p.strict)}`, tp);
           if (p.star) h("div", "m", "* " + p.star, tp);
         });

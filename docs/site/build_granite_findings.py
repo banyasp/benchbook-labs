@@ -3,6 +3,8 @@
 Every number in the static text is read here from xdata/granite-findings/findings.json, reads.json and
 estimator-check.json (written by code/eval/analysis/granite_findings*.py), so the text cannot drift from the data.
 The charts are drawn by granite-findings.js from the same files.
+2026-12-18 (Peter, ~10:45 PM ET): visible text says CATEGORY for the relationship groups (the paper's word; "family" =
+source family). Old: versions/build_granite_findings.v-before-categories-rename.py.
 
     python3 docs/site/build_granite_findings.py && python3 docs/site/apply_nav.py
 """
@@ -356,7 +358,7 @@ usually picks the served verdict. That verdict is the key on edited cells and th
 {RD['unreadable_forms']['g-P0C1T0']['forms'].get('prose, no YAML documents', 0)}, a tool call instead of a decision
 {RD['unreadable_forms']['g-P0C1T0']['forms'].get('tool call instead of a decision', 0)}, YAML with an unreadable verdict or options
 {RD['unreadable_forms']['g-P0C1T0']['forms'].get('YAML present, verdict or options unreadable', 0)}. Detailed: {RD['unreadable_forms']['g-P1C1T0']['n_none']}. {tag('V')}</li>
-<li>H6 (trained on detailed vs trained on box, each at its own prompt) moves nothing: every family within ±{H6_MAX:.1f} pts on test, readability unchanged. H5's depart gain is all choice
+<li>H6 (trained on detailed vs trained on box, each at its own prompt) moves nothing: every category within ±{H6_MAX:.1f} pts on test, readability unchanged. H5's depart gain is all choice
 (accuracy among readable {sg(H5['D']['acc_readable']['diff'])}). {tag('V')}</li>
 <li>Val agrees on the split (H4 edits: readable {sg(H4v['R']['readable']['diff'])}, among readable {sg(H4v['R']['acc_readable']['diff'])}). {tag('V')}</li>
 </ul>
@@ -436,7 +438,7 @@ picks LIVE-O1); a not_governed on a cross-domain transfer; and hold / defer pick
 <section class="band sec alt" id="sec-paper"><div class="wrap">
 <h2>10. Paper candidates (3–5 figures or tables)</h2>
 <ol>
-<li><b>The ladder per family, with no case beside it</b> (section 1, families). Claim: a served case alone helps following and hurts departing; SFT
+<li><b>The ladder per category, with no case beside it</b> (section 1, categories). Claim: a served case alone helps following and hurts departing; SFT
 keeps the first and fixes the second. Evidence: declared H2, H3, H5 (all pass Holm); test should-depart {acc(T, 'T0P1', 'D')} → {acc(T, 'T1P0', 'D')}.
 Caveat: one training seed (M63 term in the intervals); should-ignore is near its ceiling (section 4).</li>
 <li><b>Composition of should-depart replies</b> (section 2, stacked bars, 2 vs 3+ options). Claim: base errors are copying; trained errors are mostly
@@ -455,7 +457,7 @@ held-out X1s are also harder at baseline.</li>
 <section class="band sec" id="sec-checks"><div class="wrap">
 <h2>Checks</h2>
 <ul>
-<li><b>Reproduces the saved grid and paper-test-2n.json.</b> {tag('V')} Test: {chk_t['compared']} relationship / family / no-case values
+<li><b>Reproduces the saved grid and paper-test-2n.json.</b> {tag('V')} Test: {chk_t['compared']} relationship / category / no-case values
 compared with <code>paper-test-2n.json</code> ({e(chk_t['paper_json'])}) and <code>xdata/grid/test.json</code> ({e(chk_t['grid_built'])}): largest accuracy difference
 {chk_t['max_abs_acc']:.4f} pts, largest CI-bound difference {chk_t['max_abs_ci']:.4f} pts, largest grid difference {chk_t['max_abs_grid']:.4f}
 (rounding to 3 decimals); S and N mismatches: {len(chk_t['S_N_mismatch'])}. Val: {chk_v['compared']} values vs <code>paper-val.json</code>
@@ -465,7 +467,7 @@ compared with <code>paper-test-2n.json</code> ({e(chk_t['paper_json'])}) and <co
 a case, 1,496 with none, as in M85. (<code>checks.load</code>.)</li>
 <li><b>Estimators on known answers</b> (<code>estimator-check.json</code>). {tag('V')} A condition against itself: difference exactly 0. Split-half null
 (replies 0,1 vs 2,3, true difference 0): CI covers 0 in {EC['test']['split_half']['covers0']}/{EC['test']['split_half']['n']} test and
-{EC['val']['split_half']['covers0']}/{EC['val']['split_half']['n']} val family × metric cases. Injected effect (10% of correct replies turned wrong):
+{EC['val']['split_half']['covers0']}/{EC['val']['split_half']['n']} val category × metric cases. Injected effect (10% of correct replies turned wrong):
 bias {EC['test']['inject']['g-P0C1T0|F']['bias_pts']:+.2f} and {EC['test']['inject']['g-PminC1T1|D']['bias_pts']:+.2f} pts; CI coverage
 {EC['test']['inject']['g-P0C1T0|F']['ci_coverage']:.2f} (paired intervals are conservative here).</li>
 <li><b>No LLM was called; no model was run.</b> Judge (Jev) labels enter only through the stored scores (<code>translated_choice</code>, v5.3).</li>

@@ -34,6 +34,10 @@ baseline_check), the build stops if that file was built from a different paper_v
 it asserts the copied values equal this page's own copy of the same saved condition. Old v7:
 versions/build_big_figure.v7-before-baseline-bars.py.
 
+v9 (Peter, 2026-12-18, ~10:45 PM ET): user-visible text says CATEGORY / CATEGORIES for the relationship groups (the toggle
+"Families" -> "Categories", selects, captions, notes), as the paper does; "family" means only a source family. JSON
+keys (`fam`, `fams`, `families`) are unchanged. Old: versions/build_big_figure.v-before-categories-rename.py.
+
     PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val
     PYTHONPATH=code .venv/bin/python -m eval.analysis.big_figure_data
     python3 docs/site/build_big_figure.py
@@ -144,7 +148,7 @@ def bar_notes(c_id, x, group):
     if pn:
         n.append("* " + pn)
     if group == "BAL" and "random" not in x.get("rels", []):
-        n.append("* Balanced over 3 families: should-ignore is not scored for API models (no base-policy reference)")
+        n.append("* Balanced over 3 categories: should-ignore is not scored for API models (no base-policy reference)")
     if group == "BAL" and "random" in x.get("rels", []):
         pass
     return n
@@ -273,11 +277,11 @@ def grid_baseline(split):
         parts = [(r, gc["rels"][r]) for r in x.get("rels", []) if r in gc["rels"]]
         S, N = sum(v["S"] for _, v in parts), sum(int(v["N"]) for _, v in parts)
         cells = sum(v.get("cells", 0) for _, v in parts)
-        notes = [BASE_LABEL + ". A reference, not a candidate: the X1's no-case replies scored on this family's cells against "
+        notes = [BASE_LABEL + ". A reference, not a candidate: the X1's no-case replies scored on this category's cells against "
                  "each cell's key (the departed answer on should-depart cells, C′'s verdict on revised, the base no-case "
                  "F/K-prefilled reference on unrelated cells, R118), averaged exactly as the candidates.",
                  f"Same value as the grey Baseline column of the Final results grid (copied from {chk['grid_file']}).",
-                 f"n: {int(round(S))}/{N} reply × cell views over {cells} cells (the family value is the macro mean of its "
+                 f"n: {int(round(S))}/{N} reply × cell views over {cells} cells (the category value is the macro mean of its "
                  "relationships, not this pooled ratio)."]
         if split == "test":
             notes.append("* Test: post-hoc exploratory (computed after the declared read, not one of its tests).")
@@ -289,7 +293,7 @@ def grid_baseline(split):
         out[k] = b
         chk["families"][k] = {"grid_acc": x["acc"], "bar_acc_exact": b["acc_exact"], "bar_p": b["p"], "equal": b["acc_exact"] == x["acc"]}
     BASE_CHECK.append(chk)
-    print(f"baseline bars ({split}): {len(out)} families copied from {chk['grid_file']} (grid built {G.get('built_et')}); "
+    print(f"baseline bars ({split}): {len(out)} categories copied from {chk['grid_file']} (grid built {G.get('built_et')}); "
           + ", ".join(f"{k} {v['bar_p']}" for k, v in chk["families"].items()))
     return {"g": out}
 
@@ -520,7 +524,7 @@ def main():
     hd = re.sub(r"<title>.*?</title>\s*<meta name=\"claude:search\" content=\"[^\"]*\">",
                 "<title>Big figure · Benchbook notebook</title>\n<meta name=\"claude:search\" content=\"Small-multiple bar charts of "
                 "val accuracy for every model and configuration of a research notebook's case-based reasoning study, by relationship "
-                "or family, with hover counts and intervals; plus a copying chart, a case-effect heatmap, a forest plot of hypothesis "
+                "or category, with hover counts and intervals; plus a copying chart, a case-effect heatmap, a forest plot of hypothesis "
                 "tests, slope charts, transition matrices and an error breakdown.\">", hd, flags=re.S)
     hd = hd.replace('<link rel="stylesheet" href="barchart.css">', '<link rel="stylesheet" href="bigfig.css">')
     hd = hd.replace('<script src="barchart.js" defer></script>', '<script src="bigfig.js" defer></script>')
@@ -543,7 +547,7 @@ def page(head, cap, ck):
 <h1>{E(head)}</h1>
 <p class="lede">{E(cap['big'])}</p>
 <div class="bf-ctl" role="group" aria-label="Chart controls">
- <span class="bf-seg" role="radiogroup" aria-label="Groups on the x-axis"><button type="button" id="bf-g-rel" aria-pressed="true">Relationships</button><button type="button" id="bf-g-fam" aria-pressed="false">Families</button></span>
+ <span class="bf-seg" role="radiogroup" aria-label="Groups on the x-axis"><button type="button" id="bf-g-rel" aria-pressed="true">Relationships</button><button type="button" id="bf-g-fam" aria-pressed="false">Categories</button></span>
  <span class="bf-seg" role="radiogroup" aria-label="Split"><button type="button" id="bf-s-val" aria-pressed="true">Val</button><button type="button" id="bf-s-test" aria-pressed="false">Test (pending)</button></span>
 </div>
 <div id="bf-legend" class="bf-legend"></div>
@@ -552,11 +556,11 @@ def page(head, cap, ck):
 and colour: T0·P0 base + short box prompt (<code>v4box</code>), T0·P1 base + detailed prompt (<code>v4</code>), T1·P0→P0 gen5 SFT
 trained on the barebones prompt and inferred with it (<code>v4min</code>, amendment 2h), and T1·P1→P1 (trained on the detailed
 prompt), which is <b>not trained yet</b> (empty slot). API models are untrained: their P0 / P1 bars sit in the T0 slots.
-<b>What is served is on the x-axis</b>: a case in one relationship (or family), or, in the last group, <b>no case served</b>:
+<b>What is served is on the x-axis</b>: a case in one relationship (or category), or, in the last group, <b>no case served</b>:
 each candidate's no-case replies on all X1s in the val set, scored against X1's key (hatched), plus the diagnostic E0 bar (base,
 box, no equities list, no case). The no-case baseline on the same X1s per relationship is in the case-effect heatmap below.
 Whiskers: 95% X1-cluster bootstrap (SFT bars add the training-seed term, SD {SIG:.2f} pts). Printed numbers: correct/total
-replies (relationships, no case served) or the macro % (families). * = not exactly comparable (hover for why). An empty
+replies (relationships, no case served) or the macro % (categories). * = not exactly comparable (hover for why). An empty
 outlined slot = no run.</p>
 <details class="bf-other"><summary><b>Other runs</b> (not a candidate): the crossed cell, gen5 SFT inferred with the detailed prompt</summary>
 <p class="note">Peter (2026-12-17): the trained model is evaluated with its training prompt <code>v4min</code> (amendment 2h); the
@@ -591,12 +595,12 @@ in prompt as well as in the case. The P1-trained adapter's and Luna's columns ar
 <p>{E(cap['forest'])}</p>
 <div id="bf-forest" class="scroll"></div>
 <p class="note">Estimate and 95% interval in points (A − B, paired by X1). Filled marker = Granite test passing Holm (16 tests,
-α 0.05, declared direction); Qwen, Llama and Olmo are outside the Holm family (hollow markers, uncorrected p in the tooltip).
+α 0.05, declared direction); Qwen, Llama and Olmo are outside the 16 declared tests (hollow markers, uncorrected p in the tooltip).
 Missing markers are pending runs.</p>
 </div></section>
 
 <section class="band sec" id="slope"><div class="wrap">
-<h2>The ladder per family, one line per open model</h2>
+<h2>The ladder per category, one line per open model</h2>
 <p>{E(cap['slope'])}</p>
 <div id="bf-slope" class="bf-slopes"></div>
 <p class="note">x = the nine legacy configurations (1-9, the legend above the copying chart; the big figure now shows candidates). A gap = no run. Hollow markers carry an
@@ -606,9 +610,9 @@ asterisk note (partial, loosened rule, O92, P1 base built from original + patch 
 <section class="band sec" id="trans"><div class="wrap">
 <h2>Base → SFT, X1 by X1: who moves, and which way</h2>
 <p>{E(cap['trans'])}</p>
-<div class="bf-ctl"><label for="bf-tr-fam">Family</label> <select id="bf-tr-fam"></select></div>
+<div class="bf-ctl"><label for="bf-tr-fam">Category</label> <select id="bf-tr-fam"></select></div>
 <div id="bf-trans" class="bf-trans"></div>
-<p class="note">Same prompt on both sides, with a case. Each X1's share correct over its cells and replies in the family is
+<p class="note">Same prompt on both sides, with a case. Each X1's share correct over its cells and replies in the category is
 classed right (&gt; 50%), split (= 50%) or wrong (&lt; 50%). Rows: base; columns: SFT. <b>Records only:</b> these matrices
 compare base and SFT both with the box prompt (from <code>big-figure.json</code>), the trained + box cells amendment 2i withdrew. Olmo has no base run with the box prompt
 and a case, and its SFT is the O92 adapter, so it is left out.</p>
@@ -617,7 +621,7 @@ and a case, and its SFT is the O92 adapter, so it is left out.</p>
 <section class="band sec" id="err"><div class="wrap">
 <h2>What the wrong answers are</h2>
 <p>{E(cap['err'])}</p>
-<div class="bf-ctl"><label for="bf-er-fam">Family</label> <select id="bf-er-fam"></select></div>
+<div class="bf-ctl"><label for="bf-er-fam">Category</label> <select id="bf-er-fam"></select></div>
 <div id="bf-err"></div>
 <p class="note">Wrong with-case replies, classified in this order: no verdict; a choice that could not be aligned to any X1
 option (off-menu); the served case's own verdict (only on in-domain flip cells where that is checkable); an ask or hold option
