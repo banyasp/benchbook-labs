@@ -78,7 +78,8 @@ def conds_for(model):
     pre = DECL[model][2]
     decl = {c.id: c for c in (P.test_conditions() if model == "granite" else getattr(P, f"{model}_test_conditions")())}
     R = {1: decl.get(f"{pre}-P0C0T0E0"), 2: decl.get(f"{pre}-P0C1T0E0"), 3: decl[f"{pre}-P0C1T0"],
-         4: decl.get(f"{pre}-P1C1T0"), 5: decl[f"{pre}-PminC1T1"], 6: decl[f"{pre}-P1tC1T1"]}
+         4: decl.get(f"{pre}-P1C1T0"), 5: decl[f"{pre}-PminC1T1"], 6: decl[f"{pre}-P1tC1T1"],
+         "2'": decl[f"{pre}-P0C0T0"]}     # v2 (reordered ladder): base, box, equities, NO case (the plain no-case control)
     status = {}
     if model in E0_RUN:      # amendment 2r: not in the declared read; built as build_results_grid.test_baselines does
         R[1] = P.Cond(f"{pre}-P0C0T0E0", model, "P0", "C0", "T0", "E0", f"base {DECL[model][1]}, box, no case, no equities "
@@ -102,6 +103,12 @@ def conds_for(model):
 STEPS_G = [("1→2", 2, 1, "add the case", "post hoc", "nocase"), ("2→3", 3, 2, "add the equities", "post hoc (= amendment 2l secondary row)", "cells"),
            ("3→4", 4, 3, "add the detailed prompt", "declared H4", "cells"), ("3→5", 5, 3, "add training", "post hoc", "cells"),
            ("5→6", 6, 5, "add the detailed prompt to the trained model", "declared H6", "cells")]
+# v2 (Peter via main, 2026-12-18 ~4:30 AM ET): reordered ladder, every model has every step, no new runs. Rung 2' = base,
+# box, equities, NO case (the plain no-case control). 1→2' compares two no-case views on the same cells ('cells' mode:
+# each cell = the X1's no-case replies against the cell's target, as the baseline column); 2'→3 = paper_val's 'nocase'
+# mode (= declared H2 on should-follow, H3 on should-depart; other categories post hoc).
+STEPS_ALT = [("1→2'", "2'", 1, "add the equities, no case", "post hoc per category (declared H0 is overall, Granite only)", "cells"),
+             ("2'→3", 3, "2'", "add the case", "declared H2 (should-follow) / H3 (should-depart); other categories post hoc", "nocase")]
 STEPS_R = [("1→3", 3, 1, "add the case and the equities (no rung-2 run)", "post hoc", "nocase")] + STEPS_G[2:]
 
 
@@ -119,7 +126,7 @@ def main():
         T, changed, ctl = P.targets()
         refs = P.load_refs(model)
         R, status = conds_for(model)
-        views, sviews, L, acc = {}, {}, {}, {}
+        views, sviews, L, acc, plain = {}, {}, {}, {}, {}
         for k, c in R.items():
             if c is None:
                 continue
@@ -129,6 +136,7 @@ def main():
                 Vs, _ = P.case_view(D, T, refs, strict=True)
             else:
                 V, Vs = P.nocase_view(D, T, refs), P.nocase_view(D, T, refs, strict=True)
+                plain[k] = P.plain_view(P.plain_nocase(D, T))
             views[k], sviews[k] = V, Vs
             sv = s2 if c.T == "T1" else 0.0
             acc[k] = {}
@@ -138,7 +146,7 @@ def main():
                 Lk = sum(l for r in have for cs in V[r].values() for _, _, l in cs.values())
                 acc[k][fk] = {"acc": x["est"], "ci": x["ci"], "L": Lk}
         steps = []
-        for sid, a, b, text, kind, mode in (STEPS_G if model == "granite" else STEPS_R):
+        for sid, a, b, text, kind, mode in (STEPS_G if model == "granite" else STEPS_R) + STEPS_ALT:
             pend = lambda k: f"{pre}-" + {2: "P0C1T0E0 (no run)", 4: "P1C1T0 (pending: amendment-2p run not complete)"}.get(k, "?")
             row = {"step": sid, "text": text, "kind": kind, "mode": mode,
                    "A": R[a].id if R[a] else pend(a), "B": R[b].id if R[b] else pend(b), "cats": {}}
@@ -157,6 +165,11 @@ def main():
                                    "loose_replies": {"A": acc[a][fk]["L"], "B": acc[b][fk]["L"]},
                                    "loose": bool(acc[a][fk]["L"] or acc[b][fk]["L"])}
             steps.append(row)
+        # v2: overall (plain no-case vs X1's key) version of 1→2' = the H0 form (declared for Granite only)
+        x = P.estimate(plain["2'"], plain[1], ["nocase"], mode="cells", seed_var=0.0, B=B)
+        overall = {"step": "1→2' overall", "A": R["2'"].id, "B": R[1].id, "est": x["est"], "ci": x["ci"], "p_two": x["p_two"],
+                   "excludes0": x["ci"][0] > 0 or x["ci"][1] < 0, "x1s": x["x1s"],
+                   "kind": "declared H0" if model == "granite" else "post hoc (H0 analogue; not declared for this model)"}
         # ---- checks: declared H4 / H6 (byfamily) and Granite's 2l row reproduced exactly; rung accuracies == grid ----
         chk = {}
         bf = dj["byfamily"][lab]
@@ -188,6 +201,18 @@ def main():
                     g.append(f"{c.id}.{fk}: mine {m['acc']} {m['ci']} vs grid {s and s['acc']} {s and s['ci']}")
         chk["rung accuracies vs grid/test.json"] = {"compared": f"{sum(1 for c in R.values() if c)} rungs x {len(CATS)} categories (acc, ci)",
                                                      "differences": g}
+        # v2 checks: 2'→3 = declared H2 (should-follow) / H3 (should-depart); Granite's overall 1→2' = declared H0
+        dc = dj["contrasts"] if model == "granite" else dj["contrasts_repl"][lab]
+        row = next(s for s in steps if s["step"] == "2'→3")
+        for h, fk in (("H2", "F"), ("H3", "D")):
+            d = [k for k in ("est", "ci", "p_two") if json.dumps(row["cats"][fk][k]) != json.dumps(dc[h][k])]
+            d += [] if (row["A"], row["B"]) == (dc[h]["A"], dc[h]["B"]) else ["conditions differ"]
+            chk[f"2'→3 {P.FAM[fk][0]} vs declared {h}"] = {"compared": "est, ci, p_two", "differences": d}
+        if model == "granite":
+            h0 = dj["contrasts"]["H0"]
+            d = [k for k in ("est", "ci", "p_two") if json.dumps(overall[k]) != json.dumps(h0[k])]
+            d += [] if (overall["A"], overall["B"]) == (h0["A"], h0["B"]) else ["conditions differ"]
+            chk["1→2' overall vs declared H0"] = {"compared": "est, ci, p_two", "differences": d}
         # known answer for the no-case ('nocase' mode) path used by 1→2 / 1→3: the declared case effect at P0 T0
         # (P0C1T0 − P0C0T0, paper_val main's case_effect) reproduced with this script's views and estimate call
         lev = {"granite": "P0T0", "qwen": "qwen P0T0", "llama": "llama P0T0"}[model]
@@ -206,7 +231,7 @@ def main():
         res["models"][model] = {"label": lab, "declared": f"results/pairs-v1/eval-test/{stem}/{stem}.json", "B": B,
                                 "rungs": {k: (None if c is None else {"cond": c.id, "label": c.label, "runs": [r for r, _ in c.runs],
                                                                       "acc": acc[k]}) for k, c in R.items()},
-                                "steps": steps, "run_status": status}
+                                "steps": steps, "overall_1_2p": overall, "run_status": status}
         print(lab, json.dumps(chk))
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "ladder.json").write_text(json.dumps(res, indent=1))
@@ -223,7 +248,8 @@ def write_md(res):
          "3→4 = declared H4, 5→6 = declared H6 (byfamily); all other steps are post hoc.", "",
          "Rungs: 1 base, no equities, no case (P0C0T0E0) · 2 base, no equities, case (P0C1T0E0) · 3 base, equities, case, box "
          "(P0C1T0) · 4 base, equities, case, detailed (P1C1T0) · 5 trained, its one-line prompt (PminC1T1) · 6 trained with "
-         "and on the detailed prompt (P1tC1T1).", ""]
+         "and on the detailed prompt (P1tC1T1). v2 adds rung 2' = base, box, equities, no case (P0C0T0) and the reordered "
+         "steps 1→2' (add the equities, no case) and 2'→3 (add the case); 2'→3 on should-follow / should-depart = declared H2 / H3.", ""]
     for model, m in res["models"].items():
         L += [f"## {m['label']}", "", "| step | " + " | ".join(res["categories"][k] for k in CATS) + " |", "|---|" + "---|" * len(CATS)]
         for s in m["steps"]:
@@ -240,6 +266,9 @@ def write_md(res):
                     v += f"* / strict {x['est_strict']:+.1f}"
                 cells.append(v)
             L.append(f"| {head} | " + " | ".join(cells) + " |")
+        o = m["overall_1_2p"]
+        L += ["", f"Reordered ladder (v2): rows 1→2' and 2'→3 above. Overall no-case 1→2' (vs X1's key, {o['kind']}; {o['A']} − {o['B']}): "
+              f"{o['est']:+.1f} [{o['ci'][0]:+.1f}, {o['ci'][1]:+.1f}]" + (" (CI excludes 0)" if o["excludes0"] else " (CI includes 0)")]
         L += ["", "Rung accuracy (%):", "", "| rung | " + " | ".join(res["categories"][k] for k in CATS) + " |", "|---|" + "---|" * len(CATS)]
         for k, r in m["rungs"].items():
             if r is None:

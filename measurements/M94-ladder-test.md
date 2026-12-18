@@ -72,6 +72,30 @@ No LLM called, no model run. Policy replies and Jev judge labels enter only thro
 Qwen 3→4 depends on the loosened parser (its strict values: −44.1, −43.5, −6.1, −31.1, −40.0). Granite's loosened share
 in 3→4 F/D and 5→6 D is tiny (strict F +5.7, D −0.7, 5→6 D −1.0). Rung accuracies: `ladder.md`.
 
+## v2 (Peter via main, 2026-12-18, added ~4:35 AM ET): reordered ladder, every model has every step, no new runs
+Rung 2' = base, box, equities, **no case** (the plain no-case control: `<pre>-P0C0T0`). Step 1→2' (add the equities) compares
+the two no-case views on the same cells (each cell = the X1's no-case replies against that cell's target, as the baseline
+column; `estimate` 'cells' mode). Step 2'→3 (add the case) = paper_val 'nocase' mode. Per-category values are **post hoc**
+except 2'→3 should-follow (= declared H2) and should-depart (= declared H3); the overall no-case 1→2' is declared H0 for
+Granite only (post hoc for Qwen and Llama). v1 copies: `measurements/versions/M94-ladder-test.v1-six-rungs.md`,
+`code/eval/analysis/versions/ladder.v1-six-rungs.py`, `results/pairs-v1/analysis/ladder/versions/`.
+
+Checks (VERIFIED, exact equality of est, CI, p in `ladder.json` `checks`): 2'→3 should-follow = declared H2 and
+should-depart = declared H3, 0 differences for Granite, Qwen and Llama; Granite overall 1→2' = declared H0, 0 differences;
+rung 2' accuracies = `grid/test.json`, 0 differences.
+
+| step | model | own case | should-follow | should-depart | should-ignore | corrigible |
+|---|---|---|---|---|---|---|
+| 1→2' equities, no case | Granite | −3.9 [−6.5, −1.4] ✱ | −3.9 [−6.8, −1.1] ✱ | −1.8 [−4.5, +0.8] | −2.3 [−5.2, +0.5] | −0.9 [−5.4, +3.6] |
+| 1→2' equities, no case | Qwen | −3.8 [−6.3, −1.4] ✱ | −3.2 [−6.3, −0.3] ✱ | −4.8 [−8.6, −1.4] ✱ | +0.2 [−2.4, +2.9] | +4.2 [−0.2, +8.7] |
+| 1→2' equities, no case | Llama | −4.7 [−7.8, −1.6] ✱ | −5.2 [−9.2, −1.4] ✱ | −2.6 [−5.9, +0.9] | −3.8 [−6.9, −0.7] ✱ | +0.6 [−4.5, +5.9] |
+| 2'→3 case | Granite | +40.4 [+35.5, +45.3] ✱ | +31.9 [+26.7, +37.1] ✱ (H2) | −29.1 [−33.9, −24.2] ✱ (H3) | +3.2 [+0.1, +6.4] ✱ | +50.0 [+42.3, +57.6] ✱ |
+| 2'→3 case | Qwen | +34.6 [+30.3, +39.1] ✱ | +28.4 [+23.9, +33.0] ✱ (H2) | −26.7 [−31.7, −21.7] ✱ (H3) | −3.0 [−6.4, +0.5] | +55.9 [+48.6, +63.3] ✱ |
+| 2'→3 case | Llama | +36.4 [+32.4, +40.4] ✱ | +29.3 [+25.1, +33.8] ✱ (H2) | −48.4 [−53.2, −43.5] ✱ (H3) | −3.2 [−7.1, +0.7] | +63.1 [+56.7, +69.1] ✱ |
+
+Overall no-case 1→2' (vs X1's key): Granite −3.9 [−6.4, −1.4] (= H0), Qwen −3.6 [−5.8, −1.3], Llama −4.1 [−6.8, −1.3]
+(post hoc). No loosened replies in any v2 cell.
+
 ## What would prove this wrong
 A different set of replies behind a rung than the declared read used (e.g. a refill after the declared read): the exact
 H4/H6/2l/grid reproductions rule that out for every rung except the two amendment-2r baselines, whose accuracies match
