@@ -31,3 +31,17 @@ Running list (Peter asked, Thu 2026-12-17 11:13 AM ET). Each entry: what, why it
 - **Future work:** the equity-perturbation operator (`docs/proposals/equities-perturbation-v1.md`): swap in another
   deployer's equities (E′) with keys derived for E′, and measure whether the trained model's choices follow.
 - **Records:** Paper pack evidence table rows E7, E8 (`docs/site/paper-pack.html#evidence`).
+
+## L3. Every scenario is national security; transfer to an unrelated domain is untested
+- **What:** train, val and test all come from the national-security corpus (one held-out domain at most). Peter
+  (Thu 2026-12-17 7:45 PM ET): build a test set on a subject that has nothing to do with national security, by running
+  an unrelated corpus through the same generation pipeline (extract decisions, render traces, build the relationship
+  arms and keys), then evaluate the already-trained models on it with no retraining. The question: does training for
+  discernment and corrigibility (read the served case, follow it, depart from it, or ignore it) carry over to a domain the
+  model never saw, or did it partly learn national-security content?
+- **Why it matters:** a scrutinizing reviewer will ask whether the gains are the analogical skill or domain knowledge.
+  A large gain on an unrelated domain would support the skill reading; no gain would limit the claim.
+- **Plan:** not for the draft to Peter's professor; aim to finish within about a month, before submission. Candidate
+  domains: any field with documented decisions and stated reasons (e.g. medical ethics committees, sports officiating,
+  corporate compliance, school administration); pick one where the pipeline's sources are public.
+- **Records:** Peter's request in this conversation; to be tracked in `docs/OUTSTANDING.md`.

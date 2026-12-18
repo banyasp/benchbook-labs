@@ -38,6 +38,7 @@ anchors (74%), so a model-solved gold may depart from what a practitioner would 
 | Cell-key eval in `eval.allpairs` | Score every reply against its cell's full key (relation, via, maps), not X1's no-case key. | M23 does it offline for the val gen1 arms and revised (2026-12-03). The extension arms need the fact aligner run for their keys. | A `--cell-keys` mode using `training.rl_data.build_row`; keys for the extension-arm cells. |
 | GRPO pass-rate filter run | k = 8 samples per RL prompt at the chosen start checkpoint; drop 7/8 and 8/8; audit 0/8. | Tool built (`training.rl_passrate`, 2026-12-03); waits on the start checkpoint and the data split (D2, D3). | About 12 hours for the proposed RL part (655 cells). |
 | GRPO run (real) | The RL stage of the PDF. | Infrastructure works (M22). Waits on the reward (D1), data (D2), checkpoint (D3), KL (D4) and GPU (D9); `docs/RL-RECIPE-2026-12-03.md`. | About 2 days on one L40S for 2 epochs over about 500 prompts. |
+| Out-of-domain test set (paper L3) | A test set from a subject unrelated to national security, built by running another corpus through the same generation pipeline; evaluate the trained models on it with no retraining, per relationship. | Peter (2026-12-17 7:45 PM ET): not for the draft to his professor; aim to finish within about a month, before submission. | Pick a public-source domain; extract, render, build arms and keys, gate; run the eval on the five Granite candidates. See `docs/paper/LIMITATIONS.md` L3. |
 
 ## 3. Deferred (later, by decision)
 
