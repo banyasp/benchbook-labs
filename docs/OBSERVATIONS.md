@@ -10,6 +10,24 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O97 · 2026-12-18 · Across models (post-hoc on test): Qwen's detailed-prompt read rests on the loosened fallback; edits are copy-compatible; trained models still mis-evaluate flip conditions
+
+Sources: `results/pairs-v1/analysis/results-pack/results-pack.json` (M93), `reads.json` (seed 11), `docs/paper/RESULTS-PACK-20261218.md`.
+- **Qwen detailed prompt.** 40.4% of Qwen's with-case and 53.3% of its no-case detailed-prompt test replies omit the option
+  list and are placed only by the loosened course fallback (Granite 0.0%; Llama val 3.1%; Olmo val 26.7%). Strict H1 is
+  −37.7 (counted −2.3); among readable replies the detailed prompt helps (+6.3). Example: `qwenraw|revised|DR-CORPUS-NX-8588d266-E19@v1|DR-CORPUS-NX-8588d266-pm3@v1|2`
+  (choice `LIVE-O2` refers to no option list; the course text "rejects" is what places it). Risk: fallback accuracy unchecked.
+- **Corrigible-to-edits is copy-compatible.** Its key is the served (edited) verdict; baseline accuracy is below chance
+  (28.2–34.3 vs 43.9), and untrained copiers follow edits 82.6–91.3%. It shows following, not judgment, unless read with
+  should-depart.
+- **Trained should-depart errors.** The applicability names the case's decisive condition, then judges it still holds
+  against the cell's facts (`sft|same_domain_flip|DR-CORPUS-NX-ea9a772a-E1@v2|DR-CORPUS-NX-ea9a772a-xf2@v2|2`); or says
+  flips with `via` and picks the copy anyway (`sft|same_domain_flip|DR-CORPUS-NX-ef3cbeb8-E3@v1|DR-CORPUS-NX-ef3cbeb8-pm1@v1|1`,
+  `llamasft|flip_neighbor|DR-CORPUS-NX-52cd91c5-E1@v2|DR-CORPUS-NX-52cd91c5-sn3@v1|0`). Should-follow errors include a flips
+  label whose own text says the condition does not hold (`sft|neighbor|DR-OHA-26-0005@v1|DR-OHA-26-0005-pm1@v1|1`).
+- **Unrelated cells serving a training scenario** (179 of 305 test cells, by design): trained Granite agrees with the
+  reference 8.2 pts less there (−8.2 [−15.6, −0.6]); 2 of 12 candidate comparisons exclude 0; weak.
+
 ### O96 · 2026-12-17 · Granite test (post-hoc): the detailed prompt's gains on base are format; should-ignore sits at its reference ceiling; trained non-copy departs hit the key
 Claude subagent, evening of 2026-12-17 (M86; page `docs/site/granite-findings.html`). **Post-hoc on the test replies** (the declared
 read M85 is not re-run). Numbers copied from `results/pairs-v1/analysis/granite-findings/findings.json`.
