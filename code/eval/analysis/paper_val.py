@@ -267,26 +267,30 @@ def conditions():
 
 
 def test_conditions():
-    """Granite cube on test (amendments 1a, 2, 2b, 2d; runbook scripts/test_once_runbook.sh): every run on the frozen
-    .r69h test cells, parted; no patch runs. Replication models are added here when their test reads are declared."""
+    """Granite cells of the declared test read (amendments 1a, 2, 2b, 2d, 2f-2m), every run on the frozen .r69h test cells,
+    parted: T0·P0·E0 (no case 2d, with case 2l), T0·P0 and T0·P1 (case + no case), T1·P0 = gen5 at v4min (case, 2h) with its
+    no-case row scored with the box prompt (2j), T1[P1-trained]·P1 = gen5-p1 at v4 (case, 2g) with its box no-case (2j).
+    Not used: gen5 + box on case cells (records only, 2i); the crossed read (not run, 2m)."""
     G = []
     g = lambda *a, **k: G.append(Cond(*a, **k))
     g("g-P0C0T0E0", "granite", "P0", "C0", "T0", "E0", "base Granite, box, no case, no equities",
       [("base-v4boxB-noeq-nocase-r69h", "r69h")], primary=True)
+    g("g-P0C1T0E0", "granite", "P0", "C1", "T0", "E0", "base Granite, box, case, no equities",
+      [("base-v4boxB-noeq-r69h", "r69h"), ("base-v4boxB-noeq-r69h-gen2dist", "r69h")], primary=True)
     g("g-P0C0T0", "granite", "P0", "C0", "T0", "E1", "base Granite, box, no case", [("base-v4boxB-r69h", "r69h")], primary=True)
     g("g-P0C1T0", "granite", "P0", "C1", "T0", "E1", "base Granite, box, case",
       [("base-v4boxB-r69h", "r69h"), ("base-v4boxB-r69h-gen2dist", "r69h")], primary=True)
     g("g-P1C0T0", "granite", "P1", "C0", "T0", "E1", "base Granite, detailed v4, no case", [("base-v4B-r69h", "r69h")], primary=True)
     g("g-P1C1T0", "granite", "P1", "C1", "T0", "E1", "base Granite, detailed v4, case",
       [("base-v4B-r69h", "r69h"), ("base-v4B-r69h-gen2dist", "r69h")], primary=True)
-    g("g-P0C0T1", "granite", "P0", "C0", "T1", "E1", "gen5, box, no case", [("sft-gen5-v4boxB-r69h", "r69h")], primary=True)
-    g("g-P0C1T1", "granite", "P0", "C1", "T1", "E1", "gen5, box, case",
-      [("sft-gen5-v4boxB-r69h", "r69h"), ("sft-gen5-v4boxB-r69h-gen2dist", "r69h")], primary=True)
-    g("g-P1C0T1", "granite", "P1", "C0", "T1", "E1", "gen5, detailed v4, no case", [("sft-gen5-v4B-r69h", "r69h")], primary=True)
-    g("g-P1C1T1", "granite", "P1", "C1", "T1", "E1", "gen5, detailed v4, case",
-      [("sft-gen5-v4B-r69h", "r69h"), ("sft-gen5-v4B-r69h-gen2dist", "r69h")], primary=True)
-    g("g-PminC1T1", "granite", "Pmin", "C1", "T1", "E1", "gen5, v4min (training prompt), case",
+    g("g-PminC1T1", "granite", "Pmin", "C1", "T1", "E1", "gen5, its training prompt v4min, case",
       [("sft-gen5-v4minB-r69h", "r69h"), ("sft-gen5-v4minB-r69h-gen2dist", "r69h")], primary=True)
+    g("g-P0C0T1", "granite", "P0", "C0", "T1", "E1", "gen5, no case scored with the box prompt",
+      [("sft-gen5-v4boxB-nocase-r69h", "r69h")], star=L1_STAR, primary=True)
+    g("g-P1tC1T1", "granite", "P1t", "C1", "T1", "E1", "gen5-p1 (trained with the detailed v4 prompt), v4, case",
+      [("sft-gen5p1-v4B-r69h", "r69h"), ("sft-gen5p1-v4B-r69h-gen2dist", "r69h")], primary=True)
+    g("g-P1tC0T1", "granite", "P1t", "C0", "T1", "E1", "gen5-p1, no case scored with the box prompt",
+      [("sft-gen5p1-v4boxB-nocase-r69h", "r69h")], star=L1_STAR, primary=True)
     return G
 
 
@@ -955,7 +959,7 @@ def main():
             pa[run] = {"scaffold": sc, "paths": dict(tot.most_common()), "unexpected": unexpected}
     (OUT / "path-audit.json").write_text(json.dumps(pa, indent=1))
     res["path_audit_unexpected"] = {r: v["unexpected"] for r, v in pa.items() if v["unexpected"]}
-    (OUT / "paper-val.json").write_text(json.dumps(res, indent=1))
+    (OUT / f"paper-{SPLIT}.json").write_text(json.dumps(res, indent=1))
     write_md(res, cov, conds)
     print("wrote", OUT)
 
@@ -966,12 +970,13 @@ def f1(x):
 
 def write_md(res, cov, conds):
     C = res["conditions"]
-    L = ["# Paper val results: prompt x case x train (VAL, exploratory)", "",
+    TAG = "VAL, EXPLORATORY" if SPLIT == "val" else "TEST, THE DECLARED SINGLE READ (amendments 1-2m)"
+    L = [f"# Paper {SPLIT} results: prompt x case x train ({TAG})", "",
          f"Generated {res['generated_et']} by `eval.analysis.paper_val` (M80). Cells: frozen `.r69h` val files, in-set only. "
          f"k = 4. Scoring allpairs-scoring-v5.3. Intervals: 95% X1-cluster bootstrap ({res['B']} draws); T1 adds the "
          f"training-seed term (SD {res['seed_sd_upper_pts']:.2f} pts, M63 upper bound). * = loosened replies counted "
          "(strict value beside it) or a cell not exactly comparable (see notes).", ""]
-    L += ["## Primary family, amendment 2f: 16 tests, Holm at α 0.05 (Granite; VAL, EXPLORATORY)", "",
+    L += [f"## Primary family, amendment 2f: 16 tests, Holm at α 0.05 (Granite; {TAG})", "",
           "| H | contrast | family | estimate (pts) | 95% CI | p (declared side) | Holm p | reading | strict (loosened = wrong) | own case beside (not tested) |", "|---|---|---|---|---|---|---|---|---|---|"]
     for hid, *_ in H:
         x = res["contrasts"].get(hid, {})
@@ -995,7 +1000,7 @@ def write_md(res, cov, conds):
                 continue
             L.append(f"| {lab} | {hid} | {x['A']} − {x['B']}{' *' if x['star'] else ''} | {x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] | "
                      f"{x['p_declared']:.4f} ({x['direction']}) | {x['verdict']} | {x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}] |")
-    L += ["", "## H4, H5, H6 on every family + balanced (val, exploratory; Peter 2026-12-17). Balanced = unweighted mean of "
+    L += ["", f"## H4, H5, H6 on every family + balanced ({TAG}; secondary, Peter 2026-12-17). Balanced = unweighted mean of "
           "should-follow, should-depart, should-ignore, corrigible-to-edits. Points [95% CI]; S* rows = secondary, descriptive (amendments 2g / 2h).", "",
           "| model | H | " + " | ".join(FAM[k][0] if k != "BAL" else "balanced (4 families)" for k in ("O", "F", "D", "U", "R", "BAL")) + " |",
           "|---|---|" + "---|" * 6]
@@ -1125,7 +1130,7 @@ def write_md(res, cov, conds):
           f"- Scoring-path audit, unexpected paths: {json.dumps(res['path_audit_unexpected'])}",
           f"- Loader check: with-case replies whose stored `correct` differs from translated choice == cell key (non-loosened): "
           f"{json.dumps({k: v for k, v in res['mismatch'].items() if v})} (empty = none)."]
-    (OUT / "paper-val.md").write_text("\n".join(L) + "\n")
+    (OUT / f"paper-{SPLIT}.md").write_text("\n".join(L) + "\n")
 
 
 if __name__ == "__main__":
