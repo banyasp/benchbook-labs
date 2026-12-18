@@ -294,3 +294,6 @@ The one check not run: **re-scoring Qwen's detailed-prompt replies with a judge 
 options without the loosened rule** (or reading 50 of the 4,422 fallback-placed replies by hand) to confirm that the
 fallback places them correctly. If the fallback is often wrong, Qwen's counted H1/H4 values (and Olmo's val detailed-prompt
 numbers) are wrong, and finding 18/19's "format vs decision" split for Qwen changes.
+
+
+> **Correction (2026-12-18 5:30 AM ET).** Item 6's "much of the drop is format" and the paper draft's "about seven tenths" overstate it: readability is 0.37-0.39 of Granite's no-case equities drop (pooled decomposition of `granite-findings/findings.json` split.test.equities.nocase; M95). Qwen's drop is all decision (readable share +0.5). A verdict-markup reader recovers 0 Granite/Qwen replies, 30 of 39 Llama (M95).
