@@ -26,6 +26,14 @@ no-case (P0C0T1) with an asterisk (limitation L1, docs/paper/LIMITATIONS.md); tr
 (secondary); T1[P1]·P1 pending); legacy charts relabel SFT · box · case as records only and their captions use v4min.
 Old v3: versions/build_big_figure.v3-v4min-nocase.py.
 
+v8 (Peter, 2026-12-18): a grey BASELINE bar first in every family group of the Families view (val and test), for the models
+the Final results grid gives a baseline column (Granite): base Granite, no case, no equities, box prompt, untrained, scored
+on each family's cells against each cell's key. The values are NOT recomputed here: they are read from the grid builder's
+output docs/site/xdata/grid/{val,test}.json (conds["g-P0C0T0E0"], written by build_results_grid.py v7 after its
+baseline_check), the build stops if that file was built from a different paper_val/paper_test output than this page, and
+it asserts the copied values equal this page's own copy of the same saved condition. Old v7:
+versions/build_big_figure.v7-before-baseline-bars.py.
+
     PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val
     PYTHONPATH=code .venv/bin/python -m eval.analysis.big_figure_data
     python3 docs/site/build_big_figure.py
@@ -231,15 +239,74 @@ def cand_bar(pre, cd, group, mode):
     return b
 
 
-def big_rows(mode):
+BASE_LABEL = "Baseline: base model, no case, no equities, box prompt, untrained"
+BASE_CID = "g-P0C0T0E0"   # the grid's BASELINE column (build_results_grid.py v7): case = nocase = this condition
+BASE_CHECK = []            # one record per split, printed and saved in the page data
+
+
+def grid_baseline(split):
+    """The grid builder's baseline column, families view, as it saved it (docs/site/xdata/grid/<split>.json). Returns
+    {model prefix: {family: bar}}; empty when the grid has no baseline for this split."""
+    gp = SITE / f"xdata/grid/{split}.json"
+    if not gp.exists():
+        return {}
+    G = json.load(open(gp))
+    if G.get("paper_val_generated_et") != R.get("generated_et"):
+        raise SystemExit(f"baseline: {gp} was built from paper-{split}.json of {G.get('paper_val_generated_et')}, this page from "
+                         f"{R.get('generated_et')}; run build_results_grid.py first (refresh_results.sh does)")
+    blk = next((b for b in G["blocks"] if b["id"] == "g"), None)
+    col = blk and next((c for c in blk["cols"] if c.get("baseline")), None)
+    if not col or col.get("case") != BASE_CID or BASE_CID not in G["conds"]:
+        return {}
+    gc = G["conds"][BASE_CID]
+    mine = C.get(BASE_CID, {}).get("families", {})
+    out, chk = {}, {"split": split, "grid_file": f"docs/site/xdata/grid/{split}.json", "grid_built_et": G.get("built_et"),
+                    "grid_baseline_check": {k: G["baseline_check"].get(k) for k in ("check1_no_case_served", "check2_own_case", "differences")},
+                    "families": {}}
+    for k, _ in FAMS:
+        x = gc["families"].get(k)
+        if x is None:
+            continue
+        m = mine.get("I" if k == "U" and "U" not in mine else k)
+        if m is not None and (m["acc"] != x["acc"] or list(m["ci"]) != list(x["ci"])):
+            raise SystemExit(f"baseline {split} {k}: grid {x['acc']} {x['ci']} != this page's copy {m['acc']} {m['ci']}")
+        parts = [(r, gc["rels"][r]) for r in x.get("rels", []) if r in gc["rels"]]
+        S, N = sum(v["S"] for _, v in parts), sum(int(v["N"]) for _, v in parts)
+        cells = sum(v.get("cells", 0) for _, v in parts)
+        notes = [BASE_LABEL + ". A reference, not a candidate: the X1's no-case replies scored on this family's cells against "
+                 "each cell's key (the departed answer on should-depart cells, C′'s verdict on revised, the base no-case "
+                 "F/K-prefilled reference on unrelated cells, R118), averaged exactly as the candidates.",
+                 f"Same value as the grey Baseline column of the Final results grid (copied from {chk['grid_file']}).",
+                 f"n: {int(round(S))}/{N} reply × cell views over {cells} cells (the family value is the macro mean of its "
+                 "relationships, not this pooled ratio)."]
+        if split == "test":
+            notes.append("* Test: post-hoc exploratory (computed after the declared read, not one of its tests).")
+        b = {"id": BASE_CID, "label": BASE_LABEL, "p": round(x["acc"], 1), "lo": round(x["ci"][0], 1), "hi": round(x["ci"][1], 1),
+             "acc_exact": x["acc"], "ci_exact": x["ci"], "S": int(round(S)), "N": N, "ci": CI_T0, "notes": notes,
+             "star": split == "test", "nocase": True, "baseline": True, "fam": FAM_NOTE.get(k, ""),
+             "parts": ([f"{dict(RELS)[r]}: {int(round(v['S']))}/{int(v['N'])} ({v['acc']:.1f}%)" for r, v in parts] if k != "BAL" else
+                       [f"{lab}: {gc['families'][kk]['acc']:.1f}%" for kk, lab in FAMS if kk in ("F", "D", "U", "R") and kk in gc["families"]])}
+        out[k] = b
+        chk["families"][k] = {"grid_acc": x["acc"], "bar_acc_exact": b["acc_exact"], "bar_p": b["p"], "equal": b["acc_exact"] == x["acc"]}
+    BASE_CHECK.append(chk)
+    print(f"baseline bars ({split}): {len(out)} families copied from {chk['grid_file']} (grid built {G.get('built_et')}); "
+          + ", ".join(f"{k} {v['bar_p']}" for k, v in chk["families"].items()))
+    return {"g": out}
+
+
+def big_rows(mode, split="val"):
     groups = (RELS if mode == "rel" else FAMS) + [("NC", "no case served")]
+    base = grid_baseline(split) if mode == "fam" else {}
     out = []
     for pre, lab, sub in MODELS:
         cells = {}
         for g, _ in groups:
             cells[g] = [cand_bar(pre, cd, g, mode) for cd in CANDS]
             # (E0's no-case bar is now the T0·P0·E0 candidate's own NC bar, first in the group)
-        out.append({"key": pre, "label": lab, "sub": sub, "partial": pre in PARTIAL_ROWS, "cells": cells})
+        row = {"key": pre, "label": lab, "sub": sub, "partial": pre in PARTIAL_ROWS, "cells": cells}
+        if base.get(pre):
+            row["base"] = base[pre]    # v8: grey baseline bar, first in each family group (not in "no case served")
+        out.append(row)
     return out
 
 
@@ -394,9 +461,10 @@ def main():
         R = json.load(open(PTJ))
         C = dict(R["conditions"])
         COVA = json.load(open(PTJ.parent / "coverage.json"))
-        data["big_test"] = {"rel": big_rows("rel"), "fam": big_rows("fam"), "generated_et": R["generated_et"],
+        data["big_test"] = {"rel": big_rows("rel", "test"), "fam": big_rows("fam", "test"), "generated_et": R["generated_et"],
                             "note": "Test: the declared single read (amendments 1-2m), Granite only; other rows pending."}
         R, C, COVA = saved
+    data["baseline_check"] = BASE_CHECK
     (SITE / "xdata").mkdir(exist_ok=True)
     (SITE / "xdata/big-figure.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 

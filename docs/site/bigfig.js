@@ -2,7 +2,11 @@
    paper-val.json and big-figure.json; VAL only) and draws: the small-multiple bar figure (v2, Peter ~11 AM ET: bars =
    candidates, i.e. trained weights + inference harness; the last group = no case served), the copying chart, the
    case-effect heatmap, the forest plot, the slope charts, the transition matrices, the error breakdown and a table view.
-   Dependency-free. Values go in with textContent only. Styles: bigfig.css. */
+   Dependency-free. Values go in with textContent only. Styles: bigfig.css.
+   v8 (Peter, 2026-12-18): Families view, val and test: a grey baseline bar first in each family group for rows that carry
+   one (row.base, copied by the builder from the results grid's Baseline column; Granite), plus a 1.5px dashed reference
+   line in the secondary ink across the group at its height (dataviz mark spec). Rows without a baseline keep their bars;
+   the slot stays empty so the groups line up across rows. Old: versions/bigfig.v-before-baseline-bars.js. */
 {
   const NS = "http://www.w3.org/2000/svg";
   const CH = 6.7, LH = 14;                  // glyph width and line height at 12px
@@ -15,6 +19,8 @@
   const MODEL_SHAPE = { g: "circle", q: "square", l: "diamond", o: "triangle" };
   let D = null, mode = "rel", split = "val", seq = 0, harness = "box";
   const pick = b => (harness === "min" && b && b.alt) ? b.alt : b;
+  const BASECFG = { code: "", tick: "B", slot: 0, hatch: false, baseline: true,
+    label: "Baseline: base model, no case, no equities, box prompt, untrained" };
 
   // ---------------------------------------------------------------------------------------------------- tooltip
   const tip = h("div", "bf-tip", null, document.body);
@@ -72,8 +78,10 @@
   function bars(host, rows, groups, o) {
     host.textContent = "";
     const bw = o.bw, gap = 2, gpad = o.gpad || 18, plotH = o.plotH || 150, top = 10;
+    const baseOn = !!o.base && rows.some(r => r.base);
+    const nB = g => (baseOn && !g.nc) ? 1 : 0;           // v8: baseline slot first in every non-"no case" group
     const cfgsOf = g => o.cfgsFor(g);
-    const gwOf = g => cfgsOf(g).length * (bw + gap) - gap;
+    const gwOf = g => (cfgsOf(g).length + nB(g)) * (bw + gap) - gap;
     const x0s = []; let acc = gpad;
     for (const g of groups) { x0s.push(acc); acc += gwOf(g) + gpad; }
     const W = acc;
@@ -96,10 +104,15 @@
         const x0 = x0s[gi], gw = gwOf(g), cfgs = cfgsOf(g);
         if (g.nc) el("rect", { x: x0 - gpad / 2, y: top, width: gw + gpad, height: plotH, class: "ncband" }, svg);
         const list = row.cells[g.key] || [];
-        cfgs.forEach((c, ci) => {
-          const raw = list[ci] || { miss: "not run" };
-          const b = o.pick ? o.pick(raw) : raw;
-          const x = x0 + ci * (bw + gap), cx = x + bw / 2;
+        const slots = (nB(g) ? [{ c: BASECFG, raw: row.base && row.base[g.key], base: true }] : [])
+          .concat(cfgs.map((c, ci) => ({ c, raw: list[ci] })));
+        let refY = null;
+        slots.forEach(({ c, raw: raw0, base }, si) => {
+          if (base && !raw0) return;                         // no baseline for this row: leave the slot empty
+          const raw = raw0 || { miss: "not run" };
+          const b = base ? raw : (o.pick ? o.pick(raw) : raw);
+          const x = x0 + si * (bw + gap), cx = x + bw / 2;
+          if (base) refY = y(b.p);
           const dg = el("text", { x: cx, y: top + plotH + 13, "text-anchor": "middle", class: "t2" }, svg);
           dg.textContent = c.tick != null ? c.tick : c.n;
           const swLab = () => (c.code ? c.code + " " : (c.n != null ? c.n + ". " : "")) + c.label;
@@ -129,7 +142,7 @@
               const t = el("text", { x: cx, y: yy, transform: `rotate(-90 ${cx} ${yy})`, "dominant-baseline": "central", "pointer-events": "none" }, svg);
               t.textContent = txt;
               if (c.hatch) t.setAttribute("class", "halo");
-              else t.style.fill = c.slot === 4 ? "var(--bf-on4)" : "#ffffff";
+              else t.style.fill = c.slot === 4 || c.slot === 0 ? "var(--bf-on4)" : "#ffffff";
             } else if (yTop - 4 - L >= 0) {
               const yy = yTop - 4;
               const t = el("text", { x: cx, y: yy, transform: `rotate(-90 ${cx} ${yy})`, "dominant-baseline": "central", "pointer-events": "none" }, svg);
@@ -148,7 +161,7 @@
           hover(hit, tp => {
             h("b", null, `${row.label} · ${g.label}`, tp);
             const d = h("div", null, null, tp); const i = h("i", null, null, d); i.style.background = swatchCss(c.slot, c.hatch);
-            d.append(swLab() + (b !== raw ? " — inferred with v4min (sensitivity)" : "") + (b.nocase && !g.nc ? " (no case)" : ""));
+            d.append(swLab() + (b !== raw ? " — inferred with v4min (sensitivity)" : "") + (b.nocase && !g.nc && !c.baseline ? " (no case)" : ""));
             const v = h("div", null, null, tp);
             const vb = h("b", null, fmt(b), v);
             if (b.x != null && Math.abs(100 * b.x / b.n - b.p) > 0.05) v.append(` (ratio estimate ${f1(b.p)}%)`);
@@ -163,6 +176,10 @@
             for (const n of b.notes || []) h("div", "m", n, tp);
           });
         });
+        if (refY != null) {                                    // reference line over the bars, across the group
+          el("line", { x1: x0 - 4, x2: x0 + gw + 4, y1: refY, y2: refY, stroke: "var(--bf-ink2)", "stroke-width": 1.5,
+            "stroke-dasharray": "6 4", "pointer-events": "none" }, svg);
+        }
         const lines = wrap(g.label, Math.floor(gw / CH), xlLines);
         lines.forEach((ln, li) => {
           const t = el("text", { x: x0 + gw / 2, y: top + plotH + 32 + li * LH, "text-anchor": "middle", "font-weight": g.nc ? 800 : 600 }, svg);
@@ -182,6 +199,14 @@
       if (c.missing) i_.style.background = "transparent", i_.style.border = `1.5px dashed ${slotVar(c.slot)}`;
       h("b", null, `${i + 1}. ${c.code}`, s); s.append(c.label + (c.missing ? ` — ${c.missing}` : ""));
     });
+    if (mode === "fam" && D.big.fam.some(r => r.base)) {
+      const s = h("span", null, null, host);
+      const i_ = h("i", null, null, s); i_.style.background = swatchCss(0, false);
+      const ln = h("i", null, null, s); ln.style.cssText = "width:18px;height:0;border-radius:0;border-top:1.5px dashed var(--bf-ink2)";
+      h("b", null, "B. Baseline", s);
+      s.append("base model, no case, no equities, box prompt, untrained (grey bar first in each family; dashed line = its height; Granite only; same values as the results grid's Baseline column)");
+      s.style.whiteSpace = "normal";
+    }
     const n = h("span", null, "Hatched = no case served (last group of every row). T1·P0→P0 = gen5 SFT at its training prompt v4min (amendment 2h); its no-case bar is scored with the box prompt (*, limitation L1). API models: P0 and P1 in slots 1 and 2.", host);
     n.style.whiteSpace = "normal";
   }
@@ -198,10 +223,11 @@
 
   function drawBig() {
     const host = document.getElementById("bf-big");
+    legend(document.getElementById("bf-legend"));
     if (split === "test" && D.big_test) {           // the declared Granite test read (same layout; other rows pending)
       const groups = [...(mode === "rel" ? D.rels : D.fams), { key: "NC", label: "no case served", nc: true }];
       bars(host, D.big_test[mode].filter(r => r.key === "g"), groups, { bw: mode === "rel" ? 14 : 18, label: mode === "rel" ? "count" : "pct",
-        aria: "test: accuracy per served group and candidate", cfgsFor: g => g.nc ? ncCfgs() : candCfgs(), pick });
+        aria: "test: accuracy per served group and candidate", cfgsFor: g => g.nc ? ncCfgs() : candCfgs(), pick, base: mode === "fam" });
       return;
     }
     if (split === "test") {
@@ -213,7 +239,7 @@
     const groups = [...(mode === "rel" ? D.rels : D.fams), { key: "NC", label: "no case served", nc: true }];
     const cc = candCfgs(), nc = ncCfgs();
     bars(host, D.big[mode], groups, { bw: mode === "rel" ? 14 : 18, label: mode === "rel" ? "count" : "pct", aria: "accuracy per served group and candidate",
-      cfgsFor: g => g.nc ? nc : cc, pick });
+      cfgsFor: g => g.nc ? nc : cc, pick, base: mode === "fam" });
   }
 
   // ------------------------------------------------------------------------------------------------ copying chart
@@ -446,6 +472,14 @@
       h("td", null, row.label, tr); h("td", null, "E0 " + D.e0.label, tr); h("td", null, "v4box, no equities", tr);
       for (let k = 0; k < D.rels.length + D.fams.length; k++) h("td", null, "", tr);
       cell(tr, row.cells.NC[D.cands.length]);
+      const fb = D.big.fam[ri].base;
+      if (fb) {                                              // v8: the baseline (families only; = the results grid's column)
+        const tb_ = h("tr", null, null, body);
+        h("td", null, row.label, tb_); h("td", null, BASECFG.label, tb_); h("td", null, "v4box, no equities, no case", tb_);
+        for (let k = 0; k < D.rels.length; k++) h("td", null, "", tb_);
+        for (const f of D.fams) cell(tb_, fb[f.key]);
+        h("td", null, "", tb_);
+      }
     });
   }
   function drawCrossed() {
