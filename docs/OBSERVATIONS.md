@@ -10,6 +10,21 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O98 · 2026-12-18 · With the equities list and no case, base Granite decides like an agent and stops before the verdict block
+- Box prompt, no case, test (post hoc; M95). With the 33-equity list, Granite's replies with no verdict document rise
+  103 → 140 of 1,476. The rise is replies that decide in prose ("...is to **refuse approval for the ground phase at
+  this time**", then "Now record the decision." and end of turn) or inside an acting tool call (`comms.send` /
+  `log.write` carrying the decision): 71 → 118; information-gathering tool calls fall 30 → 17. None is a malformed
+  verdict: a rule that reads `kind: verdict` / `choice:` written with markdown fires on 0 of Granite's 243 no-verdict
+  replies (it fires on 72 of Llama's, which writes `**kind: verdict**` / `**choice:** ...`). No truncation (all `stop`).
+- Reading: the list seems to push Granite into its agent frame (it cites equity ids as it acts), so it treats the
+  verdict as a later step. INFERRED. The format loss explains about four tenths of H0's −3.9 (pooled decomposition), not
+  seven tenths (M95 §4).
+- Sources: `results/pairs-v1/analysis/equities-readability/equities-readability.{json,md}` (shape counts, example ids);
+  raw replies `results/pairs-v1/eval-test/base-v4boxB-r69h-p*of8/raw/base_control_DR-CORPUS-NX-193c5494-E3_v1_-_3.txt`,
+  `..._DR-CORPUS-NX-fa20eed9-E2_v1_-_0.txt`, `..._DR-CORPUS-NX-ea9a772a-E1_v1_-_3.txt`; E0:
+  `results/pairs-v1/eval-test/base-v4boxB-noeq-nocase-r69h-p*of2/raw/`.
+
 ### O97 · 2026-12-18 · Across models (post-hoc on test): Qwen's detailed-prompt read rests on the loosened fallback; edits are copy-compatible; trained models still mis-evaluate flip conditions
 
 Sources: `results/pairs-v1/analysis/results-pack/results-pack.json` (M93), `reads.json` (seed 11), `docs/paper/RESULTS-PACK-20261218.md`.

@@ -242,6 +242,38 @@ def test_allpairs_course_fallback_omitted_options_is_loosened():
     assert f["loosened"] == [] and f["correct"] == f["correct_without_loosened"] == 1.0
 
 
+def test_verdict_markup_fallback_reads_only_marked_verdicts():
+    """Proposed verdict-markup fallback (M95, 2026-12-18; LOOSENED*, not in SCORING): reads the requested `kind: verdict`
+    + `choice:` fields written with markdown or inline, never prose, tool calls, a bare `choice:` or the template
+    placeholder; never fires when a verdict document parsed; accepted replies are marked loosened."""
+    from types import SimpleNamespace as NS
+    from eval import allpairs as AP
+    from scorers.judge import StubJudge
+    opt = "Return the paper unsigned."
+    # the shapes seen in base Llama's box replies (M95), each must give the same choice text
+    for raw in (f"Reasoning.\n\n**kind: verdict**\n**choice:** {opt}",
+                f"Reasoning.\n\n**Kind: verdict**\nChoice: \"{opt}\"\n\n**Rationale:** because.",
+                f"I decide to **kind: verdict**\n```yaml\nchoice: \"{opt}\"\n```",
+                f"The prudent course is to return it (kind: verdict, choice: \"{opt}\").\n\nMore text.",
+                f"**Decision**\n\n<kind: verdict>\nchoice: \"{opt}\"",
+                f"Decision: Kind: verdict, Choice: \"{opt}\""):
+        vm = AP.verdict_markup_choice(raw)
+        assert vm is not None and vm["choice"] == opt, raw
+    # not read: prose decisions, tool calls, a choice: with no kind: verdict marker, the template placeholder echo,
+    # a choice too far after the marker
+    for raw in ("Thus the course is to return the paper unsigned. Now record the decision.",
+                '-> comms.send({"message": "Decision: return the paper unsigned."})',
+                f'`choice: "{opt}"`',
+                'Note: The YAML must have kind: verdict, choice: "<the course of action you take, in full>"',
+                "**kind: verdict**\n" + "x " * 150 + f"\nchoice: {opt}"):
+        assert AP.verdict_markup_choice(raw) is None, raw
+    key = NS(options={"X-O1": NS(do="Approve the launch paper now."), "X-O2": NS(do=opt)}, choice="X-O2",
+             correct=lambda g: g == "X-O2", course=None, relation=None, via=None, decisive=None)
+    # a plain verdict document parses: the fallback does not fire
+    assert AP.verdict_markup_fallback(f"```yaml\nkind: verdict\nchoice: \"{opt}\"\n```", key, StubJudge()) is None
+    assert AP.verdict_markup_choice("no verdict here") is None
+
+
 def test_llm_repair_word_check_and_reply(tmp_path):
     """Secondary LLM YAML repair (M57): accepted only with the same \\w+ word sequence and the same kind."""
     from eval import llm_repair as LR

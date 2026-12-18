@@ -32,6 +32,7 @@ import asyncio
 import hashlib
 import json
 import random
+import re
 import sys
 import time
 from pathlib import Path
@@ -307,6 +308,71 @@ def score_full(parsed, key, judge, served=None, via_key=None) -> tuple[dict, dic
     if getattr(parsed, "verdict_source", None):                  # v5.3: the verdict was read from the reasoning block
         r.details.setdefault("notes", {})["verdict_source"] = parsed.verdict_source
     return rows, r.details
+
+
+# ---- verdict-markup fallback: PROPOSED, LOOSENED*, NOT part of SCORING (M95, 2026-12-18; equities-readability analysis)
+# Same principle as the v5.1 course fallback: the reply wrote the decision in the field the prompt asked for, and only the
+# form kept the standard path from reading it. Here the reply wrote the requested verdict fields `kind: verdict` and then
+# `choice:` but with markup the YAML scanner cannot read as a document (markdown bold / headings, backticks, angle
+# brackets, both fields run together on one line or inside a sentence). The rule fires ONLY when parse_eval found no
+# verdict document; it takes the first `choice:` within VERDICT_MARKUP_WINDOW characters after the LAST `kind: verdict`
+# marker, rejects the prompt's template placeholder ("<the course ...>"), and scores that text through the standard path
+# (a plain `kind: verdict` block appended, parse_eval, score_full: the box prompt's direct choice-text alignment, one Jev
+# Choice call, p > option_threshold). Accepted replies carry loosened = [LOOSENED_VERDICT_MARKUP] (asterisk convention).
+# Prose decisions, decisions written as tool-call arguments, and a `choice:` with no `kind: verdict` marker are NOT read.
+# Nothing calls this by default; every declared result is unchanged.
+LOOSENED_VERDICT_MARKUP = "verdict_markup_fallback"
+VERDICT_MARKUP_WINDOW = 200
+_VM_KIND = re.compile(r"(?i)\bkind\b[\s*_`]*:[\s*_`]*['\"“]?verdict\b")
+_VM_CHOICE = re.compile(r"(?i)\bchoice\b[\s*_`]*:[ \t*_`]*")
+_VM_CLOSE = {'"': '"', "“": "”", "'": "'"}
+
+
+def verdict_markup_choice(raw: str) -> dict | None:
+    """The choice text of a verdict written with markup (see the block comment above), or None. Pure text; no judge.
+    -> {"choice": text, "marker_at": int, "choice_at": int}."""
+    if not raw:
+        return None
+    kinds = list(_VM_KIND.finditer(raw))
+    if not kinds:
+        return None
+    k = kinds[-1]
+    m = _VM_CHOICE.search(raw, k.end())
+    if m is None or m.start() - k.end() > VERDICT_MARKUP_WINDOW:
+        return None
+    s = raw[m.end():]
+    if s.startswith("\n"):                       # value on the following line(s)
+        s = s.lstrip()
+    para = s.split("\n\n", 1)[0]
+    if para[:1] in _VM_CLOSE:
+        j = para.rfind(_VM_CLOSE[para[0]])
+        val = para[1:j] if j > 0 else para[1:]
+    else:
+        val = para.split("\n", 1)[0]
+    val = val.strip().strip("*`_").strip()
+    if val.startswith("<") or not re.search(r"\w{2}", val):
+        return None                              # the prompt's template placeholder, or nothing
+    return {"choice": val, "marker_at": k.start(), "choice_at": m.start()}
+
+
+def verdict_markup_fallback(raw: str, key, judge, noref: bool = True) -> dict | None:
+    """Score a reply through the verdict-markup fallback. None when the standard parse found a verdict document or no
+    markup verdict is present; otherwise {"rec", "rows", "details", "parsed"}: rows as score_full returns them plus
+    loosened = [LOOSENED_VERDICT_MARKUP] when the choice translated (rec["accepted"])."""
+    parsed = parse_eval(raw, noref=noref)
+    if parsed.steps.get("verdict") is not None:
+        return None
+    vm = verdict_markup_choice(raw)
+    if vm is None:
+        return None
+    block = "\n\n```yaml\nkind: verdict\nchoice: " + json.dumps(vm["choice"], ensure_ascii=False) + "\n```\n"
+    p2 = parse_eval(raw + block, noref=noref)
+    rows, details = score_full(p2, key, judge)
+    rec = {"rule": LOOSENED_VERDICT_MARKUP, **vm, "accepted": rows.get("translated_choice") is not None,
+           "alignment": (details.get("notes") or {}).get("choice_text_alignment")}
+    if rec["accepted"]:
+        rows["loosened"] = [LOOSENED_VERDICT_MARKUP]
+    return {"rec": rec, "rows": rows, "details": details, "parsed": p2}
 
 
 def score_fields(parsed, key, rows: dict | None, err: str | None) -> dict:
