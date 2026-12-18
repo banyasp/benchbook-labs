@@ -278,3 +278,11 @@ test read**, WITH the no-case control (P1C1T0, P1C0T0) plus distinguished/hard-n
 scored on the amendment-2n set, outside the Holm family. Reason as in 2p: amendment 2e declared only box-prompt reads for
 Olmo, so Olmo's H1, H4 and H5 (amendment 2g definitions) could not be tested. Same settings, sampling, scoring and
 statistics. Olmo's replication analysis (not yet run) includes it.
+
+## Amendment 2r (written Fri 2026-12-18 3:13 AM ET, before any of these replies is generated)
+
+Peter (Fri 2026-12-18): give Qwen 3.5 9B, Llama 3.1 8B Instruct and Olmo 3 7B Instruct the same grey baseline Granite
+has: the **base model, box prompt, NO equities, no case** read (Granite's `base-v4box-noeq-nocase`, amendment 2l), on
+the same test X1s (and the same val X1s, for the val grid), same k, sampling and scoring. Purpose: the per-category
+baseline column/bar and the no-case diagnostic; it adds H0 (equities, no case) for these models as a replication
+contrast, outside the Holm family. No other change.
