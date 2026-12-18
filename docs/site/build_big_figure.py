@@ -442,6 +442,9 @@ def slope():
     return out
 
 
+TEST_READ = "paper-test-2n"   # amendment 2n (2026-12-17): the declared test read on the 2n cell set (was "paper-test", M85)
+
+
 def main():
     global R, C, COVA
     data = {"generated_et": BF["generated_et"], "paper_val_et": R["generated_et"],
@@ -453,7 +456,7 @@ def main():
             "big": {"rel": big_rows("rel"), "fam": big_rows("fam")}, "copy": copy_rows(), "errors": error_rows(), "kinds": KINDS,
             "heat": heat(), "forest": forest(), "slope": slope(), "transitions": BF["transitions"]}
     # test (2026-12-17, main): the declared single Granite read, from its saved output, only with --test-analysis-ran
-    PTJ = ROOT / "results/pairs-v1/eval-test/paper-test/paper-test.json"
+    PTJ = ROOT / "results/pairs-v1/eval-test" / TEST_READ / f"{TEST_READ}.json"   # amendment 2n (was paper-test/paper-test.json, M85)
     data["big_test"] = None
     import sys as _sys
     if "--test-analysis-ran" in _sys.argv and PTJ.exists():
@@ -462,7 +465,7 @@ def main():
         C = dict(R["conditions"])
         COVA = json.load(open(PTJ.parent / "coverage.json"))
         data["big_test"] = {"rel": big_rows("rel", "test"), "fam": big_rows("fam", "test"), "generated_et": R["generated_et"],
-                            "note": "Test: the declared single read (amendments 1-2m), Granite only; other rows pending."}
+                            "note": "Test: the declared read (amendments 1-2m) on the amendment-2n cell set (2,739 cells; the 5 eval-only scenarios' 57 cells removed, Peter 2026-12-17), Granite only; other rows pending."}
         R, C, COVA = saved
     data["baseline_check"] = BASE_CHECK
     (SITE / "xdata").mkdir(exist_ok=True)

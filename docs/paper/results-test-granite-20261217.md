@@ -1,3 +1,63 @@
+# Granite test results (2026-12-17)
+
+## Amendment 2n: the paper's numbers (added Thu 2026-12-17 10:30 PM ET, Claude subagent)
+
+Peter's decision (about 10:15 PM ET): the 5 eval-only scenarios (families AUT-001, INT-301, OVS-301, REL-301; hand-drafted
+worked examples, not corpus anchors) are removed from the test set and from every count in the paper (test declaration
+amendment 2n). The declared Granite analysis was re-run ONCE on the reduced set at 10:19-10:20 PM ET (M88), same replies,
+scoring, code and statistics; only the cell set shrank: 2,193 m49 + 546 gen2dist = **2,739 cells on 369 X1s** (was 2,796 on
+374; 56 + 1 cells out). Outputs: `results/pairs-v1/eval-test/paper-test-2n/` (`paper-test-2n.json`, `.md`, `coverage.json`,
+`path-audit.json`, `inputs.json`, `compare-original.{json,md}`). Every number in this section is copied from
+`compare-original.md` (written by `eval.analysis.test_2n_compare` from `paper-test-2n.json` and the original `paper-test.json`).
+VERIFIED. Status: post hoc for Granite (the original-set result below was read first).
+
+**No pass/fail flips.** 8 of 16 primary tests pass Holm at α 0.05 on both sets, the same 8: H0, H1, H2, H3, H4·F, H4·R,
+H5·F, H5·D.
+
+| H | side | original estimate [95% CI] | Holm p | pass | 2n estimate [95% CI] | Holm p | pass | flip | X1s |
+|---|---|---|---|---|---|---|---|---|---|
+| H0 | two | -3.8 [-6.4, -1.3] | 0.0162 | pass | -3.9 [-6.4, -1.4] | 0.0180 | pass |  | 374 → 369 |
+| H1 | gt | +7.0 [+3.9, +10.0] | 0.0016 | pass | +7.0 [+3.9, +10.2] | 0.0016 | pass |  | 374 → 369 |
+| H2 | gt | +32.1 [+26.8, +37.2] | 0.0016 | pass | +31.9 [+26.7, +37.1] | 0.0016 | pass |  | 293 → 288 |
+| H3 | lt | -29.2 [-34.2, -24.3] | 0.0016 | pass | -29.1 [-33.9, -24.2] | 0.0016 | pass |  | 291 → 287 |
+| H4·F | two | +6.2 [+3.2, +9.3] | 0.0040 | pass | +5.8 [+2.6, +8.9] | 0.0060 | pass |  | 293 → 288 |
+| H4·D | gt | -0.8 [-2.6, +1.2] | 1.0000 | no | -0.7 [-2.7, +1.1] | 1.0000 | no |  | 291 → 287 |
+| H4·U | two | -3.0 [-6.9, +0.9] | 1.0000 | no | -3.7 [-7.5, +0.2] | 0.4912 | no |  | 311 → 305 |
+| H4·R | two | +15.1 [+10.4, +20.0] | 0.0024 | pass | +14.0 [+9.6, +18.7] | 0.0024 | pass |  | 128 → 124 |
+| H5·F | two | +8.5 [+4.1, +12.8] | 0.0024 | pass | +8.9 [+4.4, +13.3] | 0.0044 | pass |  | 293 → 288 |
+| H5·D | gt | +72.1 [+67.1, +77.0] | 0.0016 | pass | +72.0 [+67.0, +76.8] | 0.0016 | pass |  | 291 → 287 |
+| H5·U | two | +2.4 [-2.9, +7.8] | 1.0000 | no | +2.5 [-3.1, +8.0] | 1.0000 | no |  | 311 → 305 |
+| H5·R | two | +0.0 [-4.0, +4.0] | 1.0000 | no | -0.2 [-4.3, +3.9] | 1.0000 | no |  | 128 → 124 |
+| H6·F | two | +0.4 [-4.6, +5.5] | 1.0000 | no | +0.2 [-4.9, +5.3] | 1.0000 | no |  | 293 → 288 |
+| H6·D | two | -0.9 [-6.1, +4.2] | 1.0000 | no | -1.0 [-6.1, +4.2] | 1.0000 | no |  | 291 → 287 |
+| H6·U | two | +2.2 [-3.7, +8.1] | 1.0000 | no | +2.3 [-3.8, +8.3] | 1.0000 | no |  | 311 → 305 |
+| H6·R | two | +1.8 [-3.6, +7.2] | 1.0000 | no | +2.1 [-3.3, +7.4] | 1.0000 | no |  | 128 → 124 |
+
+Accuracy per candidate on the 2n set (test, %; families macro-averaged; original-set value in brackets):
+
+| candidate | own case | should-follow | should-depart | should-ignore | edits | balanced | no case vs X1 key |
+|---|---|---|---|---|---|---|---|
+| T0·P0·E0 no case (`g-P0C0T0E0`) | 46.2 (45.9) | 49.6 (49.0) | 44.8 (44.4) | 60.4 (60.1) | 33.5 (33.0) | 47.1 (46.7) | 684/1476 (46.3) |
+| T0·P0·E0 case (`g-P0C1T0E0`) | 81.0 (80.9) | 80.1 (79.7) | 12.1 (11.8) | 59.3 (59.0) | 82.0 (81.0) | 58.4 (57.9) | – |
+| T0·P0 no case (`g-P0C0T0`) | 42.3 (42.0) | 45.7 (45.3) | 43.0 (42.8) | 58.1 (57.7) | 32.6 (33.2) | 44.8 (44.7) | 627/1476 (42.5) |
+| T0·P0 case (`g-P0C1T0`) | 82.7 (82.6) | 77.6 (77.4) | 13.9 (13.6) | 61.3 (60.8) | 82.6 (81.4) | 58.8 (58.3) | – |
+| T0·P1 no case (`g-P1C0T0`) | 48.2 (47.9) | 50.2 (49.6) | 50.2 (49.7) | 59.3 (59.4) | 35.8 (35.9) | 48.9 (48.7) | 730/1476 (49.5) |
+| T0·P1 case (`g-P1C1T0`) | 91.3 (91.5) | 83.4 (83.6) | 13.1 (12.8) | 57.6 (57.8) | 96.6 (96.5) | 62.7 (62.7) | – |
+| T1·P0 no case (box, L1) (`g-P0C0T1`) | 44.6 (44.7) | 46.6 (46.7) | 45.7 (46.1) | 53.3 (53.5) | 32.6 (32.7) | 44.5 (44.8) | 670/1476 (45.4) |
+| T1·P0→P0 case (v4min) (`g-PminC1T1`) | 97.3 (97.3) | 92.3 (92.1) | 85.1 (84.9) | 60.1 (60.2) | 96.4 (96.5) | 83.5 (83.4) | – |
+| T1·P1 no case (box, L1) (`g-P1tC0T1`) | 45.4 (45.4) | 49.3 (48.9) | 44.7 (44.4) | 59.8 (59.4) | 36.2 (35.8) | 47.5 (47.1) | 674/1476 (45.7) |
+| T1·P1→P1 case (v4) (`g-P1tC1T1`) | 97.2 (97.2) | 92.5 (92.5) | 84.1 (84.0) | 62.4 (62.4) | 98.5 (98.4) | 84.4 (84.3) | – |
+
+Secondary (outside Holm), 2n (original in brackets):
+- Equities with a case (2l), E1 − E0, base, box: own case +1.6 [-0.7, +3.9] (+1.8), should-follow -2.5 [-4.2, -0.7] (-2.3), should-depart +1.8 [+0.6, +3.0] (+1.8), should-ignore +2.0 [-1.1, +5.2] (+1.8), edits +0.6 [-3.4, +4.6] (+0.4), balanced +0.5 [-1.0, +1.9] (+0.4).
+- Alignment tax (2j): P0: +2.9 [-2.1, +8.0] (670/1476 vs 627/1476; original +3.2); P1-trained: +3.2 [-1.3, +7.7] (674/1476 vs 627/1476; original +3.4).
+- Balanced score (mean of 4 families): H4 +3.8 [+1.9, +5.8] (+4.4); H5 +20.8 [+16.9, +24.7] (+20.7); H6 +0.9 [-4.3, +6.0] (+0.9).
+
+The text below is the **original-set result** (2,796 cells, 374 X1s), unchanged as first written; it is the record of the
+declaration as first run (M85).
+
+---
+
 # Granite test results: the declared single read (2026-12-17)
 
 Written by a Claude subagent, Thu 2026-12-17 ~7:25 PM ET (clock `TZ=America/New_York date`). **TEST, the single declared

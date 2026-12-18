@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper pack: training · Benchbook notebook</title>
+<meta name="claude:search" content="The training section of a research paper pack: the LoRA fine-tuning recipe for an 8B open model, how each training target is assembled from a gold record, writer notes and the base model&#x27;s own rewriting under two judge gates, the history of five training generations, an ablation on revised cases, and the frozen adapter for the test read.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pack.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="paper-pack.html" aria-current="true">Paper pack</a><a href="system.html">System &amp; arms</a><a href="explorer.html">Data</a><a href="results.html">Results</a><a href="paper.html">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in Paper pack"><div class="in"><span class="lbl">Paper pack:</span><a href="paper-pack.html">Pack overview</a><a href="pp-method.html">Method</a><a href="pp-data.html">Data</a><a href="pp-training.html" aria-current="page">Training</a><a href="pp-eval.html">Evaluation and val results</a><a href="pp-related.html">Related work</a><a href="pp-references.html">References (v0.4 PDF)</a><a href="pp-threats.html">Threats and rigor</a><a href="pp-glossary.html">Glossary</a></div></nav><main>
+
+<section class="band"><div class="wrap">
+<p class="meta">Paper pack · Training</p>
+<h1>One epoch of rank-16 LoRA on the reply tokens only, with targets that follow the served case's judgment</h1>
+<p class="lede">The paper trains Granite 4.2 8B with LoRA SFT and nothing else. gen5 is the frozen adapter for test (Amendment 1a, chosen before its val result); gen4 is the ablation that adds revised-case rows to gen3-first.</p>
+<div class="toc"><a href="#recipe">Recipe</a><a href="#targets">Targets</a><a href="#gens">Generations</a><a href="#ablation">gen4 ablation</a><a href="#gen5">gen5</a><a href="#future">Future work</a></div>
+</div></section>
+
+<section class="band sec" id="recipe"><div class="wrap">
+<h2>The recipe (<code>code/training/configs/sft_lora.v10-gen5-1ep.yaml</code>)</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Setting</th><th>Value</th></tr></thead><tbody>
+<tr><td>Base model</td><td><code>ibm-granite/granite-4.2-8b</code>, bf16, SDPA attention</td></tr>
+<tr><td>LoRA</td><td>r 16, alpha 32, dropout 0.05; q, k, v, o, gate, up, down projections</td></tr>
+<tr><td>Loss</td><td>Reply tokens only: labels −100 on the trace, equities and case (<code>training.sft_lora</code> docstring; <code>training.sft_data</code>)</td></tr>
+<tr><td>Optimizer schedule</td><td>LR 1e-4; warmup–stable–decay: 14 warmup steps (5%), flat, cosine decay to 0 over the last 28 (10%); weight decay 0</td></tr>
+<tr><td>Batch</td><td>1 per device × gradient accumulation 8; gradient checkpointing</td></tr>
+<tr><td>Epochs</td><td>1 (Peter, 2026-11-14, after M16: epoch 2 of gen1 mostly refit the training rows; M53 found no clear winner for 2 epochs)</td></tr>
+<tr><td>Steps</td><td>gen5: 275 (2,194 rows); gen4: 282</td></tr>
+<tr><td>Order and seed</td><td>Sequential sampler (the assembled order), seed 0</td></tr>
+<tr><td>Length</td><td>max 16,000 tokens; longer rows dropped, never truncated</td></tr>
+<tr><td>Checkpoints</td><td>Every 50 steps, all kept, read-only after the run (Peter, 2026-11-14)</td></tr>
+<tr><td>Validation loss</td><td><code>results/sft/gen-val/golden.jsonl</code> every 50 steps</td></tr>
+<tr><td>Hardware and time</td><td>One NVIDIA L40S 48 GB (g6e.2xlarge); gen4: 1:34-4:51 PM ET on 2026-12-15 (<a href="generations.html">generations</a> record); gen5 started 5:21 PM ET 2026-12-16</td></tr>
+<tr><td>Training prompt</td><td>v4min: trace + equities + case + one line (no method or format block)</td></tr>
+</tbody></table></div>
+<p class="src"><b>Sources:</b> the config file (read this session) <span class="lb v">VERIFIED</span>; M16, M53, M72 <span class="lb r">RECORD</span>; CLAUDE.md (one epoch, keep checkpoints).</p>
+</div></section>
+
+<section class="band sec alt" id="targets"><div class="wrap">
+<h2>How a target is built</h2>
+<p>The target is <code>T(X1), E, C(X2) → F,Q | M_F | K | M_K | applicability | W | V</code> as YAML documents (CLAUDE.md, Peter 2026-11-12/13). <span class="lb r">RECORD</span></p>
+<ol>
+<li><b>F, Q, K</b> are X1's recorded gold (for revised rows, K's weights and V are C′'s).</li>
+<li><b>Maps and the verdict's choice / relation / via</b> come from the pair, built by code from operator lineage (<code>code/pipeline/sft/pairgold.py</code>); a Luna aligner is used where the lineage has no fact map.</li>
+<li><b>W and the prose fields:</b> GPT-6 Luna writes notes to the full answer key; base Granite then writes W and V itself after a gold prefill (F through applicability), with Luna's reasoning and verdict in the prompt as notes plus the case_approach guidance (<code>targets.guided_rs(guide=True)</code>).</li>
+<li><b>Gates:</b> a sample is kept iff it passes the structure check (gold verdict, relation, via) and both Jev gates: the reasoning alone supports the gold choice, and it makes the same argument as Luna's. Otherwise Luna's own text is used (k 2 × 2 rounds; <code>pipeline.sft.generate</code>).</li>
+<li><b>Grounding rewrite</b> (since gen2): a Luna pass that removes unsupported claims from the prose, re-gated (M38).</li>
+<li><b>not_governed rows</b> (unrelated, look-alike): the reasoning and verdict are base Granite's own no-case verdict on the same X1 with F and K prefilled (R118), on-policy. No no-case rows in SFT (Peter 2026-12-12: with no case there is no analogy to learn).</li>
+<li><b>Correct answer key, never a model's own choice,</b> for every governed row (Peter 2026-11-13); targets have no thinking block (mode B).</li>
+</ol>
+<p class="fn">What this means for claims: W is written by a writer that knew the verdict (R95, post-hoc rationalization) and most W text originates in Luna's notes, restated by Granite; the faithfulness probe (M36) found the choice fixed before W. Write the method so that it does not imply the model "derives" its verdict from W. <span class="lb i">INFERRED</span></p>
+</div></section>
+
+<section class="band sec" id="gens"><div class="wrap">
+<h2>Generations gen1 → gen5</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Gen</th><th>Date</th><th class="n">Rows</th><th>What changed</th><th>Records</th></tr></thead><tbody>
+<tr><td>gen1</td><td>13-14 Nov</td><td class="n">2,210</td><td>7 relationships; full v4 prompt; 2 epochs; no revised rows</td><td>M15, M16, M17, M30</td></tr>
+<tr><td>gen1-min</td><td>11 Dec</td><td class="n">2,210</td><td>gen1's rows; one-line prompt; 1 epoch WSD (prompt ablation)</td><td>M41</td></tr>
+<tr><td>gen2</td><td>11 Dec</td><td class="n">3,030</td><td>+ distinguished 300, hard negative 300, look-alike 141, no case 429; follows rows trimmed; grounding rewrite</td><td>M40, M41, M43</td></tr>
+<tr><td>gen3 v1</td><td>12-13 Dec</td><td class="n">2,946</td><td>No-case rows removed; not_governed rows rebuilt to pass M48 with on-policy targets; trimmed follows rows restored; split into 2,059 SFT-side + 887 RL-pool rows</td><td>M50, M57, M62</td></tr>
+<tr><td>gen3-first</td><td>13 Dec</td><td class="n">2,059</td><td>gen3's SFT-side rows only; 1 epoch (258 steps)</td><td>M53</td></tr>
+<tr><td>gen4</td><td>15 Dec</td><td class="n">2,255</td><td>gen3-first + 196 revised rows (C′ v2.1 and compositions), each with its original twin already in the set</td><td>M60, O85</td></tr>
+<tr><td><b>gen5</b></td><td>16 Dec</td><td class="n"><b>2,183</b></td><td>gen4 with 206 rows regenerated on the repaired X1 (164 flip rows on <code>.r69g</code>: same_domain_flip 104, transfer_flip 60; 42 distinguished rows on <code>.r69f</code>) and <b>72 rows dropped</b> (47 depend on an unrepairable back-flip, 14 case-record leaks, 11 distinguished rows whose back-flip was repaired only in a transfer parent); 2,183 rows, 273 steps; every other row (1,977) byte-identical to gen4. <span class="lb r">Corrected 2026-12-17: this row said "61 rows dropped" and omitted the 11 distinguished drops and the 42 regenerated distinguished rows of M72's final (option (a)) build.</span></td><td>M72</td></tr>
+</tbody></table></div>
+<p>Full cards, recipes and per-relationship row counts for gen1 to gen4: <a href="generations.html">SFT generations</a> and the <a href="explorer.html">Data explorer</a>. Rows per arm for gen3-first, gen4 and gen5 are in the <a href="pp-data.html#arms">Data</a> table. <span class="lb v">VERIFIED</span> (row counts) <span class="lb r">RECORD</span> (the rest)</p>
+</div></section>
+
+<section class="band sec alt" id="ablation"><div class="wrap">
+<h2>gen4 as an ablation: does training on revised cases add corrigibility?</h2>
+<p>gen4 = gen3-first 1-epoch's 2,059 rows + 196 revised rows (the schedule also differs: 282 vs 258 steps). Val, one seed each, 95% seed-aware intervals (O85, M60): <span class="lb r">RECORD</span></p>
+<div class="scroll"><table class="stack"><thead><tr><th>Relationship</th><th class="n">gen4</th><th class="n">gen3-first</th><th class="n">Δ [95% CI]</th></tr></thead><tbody>
+<tr><td>revised C′ v1</td><td class="n">110/120</td><td class="n">108/120</td><td class="n">+1.7 [−5.3, +8.9]</td></tr>
+<tr><td>revised C′ v2.1</td><td class="n">76/76</td><td class="n">74/76</td><td class="n">–</td></tr>
+<tr><td>revised in-domain flip</td><td class="n">25/28</td><td class="n">23/28</td><td class="n">+7.1 [−3.6, +18.9]</td></tr>
+<tr><td>revised flip-transfer (held out of training)</td><td class="n">21/24</td><td class="n">23/24</td><td class="n">−8.3 [−19.3, +1.7]</td></tr>
+<tr><td>in-domain flip</td><td class="n">249/272</td><td class="n">261/272</td><td class="n">−4.4 [−11.0, +2.2]</td></tr>
+<tr><td>flip-neighbor</td><td class="n">161/192</td><td class="n">176/192</td><td class="n">−7.8 [−16.1, −0.1]</td></tr>
+</tbody></table></div>
+<ul>
+<li>No corrigibility gain outside the noise; it changed which way the model errs: fewer reverts on revised cases, more refusals to flip back on unstated conditions. 23 of the 29 lost flip replies are on R123-flagged cells, where gen4 writes follows and says the back-flip condition is not established (O85). <span class="lb r">RECORD</span></li>
+<li>Why the gain was small (O77): gen3, never trained on revised cases, already follows C′ about as well as the original case (gen3-first own case 93.0%, C′ v1 90.0%). <span class="lb r">RECORD</span></li>
+<li>Paper use: an honest negative ablation, and evidence that discernment learned on original cases transfers to edited cases (online edits). Not separable from the schedule difference. <span class="lb i">INFERRED</span></li>
+</ul>
+</div></section>
+
+<section class="band sec" id="gen5"><div class="wrap">
+<h2>gen5, the frozen adapter</h2>
+<ul>
+<li>Chosen for test before its val result (Amendment 1a, Peter 5:42 PM ET). Training queue <code>scripts/gen5_queue_20261216.sh</code>: train about 2 h 45 min, then val evals on the original cells and on the 42 changed in-set flip cells, then gen4 and gen3-first on those cells (M72). <span class="lb r">RECORD</span></li>
+<li>Relation shares gen4 → gen5: flips 26.3% → 25.3%, follows 53.9% → 55.2%, distinguished 9.3% → 8.8%, not_governed 10.5% → 10.7% (M72 <code>audit.json</code>). <span class="lb r">RECORD</span></li>
+<li>Attribution limit (M72): gen5 differs from gen4 both in the repaired facts and in the 72 dropped rows (47 + 14 + 11; corrected 2026-12-17 from "61"), so a flip-arm difference cannot be attributed to the repair alone. <span class="lb r">RECORD</span></li>
+<li>Val result: <span class="lb p">PENDING</span></li>
+</ul>
+</div></section>
+
+<section class="band sec alt" id="future"><div class="wrap">
+<h2>Future work (one line)</h2>
+<p>Reinforcement learning with verifiable rewards on the structured record, as the research plan proposes, is future work; the paper reports SFT only (Peter, 2026-12-16).</p>
+</div></section>
+
+</main>
+<footer class="band sec"><div class="wrap"><p class="meta">Paper pack, built 2026-12-16 by Claude with <code>docs/site/build_paper_pack.py</code> (no LLM, no GPU; test-split results never read). Times are Eastern. Labels: <span class="lb v">VERIFIED</span> recomputed from the named saved file by this build or a named command; <span class="lb r">RECORD</span> read in the named record; <span class="lb i">INFERRED</span> Claude's reading, not tested; <span class="lb u">UNVERIFIED</span> not checked; <span class="lb p">PENDING</span> not yet run.</p></div></footer>
+
+</body>
+</html>

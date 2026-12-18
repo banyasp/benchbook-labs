@@ -2,7 +2,8 @@
 2026-12-17 evening; Peter: "go through ALL the Granite results and find the interesting things").
 
 TEST NOTE. The declared single test analysis (`paper_val --split test --declared-test-read`, M85) ran once at 7:16 PM ET
-on 2026-12-17. This script does NOT re-run it and never writes under results/pairs-v1/eval-test/: it only reads the
+on 2026-12-17; under amendment 2n it ran once more on the reduced cell set (M88, 10:19 PM ET). paper_val.configure("test")
+now selects the 2n cell files (TEST_CELLS_2N), so this loader reads the 2n test cells. This script does NOT re-run it and never writes under results/pairs-v1/eval-test/: it only reads the
 scored Granite test replies through paper_val's own loaders (targets, load_cond, target_of, ok rules), so every number
 built from the test rows is POST-HOC EXPLORATORY, not part of the declared test. Only Granite conditions are read
 (test_conditions() is Granite-only); Qwen / Llama / Olmo / API test runs are not opened.

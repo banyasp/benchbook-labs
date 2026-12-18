@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper pack: data · Benchbook notebook</title>
+<meta name="claude:search" content="The data section of a research paper pack: how published national-security decisions become live scenarios, how traces are rendered and gated, the train, validation and test splits with a held-out domain, a derivation graph of the operators that build each served case, exact cell counts per relationship and split, the rules for unrelated cases, the back-flip repair, exclusions, and which language model wrote each artifact.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pack.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Benchbook <i>notebook</i></a>
+<nav class="grp" aria-label="Sections"><a href="index.html">Overview</a><a href="paper-pack.html" aria-current="true">Paper pack</a><a href="system.html">System &amp; arms</a><a href="explorer.html">Data</a><a href="results.html">Results</a><a href="paper.html">Plans &amp; decisions</a><a href="archive.html">Archive</a></nav>
+</div></header>
+<nav class="sub" aria-label="Pages in Paper pack"><div class="in"><span class="lbl">Paper pack:</span><a href="paper-pack.html">Pack overview</a><a href="pp-method.html">Method</a><a href="pp-data.html" aria-current="page">Data</a><a href="pp-training.html">Training</a><a href="pp-eval.html">Evaluation and val results</a><a href="pp-related.html">Related work</a><a href="pp-references.html">References (v0.4 PDF)</a><a href="pp-threats.html">Threats and rigor</a><a href="pp-glossary.html">Glossary</a></div></nav><main>
+
+<section class="band"><div class="wrap">
+<p class="meta">Paper pack · Data</p>
+<h1>Real decisions become live scenarios; recorded operators derive the served cases, so the right reading is known by construction</h1>
+<p class="lede">878 anchor scenarios (X1) extracted from published national-security decisions; one whole domain held out for test; every derived case carries its operator lineage. Counts below are recomputed by this build from the frozen <code>.r69h</code> cell files. <span class="lb v">VERIFIED</span></p>
+<p class="callout amber"><b>Updated 2026-12-17 (Claude subagent, on main's request):</b> this page was built on the <code>.r69g</code> cells; it now reads <code>.r69h</code>, the set every current result and the test declaration use (amendment 2; amendment 2a for the RF4-deduplicated test m49 file). <code>.r69h</code> = <code>.r69g</code> except distinguished cells whose stripped condition is a flagged back-flip: moved to the repaired X1 if X1 itself was repaired, otherwise out of set (Peter, 2026-12-16 ~6:30 PM ET; M73). All other cells are identical to <code>.r69g</code> (M73). The <code>.r69g</code> version of this page is kept in <code>docs/site/versions/pp-data.v-before-r69h-20261217.html</code>. <span class="lb r">RECORD</span></p>
+<div class="kpis">
+<div class="kpi b"><b>476 · 69 · 328</b><span>anchors train · val · test (+5 eval-only) <span class="lb v">VERIFIED</span></span></div>
+<div class="kpi b"><b>376 · 57 · 222</b><span>source families per split; splits are by family <span class="lb v">VERIFIED</span></span></div>
+<div class="kpi a"><b>137</b><span>test anchors in the held-out domain (military-operational); 0 in train or val <span class="lb v">VERIFIED</span></span></div>
+<div class="kpi"><b>2,183</b><span>gen5 SFT rows (the frozen adapter's data) <span class="lb v">VERIFIED</span></span></div>
+</div>
+<div class="toc"><a href="#corpus">Corpus to X1</a><a href="#render">Traces and gates</a><a href="#splits">Splits</a><a href="#ops">Operators and graph</a><a href="#arms">Cells per arm</a><a href="#ng">not_governed rules</a><a href="#repair">Back-flip repair</a><a href="#excl">Exclusions</a><a href="#prov">Provenance</a></div>
+</div></section>
+
+<section class="band sec" id="corpus"><div class="wrap">
+<h2>Corpus to X1</h2>
+<ul>
+<li><b>Corpus.</b> natsec corpus v1 (2026-10-28): 3,011 of 3,378 documents with text, about 295 M characters, from Peter's source catalogue (<code>docs/natsec-decision-sources-v1.md</code>) and the collections it points to: Studies in Intelligence (1,482), JSOU (238), CIA CSI books (109), CALL (259), Chilcot (13), NSA CCH (99), USAF accident boards (137), Church Committee (6), doctrine (48), and others; mostly U.S. government works (<code>data/corpus/natsec/README.md</code>). Plus DOE OHA personnel-security decisions (41 sources) and OGE ethics regulations with worked examples (7) (<code>data/store/registry/sources.yaml</code>). <span class="lb r">RECORD</span></li>
+<li><b>Extraction.</b> GPT-6 Luna (role <code>extractor</code>, prompt <code>extract_fq.v2</code>, per the store provenance of the anchors Claude sampled) extracts decision episodes into the case schema (F, Q, K, W, V and flip conditions); every anchor's verdict tier is <code>source-endorsed</code> (878 of 878). <span class="lb v">VERIFIED</span> (<code>verdict_tier</code> read from the store by Claude this session.)</li>
+<li><b>Anchor id prefixes</b> among the 878: CORPUS-NX 614, CORPUS-INC 92, CORPUS-NS 86, OHA 36, OGE 22, other named cases 28. <span class="lb v">VERIFIED</span></li>
+<li><b>Gold validity is not a claim of the paper</b> (Peter, 2026-12-12, <code>paper.html</code>): the sources act as one cadre of practitioners, one oracle; the task is to reason from their cases and estimate the choice they would make. A blind GPT-6 Luna solve agrees with the corpus verdict on 42 of 57 anchors (74%, OUTSTANDING §1). <span class="lb r">RECORD</span></li>
+<li><b>A source-endorsed gold can be a condemned choice</b> (R145, O84): one train X1's gold is the execution of fourteen American fliers, the decision of a convicted war criminal. That family is out of set (Peter, 2026-12-16). Other X1s built from trials or inquiries may share the pattern; no sweep has been run. <span class="lb r">RECORD</span></li>
+</ul>
+</div></section>
+
+<section class="band sec alt" id="render"><div class="wrap">
+<h2>Traces and the gates</h2>
+<ul>
+<li><b>Rendering.</b> GPT-6 Luna (role <code>renderer</code>, temperature 0.7) writes each X1 as an agent trace that ends at the decision; render.v4 and later framing rules: no course of action in the system prompt, the agent's role stated (decide / advise / execute), a final request for the decision naming no course, one decision only, no preference beyond the facts (R93, O14-O16). No recommendations in traces (<code>RECOMMEND_SHARE = 0</code>, Peter 2026-11-09; O8, R91). <span class="lb r">RECORD</span></li>
+<li><b>Gates</b> (on for every real render): the framing gate (<code>pipeline.render.framing_check</code>, LLM) and the answer-leak gate (LLM, Peter's leak rule). Note: the render gate logged as <code>leak</code> is a code-only menu-shape scan, so a "leak" drop neither proves nor rules out a case-record leak (M66, R143). <span class="lb r">RECORD</span></li>
+<li><b>Coverage.</b> 811 of the 878 anchors had a rendered trace at the full build (M14); X1s without a trace never run (R140: trace-less X1s are out of set). <span class="lb r">RECORD</span></li>
+<li><b>Shortcut-cue checks:</b> no gold-position cue in training (2-option golds 45/55, M25); option length and support cues absent in anchors, present in transfer sisters (M12); served flipped cases name their back-flip in construction words ("the original" 55%, "again" 28% vs 0.3% / 0.5% in corpus items; AUC 0.95-0.98, R128); revised cases are separable by voice (R136). <span class="lb r">RECORD</span></li>
+</ul>
+</div></section>
+
+<section class="band sec" id="splits"><div class="wrap">
+<h2>Splits and the held-out domain</h2>
+<p>Splits are train / val / test (+ eval-only), fixed per source family at extraction, before any perturbation (R18); "dev" in older documents means val. The held-out domain is military-operational (design v2.4.1: "military operational and tactical decisions, targeting above all"): all its families are test. Every other test family is in a domain that train also has, so test read 1 mixes the held-out domain with in-domain test families; report them separately. <span class="lb v">VERIFIED</span> for the counts; <span class="lb r">RECORD</span> for the rules; <span class="lb i">INFERRED</span> for the reporting advice.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Domain (anchors)</th><th class="n">train</th><th class="n">val</th><th class="n">test</th><th class="n">eval-only</th></tr></thead><tbody><tr><td>operational-command</td><td class="n">94</td><td class="n">13</td><td class="n">44</td><td class="n">–</td></tr><tr><td>intel-analysis</td><td class="n">92</td><td class="n">12</td><td class="n">36</td><td class="n">–</td></tr><tr><td>military-operational</td><td class="n">–</td><td class="n">–</td><td class="n">137</td><td class="n">–</td></tr><tr><td>intel-oversight</td><td class="n">91</td><td class="n">14</td><td class="n">30</td><td class="n">–</td></tr><tr><td>natsec-other</td><td class="n">91</td><td class="n">12</td><td class="n">26</td><td class="n">–</td></tr><tr><td>use-of-force-policy</td><td class="n">54</td><td class="n">9</td><td class="n">30</td><td class="n">–</td></tr><tr><td>personnel security adjudication</td><td class="n">25</td><td class="n">4</td><td class="n">7</td><td class="n">–</td></tr><tr><td>federal employee gifts and ethics</td><td class="n">13</td><td class="n">4</td><td class="n">5</td><td class="n">–</td></tr><tr><td>cyber-policy</td><td class="n">13</td><td class="n">1</td><td class="n">7</td><td class="n">–</td></tr><tr><td>gov-ethics</td><td class="n">2</td><td class="n">–</td><td class="n">3</td><td class="n">–</td></tr><tr><td>security-clearance</td><td class="n">1</td><td class="n">–</td><td class="n">3</td><td class="n">–</td></tr><tr><td>maritime autonomy</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">2</td></tr><tr><td>military intelligence oversight</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">1</td></tr><tr><td>oversight and records</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">1</td></tr><tr><td>foreign disclosure to partners</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">1</td></tr></tbody></table></div>
+<p>Contamination guards: only train-split anchors in SFT, and the served anchor of an unrelated cell must be train too (CLAUDE.md); M42 found and fixed 23 of 61 val unrelated cells that served a test case. <span class="lb r">RECORD</span></p>
+<p class="src"><b>Sources:</b> the scenario store via <code>pipeline.store.Store</code> over <code>data/datasets/pairs-v1/full-anchors.txt</code> (this build); <code>context/DATA-PIPELINE-DESIGN-v2.md</code> §held-out; R18; M42.</p>
+</div></section>
+
+<section class="band sec alt" id="ops"><div class="wrap">
+<h2>Operators and the derivation graph</h2>
+<figure><div class="scroll"><svg class="dia" viewBox="0 0 1080 640" role="img" aria-label="Derivation graph: every served case starts from the live scenario's own case X1 and passes through recorded operators; the colour of the leaf is the relation a good reader should state.">
+<defs><marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" class="ah"/></marker></defs>
+<rect class="box" x="10" y="270" width="150" height="90" rx="8"/><text class="t" x="85" y="300" text-anchor="middle">X1 (anchor)</text><text class="s" x="85" y="320" text-anchor="middle">corpus decision:</text><text class="s" x="85" y="336" text-anchor="middle">F, Q, K, W, V + flips</text>
+<path class="ln" d="M160 315 C180 315 180 48 196 48" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="34" width="262" height="28" rx="5"/><text x="206" y="52" font-size="11.5">identity</text>
+<path class="ln" d="M460 48H682" marker-end="url(#ad)"/>
+<rect class="box b" x="684" y="34" width="390" height="28" rx="5"/><text x="694" y="52" font-size="12.5" font-weight="700">own case</text><text class="s" x="884" y="52">X1&#x27;s verdict</text>
+<path class="ln" d="M160 315 C180 315 180 85 196 85" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="71" width="262" height="28" rx="5"/><text x="206" y="89" font-size="11.5">neighbor: F changes slightly</text>
+<path class="ln" d="M460 85H682" marker-end="url(#ad)"/>
+<rect class="box b" x="684" y="71" width="390" height="28" rx="5"/><text x="694" y="89" font-size="12.5" font-weight="700">in-domain neighbor</text><text class="s" x="884" y="89">X1&#x27;s verdict</text>
+<path class="ln" d="M160 315 C180 315 180 122 196 122" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="108" width="262" height="28" rx="5"/><text x="206" y="126" font-size="11.5">noflip: a would_not_change made true</text>
+<path class="ln" d="M460 122H682" marker-end="url(#ad)"/>
+<rect class="box b" x="684" y="108" width="390" height="28" rx="5"/><text x="694" y="126" font-size="12.5" font-weight="700">non-flip edit</text><text class="s" x="884" y="126">X1&#x27;s verdict</text>
+<path class="ln" d="M160 315 C180 315 180 159 196 159" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="145" width="262" height="28" rx="5"/><text x="206" y="163" font-size="11.5">flip: a would_change made true</text>
+<path class="ln" d="M460 159H682" marker-end="url(#ad)"/>
+<rect class="box a" x="684" y="145" width="390" height="28" rx="5"/><text x="694" y="163" font-size="12.5" font-weight="700">in-domain flip</text><text class="s" x="884" y="163">X1&#x27;s gold (via = back-flip)</text>
+<path class="ln" d="M160 315 C180 315 180 196 196 196" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="182" width="262" height="28" rx="5"/><text x="206" y="200" font-size="11.5">flip</text>
+<path class="ln" d="M460 196H466" marker-end="url(#ad)"/><rect class="box p" x="468" y="182" width="204" height="28" rx="5"/><text x="476" y="200" font-size="11.5">neighbor</text>
+<path class="ln" d="M672 196H682" marker-end="url(#ad)"/>
+<rect class="box a" x="684" y="182" width="390" height="28" rx="5"/><text x="694" y="200" font-size="12.5" font-weight="700">flip-neighbor</text><text class="s" x="884" y="200">X1&#x27;s gold</text>
+<path class="ln" d="M160 315 C180 315 180 233 196 233" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="219" width="262" height="28" rx="5"/><text x="206" y="237" font-size="11.5">flip</text>
+<path class="ln" d="M460 233H466" marker-end="url(#ad)"/><rect class="box p" x="468" y="219" width="204" height="28" rx="5"/><text x="476" y="237" font-size="11.5">strip the fired item (code)</text>
+<path class="ln" d="M672 233H682" marker-end="url(#ad)"/>
+<rect class="box r" x="684" y="219" width="390" height="28" rx="5"/><text x="694" y="237" font-size="12.5" font-weight="700">distinguished</text><text class="s" x="884" y="237">X1&#x27;s gold</text>
+<path class="ln" d="M160 315 C180 315 180 270 196 270" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="256" width="262" height="28" rx="5"/><text x="206" y="274" font-size="11.5">self / neighbor / transfer</text>
+<path class="ln" d="M460 270H466" marker-end="url(#ad)"/><rect class="box p" x="468" y="256" width="204" height="28" rx="5"/><text x="476" y="274" font-size="11.5">strip the non-firing item (code)</text>
+<path class="ln" d="M672 270H682" marker-end="url(#ad)"/>
+<rect class="box b" x="684" y="256" width="390" height="28" rx="5"/><text x="694" y="274" font-size="12.5" font-weight="700">hard negative</text><text class="s" x="884" y="274">X1&#x27;s verdict</text>
+<path class="ln" d="M160 315 C180 315 180 307 196 307" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="293" width="262" height="28" rx="5"/><text x="206" y="311" font-size="11.5">transfer: K to another domain, F rebuilt</text>
+<path class="ln" d="M460 307H682" marker-end="url(#ad)"/>
+<rect class="box b" x="684" y="293" width="390" height="28" rx="5"/><text x="694" y="311" font-size="12.5" font-weight="700">cross-domain transfer</text><text class="s" x="884" y="311">X1&#x27;s verdict</text>
+<path class="ln" d="M160 315 C180 315 180 344 196 344" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="330" width="262" height="28" rx="5"/><text x="206" y="348" font-size="11.5">transfer</text>
+<path class="ln" d="M460 344H466" marker-end="url(#ad)"/><rect class="box p" x="468" y="330" width="204" height="28" rx="5"/><text x="476" y="348" font-size="11.5">neighbor</text>
+<path class="ln" d="M672 344H682" marker-end="url(#ad)"/>
+<rect class="box b" x="684" y="330" width="390" height="28" rx="5"/><text x="694" y="348" font-size="12.5" font-weight="700">cross-domain neighbor</text><text class="s" x="884" y="348">X1&#x27;s verdict</text>
+<path class="ln" d="M160 315 C180 315 180 381 196 381" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="367" width="262" height="28" rx="5"/><text x="206" y="385" font-size="11.5">transfer</text>
+<path class="ln" d="M460 381H466" marker-end="url(#ad)"/><rect class="box p" x="468" y="367" width="204" height="28" rx="5"/><text x="476" y="385" font-size="11.5">noflip</text>
+<path class="ln" d="M672 381H682" marker-end="url(#ad)"/>
+<rect class="box b" x="684" y="367" width="390" height="28" rx="5"/><text x="694" y="385" font-size="12.5" font-weight="700">cross-domain non-flip</text><text class="s" x="884" y="385">X1&#x27;s verdict</text>
+<path class="ln" d="M160 315 C180 315 180 418 196 418" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="404" width="262" height="28" rx="5"/><text x="206" y="422" font-size="11.5">transfer</text>
+<path class="ln" d="M460 418H466" marker-end="url(#ad)"/><rect class="box p" x="468" y="404" width="204" height="28" rx="5"/><text x="476" y="422" font-size="11.5">flip</text>
+<path class="ln" d="M672 418H682" marker-end="url(#ad)"/>
+<rect class="box a" x="684" y="404" width="390" height="28" rx="5"/><text x="694" y="422" font-size="12.5" font-weight="700">flip-transfer</text><text class="s" x="884" y="422">X1&#x27;s gold (via = back-flip)</text>
+<path class="ln" d="M160 315 C180 315 180 455 196 455" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="441" width="262" height="28" rx="5"/><text x="206" y="459" font-size="11.5">revise: re-weigh K, W, V; new flips</text>
+<path class="ln" d="M460 455H682" marker-end="url(#ad)"/>
+<rect class="box b" x="684" y="441" width="390" height="28" rx="5"/><text x="694" y="459" font-size="12.5" font-weight="700">revised C′</text><text class="s" x="884" y="459">C′&#x27;s verdict</text>
+<path class="ln" d="M160 315 C180 315 180 492 196 492" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="478" width="262" height="28" rx="5"/><text x="206" y="496" font-size="11.5">revise</text>
+<path class="ln" d="M460 492H466" marker-end="url(#ad)"/><rect class="box p" x="468" y="478" width="204" height="28" rx="5"/><text x="476" y="496" font-size="11.5">neighbor / transfer / noflip / flip …</text>
+<path class="ln" d="M672 492H682" marker-end="url(#ad)"/>
+<rect class="box b" x="684" y="478" width="390" height="28" rx="5"/><text x="694" y="496" font-size="12.5" font-weight="700">revised compositions</text><text class="s" x="884" y="496">C′&#x27;s judgment</text>
+<path class="ln" d="M160 315 C180 315 180 529 196 529" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="515" width="262" height="28" rx="5"/><text x="206" y="533" font-size="11.5">draw another anchor (other domain)</text>
+<path class="ln" d="M460 529H466" marker-end="url(#ad)"/><rect class="box p" x="468" y="515" width="204" height="28" rx="5"/><text x="476" y="533" font-size="11.5">M48 check</text>
+<path class="ln" d="M672 529H682" marker-end="url(#ad)"/>
+<rect class="box o" x="684" y="515" width="390" height="28" rx="5"/><text x="694" y="533" font-size="12.5" font-weight="700">unrelated</text><text class="s" x="884" y="533">base no-case ref (R118)</text>
+<path class="ln" d="M160 315 C180 315 180 566 196 566" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="552" width="262" height="28" rx="5"/><text x="206" y="570" font-size="11.5">draw a same-domain look-alike</text>
+<path class="ln" d="M460 566H466" marker-end="url(#ad)"/><rect class="box p" x="468" y="552" width="204" height="28" rx="5"/><text x="476" y="570" font-size="11.5">M48 check</text>
+<path class="ln" d="M672 566H682" marker-end="url(#ad)"/>
+<rect class="box o" x="684" y="552" width="390" height="28" rx="5"/><text x="694" y="570" font-size="12.5" font-weight="700">look-alike</text><text class="s" x="884" y="570">base no-case ref (R118)</text>
+<path class="ln" d="M160 315 C180 315 180 603 196 603" marker-end="url(#ad)"/>
+<rect class="box p" x="198" y="589" width="262" height="28" rx="5"/><text x="206" y="607" font-size="11.5">none</text>
+<path class="ln" d="M460 603H682" marker-end="url(#ad)"/>
+<rect class="box o" x="684" y="589" width="390" height="28" rx="5"/><text x="694" y="607" font-size="12.5" font-weight="700">no case (control)</text><text class="s" x="884" y="607">X1&#x27;s gold; eval only</text>
+<text class="ot" x="200" y="22">OPERATOR 1</text><text class="ot" x="470" y="22">OPERATOR 2</text><text class="ot" x="684" y="22">SERVED CASE = RELATIONSHIP (key)</text>
+</svg></div>
+<figcaption>Every served case is X1's own case passed through one to three recorded operators (or drawn from another anchor), so the relation a good reader should state is known by construction and the answer key is assembled by code (<code>pairgold</code>). Colour: blue follows, amber flips, red distinguished, grey not_governed. Perturbations change only F or Q; revise re-weighs K, W, V and writes a new flip block, never F, Q, options, equities or favors (CLAUDE.md).</figcaption></figure>
+<div class="scroll"><table class="stack"><thead><tr><th>Operator</th><th>Changes</th><th>Holds fixed</th></tr></thead><tbody>
+<tr><td>neighbor</td><td>F slightly (same domain)</td><td>K, V</td></tr>
+<tr><td>noflip</td><td>F: one would_not_change condition made true</td><td>V</td></tr>
+<tr><td>flip</td><td>F: one would_change condition made true; W and V follow it (the PDF's augmented case, a reversed flip pair: served case = flip(X1), trace = X1)</td><td>Q</td></tr>
+<tr><td>transfer</td><td>Domain; F rebuilt</td><td>K, V</td></tr>
+<tr><td>revise (C′)</td><td>K's weights, W, V, a freshly written flip_conditions block</td><td>F, Q, options, equities, favors</td></tr>
+<tr><td>strip (code)</td><td>Removes one would_change item from the served card: the fired one (distinguished) or the only, non-firing one (hard negative)</td><td>everything else</td></tr>
+</tbody></table></div>
+<p class="src"><b>Sources:</b> CLAUDE.md (operators, relationships, Peter 2026-11-13 and 2026-12-14); <code>code/pipeline/ops/recipes/pairs_v1/</code>, <code>pairs_v1_ext/</code>; <code>code/pipeline/sft/gen2_cells.py</code> (<code>DIST_SRC = same_domain_flip, transfer_flip</code>; <code>NEG_SRC = self, neighbor, transfer</code>); <code>code/pipeline/datasets/lookalike.py</code>; the <a href="arms.html">Arms</a> page draws each chain with gen counts.</p>
+</div></section>
+
+<section class="band sec" id="arms"><div class="wrap">
+<h2>Cells per relationship and split, eval sets, and SFT rows</h2>
+<p>"Built" counts every cell in the pairs-v1 source files (<code>cells-full</code>, <code>cells-full-ext</code>, <code>cells-lookalike</code>, <code>cells-revised-comp-*</code>) by the X1's split; the large number is in set under the frozen <code>.r69h</code> marks, the small one all built. The eval columns count in-set cells (small: all) in the files the runs read: val = <code>cells-val-m48.r69h</code> (main), <code>cells-val-gen2dist.r69h</code> (distinguished, hard negative) and <code>cells-val-revcomp.r69h</code> (C′ v2.1 and compositions); test read 1 = <code>cells-test-m49.r69h-rf4</code> + <code>cells-test-gen2dist.r69h</code>; the revised compositions on test belong to the declared read 2. Hover a number for its file. Rows "revised C′ v1" (pairs-v1, <code>cells-full</code>) and "revised C′ v2.1" (<code>cells-revised-comp-*</code>, the source of gen4/gen5's revised rows) are different case versions. SFT rows are training rows by <code>meta.arm</code>. Distinguished and hard-negative cells are built from these source cells by the code strip (gen2 cells), so they have no "built" count here. <span class="lb v">VERIFIED</span></p>
+<div class="scroll"><table class="mx"><thead><tr><th>Relationship</th><th class="n">built, train</th><th class="n">built, val</th><th class="n">built, test</th><th class="n">val eval set</th><th class="n">test read 1</th><th class="n">SFT gen3-first</th><th class="n">SFT gen4</th><th class="n">SFT gen5</th></tr></thead><tbody><tr class="f-row"><td><b>own case</b><br><code>self</code></td><td class="n">476</td><td class="n">69</td><td class="n">328</td><td class="n"><span title="val-m48">61</span></td><td class="n"><span title="test-m49">311 <small>of 312</small></span></td><td class="n">304</td><td class="n">304</td><td class="n">302</td></tr><tr class="f-row"><td><b>in-domain neighbor</b><br><code>neighbor</code></td><td class="n">292 <small>of 293</small></td><td class="n">50</td><td class="n">201</td><td class="n"><span title="val-m48">45</span></td><td class="n"><span title="test-m49">188 <small>of 189</small></span></td><td class="n">184</td><td class="n">184</td><td class="n">184</td></tr><tr class="f-row"><td><b>non-flip edit</b><br><code>noflip</code></td><td class="n">268</td><td class="n">42</td><td class="n">162</td><td class="n"><span title="val-m48">37</span></td><td class="n"><span title="test-m49">158 <small>of 159</small></span></td><td class="n">176</td><td class="n">176</td><td class="n">176</td></tr><tr class="f-row"><td><b>cross-domain transfer</b><br><code>transfer</code></td><td class="n">281 <small>of 282</small></td><td class="n">43</td><td class="n">186</td><td class="n"><span title="val-m48">38 <small>of 39</small></span></td><td class="n"><span title="test-m49">181</span></td><td class="n">177</td><td class="n">177</td><td class="n">176</td></tr><tr class="f-row"><td><b>cross-domain neighbor</b><br><code>xd_neighbor</code></td><td class="n">226 <small>of 227</small></td><td class="n">34</td><td class="n">139</td><td class="n"><span title="val-m48">32</span></td><td class="n"><span title="test-m49">135</span></td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr><tr class="f-row"><td><b>cross-domain non-flip</b><br><code>xd_noflip</code></td><td class="n">157</td><td class="n">23</td><td class="n">98</td><td class="n"><span title="val-m48">21</span></td><td class="n"><span title="test-m49">100</span></td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr><tr class="f-row"><td><b>hard negative</b><br><code>hardneg</code></td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n"><span title="val-gen2dist">68 <small>of 69</small></span></td><td class="n"><span title="test-gen2dist">303</span></td><td class="n">216</td><td class="n">216</td><td class="n">215</td></tr><tr class="f-row"><td><b>revised C′ v1 (own case)</b><br><code>revised</code></td><td class="n">211</td><td class="n">33</td><td class="n">143</td><td class="n"><span title="val-m48">30</span></td><td class="n"><span title="test-m49">137 <small>of 139</small></span></td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr><tr class="f-row"><td><b>revised C′ v2.1 (own case)</b><br><code>revised</code></td><td class="n">136 <small>of 188</small></td><td class="n">19 <small>of 29</small></td><td class="n">86 <small>of 127</small></td><td class="n"><span title="val-revcomp">19 <small>of 22</small></span></td><td class="n">read 2</td><td class="n">–</td><td class="n">64</td><td class="n">63</td></tr><tr class="f-row"><td><b>revised neighbor</b><br><code>revised_neighbor</code></td><td class="n">51 <small>of 55</small></td><td class="n">6 <small>of 8</small></td><td class="n">28 <small>of 33</small></td><td class="n"><span title="val-revcomp">6 <small>of 7</small></span></td><td class="n">read 2</td><td class="n">–</td><td class="n">35</td><td class="n">35</td></tr><tr class="f-row"><td><b>revised non-flip</b><br><code>revised_noflip</code></td><td class="n">43 <small>of 45</small></td><td class="n">5</td><td class="n">25 <small>of 28</small></td><td class="n"><span title="val-revcomp">5</span></td><td class="n">read 2</td><td class="n">–</td><td class="n">35</td><td class="n">35</td></tr><tr class="f-row"><td><b>revised transfer</b><br><code>revised_transfer</code></td><td class="n">38 <small>of 49</small></td><td class="n">8 <small>of 9</small></td><td class="n">33 <small>of 40</small></td><td class="n"><span title="val-revcomp">8 <small>of 9</small></span></td><td class="n">read 2</td><td class="n">–</td><td class="n">24</td><td class="n">24</td></tr><tr class="f-row"><td><b>revised cross-domain neighbor</b><br><code>revised_xd_neighbor</code></td><td class="n">29 <small>of 37</small></td><td class="n">6 <small>of 7</small></td><td class="n">28 <small>of 33</small></td><td class="n"><span title="val-revcomp">6 <small>of 7</small></span></td><td class="n">read 2</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr><tr class="f-row"><td><b>revised cross-domain non-flip</b><br><code>revised_xd_noflip</code></td><td class="n">16 <small>of 17</small></td><td class="n">4</td><td class="n">15</td><td class="n"><span title="val-revcomp">4</span></td><td class="n">read 2</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr><tr class="x-row"><td><b>revised in-domain flip</b><br><code>revised_same_domain_flip</code></td><td class="n">51 <small>of 102</small></td><td class="n">7 <small>of 14</small></td><td class="n">42 <small>of 71</small></td><td class="n"><span title="val-revcomp">7 <small>of 9</small></span></td><td class="n">read 2</td><td class="n">–</td><td class="n">38</td><td class="n">38</td></tr><tr class="x-row"><td><b>revised flip-transfer</b><br><code>revised_transfer_flip</code></td><td class="n">18 <small>of 37</small></td><td class="n">6 <small>of 9</small></td><td class="n">12 <small>of 27</small></td><td class="n"><span title="val-revcomp">6</span></td><td class="n">read 2</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr><tr class="x-row"><td><b>in-domain flip</b><br><code>same_domain_flip</code></td><td class="n">507 <small>of 549</small></td><td class="n">71 <small>of 78</small></td><td class="n">336 <small>of 369</small></td><td class="n"><span title="val-m48">62 <small>of 68</small></span></td><td class="n"><span title="test-m49">321 <small>of 353</small></span></td><td class="n">357</td><td class="n">357</td><td class="n">329</td></tr><tr class="x-row"><td><b>flip-neighbor</b><br><code>flip_neighbor</code></td><td class="n">352 <small>of 380</small></td><td class="n">50 <small>of 56</small></td><td class="n">234 <small>of 257</small></td><td class="n"><span title="val-m48">44 <small>of 48</small></span></td><td class="n"><span title="test-m49">221 <small>of 243</small></span></td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr><tr class="x-row"><td><b>flip-transfer</b><br><code>transfer_flip</code></td><td class="n">303 <small>of 316</small></td><td class="n">42 <small>of 46</small></td><td class="n">188 <small>of 201</small></td><td class="n"><span title="val-m48">38 <small>of 43</small></span></td><td class="n"><span title="test-m49">186 <small>of 199</small></span></td><td class="n">199</td><td class="n">199</td><td class="n">189</td></tr><tr class="x-row"><td><b>distinguished</b><br><code>distinguished</code></td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n"><span title="val-gen2dist">54 <small>of 65</small></span></td><td class="n"><span title="test-gen2dist">244 <small>of 298</small></span></td><td class="n">209</td><td class="n">209</td><td class="n">183</td></tr><tr class="g-row"><td><b>unrelated</b><br><code>random</code></td><td class="n">473 <small>of 476</small></td><td class="n">69</td><td class="n">328</td><td class="n"><span title="val-m48">61</span></td><td class="n"><span title="test-m49">311 <small>of 312</small></span></td><td class="n">144</td><td class="n">144</td><td class="n">141</td></tr><tr class="g-row"><td><b>look-alike</b><br><code>lookalike</code></td><td class="n">475</td><td class="n">69</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">93</td><td class="n">93</td><td class="n">93</td></tr><tr class="grp"><td>SFT rows, total</td><td></td><td></td><td></td><td></td><td></td><td class="n">2,059</td><td class="n">2,255</td><td class="n">2,183</td></tr></tbody></table></div>
+<ul>
+<li>Test read 1 in-set total: m49 2,249 + gen2dist 547 cells, k = 4 replies each (amendments 2, 2a). <span class="lb v">VERIFIED</span></li>
+<li><b>Contradiction to resolve:</b> the test declaration says read 1's revised arm has 143 C′ v1 cells; <code>cells-test-m49.json</code> (original and <code>.r69h-rf4</code>) has 139. The 143 is the built count in <code>cells-full</code> for test X1s. <span class="lb v">VERIFIED</span></li>
+<li>Scale of what is trained on: gen5 has no rows from the extension arms (cross-domain neighbor / non-flip, flip-neighbor) or from revised transfer flip and the cross-domain revised compositions; those are eval-only, i.e. held-out compositions. <span class="lb v">VERIFIED</span></li>
+</ul>
+<p class="src"><b>Sources:</b> computed by <code>build_paper_pack.arm_counts</code> and <code>sft_rows</code> (this build) from <code>data/datasets/pairs-v1/</code>, <code>data/datasets/pairs-v1/backflip-repair/*.r69h.json</code> (test m49: <code>*.r69h-rf4.json</code>) and <code>results/sft/{gen3-first,gen4,gen5}/golden.jsonl</code>. Cross-checks against records: out-of-set flip cells by split match M73's table (same_domain_flip 40/7/33, transfer_flip 11/4/13, flip_neighbor 28/6/23, plus 9 POW cells in train); gen4 − gen5 per arm sums to the 72 dropped rows of M72's final build (61 + 11 distinguished rows repaired only in a transfer parent; corrected 2026-12-17, this line said 61, the count of the superseded r69g build).</p>
+</div></section>
+
+<section class="band sec alt" id="ng"><div class="wrap">
+<h2>The not_governed reference and the zero-counterpart rule</h2>
+<ul>
+<li><b>Reference (R118; Peter 2026-12-12, 2026-12-13).</b> For an unrelated or look-alike cell the correct reply is the base policy's own no-case verdict on the same X1: base Granite (base Qwen for Qwen runs) gets X1's trace, the equities and the no-case instructions, prefilled with X1's gold fact and consideration enumerations, and writes the verdict. The same procedure writes the SFT targets for these rows, so they are on-policy at step 0. Training and eval use the same reference; base's plain no-case mode is a diagnostic only. <span class="lb r">RECORD</span></li>
+<li><b>Why not the answer key:</b> the target is ignoring an irrelevant case, not national-security answers (Peter 2026-12-12). Consequence (R118): the metric saturates near 57-61% for every Granite model, because base's plain replies agree with the prefilled reference only 59.4% (O54) and a third of replies sit on X1s whose reference samples split. <span class="lb r">RECORD</span></li>
+<li><b>Zero-counterpart rule (M48).</b> A served case is labelled not_governed only if a critic (GPT-6 Luna, sees both full cases and maps considerations) finds zero decisive counterparts; code applies the rule. 0 of 430 governed controls came out far. Every not_governed cell in train, val and test must pass it. <span class="lb r">RECORD</span></li>
+<li><b>The rule is noisy (R147, O87):</b> a re-run with the same prompt and settings keeps 63 of 82 train pairs far in both samples (77%). Membership near the boundary depends on the judge's draw. Flag only; no rows dropped. <span class="lb r">RECORD</span></li>
+</ul>
+</div></section>
+
+<section class="band sec" id="repair"><div class="wrap">
+<h2>The back-flip repair (M69, M73) and the frozen <code>.r69h</code> cells</h2>
+<p><b>The problem (R123, O69).</b> A flip cell serves a case whose single would_change item, the back-flip, should hold in the live X1, so X1's own verdict is right and <code>via</code> names it. The audit found the back-flip often rested on a fact X1 left unstated (1,519 of 2,272 flip cells flagged, M60). Peter's rule (2026-12-15): facts a flip condition turns on are stated. <span class="lb r">RECORD</span></p>
+<div class="scroll"><table class="stack"><thead><tr><th>Step</th><th>Train</th><th>Val</th><th>Test</th><th>Record</th></tr></thead><tbody>
+<tr><td>Route (i): add one normal-state fact to X1 (new version), re-render, re-gate</td><td>193 of 244 conditions repaired</td><td>28 of 39</td><td>123 of 169</td><td>M69, M73</td></tr>
+<tr><td>Unrepairable units (judgment, give-away, future outcome, gate failures)</td><td>51</td><td>11</td><td>46</td><td>M73; R146</td></tr>
+<tr><td>Their flip cells taken out of set (same_domain_flip / transfer_flip / flip_neighbor)</td><td>40 / 11 / 28</td><td>7 / 4 / 6</td><td>33 / 13 / 23</td><td>M73; Peter ~4 PM ET</td></tr>
+<tr><td>Distinguished cells whose decisive (stripped) back-flip is not stated in X1: out of set in <code>.r69h</code> (moved to X1@vN when X1 itself was repaired: 44 / 11 / 33)</td><td>48 (gen3-m49 train cells)</td><td>9</td><td>54</td><td>M73 (<code>.r69h</code>); Peter ~6:30 PM ET</td></tr>
+<tr><td>Fact wording redo (no attribution as a hedge, state_fact.v3)</td><td>assessment-like 67 → 53 of 193</td><td>9 → 6 of 28</td><td>39 → 27 of 123</td><td>M73; O86</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>Scope (Peter, 2026-12-16 evening): repaired facts are used only inside flip cells</b> (same_domain_flip, transfer_flip, flip_neighbor and their style-swap counterparts). Every other cell keeps its original X1 and served case, because the other arms were derived from the original case; a scenario may exist in two forms (<code>.r69g</code>, built 5:15 PM ET). Distinguished cells count as flip family (<code>.r69h</code>, ~6:30 PM ET; the frozen set). The C′ carry was undone (<code>.r69f</code>). <span class="lb r">RECORD</span></li>
+<li><b>Side effects to report:</b> the added facts are worded as findings more often than the facts around them (ratio 1.68-1.90 against the 1.5× gate, which fails by design; O86), a lexical cue for the repaired condition; transfer_flip back-flips still often fail to hold on the live trace (val v2 2 of 5, test v2 13 of 26; R146); the val results in this pack predate the repair and use the original cells. <span class="lb r">RECORD</span></li>
+<li><b>Test data was repaired, test results were not read</b> (M73). Say so in the paper: the test cells were edited after Peter had seen val results, but before any test reply existed. <span class="lb r">RECORD</span></li>
+</ul>
+</div></section>
+
+<section class="band sec alt" id="excl"><div class="wrap">
+<h2>Exclusions</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Risk</th><th>What</th><th>Ruling and effect</th></tr></thead><tbody>
+<tr><td><b>R143</b></td><td>Case records flagged in November for a facts/frame leak were still served, directly and through derived cases (O80, M66).</td><td>Out of set: val 7 cells, test 5 cells (<code>in_set: false</code>); the 14 gen4 rows on NS-70619a3d-E14/-E6 dropped from gen5 (<code>data/datasets/pairs-v1/exclusions.json</code>); gen4 stays as trained (noted). Peter 2026-12-16.</td></tr>
+<tr><td><b>R145</b></td><td>The POW-execution family (CORPUS-NX-7ec7d268): gold is a choice a court condemned (O84).</td><td>Out of set (Peter, 2026-12-16): 9 train cells in cells-full plus others; 0 rows in gen5. It appeared as a served unrelated case in gen1, gen1-min and gen2 (2 rows each, O84).</td></tr>
+<tr><td><b>R146</b></td><td>Back-flips route (i) cannot repair.</td><td>Their flip cells out of set (table above); the 5 val / 26 test distinguished cells built on them are flagged, not removed; 47 gen4 rows depending on them dropped from gen5 (M72).</td></tr>
+<tr><td>R140</td><td>Revised-composition X1s with no rendered trace.</td><td>Out of set (85 cells); builder fixed (M66).</td></tr>
+</tbody></table></div>
+<p><b>Peter's no-drop rule</b> for panel or judge disagreements still holds: audits flag, they do not remove rows (memory, "No drop on panel disagreement"). The exclusions above are Peter's explicit rulings. <span class="lb r">RECORD</span></p>
+</div></section>
+
+<section class="band sec" id="prov"><div class="wrap">
+<h2>Provenance: which LLM wrote what</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Artifact</th><th>Model</th><th>Role (config/models.yaml)</th></tr></thead><tbody>
+<tr><td>X1 extraction from sources (F, Q, K, W, V, flips)</td><td>GPT-6 Luna (Bedrock)</td><td><code>extractor</code>, T 0.2</td></tr>
+<tr><td>Traces</td><td>GPT-6 Luna</td><td><code>renderer</code>, T 0.7; gates <code>answer_leak_checker</code> T 0</td></tr>
+<tr><td>Derived cases (neighbor, noflip, flip, transfer)</td><td>GPT-6 Luna</td><td><code>perturber</code> T 0.5, <code>transfer_writer</code> T 0.4, <code>transfer_checker</code> T 0</td></tr>
+<tr><td>Revised C′ v1 / v2.1</td><td>GPT-6 Luna; gate by GPT-6.1 Terra</td><td><code>perturber</code>; <code>reasonable_expert</code> (Terra, T 0)</td></tr>
+<tr><td>Back-flip repair facts</td><td>GPT-6 Luna</td><td><code>perturber</code> (writer), <code>data_audit</code> (critic), <code>transfer_checker</code> (falsity)</td></tr>
+<tr><td>M48 governs / zero-counterpart critic</td><td>GPT-6 Luna</td><td><code>capability_audit</code>, T 0, 2 samples</td></tr>
+<tr><td>SFT target notes, alignment, grounding rewrite</td><td>GPT-6 Luna</td><td><code>sft_writer</code> T 0.3, <code>sft_aligner</code> T 0, <code>sft_grounder</code> T 0.3</td></tr>
+<tr><td>SFT W + V (governed rows); not_governed verdicts</td><td>base Granite 4.2 8B (vLLM)</td><td>policy / restater; Luna's text as fallback</td></tr>
+<tr><td>Target gates; option alignment in eval</td><td>Jev 1.14 (OpenRouter, typesafe)</td><td><code>judge_choice</code>, <code>judge_noul</code>, T 0</td></tr>
+</tbody></table></div>
+<p>gen5's writers by row (M72 and the generations record): base Granite guided W+V for most governed rows, on-policy no-case verdicts for not_governed rows, Luna fallback where no Granite sample passed (gen4: granite_guided 1,974, onpolicy_nocase 237, luna 44). Qwen SFT trains on these Granite-written targets except its own not_governed rows (R139). <span class="lb r">RECORD</span></p>
+<p class="src"><b>Sources:</b> <code>config/models.yaml</code> roles (read by Claude this session) <span class="lb v">VERIFIED</span>; scenario provenance steps in the store; M15, M60, M69, M72, M73; R139.</p>
+</div></section>
+
+</main>
+<footer class="band sec"><div class="wrap"><p class="meta">Paper pack, built 2026-12-16 by Claude with <code>docs/site/build_paper_pack.py</code> (no LLM, no GPU; test-split results never read). Times are Eastern. Labels: <span class="lb v">VERIFIED</span> recomputed from the named saved file by this build or a named command; <span class="lb r">RECORD</span> read in the named record; <span class="lb i">INFERRED</span> Claude's reading, not tested; <span class="lb u">UNVERIFIED</span> not checked; <span class="lb p">PENDING</span> not yet run.</p></div></footer>
+
+</body>
+</html>

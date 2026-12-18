@@ -2,6 +2,13 @@
 
 Running list (Peter asked, Thu 2026-12-17 11:13 AM ET). Each entry: what, why it matters, where it is recorded.
 
+**Amendment 2n note (Claude subagent, Thu 2026-12-17 10:30 PM ET):** the 5 eval-only scenarios (hand-drafted worked
+examples, families AUT-001, INT-301, OVS-301, REL-301) are out of the test set and every paper count (Peter, ~10:15 PM ET;
+test declaration amendment 2n): 873 anchors (was 878), 2,739 test cells on 369 X1s (was 2,796 on 374). The change is post hoc
+for Granite (its original-set test result, M85, was read first); the re-run on the reduced set changed no pass/fail among
+the 16 tests (M88). Disclose in the paper if Peter wants it. The entries below were written before 2n; none quotes a test
+number or the 878.
+
 ## L1. Trained models' no-case row uses a different prompt (the box prompt)
 - **What:** every SFT adapter was trained only with a reference case served, under its own prompt (v4min for T1·P0,
   v4 for T1·P1). With no case served, the trained model under its training prompt makes a decision but writes it in a

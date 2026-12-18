@@ -4,6 +4,12 @@
 Question (Peter): the paper says the corpus is "mostly U.S. government works"; how many sources are not, and how many
 anchors (X1) come from them?
 
+
+**Amendment 2n note (Claude subagent, Thu 2026-12-17 10:30 PM ET):** Peter removed the 5 eval-only scenarios (category F
+here, families AUT-001, INT-301, OVS-301, REL-301) from the test set and from every count in the paper (test declaration
+amendment 2n; M88). Under 2n the anchor total is 873 = 476 / 69 / 328, and F = 5 is excluded; categories A-E (and their
+C + D + E = 85) are unchanged, since all 5 removed anchors are F. The table below is kept as written (878 with F).
+
 ## What was measured
 
 Each document classified by who authored and published it: **A** U.S. government work (a document the government

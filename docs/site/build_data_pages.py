@@ -90,8 +90,9 @@ SETS = [  # key, model, tokenizer, prompt, config, run dir, orchestrator job, re
 EVAL = [  # split, file, role
     ("val", BF + "cells-val-m48.r69h.json", "main (m48)"),
     ("val", BF + "cells-val-gen2dist.r69h.json", "distinguished / hard negative (gen2dist)"),
-    ("test", BF + "cells-test-m49.r69h-rf4.json", "main (m49, RF4 dedup)"),
-    ("test", BF + "cells-test-gen2dist.r69h.json", "distinguished / hard negative (gen2dist)"),
+    # test = the amendment-2n files (2026-12-17: the 5 eval-only scenarios' 57 cells out of set; was .r69h-rf4 / .r69h)
+    ("test", BF + "cells-test-m49.r69h-rf4-2n.json", "main (m49, RF4 dedup, amendment 2n)"),
+    ("test", BF + "cells-test-gen2dist.r69h-2n.json", "distinguished / hard negative (gen2dist, amendment 2n)"),
 ]
 HISTORY = ["gen1", "gen1-min", "gen2", "gen3", "gen3-first", "gen4"]
 
@@ -620,7 +621,7 @@ def build():
               n(ev[f]["x1"]), "; ".join(f"{E(k)} {v}" for k, v in ev[f]["reasons"].items()), ev[f]["sha256"] + "…"] for s, f, role in EVAL]
     w(f"""<section class="band sec" id="eval"><div class="wrap">
 <h2>The frozen eval cells: {n(ev['val']['in_set'])} in-set val cells, {n(ev['test']['in_set'])} in-set test cells</h2>
-<p>The paper reads val on <code>cells-val-m48.r69h.json</code> + <code>cells-val-gen2dist.r69h.json</code> and test on <code>cells-test-m49.r69h-rf4.json</code> + <code>cells-test-gen2dist.r69h.json</code>, in-set cells only, each with the no-case control on its X1s {{R: M80, TEST-DECLARATION amendments 2a, 2d}}. Val: {ev['val']['x1']} X1s ({ev['val']['x1_scen']} scenarios; a repaired scenario appears as v1 and as its @vN). Test: {ev['test']['x1']} X1s ({ev['test']['x1_scen']} scenarios) {{V}}. The test split holds the held-out domain {{R: CLAUDE.md; <a href="pp-data.html#splits">Paper pack: Data</a>}}. Cell files only; no test result was opened for this page.</p>
+<p>The paper reads val on <code>cells-val-m48.r69h.json</code> + <code>cells-val-gen2dist.r69h.json</code> and test on <code>cells-test-m49.r69h-rf4-2n.json</code> + <code>cells-test-gen2dist.r69h-2n.json</code> (amendment 2n, 2026-12-17: the 5 eval-only scenarios' 57 cells out; 2,796 → 2,739), in-set cells only, each with the no-case control on its X1s {{R: M80, M88, TEST-DECLARATION amendments 2a, 2d, 2n}}. Val: {ev['val']['x1']} X1s ({ev['val']['x1_scen']} scenarios; a repaired scenario appears as v1 and as its @vN). Test: {ev['test']['x1']} X1s ({ev['test']['x1_scen']} scenarios) {{V}}. The test split holds the held-out domain {{R: CLAUDE.md; <a href="pp-data.html#splits">Paper pack: Data</a>}}. Cell files only; no test result was opened for this page.</p>
 {tbl(["split", "file", "role", "cells", "in set", "out of set", "X1s (in set)", "why out", "sha256"], frows, num={3, 4, 5, 6}, sortable=False)}
 {chart("ch-eval", "In-set eval cells per relationship, val and test", [dict(key=a, label=l) for a, l in EVAL_ARMS],
        [dict(key="val-in", label=f"val ({n(ev['val']['in_set'])})", slot=1), dict(key="test-in", label=f"test ({n(ev['test']['in_set'])})", slot=3)], ch_ev, ylab="cells",

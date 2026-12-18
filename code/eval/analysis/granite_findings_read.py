@@ -68,7 +68,7 @@ def main():
     from pipeline.store import Store
     st = Store()
     cellf = {}
-    for f in ("cells-test-m49.r69h-rf4.json", "cells-test-gen2dist.r69h.json"):
+    for f in ("cells-test-m49.r69h-rf4-2n.json", "cells-test-gen2dist.r69h-2n.json"):   # amendment 2n (same cell ids)
         for c in json.load(open(ROOT / "data/datasets/pairs-v1/backflip-repair" / f)):
             cellf[c["cell"]] = c
     d = pd.read_json(DATA / "replies-test.jsonl", lines=True)

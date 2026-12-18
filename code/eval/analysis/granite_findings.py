@@ -30,6 +30,7 @@ from eval.analysis import paper_val as pv
 from eval.analysis.seed_var import seed_sd
 
 ROOT = Path(__file__).resolve().parents[3]
+TEST_JSON = "results/pairs-v1/eval-test/paper-test-2n/paper-test-2n.json"   # amendment 2n (was paper-test/paper-test.json, M85)
 DATA = ROOT / "results/pairs-v1/analysis/granite-findings"
 SITE = ROOT / "docs/site/xdata/granite-findings"
 S2 = seed_sd("upper") ** 2
@@ -503,7 +504,7 @@ def reproduce(res, split):
     """Max |difference| between this file's per-relationship / family accuracies and CIs and the saved declared outputs
     (paper-<split>.json; docs/site/xdata/grid/<split>.json)."""
     P = json.load(open(ROOT / ("results/pairs-v1/eval-val/paper-val/paper-val.json" if split == "val"
-                               else "results/pairs-v1/eval-test/paper-test/paper-test.json")))
+                               else TEST_JSON)))
     G = json.load(open(ROOT / f"docs/site/xdata/grid/{split}.json"))
     rep = {"paper_json": P.get("generated_et"), "grid_built": G.get("built_et"), "compared": 0, "max_abs_acc": 0.0,
            "max_abs_ci": 0.0, "max_abs_grid": 0.0, "worst": None, "S_N_mismatch": []}
@@ -544,7 +545,7 @@ def reproduce(res, split):
 def contrasts_val_test():
     """Val vs test for the 16 declared contrasts and for every candidate x relationship accuracy (saved outputs only)."""
     V = json.load(open(ROOT / "results/pairs-v1/eval-val/paper-val/paper-val.json"))
-    T = json.load(open(ROOT / "results/pairs-v1/eval-test/paper-test/paper-test.json"))
+    T = json.load(open(ROOT / TEST_JSON))
     H = []
     for h, t in T["contrasts"].items():
         v = V["contrasts"].get(h)

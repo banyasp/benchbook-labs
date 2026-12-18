@@ -1,6 +1,8 @@
 """Pre-analysis input check for the declared Granite test read (Claude, 2026-12-17; M81). Reads ONLY counts, sample ids,
 scoring version, score_error fields and file hashes of the declared test runs (no score, choice or correctness field is
-read or printed), so it can run before the analysis. Writes results/pairs-v1/eval-test/paper-test/inputs.json.
+read or printed), so it can run before the analysis. Writes results/pairs-v1/eval-test/paper-test-2n/inputs.json
+(amendment 2n, 2026-12-17: the 2n cell files; the runs were generated on the original set, so they must cover a SUPERSET
+of the 2n in-set cells; the extra cells are counted. The original-set inputs.json (M85) stays in paper-test/.)
 
     PYTHONPATH=code .venv/bin/python -m eval.analysis.test_read_inputs
 """
@@ -13,7 +15,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 EV = ROOT / "results/pairs-v1/eval-test"
 BF = ROOT / "data/datasets/pairs-v1/backflip-repair"
-CELLS = {"m49": BF / "cells-test-m49.r69h-rf4.json", "gen2dist": BF / "cells-test-gen2dist.r69h.json"}
+CELLS = {"m49": BF / "cells-test-m49.r69h-rf4-2n.json", "gen2dist": BF / "cells-test-gen2dist.r69h-2n.json"}  # amendment 2n
+OUT_DIR = "paper-test-2n"                     # was "paper-test" (M85, original set; kept unchanged)
 RUNS = {  # declared Granite test runs (amendments 1a, 2, 2b, 2d, 2h-2m) -> which cell file they cover
     "base-v4boxB-noeq-nocase-r69h": "m49", "base-v4boxB-r69h": "m49", "base-v4boxB-r69h-gen2dist": "gen2dist",
     "base-v4B-r69h": "m49", "base-v4B-r69h-gen2dist": "gen2dist",
@@ -94,8 +97,10 @@ def main():
             cells_cov |= {(c["arm"], c["x1"], c["x2"]) for c in cells}
             x1_cov |= x1
         want = {(c["arm"], c["x1"], c["x2"]) for c in inset[which]}
-        if not (P and next(iter(e["files"].values()))["config"].get("control_only")) and cells_cov != want:
-            e["problems"].append(f"cells covered {len(cells_cov)} != declared {len(want)}")
+        if not (P and next(iter(e["files"].values()))["config"].get("control_only")):
+            if not want <= cells_cov:
+                e["problems"].append(f"{len(want - cells_cov)} of {len(want)} 2n cells not covered")
+            e["cells_beyond_2n"] = len(cells_cov - want)        # amendment-2n exclusions (and none else expected)
         e.update(samples=n_samples, expected=n_exp, duplicate_ids=sum(1 for v in ids.values() if v > 1), score_errors=serr,
                  scoring=dict(ver), x1s=len(x1_cov))
         if e["duplicate_ids"]:
@@ -106,7 +111,7 @@ def main():
             e["problems"].append(f"scoring versions {dict(ver)}")
         res["runs"][run] = e
         res["ok"] &= not e["problems"]
-    out = EV / "paper-test"
+    out = EV / OUT_DIR
     out.mkdir(exist_ok=True)
     (out / "inputs.json").write_text(json.dumps(res, indent=1))
     for run, e in res["runs"].items():

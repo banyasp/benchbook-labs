@@ -45,7 +45,9 @@ wrote (big-figure.json beside paper-val.json: Olmo SFT box o-P0C1T1/o-P0C0T1, Qw
 copied as saved. No LLM call, no GPU.
 
 TEST: never read unless --test-analysis-ran is passed (only after main says the declared test analysis has run); then
-results/pairs-v1/eval-test/paper-test/paper-test.json is read as is. Without the flag the page shows test as pending.
+results/pairs-v1/eval-test/paper-test-2n/paper-test-2n.json (amendment 2n, 2026-12-17: the 5 eval-only scenarios' 57
+cells out; was paper-test/paper-test.json, the original-set read, M85) is read as is. Without the flag the page shows test
+as pending.
 
     PYTHONPATH=code .venv/bin/python docs/site/build_results_grid.py            # val data + page
     PYTHONPATH=code .venv/bin/python docs/site/build_results_grid.py --check-scale   # colour-scale distances only
@@ -68,7 +70,8 @@ SITE = Path(__file__).resolve().parent
 ROOT = SITE.parents[1]
 sys.path.insert(0, str(ROOT / "code"))
 PV = ROOT / "results/pairs-v1/eval-val/paper-val"
-PT = ROOT / "results/pairs-v1/eval-test/paper-test"          # read only with --test-analysis-ran
+TEST_READ = "paper-test-2n"   # amendment 2n (2026-12-17): the declared test read on the 2n cell set (was "paper-test", M85)
+PT = ROOT / "results/pairs-v1/eval-test" / TEST_READ        # read only with --test-analysis-ran
 OUT = SITE / "xdata/grid"
 
 COLS = [  # cube code, plain label
@@ -109,7 +112,7 @@ BASELINE_NOTE = ("Baseline (grey, a reference, not a candidate): base Granite an
                  "scored against that row's cell keys (the departed answer on should-depart cells; C′'s verdict on revised; the "
                  "base no-case F/K-prefilled reference on unrelated cells, R118), averaged exactly as the candidates.")
 BL_CELLS = {"val": ["cells-val-m48.r69h.json", "cells-val-gen2dist.r69h.json"],
-            "test": ["cells-test-m49.r69h-rf4.json", "cells-test-gen2dist.r69h.json"]}   # first file = the control X1s' file
+            "test": ["cells-test-m49.r69h-rf4-2n.json", "cells-test-gen2dist.r69h-2n.json"]}   # first file = the control X1s' file; test = amendment 2n
 BL_RUN = "base-v4boxB-noeq-nocase-r69h"
 API_CANDS = [{"key": "P0", "code": "P0", "label": "short box prompt", "harness": "v4box", "case": "P0C1T0", "nocase": "P0C0T0", "e0": "P0C0T0E0"},
              {"key": "P1", "code": "P1", "label": "detailed prompt", "harness": "v4", "case": "P1C1T0", "nocase": "P1C0T0"}]
@@ -380,9 +383,10 @@ def partial_note(cov, missing_runs):
 
 def assemble(split: str, B: int):
     """The page data for one split, from paper_val's saved output of that split. Test (only via --test-analysis-ran): the
-    declared single read, results/pairs-v1/eval-test/paper-test/paper-test.json as saved; no builder-side extras there."""
+    declared read on the amendment-2n set, results/pairs-v1/eval-test/paper-test-2n/paper-test-2n.json as saved; no
+    builder-side extras there."""
     base = PV if split == "val" else PT
-    pv = json.load(open(base / f"paper-{split}.json"))
+    pv = json.load(open(base / (f"paper-{split}.json" if split == "val" else f"{TEST_READ}.json")))
     cov = json.load(open(base / "coverage.json"))
     pa = json.load(open(base / "path-audit.json"))
     if split == "val":
@@ -494,7 +498,7 @@ def assemble(split: str, B: int):
            "baseline_check": bl_check, "baseline_note": BASELINE_NOTE, "hyp_q": HYP_Q, "hyp_legend": HYP_LEGEND,
            "sources": ([f"results/pairs-v1/eval-val/paper-val/{x}" for x in ("paper-val.json", "coverage.json", "path-audit.json")]
                        + ["results/pairs-v1/eval-val/paper-val/big-figure.json (Olmo SFT box, Qwen SFT detailed)"] if split == "val" else
-                       [f"results/pairs-v1/eval-test/paper-test/{x}" for x in ("paper-test.json", "coverage.json", "path-audit.json", "inputs.json")]),
+                       [f"results/pairs-v1/eval-test/{TEST_READ}/{x}" for x in (f"{TEST_READ}.json", "coverage.json", "path-audit.json", "inputs.json")]),
            "cands": CANDS, "records_only": [{"cid": k, "label": C[k]["label"]} for k in records_only], "train_line": TRAIN_LINE, "bf_generated_et": bf.get("generated_et"), "bf_extra": sorted(bfx),
            "unplaced": unplaced, "rels": [{"id": a, "label": l, "fam": f} for a, l, f in RELS],
            "fams": [{"id": a, "label": l} for a, l in FAMS], "blocks": blocks, "conds": C, "notes": notes, "hyp": hyp}
@@ -506,12 +510,13 @@ def build(test_flag: bool, B: int):
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "val.json").write_text(json.dumps(val, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
     if test_flag:
-        f = PT / "paper-test.json"
+        f = PT / f"{TEST_READ}.json"
         if not f.exists():
             raise SystemExit(f"--test-analysis-ran given but {f} does not exist")
         test = assemble("test", B)
-        test["why"] = ("Test: the declared single read (amendments 1-2m), Granite only; replication models and API baselines on "
-                       "test are pending (not analysed in that read).")
+        test["why"] = ("Test: the declared read (amendments 1-2m) on the amendment-2n cell set (2,739 cells; the 5 eval-only "
+                       "scenarios' 57 cells removed, Peter 2026-12-17; the original-set read is kept in paper-test/, M85), Granite "
+                       "only; replication models and API baselines on test are pending (not analysed in that read).")
         (OUT / "test.json").write_text(json.dumps(test, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
         print(f"wrote {OUT / 'test.json'}: {len(test['conds'])} test conditions")
     else:
@@ -1094,7 +1099,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check-scale", action="store_true")
     ap.add_argument("--test-analysis-ran", action="store_true",
-                    help="only after main says the declared test analysis has run: read eval-test/paper-test/paper-test.json")
+                    help="only after main says the declared test analysis has run: read eval-test/paper-test-2n/paper-test-2n.json")
     ap.add_argument("--B", type=int, default=10000)
     a = ap.parse_args()
     if a.check_scale:

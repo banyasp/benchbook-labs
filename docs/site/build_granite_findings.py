@@ -64,6 +64,12 @@ px = EQ["per_x1"]
 MP = T["moves_prior"]
 ST = T["strata"]
 VT = F["val_vs_test"]
+# amendment 2n (2026-12-17): prose numbers that were typed from the original-set read are now computed from findings.json
+HT = {h["id"]: h for h in VT["H"]}
+H6_MAX = max(abs(HT[h]["test"]) for h in ("H6·F", "H6·D", "H6·U", "H6·R"))
+SIGNCH = [h for h in VT["H"] if (h["val"] > 0) != (h["test"] > 0) and h["val"] != 0 and h["test"] != 0]
+BASE_MAX_LOWK = max(b["est"] for k in ("T0P0E0|dK|D", "T0P0|dK|D", "T0P1|dK|D")
+                    for b in T["distance"]["series"][k] if b and b.get("mean_x") is not None and b["mean_x"] < 0.75)
 hx = T["hard_x1"]
 chk_t, chk_v = F["checks"]["reproduce_test"], F["checks"]["reproduce_val"]
 lc = F["checks"]["load"]
@@ -187,7 +193,11 @@ gen5 at its training prompt, gen5-p1 at the detailed prompt), 13 relationships, 
 <div class="warnbox"><b>Test numbers on this page are post-hoc exploratory.</b> The single declared test analysis (M85,
 <code>paper_val --split test --declared-test-read</code>) ran once at 7:16 PM ET on 2026-12-17 and is not re-run here. This page reads
 the same scored Granite test replies afterwards. Only the 16 Holm tests in <code>docs/paper/results-test-granite-20261217.md</code> are
-confirmatory. Qwen, Llama, Olmo and API test outputs were not opened.</div>
+confirmatory. Qwen, Llama, Olmo and API test outputs were not opened.<br><b>Amendment 2n (Thu 2026-12-17, 10:26 PM ET rebuild):</b>
+test numbers here are now on the reduced test set (2,739 cells, 369 X1s; the 5 eval-only, hand-drafted scenarios' 57 cells removed,
+Peter's decision; M88). The declared tests on that set: <code>results/pairs-v1/eval-test/paper-test-2n/paper-test-2n.json</code>. The
+CLAUDE-READ characterisations of sampled replies (section 9) were written on the original set; the sample may include a removed
+cell. The original-set page is kept in <code>docs/site/versions/granite-findings.v-before-2n.html</code>.</div>
 <p class="gf-small">Labels: {tag('V')} copied from a saved output named in the section; {tag('R')} read in a named record; {tag('I')}
 a reading of verified numbers; {tag('C')} Claude read a fixed-seed sample of replies (not a count).</p>
 <h2>What to look at first</h2>
@@ -336,7 +346,7 @@ prior" is not tested. Read pairs are in section 9.</p>
 <ul>
 <li>Each contrast is split into: accuracy (the declared estimate), the share of replies with a readable choice, and accuracy among readable replies.
 All three are paired by X1 on common cells. {tag('V')}</li>
-<li>H4 on test, edits (+15.1): readable share {sg(H4['R']['readable']['diff'])} {dci(H4['R']['readable']['ci'])}, accuracy among readable
+<li>H4 on test, edits ({sg(HT['H4·R']['test'])}): readable share {sg(H4['R']['readable']['diff'])} {dci(H4['R']['readable']['ci'])}, accuracy among readable
 {sg(H4['R']['acc_readable']['diff'])} {dci(H4['R']['acc_readable']['ci'])}. Should-follow: {sg(H4['F']['readable']['diff'])} and
 {sg(H4['F']['acc_readable']['diff'])}. Should-depart: {sg(H4['D']['readable']['diff'])} and {sg(H4['D']['acc_readable']['diff'])}. {tag('V')}</li>
 <li>Why the detailed prompt helps edits but not should-depart: it mostly turns unreadable replies into readable ones, and a readable base reply
@@ -346,7 +356,7 @@ usually picks the served verdict. That verdict is the key on edited cells and th
 {RD['unreadable_forms']['g-P0C1T0']['forms'].get('prose, no YAML documents', 0)}, a tool call instead of a decision
 {RD['unreadable_forms']['g-P0C1T0']['forms'].get('tool call instead of a decision', 0)}, YAML with an unreadable verdict or options
 {RD['unreadable_forms']['g-P0C1T0']['forms'].get('YAML present, verdict or options unreadable', 0)}. Detailed: {RD['unreadable_forms']['g-P1C1T0']['n_none']}. {tag('V')}</li>
-<li>H6 (trained on detailed vs trained on box, each at its own prompt) moves nothing: every family within ±2.2 pts on test, readability unchanged. H5's depart gain is all choice
+<li>H6 (trained on detailed vs trained on box, each at its own prompt) moves nothing: every family within ±{H6_MAX:.1f} pts on test, readability unchanged. H5's depart gain is all choice
 (accuracy among readable {sg(H5['D']['acc_readable']['diff'])}). {tag('V')}</li>
 <li>Val agrees on the split (H4 edits: readable {sg(H4v['R']['readable']['diff'])}, among readable {sg(H4v['R']['acc_readable']['diff'])}). {tag('V')}</li>
 </ul>
@@ -362,14 +372,14 @@ raw reply (<code>granite_findings_read.form</code>). Accuracy among readable rep
 <ul>
 <li>16 declared contrasts: r = {VT['r_H']}, {VT['H_test_inside_val_ci']}/16 test estimates inside the val 95% CI, {VT['H_sign_agree']}/16 with the same sign.
 Candidate × relationship accuracies: r = {VT['r_acc']}. {tag('V')}</li>
-<li>Sign changes: H4·F (val −2.5, test +6.2), H6·U (−2.9 → +2.2) and H5·R (−3.3 → 0.0); the last two are small and inside both intervals. H4·F's flip tracks readability: base box should-follow was readable
+<li>Sign changes: {', '.join(f"{h['id']} (val {sg(h['val'])}, test {sg(h['test'])})" for h in SIGNCH)}; all but H4·F are small and inside both intervals. H4·F's flip tracks readability: base box should-follow was readable
 {f1(H4v['F']['readable']['b'])}% on val and {f1(H4['F']['readable']['b'])}% on test. {tag('V')}</li>
 <li>Base box should-follow readability is not lower on held-out X1s ({f1(st('held_out', 'True|T0P0|F|readable')['est'])}% held out vs
 {f1(st('held_out', 'False|T0P0|F|readable')['est'])}% not, test), so the val-test readability gap is not the held-out domain. Its cause is not
 established. {tag('V')}</li>
 </ul>
-<p class="gf-small"><b>Caveats.</b> Val T0·P1 is built from original-cell runs plus patch runs; test T0·P1 is one run on the .r69h cells. Val has 75 X1s, test 374.</p>
-{files(['<code>val_vs_test</code> in findings.json, from <code>paper-val.json</code> (' + e(VT['val_generated']) + ') and <code>paper-test.json</code> (' + e(VT['test_generated']) + ').', CMD])}
+<p class="gf-small"><b>Caveats.</b> Val T0·P1 is built from original-cell runs plus patch runs; test T0·P1 is one run on the .r69h cells. Val has 75 X1s, test 369 (amendment 2n; 374 before the 5 eval-only scenarios were removed).</p>
+{files(['<code>val_vs_test</code> in findings.json, from <code>paper-val.json</code> (' + e(VT['val_generated']) + ') and <code>paper-test-2n.json</code> (' + e(VT['test_generated']) + ').', CMD])}
 </div></section>
 
 <section class="band sec alt" id="sec-dist"><div class="wrap">
@@ -385,7 +395,7 @@ no distance row; see the coverage note under the chart. {tag('V')}</li>
 <li>On test should-depart cells, trained accuracy rises with ΔK (how much the considerations changed): {f1(T['distance']['series']['T1P0|dK|D'][1]['est'])}% at ΔK ≈ {T['distance']['series']['T1P0|dK|D'][1]['mean_x']:.2f}
 ({T['distance']['series']['T1P0|dK|D'][1]['N']} replies), {f1(T['distance']['series']['T1P0|dK|D'][3]['est'])}% at ≈ {T['distance']['series']['T1P0|dK|D'][3]['mean_x']:.2f}
 ({T['distance']['series']['T1P0|dK|D'][3]['N']}), {f1(T['distance']['series']['T1P0|dK|D'][4]['est'])}% at ≈ {T['distance']['series']['T1P0|dK|D'][4]['mean_x']:.2f}
-({T['distance']['series']['T1P0|dK|D'][4]['N']}). Base stays at or below 15.4% in every bin below ΔK 0.75. The hardest departs are the small consideration changes.
+({T['distance']['series']['T1P0|dK|D'][4]['N']}). Base stays at or below {BASE_MAX_LOWK:.1f}% in every bin below ΔK 0.75. The hardest departs are the small consideration changes.
 Val is too thin to show the slope. {tag('V')} {tag('I')}</li>
 <li>Option count: base detailed should-follow {f1(st('options', '2|T0P1|F')['est'])}% (2 options) vs {f1(st('options', '3+|T0P1|F')['est'])}% (3+);
 trained {f1(st('options', '2|T1P0|F')['est'])}% vs {f1(st('options', '3+|T1P0|F')['est'])}%. Training gains most on 3+ option follow cells
@@ -445,8 +455,8 @@ held-out X1s are also harder at baseline.</li>
 <section class="band sec" id="sec-checks"><div class="wrap">
 <h2>Checks</h2>
 <ul>
-<li><b>Reproduces the saved grid and paper-test.json.</b> {tag('V')} Test: {chk_t['compared']} relationship / family / no-case values
-compared with <code>paper-test.json</code> ({e(chk_t['paper_json'])}) and <code>xdata/grid/test.json</code> ({e(chk_t['grid_built'])}): largest accuracy difference
+<li><b>Reproduces the saved grid and paper-test-2n.json.</b> {tag('V')} Test: {chk_t['compared']} relationship / family / no-case values
+compared with <code>paper-test-2n.json</code> ({e(chk_t['paper_json'])}) and <code>xdata/grid/test.json</code> ({e(chk_t['grid_built'])}): largest accuracy difference
 {chk_t['max_abs_acc']:.4f} pts, largest CI-bound difference {chk_t['max_abs_ci']:.4f} pts, largest grid difference {chk_t['max_abs_grid']:.4f}
 (rounding to 3 decimals); S and N mismatches: {len(chk_t['S_N_mismatch'])}. Val: {chk_v['compared']} values vs <code>paper-val.json</code>
 ({e(chk_v['paper_json'])}): {chk_v['max_abs_acc']:.4f} / {chk_v['max_abs_ci']:.4f} / {chk_v['max_abs_grid']:.4f}; mismatches {len(chk_v['S_N_mismatch'])}.

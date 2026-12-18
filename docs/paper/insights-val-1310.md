@@ -324,6 +324,8 @@ chose the served case's verdict / other wrong option / no readable choice), from
 - **Test differs from val.** These are val reads on 75 X1s, 4 of which hold half the trained-model depart errors. If the
   test split's 374 X1s show different orderings (insight 1) or no 2-vs-3+-option gap (insight 5), those insights are
   val-specific. Not checked; test is unread by design.
+  *(Note, Claude subagent, Thu 2026-12-17 10:30 PM ET: under test declaration amendment 2n the test split has 369 X1s,
+  not 374; the 5 eval-only scenarios were removed (M88).)*
 - **A wrong lineage map.** If the option map pointed to the wrong alternative on some 3-option depart cells, copy vs
   other-wrong would be mislabelled (insights 2 and 5). Only 3 cells were hand-checked; a full audit of the 80 3+-option
   depart cells was not run.

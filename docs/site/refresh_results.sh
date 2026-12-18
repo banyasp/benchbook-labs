@@ -20,8 +20,9 @@ $PY -m eval.analysis.paper_val --split val > $SNAP/paper_val.log 2>&1 || { tail 
 echo "[$(TZ=America/New_York date +%-I:%M:%S\ %p\ ET)] big_figure_data"
 $PY -m eval.analysis.big_figure_data > $SNAP/bfd.log 2>&1 || { tail -20 $SNAP/bfd.log; exit 1; }
 echo "[$(TZ=America/New_York date +%-I:%M:%S\ %p\ ET)] builders"
-# the declared Granite test read ran 2026-12-17 7:16 PM ET (M85): its SAVED output is shown; the analysis is never re-run here
-TA=""; [ -f results/pairs-v1/eval-test/paper-test/paper-test.json ] && TA="--test-analysis-ran"
+# the declared Granite test read ran 2026-12-17 7:16 PM ET (M85) and, on the amendment-2n cell set, 10:19 PM ET (M88): the
+# SAVED 2n output is shown (TEST_READ in build_results_grid.py / build_big_figure.py); the analysis is never re-run here
+TA=""; [ -f results/pairs-v1/eval-test/paper-test-2n/paper-test-2n.json ] && TA="--test-analysis-ran"
 $PY docs/site/build_results_grid.py $TA > $SNAP/grid.log 2>&1 || { tail -20 $SNAP/grid.log; exit 1; }
 $PY docs/site/build_big_figure.py $TA > $SNAP/bigfig.log 2>&1 || { tail -20 $SNAP/bigfig.log; exit 1; }
 $PY docs/site/build_results_val.py > $SNAP/rv.log 2>&1 || { tail -20 $SNAP/rv.log; exit 1; }

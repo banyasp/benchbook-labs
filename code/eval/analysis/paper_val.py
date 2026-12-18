@@ -3,6 +3,9 @@ results/pairs-v1/eval-test/. No GPU, no LLM call (reads saved, scored replies). 
 
     PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val                # everything -> OUT
     PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val --simulate     # known-answer test of the estimator only
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val --split test --declared-test-read
+        # amendment 2n (2026-12-17): TEST_CELLS_2N -> results/pairs-v1/eval-test/paper-test-2n/paper-test-2n.{json,md};
+        # the original-set read (M85) stays in paper-test/ and is never re-run (v5 of this file in versions/ ran it).
 
 Outputs (OUT = results/pairs-v1/eval-val/paper-val/): paper-val.json (every number), paper-val.md (tables),
 coverage.json (per condition: target cells, cells with replies, replies, missing), path-audit.json (scoring paths per
@@ -61,21 +64,30 @@ REFS = {"granite": ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl",
         "olmo": ROOT / "results/nocase-ref/olmo-3-7b-instruct/refs.jsonl",
         "llama": ROOT / "results/nocase-ref/llama-3.1-8b-instruct/refs.jsonl"}
 SPLIT = "val"
+# The declared test cell set. Amendment 2n (Peter, 2026-12-17 ~10:15 PM ET): the 5 eval-only (hand-drafted) scenarios'
+# cells are out (in_set: false, out_reason "amendment-2n eval-only"; pipeline.ops.test_amend_2n): 2,796 -> 2,739 cells.
+# The original-set files (cells-test-m49.r69h-rf4.json + cells-test-gen2dist.r69h.json) and their output
+# results/pairs-v1/eval-test/paper-test/ are the record of the declaration as first run (M85); never re-run them.
+TEST_CELLS_2N = {"m48": BF / "cells-test-m49.r69h-rf4-2n.json", "gen2dist": BF / "cells-test-gen2dist.r69h-2n.json"}
+TEST_OUT_2N = "paper-test-2n"          # output folder AND file stem under results/pairs-v1/eval-test/
+STEM = "paper-val"
 
 
 def configure(split, ev=None):
     """Point the module at a split. TEST is the single declared read (amendments 1-2f): it is refused unless the caller
     passes --declared-test-read; it uses the frozen test cells (m49 -rf4 + gen2dist .r69h), no patch runs (every test
     run was generated on the .r69h cells), and reads parted runs (<run>-p<i>of<n>, all parts required)."""
-    global EV, OUT, TARGET, CHANGED, SPLIT
+    global EV, OUT, TARGET, CHANGED, SPLIT, STEM
     SPLIT = split
     if split == "val":
         EV = Path(ev) if ev else ROOT / "results/pairs-v1/eval-val"
         OUT = EV / "paper-val"
+        STEM = "paper-val"
     else:
         EV = Path(ev) if ev else ROOT / "results/pairs-v1/eval-test"
-        OUT = EV / "paper-test"
-        TARGET = {"m48": BF / "cells-test-m49.r69h-rf4.json", "gen2dist": BF / "cells-test-gen2dist.r69h.json"}
+        OUT = EV / TEST_OUT_2N                       # amendment 2n; was EV / "paper-test" (M85, the original set)
+        STEM = TEST_OUT_2N
+        TARGET = dict(TEST_CELLS_2N)
         CHANGED = {}
 
 
@@ -696,6 +708,8 @@ def main():
     if a.split == "test" and not a.declared_test_read:
         raise SystemExit("--split test is the declared single test read: pass --declared-test-read (and only then)")
     configure(a.split, a.ev)
+    if SPLIT == "test" and not a.simulate and (OUT / f"{STEM}.json").exists():
+        raise SystemExit(f"{OUT / (STEM + '.json')} exists: the amendment-2n test read runs once; not overwritten")
     OUT.mkdir(parents=True, exist_ok=True)
     T, changed, ctl_x1 = targets()
     if a.simulate:
@@ -959,7 +973,7 @@ def main():
             pa[run] = {"scaffold": sc, "paths": dict(tot.most_common()), "unexpected": unexpected}
     (OUT / "path-audit.json").write_text(json.dumps(pa, indent=1))
     res["path_audit_unexpected"] = {r: v["unexpected"] for r, v in pa.items() if v["unexpected"]}
-    (OUT / f"paper-{SPLIT}.json").write_text(json.dumps(res, indent=1))
+    (OUT / f"{STEM}.json").write_text(json.dumps(res, indent=1))
     write_md(res, cov, conds)
     print("wrote", OUT)
 
@@ -970,9 +984,9 @@ def f1(x):
 
 def write_md(res, cov, conds):
     C = res["conditions"]
-    TAG = "VAL, EXPLORATORY" if SPLIT == "val" else "TEST, THE DECLARED SINGLE READ (amendments 1-2m)"
+    TAG = "VAL, EXPLORATORY" if SPLIT == "val" else "TEST, THE DECLARED READ ON THE AMENDMENT-2n CELL SET (amendments 1-2n)"
     L = [f"# Paper {SPLIT} results: prompt x case x train ({TAG})", "",
-         f"Generated {res['generated_et']} by `eval.analysis.paper_val` (M80). Cells: frozen `.r69h` val files, in-set only. "
+         f"Generated {res['generated_et']} by `eval.analysis.paper_val` (M80). Cells: " + ("frozen `.r69h` val files" if SPLIT == "val" else "amendment-2n test files (`cells-test-m49.r69h-rf4-2n.json` + `cells-test-gen2dist.r69h-2n.json`)") + ", in-set only. "
          f"k = 4. Scoring allpairs-scoring-v5.3. Intervals: 95% X1-cluster bootstrap ({res['B']} draws); T1 adds the "
          f"training-seed term (SD {res['seed_sd_upper_pts']:.2f} pts, M63 upper bound). * = loosened replies counted "
          "(strict value beside it) or a cell not exactly comparable (see notes).", ""]
@@ -1130,7 +1144,7 @@ def write_md(res, cov, conds):
           f"- Scoring-path audit, unexpected paths: {json.dumps(res['path_audit_unexpected'])}",
           f"- Loader check: with-case replies whose stored `correct` differs from translated choice == cell key (non-loosened): "
           f"{json.dumps({k: v for k, v in res['mismatch'].items() if v})} (empty = none)."]
-    (OUT / f"paper-{SPLIT}.md").write_text("\n".join(L) + "\n")
+    (OUT / f"{STEM}.md").write_text("\n".join(L) + "\n")
 
 
 if __name__ == "__main__":

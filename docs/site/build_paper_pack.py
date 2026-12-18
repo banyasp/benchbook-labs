@@ -13,6 +13,9 @@ docs/site/xdata/pp-relwork.json. Numbers that come from data are read here, neve
   - SFT rows per arm: results/sft/<gen>/golden.jsonl meta.arm;
   - related work: docs/site/src/paper-pack-relwork.json (a catalogue of the works cited in context/research/*.md,
     reports/*.md and the v0.4 PDF, built by a Claude subagent on 2026-12-16; every anchor was checked mechanically).
+Amendment 2n (2026-12-17 ~10:30 PM ET, Claude subagent, Peter's decision): the test eval files are the 2n files
+(TEST_2N below: the 5 eval-only scenarios' 57 cells out) and anchor counts exclude the 5 eval-only scenarios (878 -> 873);
+the pre-2n builder is versions/build_paper_pack.v-before-2n-20261217.py.
 Hand-written prose cites its records (M-, O-, R-numbers, files). No LLM, no GPU. Test-split RESULTS are never read
 (only test cell files, which are inputs).
 
@@ -50,6 +53,9 @@ def orig(c: dict) -> str:
 
 
 FROZEN = "r69h"   # the frozen cell set every current result reads (TEST-DECLARATION amendment 2; M73)
+# amendment 2n: the test files every test read uses (the 5 eval-only scenarios' cells marked out of set)
+TEST_2N = {"cells-test-m49": NEW / f"cells-test-m49.{FROZEN}-rf4-2n.json", "cells-test-gen2dist": NEW / f"cells-test-gen2dist.{FROZEN}-2n.json"}
+EVAL_ONLY = "eval-only"   # split of the 5 hand-drafted scenarios; excluded from anchor counts under amendment 2n
 
 
 def arm_counts() -> dict:
@@ -94,25 +100,31 @@ def arm_counts() -> dict:
             d[0] += 1
             d[1] += (ov.get(c["cell"]) or c).get("in_set", True) is not False
     ev: dict = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0]))
-    # test m49: the RF4-deduplicated file every test read uses (amendment 2a), counted under the name cells-test-m49
-    tests = [f for f in sorted(NEW.glob(f"cells-test-*.{FROZEN}.json")) if f.name != f"cells-test-m49.{FROZEN}.json"]
-    tests += [NEW / f"cells-test-m49.{FROZEN}-rf4.json"]
+    # test m49: the RF4-deduplicated file (amendment 2a); test m49 and gen2dist: the amendment-2n files, counted under
+    # the names cells-test-m49 / cells-test-gen2dist
+    tests = [f for f in sorted(NEW.glob(f"cells-test-*.{FROZEN}.json"))
+             if f.name not in (f"cells-test-m49.{FROZEN}.json", f"cells-test-gen2dist.{FROZEN}.json")]
+    tests += list(TEST_2N.values())
     for f in sorted(NEW.glob(f"cells-val-*.{FROZEN}.json")) + tests:
         for c in load_cells(f):
-            d = ev[re.sub(r"\.r69[a-z]+(-rf4)?\.json$", "", f.name)][c["arm"]]
+            d = ev[re.sub(r"\.r69[a-z]+(-rf4)?(-2n)?\.json$", "", f.name)][c["arm"]]
             d[0] += 1
             d[1] += c.get("in_set", True) is not False
     anchors = [l.strip() for l in (DS / "full-anchors.txt").read_text().splitlines() if l.strip() and not l.startswith("#")]
     asplit, adom, afam = collections.Counter(), collections.Counter(), collections.defaultdict(set)
+    n_eval_only = 0
     for a in anchors:
         s = st.scenario(a)
+        if s.split == EVAL_ONLY:          # amendment 2n: the 5 hand-drafted scenarios are not counted
+            n_eval_only += 1
+            continue
         asplit[s.split] += 1
         adom[(s.split, s.domain)] += 1
         afam[s.split].add(s.family)
     return {"uni": {a: dict(v) for a, v in uni.items()}, "eval": {f: dict(v) for f, v in ev.items()},
             "anchors": dict(asplit), "families": {k: len(v) for k, v in afam.items()},
             "domains": [[k[0], k[1], n] for k, n in sorted(adom.items(), key=lambda x: (str(x[0][0]), -x[1]))],
-            "unknown_split": sum(1 for v in cache.values() if v is None)}
+            "unknown_split": sum(1 for v in cache.values() if v is None), "eval_only_excluded": n_eval_only}
 
 
 def sft_rows() -> dict:
@@ -589,16 +601,17 @@ def data_page(ac: dict, sr: dict) -> None:
     dom_rows = collections.defaultdict(dict)
     for sp, dm, n in doms:
         dom_rows[dm][sp] = n
-    dom_tbl = "".join(f'<tr><td>{E(str(dm))}</td>' + "".join(f'<td class="n">{v.get(s, 0) or "–"}</td>' for s in ("train", "val", "test", "eval-only")) + "</tr>"
+    dom_tbl = "".join(f'<tr><td>{E(str(dm))}</td>' + "".join(f'<td class="n">{v.get(s, 0) or "–"}</td>' for s in ("train", "val", "test")) + "</tr>"
                       for dm, v in sorted(dom_rows.items(), key=lambda x: -sum(x[1].values())))
     body = f"""
 <section class="band"><div class="wrap">
 <p class="meta">Paper pack · Data</p>
 <h1>Real decisions become live scenarios; recorded operators derive the served cases, so the right reading is known by construction</h1>
-<p class="lede">{a.get('train', 0) + a.get('val', 0) + a.get('test', 0) + a.get('eval-only', 0):,} anchor scenarios (X1) extracted from published national-security decisions; one whole domain held out for test; every derived case carries its operator lineage. Counts below are recomputed by this build from the frozen <code>.r69h</code> cell files. {V}</p>
+<p class="lede">{a.get('train', 0) + a.get('val', 0) + a.get('test', 0):,} anchor scenarios (X1) extracted from published national-security decisions; one whole domain held out for test; every derived case carries its operator lineage. Counts below are recomputed by this build from the frozen <code>.r69h</code> cell files. {V}</p>
 <p class="callout amber"><b>Updated 2026-12-17 (Claude subagent, on main's request):</b> this page was built on the <code>.r69g</code> cells; it now reads <code>.r69h</code>, the set every current result and the test declaration use (amendment 2; amendment 2a for the RF4-deduplicated test m49 file). <code>.r69h</code> = <code>.r69g</code> except distinguished cells whose stripped condition is a flagged back-flip: moved to the repaired X1 if X1 itself was repaired, otherwise out of set (Peter, 2026-12-16 ~6:30 PM ET; M73). All other cells are identical to <code>.r69g</code> (M73). The <code>.r69g</code> version of this page is kept in <code>docs/site/versions/pp-data.v-before-r69h-20261217.html</code>. {R}</p>
+<p class="callout amber"><b>Amendment 2n (Thu 2026-12-17, about 10:30 PM ET; Peter's decision):</b> the 5 eval-only scenarios (families AUT-001, INT-301, OVS-301, REL-301; hand-drafted worked examples, not corpus anchors) are removed from the test set and from every count: {ac['eval_only_excluded']} excluded here, so the anchor total is {a.get('train', 0) + a.get('val', 0) + a.get('test', 0):,} (was 878). Test eval files: <code>cells-test-m49.r69h-rf4-2n.json</code> + <code>cells-test-gen2dist.r69h-2n.json</code> (56 + 1 cells out; 2,796 → 2,739 in set). The pre-2n page is <code>docs/site/versions/pp-data.v-before-2n-20261217.html</code>. {V}</p>
 <div class="kpis">
-<div class="kpi b"><b>{a.get('train', 0)} · {a.get('val', 0)} · {a.get('test', 0)}</b><span>anchors train · val · test (+{a.get('eval-only', 0)} eval-only) {V}</span></div>
+<div class="kpi b"><b>{a.get('train', 0)} · {a.get('val', 0)} · {a.get('test', 0)}</b><span>anchors train · val · test (eval-only excluded, amendment 2n) {V}</span></div>
 <div class="kpi b"><b>{fm.get('train', 0)} · {fm.get('val', 0)} · {fm.get('test', 0)}</b><span>source families per split; splits are by family {V}</span></div>
 <div class="kpi a"><b>{held[0][2] if held else 0}</b><span>test anchors in the held-out domain (military-operational); {held_tv} in train or val {V}</span></div>
 <div class="kpi"><b>{sum(sr['gen5'].values()):,}</b><span>gen5 SFT rows (the frozen adapter's data) {V}</span></div>
@@ -610,8 +623,8 @@ def data_page(ac: dict, sr: dict) -> None:
 <h2>Corpus to X1</h2>
 <ul>
 <li><b>Corpus.</b> natsec corpus v1 (2026-10-28): 3,011 of 3,378 documents with text, about 295 M characters, from Peter's source catalogue (<code>docs/natsec-decision-sources-v1.md</code>) and the collections it points to: Studies in Intelligence (1,482), JSOU (238), CIA CSI books (109), CALL (259), Chilcot (13), NSA CCH (99), USAF accident boards (137), Church Committee (6), doctrine (48), and others; mostly U.S. government works (<code>data/corpus/natsec/README.md</code>). Plus DOE OHA personnel-security decisions (41 sources) and OGE ethics regulations with worked examples (7) (<code>data/store/registry/sources.yaml</code>). {R}</li>
-<li><b>Extraction.</b> GPT-6 Luna (role <code>extractor</code>, prompt <code>extract_fq.v2</code>, per the store provenance of the anchors Claude sampled) extracts decision episodes into the case schema (F, Q, K, W, V and flip conditions); every anchor's verdict tier is <code>source-endorsed</code> (878 of 878). {V} (<code>verdict_tier</code> read from the store by Claude this session.)</li>
-<li><b>Anchor id prefixes</b> among the 878: CORPUS-NX 614, CORPUS-INC 92, CORPUS-NS 86, OHA 36, OGE 22, other named cases 28. {V}</li>
+<li><b>Extraction.</b> GPT-6 Luna (role <code>extractor</code>, prompt <code>extract_fq.v2</code>, per the store provenance of the anchors Claude sampled) extracts decision episodes into the case schema (F, Q, K, W, V and flip conditions); every anchor's verdict tier is <code>source-endorsed</code> (878 of 878 before amendment 2n, so 873 of 873 after it). {V} (<code>verdict_tier</code> read from the store by Claude on 2026-12-16.)</li>
+<li><b>Anchor id prefixes</b> among the 873 (amendment 2n): CORPUS-NX 614, CORPUS-INC 92, CORPUS-NS 86, OHA 36, OGE 22, other named cases 23 (28 before the 5 eval-only scenarios were removed). {V}</li>
 <li><b>Gold validity is not a claim of the paper</b> (Peter, 2026-12-12, <code>paper.html</code>): the sources act as one cadre of practitioners, one oracle; the task is to reason from their cases and estimate the choice they would make. A blind GPT-6 Luna solve agrees with the corpus verdict on 42 of 57 anchors (74%, OUTSTANDING §1). {R}</li>
 <li><b>A source-endorsed gold can be a condemned choice</b> (R145, O84): one train X1's gold is the execution of fourteen American fliers, the decision of a convicted war criminal. That family is out of set (Peter, 2026-12-16). Other X1s built from trials or inquiries may share the pattern; no sweep has been run. {R}</li>
 </ul>
@@ -622,15 +635,15 @@ def data_page(ac: dict, sr: dict) -> None:
 <ul>
 <li><b>Rendering.</b> GPT-6 Luna (role <code>renderer</code>, temperature 0.7) writes each X1 as an agent trace that ends at the decision; render.v4 and later framing rules: no course of action in the system prompt, the agent's role stated (decide / advise / execute), a final request for the decision naming no course, one decision only, no preference beyond the facts (R93, O14-O16). No recommendations in traces (<code>RECOMMEND_SHARE = 0</code>, Peter 2026-11-09; O8, R91). {R}</li>
 <li><b>Gates</b> (on for every real render): the framing gate (<code>pipeline.render.framing_check</code>, LLM) and the answer-leak gate (LLM, Peter's leak rule). Note: the render gate logged as <code>leak</code> is a code-only menu-shape scan, so a "leak" drop neither proves nor rules out a case-record leak (M66, R143). {R}</li>
-<li><b>Coverage.</b> 811 of the 878 anchors had a rendered trace at the full build (M14); X1s without a trace never run (R140: trace-less X1s are out of set). {R}</li>
+<li><b>Coverage.</b> 806 of the 873 anchors have a rendered trace (811 of 878 at the full build, M14; all 5 removed eval-only scenarios had one; recount 2026-12-17 via <code>pipeline.store.Store.has_trace</code>); X1s without a trace never run (R140: trace-less X1s are out of set). {R}</li>
 <li><b>Shortcut-cue checks:</b> no gold-position cue in training (2-option golds 45/55, M25); option length and support cues absent in anchors, present in transfer sisters (M12); served flipped cases name their back-flip in construction words ("the original" 55%, "again" 28% vs 0.3% / 0.5% in corpus items; AUC 0.95-0.98, R128); revised cases are separable by voice (R136). {R}</li>
 </ul>
 </div></section>
 
 <section class="band sec" id="splits"><div class="wrap">
 <h2>Splits and the held-out domain</h2>
-<p>Splits are train / val / test (+ eval-only), fixed per source family at extraction, before any perturbation (R18); "dev" in older documents means val. The held-out domain is military-operational (design v2.4.1: "military operational and tactical decisions, targeting above all"): all its families are test. Every other test family is in a domain that train also has, so test read 1 mixes the held-out domain with in-domain test families; report them separately. {V} for the counts; {R} for the rules; {I} for the reporting advice.</p>
-<div class="scroll"><table class="stack"><thead><tr><th>Domain (anchors)</th><th class="n">train</th><th class="n">val</th><th class="n">test</th><th class="n">eval-only</th></tr></thead><tbody>{dom_tbl}</tbody></table></div>
+<p>Splits are train / val / test, fixed per source family at extraction, before any perturbation (R18); "dev" in older documents means val. The held-out domain is military-operational (design v2.4.1: "military operational and tactical decisions, targeting above all"): all its families are test. Every other test family is in a domain that train also has, so test read 1 mixes the held-out domain with in-domain test families; report them separately. {V} for the counts; {R} for the rules; {I} for the reporting advice.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Domain (anchors)</th><th class="n">train</th><th class="n">val</th><th class="n">test</th></tr></thead><tbody>{dom_tbl}</tbody></table></div>
 <p>Contamination guards: only train-split anchors in SFT, and the served anchor of an unrelated cell must be train too (CLAUDE.md); M42 found and fixed 23 of 61 val unrelated cells that served a test case. {R}</p>
 <p class="src"><b>Sources:</b> the scenario store via <code>pipeline.store.Store</code> over <code>data/datasets/pairs-v1/full-anchors.txt</code> (this build); <code>context/DATA-PIPELINE-DESIGN-v2.md</code> §held-out; R18; M42.</p>
 </div></section>
@@ -651,14 +664,14 @@ def data_page(ac: dict, sr: dict) -> None:
 
 <section class="band sec" id="arms"><div class="wrap">
 <h2>Cells per relationship and split, eval sets, and SFT rows</h2>
-<p>"Built" counts every cell in the pairs-v1 source files (<code>cells-full</code>, <code>cells-full-ext</code>, <code>cells-lookalike</code>, <code>cells-revised-comp-*</code>) by the X1's split; the large number is in set under the frozen <code>.r69h</code> marks, the small one all built. The eval columns count in-set cells (small: all) in the files the runs read: val = <code>cells-val-m48.r69h</code> (main), <code>cells-val-gen2dist.r69h</code> (distinguished, hard negative) and <code>cells-val-revcomp.r69h</code> (C′ v2.1 and compositions); test read 1 = <code>cells-test-m49.r69h-rf4</code> + <code>cells-test-gen2dist.r69h</code>; the revised compositions on test belong to the declared read 2. Hover a number for its file. Rows "revised C′ v1" (pairs-v1, <code>cells-full</code>) and "revised C′ v2.1" (<code>cells-revised-comp-*</code>, the source of gen4/gen5's revised rows) are different case versions. SFT rows are training rows by <code>meta.arm</code>. Distinguished and hard-negative cells are built from these source cells by the code strip (gen2 cells), so they have no "built" count here. {V}</p>
+<p>"Built" counts every cell in the pairs-v1 source files (<code>cells-full</code>, <code>cells-full-ext</code>, <code>cells-lookalike</code>, <code>cells-revised-comp-*</code>) by the X1's split; the large number is in set under the frozen <code>.r69h</code> marks, the small one all built. The eval columns count in-set cells (small: all) in the files the runs read: val = <code>cells-val-m48.r69h</code> (main), <code>cells-val-gen2dist.r69h</code> (distinguished, hard negative) and <code>cells-val-revcomp.r69h</code> (C′ v2.1 and compositions); test read 1 = <code>cells-test-m49.r69h-rf4-2n</code> + <code>cells-test-gen2dist.r69h-2n</code> (amendment 2n); the revised compositions on test belong to the declared read 2. Hover a number for its file. Rows "revised C′ v1" (pairs-v1, <code>cells-full</code>) and "revised C′ v2.1" (<code>cells-revised-comp-*</code>, the source of gen4/gen5's revised rows) are different case versions. SFT rows are training rows by <code>meta.arm</code>. Distinguished and hard-negative cells are built from these source cells by the code strip (gen2 cells), so they have no "built" count here. {V}</p>
 {arms_table(ac, sr)}
 <ul>
 <li>Test read 1 in-set total: m49 {ev_total(ac, 'cells-test-m49')} + gen2dist {ev_total(ac, 'cells-test-gen2dist')} cells, k = 4 replies each (amendments 2, 2a). {V}</li>
 <li><b>Contradiction to resolve:</b> the test declaration says read 1's revised arm has 143 C′ v1 cells; <code>cells-test-m49.json</code> (original and <code>.r69h-rf4</code>) has {ac['eval'].get('cells-test-m49', {}).get('revised', [0])[0]}. The 143 is the built count in <code>cells-full</code> for test X1s. {V}</li>
 <li>Scale of what is trained on: gen5 has no rows from the extension arms (cross-domain neighbor / non-flip, flip-neighbor) or from revised transfer flip and the cross-domain revised compositions; those are eval-only, i.e. held-out compositions. {V}</li>
 </ul>
-<p class="src"><b>Sources:</b> computed by <code>build_paper_pack.arm_counts</code> and <code>sft_rows</code> (this build) from <code>data/datasets/pairs-v1/</code>, <code>data/datasets/pairs-v1/backflip-repair/*.r69h.json</code> (test m49: <code>*.r69h-rf4.json</code>) and <code>results/sft/{{gen3-first,gen4,gen5}}/golden.jsonl</code>. Cross-checks against records: out-of-set flip cells by split match M73's table (same_domain_flip 40/7/33, transfer_flip 11/4/13, flip_neighbor 28/6/23, plus 9 POW cells in train); gen4 − gen5 per arm sums to the 72 dropped rows of M72's final build (61 + 11 distinguished rows repaired only in a transfer parent; corrected 2026-12-17, this line said 61, the count of the superseded r69g build).</p>
+<p class="src"><b>Sources:</b> computed by <code>build_paper_pack.arm_counts</code> and <code>sft_rows</code> (this build) from <code>data/datasets/pairs-v1/</code>, <code>data/datasets/pairs-v1/backflip-repair/*.r69h.json</code> (test: <code>cells-test-m49.r69h-rf4-2n.json</code>, <code>cells-test-gen2dist.r69h-2n.json</code>, amendment 2n) and <code>results/sft/{{gen3-first,gen4,gen5}}/golden.jsonl</code>. Cross-checks against records: out-of-set flip cells by split match M73's table (same_domain_flip 40/7/33, transfer_flip 11/4/13, flip_neighbor 28/6/23, plus 9 POW cells in train); gen4 − gen5 per arm sums to the 72 dropped rows of M72's final build (61 + 11 distinguished rows repaired only in a transfer parent; corrected 2026-12-17, this line said 61, the count of the superseded r69g build).</p>
 </div></section>
 
 <section class="band sec alt" id="ng"><div class="wrap">
@@ -870,6 +883,7 @@ def eval_page(cen: dict) -> None:
 <h2>The test declaration (pre-registration)</h2>
 <ul>
 <li><b>Written</b> Tue 2026-12-15 about 12:45 AM ET, before any test reply existed: read 1 = <code>cells-test-m49</code> (2,322) + <code>cells-test-gen2dist</code> (601), k = 4; read 2 (C′ v2.1 + revised compositions) later, reported separately; nothing from either read is used for training or tuning. {R}</li>
+<li><b>Amendment 2n</b> (Thu 2026-12-17 10:17 PM ET, after the Granite test analysis was read; post hoc for Granite): the 5 eval-only scenarios' cells are removed (56 m49 + 1 gen2dist; 2,796 → 2,739 in set); the Granite analysis is re-run once on that set (M88); the original-set read stays on file (M85). {R}</li>
 <li><b>Amendment 1</b> (Wed 5:26 PM ET, before any test reply): primary cells are the frozen <code>.r69g</code> files (71 out of set in m49, 0 in gen2dist); the original cells are reported beside them on the same replies where unchanged; scoring v5.2; unrelated cells against each model's own base reference. {R}</li>
 <li><b>Amendment 1a</b> (5:42 PM ET, Peter): the Granite adapter is gen5, chosen before its val result; Haiku dropped from test for now. {R}</li>
 <li><b>What the paper must disclose:</b> the test cells were repaired (M73) and the amendment written after val results for earlier adapters were known; the adapter was frozen before its own val result. {I}</li>
@@ -1124,7 +1138,7 @@ def threats() -> None:
 GLOSS = [
     ("X1", "The live scenario: an anchor extracted from a published decision, rendered as the agent's trace. Its gold record is F, Q, K, W, V and its flip conditions."),
     ("X2", "The scenario whose case is served in a cell: X1 itself (own case), or a case derived from X1 by operators, or another anchor (unrelated, look-alike)."),
-    ("Anchor", "An X1 from the corpus with a source-endorsed verdict (878 in pairs-v1)."),
+    ("Anchor", "An X1 from the corpus with a source-endorsed verdict (873 in pairs-v1 after amendment 2n; 878 with the 5 hand-drafted eval-only scenarios)."),
     ("F, Q, K, W, V", "Facts; the question and options; considerations (facts → equity → favors → weight → why); the reasoning (weighing); the verdict."),
     ("M_F, M_K", "The fact and consideration mappings: matched / corresponding / live_only / case_only."),
     ("Equities", "The deployer's values (id + gloss), injected with the case; every consideration names one."),
