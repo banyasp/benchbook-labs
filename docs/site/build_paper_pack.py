@@ -780,7 +780,7 @@ def training(sr: dict) -> None:
 <tr><td>gen3 v1</td><td>12-13 Dec</td><td class="n">2,946</td><td>No-case rows removed; not_governed rows rebuilt to pass M48 with on-policy targets; trimmed follows rows restored; split into 2,059 SFT-side + 887 RL-pool rows</td><td>M50, M57, M62</td></tr>
 <tr><td>gen3-first</td><td>13 Dec</td><td class="n">{sum(sr['gen3-first'].values()):,}</td><td>gen3's SFT-side rows only; 1 epoch (258 steps)</td><td>M53</td></tr>
 <tr><td>gen4</td><td>15 Dec</td><td class="n">{sum(sr['gen4'].values()):,}</td><td>gen3-first + 196 revised rows (C′ v2.1 and compositions), each with its original twin already in the set</td><td>M60, O85</td></tr>
-<tr><td><b>gen5</b></td><td>16 Dec</td><td class="n"><b>{sum(sr['gen5'].values()):,}</b></td><td>gen4 with the 164 flip rows whose cell the back-flip repair changed regenerated on <code>.r69g</code> (same_domain_flip 104, transfer_flip 60), and 61 rows dropped (47 depend on an unrepairable back-flip, 14 case-record leaks); every other row byte-identical to gen4</td><td>M72</td></tr>
+<tr><td><b>gen5</b></td><td>16 Dec</td><td class="n"><b>{sum(sr['gen5'].values()):,}</b></td><td>gen4 with 206 rows regenerated on the repaired X1 (164 flip rows on <code>.r69g</code>: same_domain_flip 104, transfer_flip 60; 42 distinguished rows on <code>.r69f</code>) and <b>72 rows dropped</b> (47 depend on an unrepairable back-flip, 14 case-record leaks, 11 distinguished rows whose back-flip was repaired only in a transfer parent); 2,183 rows, 273 steps; every other row (1,977) byte-identical to gen4. <span class="lb r">Corrected 2026-12-17: this row said "61 rows dropped" and omitted the 11 distinguished drops and the 42 regenerated distinguished rows of M72's final (option (a)) build.</span></td><td>M72</td></tr>
 </tbody></table></div>
 <p>Full cards, recipes and per-relationship row counts for gen1 to gen4: <a href="generations.html">SFT generations</a> and the <a href="explorer.html">Data explorer</a>. Rows per arm for gen3-first, gen4 and gen5 are in the <a href="pp-data.html#arms">Data</a> table. {V} (row counts) {R} (the rest)</p>
 </div></section>
@@ -808,7 +808,7 @@ def training(sr: dict) -> None:
 <ul>
 <li>Chosen for test before its val result (Amendment 1a, Peter 5:42 PM ET). Training queue <code>scripts/gen5_queue_20261216.sh</code>: train about 2 h 45 min, then val evals on the original cells and on the 42 changed in-set flip cells, then gen4 and gen3-first on those cells (M72). {R}</li>
 <li>Relation shares gen4 → gen5: flips 26.3% → 25.3%, follows 53.9% → 55.2%, distinguished 9.3% → 8.8%, not_governed 10.5% → 10.7% (M72 <code>audit.json</code>). {R}</li>
-<li>Attribution limit (M72): gen5 differs from gen4 both in the repaired facts and in the 61 dropped rows, so a flip-arm difference cannot be attributed to the repair alone. {R}</li>
+<li>Attribution limit (M72): gen5 differs from gen4 both in the repaired facts and in the 72 dropped rows (47 + 14 + 11; corrected 2026-12-17 from "61"), so a flip-arm difference cannot be attributed to the repair alone. {R}</li>
 <li>Val result: {P}</li>
 </ul>
 </div></section>
