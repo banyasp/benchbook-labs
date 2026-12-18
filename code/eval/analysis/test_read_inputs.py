@@ -8,6 +8,10 @@ of the 2n in-set cells; the extra cells are counted. The original-set inputs.jso
     PYTHONPATH=code .venv/bin/python -m eval.analysis.test_read_inputs --model qwen
         # v3 (2026-12-17 ~11 PM ET): Qwen 3.5 9B's declared replication test runs (amendments 2, 2e, 2h-2j, 2m, 2n)
         # -> results/pairs-v1/eval-test/paper-test-2n-qwen/inputs.json. Also counts errors.jsonl lines per part.
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.test_read_inputs --model llama
+        # v5 (2026-12-18 ~2:30 AM ET): Llama 3.1 8B's declared replication test runs (amendments 2e, 2h-2j, 2m, 2n, 2o)
+        # -> results/pairs-v1/eval-test/paper-test-2n-llama/inputs.json. v4 in versions/. Also records, per part, a
+        # REFILL-DONE marker and the quarantine file's line count (2o), and refuses a part with a REFILL-PENDING marker.
 """
 import argparse
 import hashlib
@@ -39,6 +43,16 @@ QWEN_RUNS = {  # Qwen 3.5 9B replication test runs (amendments 2, 2e, 2h-2j; cro
 QWEN_EXCLUDED = {"qwensft-v4boxB-r69h": "amendment 2i: trained model + box prompt on case cells (not run on test)",
                  "qwensft-v4B-r69h": "amendment 2m: crossed read, not run",
                  "qwenraw-v4boxB-noeq-nocase-r69h": "E0 rung: declared for Granite only (2d); no Qwen test run, H0 not tested for Qwen"}
+LLAMA_RUNS = {  # Llama 3.1 8B replication test runs (amendments 2e, 2h-2j, 2m, 2n). Base Llama has NO detailed-prompt (v4)
+    # test run (2e declares box only), so P1·T0 is absent; no E0 run (2d is Granite only).
+    "llamaraw-v4boxB-r69h": "m49", "llamaraw-v4boxB-r69h-gen2dist": "gen2dist",                  # base, P0 (box), case + no case
+    "llamasft-gen5-v4minB-r69h": "m49", "llamasft-gen5-v4minB-r69h-gen2dist": "gen2dist",        # run-gen5-llama31, v4min (T1·P0)
+    "llamasft-gen5-v4boxB-nocase-r69h": "m49",                                                  # run-gen5-llama31, no case, box (2j)
+    "llamasft-gen5p1-v4B-r69h": "m49", "llamasft-gen5p1-v4B-r69h-gen2dist": "gen2dist",          # run-gen5-llama31-p1, v4, case
+    "llamasft-gen5p1-v4boxB-nocase-r69h": "m49"}                                                # run-gen5-llama31-p1, no case, box (2j)
+LLAMA_EXCLUDED = {"llamasft-gen5-v4boxB-r69h": "amendment 2i: trained model + box prompt on case cells (test jobs cancelled, no folder)",
+                  "llamaraw-v4B-r69h": "not declared on test (2e: base Llama with the box prompt only); H1, H4, H5 not testable for Llama",
+                  "llamaraw-v4boxB-noeq-nocase-r69h": "E0 rung: declared for Granite only (2d); H0 not tested for Llama"}
 EXCLUDED = {"sft-gen5-v4boxB-r69h": "amendment 2i: trained model + box prompt on case cells, records only (7 partial parts)"}
 REFS = ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl"
 
@@ -65,10 +79,14 @@ def parts(run):
 def main():
     global OUT_DIR, RUNS, EXCLUDED, REFS
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", choices=["granite", "qwen"], default="granite")
-    if ap.parse_args().model == "qwen":
+    ap.add_argument("--model", choices=["granite", "qwen", "llama"], default="granite")
+    model = ap.parse_args().model
+    if model == "qwen":
         OUT_DIR, RUNS, EXCLUDED = "paper-test-2n-qwen", QWEN_RUNS, QWEN_EXCLUDED
         REFS = ROOT / "results/nocase-ref/qwen3.5-9b/refs.jsonl"
+    elif model == "llama":
+        OUT_DIR, RUNS, EXCLUDED = "paper-test-2n-llama", LLAMA_RUNS, LLAMA_EXCLUDED
+        REFS = ROOT / "results/nocase-ref/llama-3.1-8b-instruct/refs.jsonl"
     inset = {k: [c for c in json.load(open(f)) if c.get("in_set") is not False] for k, f in CELLS.items()}
     res = {"cells": {k: {"path": str(f.relative_to(ROOT)), "sha256": sha(f), "in_set": len(inset[k]),
                          "x1s": len({c["x1"] for c in inset[k]})} for k, f in CELLS.items()},
@@ -112,6 +130,9 @@ def main():
                                       "config": {kk: cfg.get(kk) for kk in ("model", "scaffold", "mode", "equities", "k", "control_only", "no_control")}}
             else:
                 e["files"][d.name] = {"samples": 0, "expected": exp}
+            qf = d / "samples.quarantine-revert-20261218.jsonl"           # v5: amendment 2o bookkeeping (read-only)
+            e["files"][d.name]["refill_done_marker"] = (d / "REFILL-DONE-revert-20261218.json").exists()
+            e["files"][d.name]["quarantined_lines"] = sum(1 for l in open(qf) if l.strip()) if qf.exists() else 0
             ep = d / "errors.jsonl"
             nerr = sum(1 for l in open(ep) if l.strip()) if ep.exists() else 0
             e["files"][d.name]["errors_jsonl"] = nerr

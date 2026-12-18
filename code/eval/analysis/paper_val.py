@@ -10,6 +10,12 @@ results/pairs-v1/eval-test/. No GPU, no LLM call (reads saved, scored replies). 
         # v7 (2026-12-17 ~11 PM ET): Qwen 3.5 9B's single replication test read (amendments 2, 2e, 2h-2j, 2m, 2n; outside
         # the Granite Holm family, uncorrected p) -> results/pairs-v1/eval-test/paper-test-2n-qwen/; never touches
         # paper-test/ or paper-test-2n/ and loads only Qwen runs (qwen_test_conditions). v6 in versions/ ran M88.
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val --split test --declared-test-read --model llama
+        # v9 (2026-12-18 ~2:30 AM ET): Llama 3.1 8B's single replication test read (amendments 2e, 2h-2j, 2m, 2n, 2o) ->
+        # results/pairs-v1/eval-test/paper-test-2n-llama/; loads only Llama runs (llama_test_conditions). v8 in versions/
+        # ran nothing on test after M89 (v7 ran M89; v8 added only the refill guard).
+        # --spec (v9, Peter's OK via main, 2026-12-18 ~2:30 AM ET): write into <folder>.spec/ (speculative run while the
+        # revert check finishes); the folder is promoted by rename only if the check passes, never re-run.
 
 Outputs (OUT = results/pairs-v1/eval-val/paper-val/): paper-val.json (every number), paper-val.md (tables),
 coverage.json (per condition: target cells, cells with replies, replies, missing), path-audit.json (scoring paths per
@@ -75,6 +81,7 @@ SPLIT = "val"
 TEST_CELLS_2N = {"m48": BF / "cells-test-m49.r69h-rf4-2n.json", "gen2dist": BF / "cells-test-gen2dist.r69h-2n.json"}
 TEST_OUT_2N = "paper-test-2n"          # output folder AND file stem under results/pairs-v1/eval-test/
 TEST_OUT_2N_QWEN = "paper-test-2n-qwen"   # Qwen replication read (v7)
+TEST_OUT_2N_LLAMA = "paper-test-2n-llama"   # Llama replication read (v9)
 STEM = "paper-val"
 MODEL = "granite"                       # test split: whose declared read (granite = M88; qwen = replication)
 
@@ -97,6 +104,9 @@ def configure(split, ev=None, model="granite"):
         if model == "qwen":
             OUT = EV / TEST_OUT_2N_QWEN
             STEM = TEST_OUT_2N_QWEN
+        elif model == "llama":
+            OUT = EV / TEST_OUT_2N_LLAMA
+            STEM = TEST_OUT_2N_LLAMA
         TARGET = dict(TEST_CELLS_2N)
         CHANGED = {}
 
@@ -350,6 +360,31 @@ def qwen_test_conditions():
       star="Qwen gen5-p1 SFT (one seed; seed term assumed as Granite's, M63)")
     g("q-P1tC0T1", "qwen", "P1t", "C0", "T1", "E1", "Qwen gen5-p1, no case scored with the box prompt",
       [("qwensft-gen5p1-v4boxB-nocase-r69h", "r69h")], star=L1_STAR)
+    return G
+
+
+def llama_test_conditions():
+    """Llama 3.1 8B replication cells of the declared test read (amendments 2e, 2h-2j, 2m, 2n, 2o), the same cube positions
+    as qwen_test_conditions(): T0·P0 = base + box (case + no case), T1·P0 = run-gen5-llama31 at its training prompt v4min
+    (case) with its no-case row scored with the box prompt (2j), T1[P1-trained]·P1 = run-gen5-llama31-p1 at v4 (case) with
+    its box no-case row (2j). Base Llama has no detailed-prompt (v4) test run (2e declares the box prompt only), so T0·P1 is
+    absent and H1, H4, H5 stay pending; no E0 run (2d is Granite only), so H0 is not tested. Not used: Llama SFT + box on
+    case cells (2i; its test jobs were cancelled)."""
+    G = []
+    g = lambda *a, **k: G.append(Cond(*a, **k))
+    g("l-P0C0T0", "llama", "P0", "C0", "T0", "E1", "base Llama, box, no case", [("llamaraw-v4boxB-r69h", "r69h")])
+    g("l-P0C1T0", "llama", "P0", "C1", "T0", "E1", "base Llama, box, case",
+      [("llamaraw-v4boxB-r69h", "r69h"), ("llamaraw-v4boxB-r69h-gen2dist", "r69h")])
+    g("l-PminC1T1", "llama", "Pmin", "C1", "T1", "E1", "Llama gen5 SFT (run-gen5-llama31), its training prompt v4min, case",
+      [("llamasft-gen5-v4minB-r69h", "r69h"), ("llamasft-gen5-v4minB-r69h-gen2dist", "r69h")],
+      star="Llama gen5 SFT (one seed; seed term assumed as Granite's, M63)")
+    g("l-P0C0T1", "llama", "P0", "C0", "T1", "E1", "Llama gen5 SFT, no case scored with the box prompt",
+      [("llamasft-gen5-v4boxB-nocase-r69h", "r69h")], star=L1_STAR)
+    g("l-P1tC1T1", "llama", "P1t", "C1", "T1", "E1", "Llama gen5-p1 (run-gen5-llama31-p1, trained with v4), v4, case",
+      [("llamasft-gen5p1-v4B-r69h", "r69h"), ("llamasft-gen5p1-v4B-r69h-gen2dist", "r69h")],
+      star="Llama gen5-p1 SFT (one seed; seed term assumed as Granite's, M63)")
+    g("l-P1tC0T1", "llama", "P1t", "C0", "T1", "E1", "Llama gen5-p1, no case scored with the box prompt",
+      [("llamasft-gen5p1-v4boxB-nocase-r69h", "r69h")], star=L1_STAR)
     return G
 
 
@@ -751,14 +786,21 @@ def main():
     ap.add_argument("--declared-test-read", action="store_true",
                     help="required for --split test: the single declared test analysis (amendments 1-2f); never for tuning")
     ap.add_argument("--ev", help="override the eval directory (used by the part-loader check on a val copy)")
-    ap.add_argument("--model", choices=["granite", "qwen"], default="granite",
-                    help="test split only: granite = the declared primary read (M88); qwen = Qwen's replication read")
+    ap.add_argument("--spec", action="store_true",
+                    help="test split only: write into <out>.spec/ (speculative; promoted by rename, never re-run)")
+    ap.add_argument("--model", choices=["granite", "qwen", "llama"], default="granite",
+                    help="test split only: granite = the declared primary read (M88); qwen / llama = replication reads")
     a = ap.parse_args()
     if a.split == "test" and not a.declared_test_read:
         raise SystemExit("--split test is the declared single test read: pass --declared-test-read (and only then)")
     if a.model != "granite" and a.split != "test":
         raise SystemExit("--model applies to --split test only")
     configure(a.split, a.ev, a.model)
+    if a.spec:
+        if SPLIT != "test":
+            raise SystemExit("--spec applies to --split test only")
+        global OUT
+        OUT = OUT.with_name(OUT.name + ".spec")
     if SPLIT == "test" and not a.simulate and (OUT / f"{STEM}.json").exists():
         raise SystemExit(f"{OUT / (STEM + '.json')} exists: the amendment-2n test read runs once; not overwritten")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -770,7 +812,8 @@ def main():
     SIG = seed_sd("upper")
     s2 = SIG ** 2
     REF = {m: load_refs(m) for m in REFS}
-    conds = conditions() if SPLIT == "val" else (qwen_test_conditions() if MODEL == "qwen" else test_conditions())
+    conds = conditions() if SPLIT == "val" else (qwen_test_conditions() if MODEL == "qwen" else
+                                                 llama_test_conditions() if MODEL == "llama" else test_conditions())
     data, cov = {}, {}
     for c in conds:
         D = load_cond(c, T, changed, ctl_x1)
@@ -1038,6 +1081,9 @@ def write_md(res, cov, conds):
     TAG = "VAL, EXPLORATORY" if SPLIT == "val" else "TEST, THE DECLARED READ ON THE AMENDMENT-2n CELL SET (amendments 1-2n)"
     if SPLIT == "test" and MODEL == "qwen":
         TAG = ("TEST, QWEN 3.5 9B REPLICATION READ ON THE AMENDMENT-2n CELL SET (outside the Granite Holm family; "
+               "uncorrected p; Granite sections below are empty by design)")
+    if SPLIT == "test" and MODEL == "llama":
+        TAG = ("TEST, LLAMA 3.1 8B REPLICATION READ ON THE AMENDMENT-2n CELL SET (outside the Granite Holm family; "
                "uncorrected p; Granite sections below are empty by design)")
     L = [f"# Paper {SPLIT} results: prompt x case x train ({TAG})", "",
          f"Generated {res['generated_et']} by `eval.analysis.paper_val` (M80). Cells: " + ("frozen `.r69h` val files" if SPLIT == "val" else "amendment-2n test files (`cells-test-m49.r69h-rf4-2n.json` + `cells-test-gen2dist.r69h-2n.json`)") + ", in-set only. "
