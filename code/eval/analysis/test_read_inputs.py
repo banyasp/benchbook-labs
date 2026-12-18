@@ -5,7 +5,11 @@ read or printed), so it can run before the analysis. Writes results/pairs-v1/eva
 of the 2n in-set cells; the extra cells are counted. The original-set inputs.json (M85) stays in paper-test/.)
 
     PYTHONPATH=code .venv/bin/python -m eval.analysis.test_read_inputs
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.test_read_inputs --model qwen
+        # v3 (2026-12-17 ~11 PM ET): Qwen 3.5 9B's declared replication test runs (amendments 2, 2e, 2h-2j, 2m, 2n)
+        # -> results/pairs-v1/eval-test/paper-test-2n-qwen/inputs.json. Also counts errors.jsonl lines per part.
 """
+import argparse
 import hashlib
 import json
 import re
@@ -25,6 +29,16 @@ RUNS = {  # declared Granite test runs (amendments 1a, 2, 2b, 2d, 2h-2m) -> whic
     "sft-gen5-v4boxB-nocase-r69h": "m49",
     "sft-gen5p1-v4B-r69h": "m49", "sft-gen5p1-v4B-r69h-gen2dist": "gen2dist",
     "sft-gen5p1-v4boxB-nocase-r69h": "m49"}
+QWEN_RUNS = {  # Qwen 3.5 9B replication test runs (amendments 2, 2e, 2h-2j; crossed read not run, 2m; E0 not declared for Qwen)
+    "qwenraw-v4boxB-r69h": "m49", "qwenraw-v4boxB-r69h-gen2dist": "gen2dist",      # base, P0 (box), case + no case
+    "qwenraw-v4B-r69h": "m49", "qwenraw-v4B-r69h-gen2dist": "gen2dist",            # base, P1 (v4), case + no case
+    "qwensft-v4minB-r69h": "m49", "qwensft-v4minB-r69h-gen2dist": "gen2dist",      # gen5-qwen35, v4min (T1·P0), case
+    "qwensft-v4boxB-nocase-r69h": "m49",                                            # gen5-qwen35, no case with box (2j)
+    "qwensft-gen5p1-v4B-r69h": "m49", "qwensft-gen5p1-v4B-r69h-gen2dist": "gen2dist",  # gen5-qwen35-p1, v4, case
+    "qwensft-gen5p1-v4boxB-nocase-r69h": "m49"}                                     # gen5-qwen35-p1, no case with box (2j)
+QWEN_EXCLUDED = {"qwensft-v4boxB-r69h": "amendment 2i: trained model + box prompt on case cells (not run on test)",
+                 "qwensft-v4B-r69h": "amendment 2m: crossed read, not run",
+                 "qwenraw-v4boxB-noeq-nocase-r69h": "E0 rung: declared for Granite only (2d); no Qwen test run, H0 not tested for Qwen"}
 EXCLUDED = {"sft-gen5-v4boxB-r69h": "amendment 2i: trained model + box prompt on case cells, records only (7 partial parts)"}
 REFS = ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl"
 
@@ -47,6 +61,12 @@ def parts(run):
 
 
 def main():
+    global OUT_DIR, RUNS, EXCLUDED, REFS
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", choices=["granite", "qwen"], default="granite")
+    if ap.parse_args().model == "qwen":
+        OUT_DIR, RUNS, EXCLUDED = "paper-test-2n-qwen", QWEN_RUNS, QWEN_EXCLUDED
+        REFS = ROOT / "results/nocase-ref/qwen3.5-9b/refs.jsonl"
     inset = {k: [c for c in json.load(open(f)) if c.get("in_set") is not False] for k, f in CELLS.items()}
     res = {"cells": {k: {"path": str(f.relative_to(ROOT)), "sha256": sha(f), "in_set": len(inset[k]),
                          "x1s": len({c["x1"] for c in inset[k]})} for k, f in CELLS.items()},
@@ -90,6 +110,11 @@ def main():
                                       "config": {kk: cfg.get(kk) for kk in ("model", "scaffold", "mode", "equities", "k", "control_only", "no_control")}}
             else:
                 e["files"][d.name] = {"samples": 0, "expected": exp}
+            ep = d / "errors.jsonl"
+            nerr = sum(1 for l in open(ep) if l.strip()) if ep.exists() else 0
+            e["files"][d.name]["errors_jsonl"] = nerr
+            if nerr:
+                e["problems"].append(f"{d.name}: {nerr} lines in errors.jsonl")
             if got != exp:
                 e["problems"].append(f"{d.name}: {got} samples, expected {exp}")
             n_samples += got

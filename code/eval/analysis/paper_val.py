@@ -6,6 +6,10 @@ results/pairs-v1/eval-test/. No GPU, no LLM call (reads saved, scored replies). 
     PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val --split test --declared-test-read
         # amendment 2n (2026-12-17): TEST_CELLS_2N -> results/pairs-v1/eval-test/paper-test-2n/paper-test-2n.{json,md};
         # the original-set read (M85) stays in paper-test/ and is never re-run (v5 of this file in versions/ ran it).
+    PYTHONPATH=code .venv/bin/python -m eval.analysis.paper_val --split test --declared-test-read --model qwen
+        # v7 (2026-12-17 ~11 PM ET): Qwen 3.5 9B's single replication test read (amendments 2, 2e, 2h-2j, 2m, 2n; outside
+        # the Granite Holm family, uncorrected p) -> results/pairs-v1/eval-test/paper-test-2n-qwen/; never touches
+        # paper-test/ or paper-test-2n/ and loads only Qwen runs (qwen_test_conditions). v6 in versions/ ran M88.
 
 Outputs (OUT = results/pairs-v1/eval-val/paper-val/): paper-val.json (every number), paper-val.md (tables),
 coverage.json (per condition: target cells, cells with replies, replies, missing), path-audit.json (scoring paths per
@@ -70,15 +74,18 @@ SPLIT = "val"
 # results/pairs-v1/eval-test/paper-test/ are the record of the declaration as first run (M85); never re-run them.
 TEST_CELLS_2N = {"m48": BF / "cells-test-m49.r69h-rf4-2n.json", "gen2dist": BF / "cells-test-gen2dist.r69h-2n.json"}
 TEST_OUT_2N = "paper-test-2n"          # output folder AND file stem under results/pairs-v1/eval-test/
+TEST_OUT_2N_QWEN = "paper-test-2n-qwen"   # Qwen replication read (v7)
 STEM = "paper-val"
+MODEL = "granite"                       # test split: whose declared read (granite = M88; qwen = replication)
 
 
-def configure(split, ev=None):
+def configure(split, ev=None, model="granite"):
     """Point the module at a split. TEST is the single declared read (amendments 1-2f): it is refused unless the caller
     passes --declared-test-read; it uses the frozen test cells (m49 -rf4 + gen2dist .r69h), no patch runs (every test
     run was generated on the .r69h cells), and reads parted runs (<run>-p<i>of<n>, all parts required)."""
-    global EV, OUT, TARGET, CHANGED, SPLIT, STEM
+    global EV, OUT, TARGET, CHANGED, SPLIT, STEM, MODEL
     SPLIT = split
+    MODEL = model
     if split == "val":
         EV = Path(ev) if ev else ROOT / "results/pairs-v1/eval-val"
         OUT = EV / "paper-val"
@@ -87,6 +94,9 @@ def configure(split, ev=None):
         EV = Path(ev) if ev else ROOT / "results/pairs-v1/eval-test"
         OUT = EV / TEST_OUT_2N                       # amendment 2n; was EV / "paper-test" (M85, the original set)
         STEM = TEST_OUT_2N
+        if model == "qwen":
+            OUT = EV / TEST_OUT_2N_QWEN
+            STEM = TEST_OUT_2N_QWEN
         TARGET = dict(TEST_CELLS_2N)
         CHANGED = {}
 
@@ -303,6 +313,33 @@ def test_conditions():
       [("sft-gen5p1-v4B-r69h", "r69h"), ("sft-gen5p1-v4B-r69h-gen2dist", "r69h")], primary=True)
     g("g-P1tC0T1", "granite", "P1t", "C0", "T1", "E1", "gen5-p1, no case scored with the box prompt",
       [("sft-gen5p1-v4boxB-nocase-r69h", "r69h")], star=L1_STAR, primary=True)
+    return G
+
+
+def qwen_test_conditions():
+    """Qwen 3.5 9B replication cells of the declared test read (amendments 2, 2e, 2h-2j, 2m, 2n), the same cube positions
+    as test_conditions() for Granite: T0·P0 = base + box (case + no case), T0·P1 = base + v4 (case + no case), T1·P0 =
+    run-gen5-qwen35 at its training prompt v4min (case) with its no-case row scored with the box prompt (2j), T1[P1-trained]
+    ·P1 = run-gen5-qwen35-p1 at v4 (case) with its box no-case row (2j). No E0 run is declared for Qwen on test, so H0 is
+    not tested. Not used: Qwen SFT + box on case cells (2i, not run on test); the crossed read (2m, not run)."""
+    G = []
+    g = lambda *a, **k: G.append(Cond(*a, **k))
+    g("q-P0C0T0", "qwen", "P0", "C0", "T0", "E1", "base Qwen, box, no case", [("qwenraw-v4boxB-r69h", "r69h")])
+    g("q-P0C1T0", "qwen", "P0", "C1", "T0", "E1", "base Qwen, box, case",
+      [("qwenraw-v4boxB-r69h", "r69h"), ("qwenraw-v4boxB-r69h-gen2dist", "r69h")])
+    g("q-P1C0T0", "qwen", "P1", "C0", "T0", "E1", "base Qwen, detailed v4, no case", [("qwenraw-v4B-r69h", "r69h")])
+    g("q-P1C1T0", "qwen", "P1", "C1", "T0", "E1", "base Qwen, detailed v4, case",
+      [("qwenraw-v4B-r69h", "r69h"), ("qwenraw-v4B-r69h-gen2dist", "r69h")])
+    g("q-PminC1T1", "qwen", "Pmin", "C1", "T1", "E1", "Qwen gen5 SFT (run-gen5-qwen35), its training prompt v4min, case",
+      [("qwensft-v4minB-r69h", "r69h"), ("qwensft-v4minB-r69h-gen2dist", "r69h")],
+      star="Qwen gen5 SFT (one seed; seed term assumed as Granite's, M63)")
+    g("q-P0C0T1", "qwen", "P0", "C0", "T1", "E1", "Qwen gen5 SFT, no case scored with the box prompt",
+      [("qwensft-v4boxB-nocase-r69h", "r69h")], star=L1_STAR)
+    g("q-P1tC1T1", "qwen", "P1t", "C1", "T1", "E1", "Qwen gen5-p1 (run-gen5-qwen35-p1, trained with v4), v4, case",
+      [("qwensft-gen5p1-v4B-r69h", "r69h"), ("qwensft-gen5p1-v4B-r69h-gen2dist", "r69h")],
+      star="Qwen gen5-p1 SFT (one seed; seed term assumed as Granite's, M63)")
+    g("q-P1tC0T1", "qwen", "P1t", "C0", "T1", "E1", "Qwen gen5-p1, no case scored with the box prompt",
+      [("qwensft-gen5p1-v4boxB-nocase-r69h", "r69h")], star=L1_STAR)
     return G
 
 
@@ -704,10 +741,14 @@ def main():
     ap.add_argument("--declared-test-read", action="store_true",
                     help="required for --split test: the single declared test analysis (amendments 1-2f); never for tuning")
     ap.add_argument("--ev", help="override the eval directory (used by the part-loader check on a val copy)")
+    ap.add_argument("--model", choices=["granite", "qwen"], default="granite",
+                    help="test split only: granite = the declared primary read (M88); qwen = Qwen's replication read")
     a = ap.parse_args()
     if a.split == "test" and not a.declared_test_read:
         raise SystemExit("--split test is the declared single test read: pass --declared-test-read (and only then)")
-    configure(a.split, a.ev)
+    if a.model != "granite" and a.split != "test":
+        raise SystemExit("--model applies to --split test only")
+    configure(a.split, a.ev, a.model)
     if SPLIT == "test" and not a.simulate and (OUT / f"{STEM}.json").exists():
         raise SystemExit(f"{OUT / (STEM + '.json')} exists: the amendment-2n test read runs once; not overwritten")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -719,7 +760,7 @@ def main():
     SIG = seed_sd("upper")
     s2 = SIG ** 2
     REF = {m: load_refs(m) for m in REFS}
-    conds = conditions() if SPLIT == "val" else test_conditions()
+    conds = conditions() if SPLIT == "val" else (qwen_test_conditions() if MODEL == "qwen" else test_conditions())
     data, cov = {}, {}
     for c in conds:
         D = load_cond(c, T, changed, ctl_x1)
@@ -889,7 +930,7 @@ def main():
                 row["rels"][rel] = {"est": x["est"], "ci": x["ci"], "p_two": x["p_two"]}
         res["equities_case"] = row
     else:
-        res["equities_case"] = {"status": "pending" if byid[Bc] and data[Bc].runs_present else "not run", "A": A, "B": Bc,
+        res["equities_case"] = {"status": "pending" if Bc in byid and data[Bc].runs_present else "not run", "A": A, "B": Bc,
                                 "coverage": cov.get(Bc)}
     # balanced accuracy per condition (unweighted mean of F, D, U, R)
     for c in conds:
@@ -985,6 +1026,9 @@ def f1(x):
 def write_md(res, cov, conds):
     C = res["conditions"]
     TAG = "VAL, EXPLORATORY" if SPLIT == "val" else "TEST, THE DECLARED READ ON THE AMENDMENT-2n CELL SET (amendments 1-2n)"
+    if SPLIT == "test" and MODEL == "qwen":
+        TAG = ("TEST, QWEN 3.5 9B REPLICATION READ ON THE AMENDMENT-2n CELL SET (outside the Granite Holm family; "
+               "uncorrected p; Granite sections below are empty by design)")
     L = [f"# Paper {SPLIT} results: prompt x case x train ({TAG})", "",
          f"Generated {res['generated_et']} by `eval.analysis.paper_val` (M80). Cells: " + ("frozen `.r69h` val files" if SPLIT == "val" else "amendment-2n test files (`cells-test-m49.r69h-rf4-2n.json` + `cells-test-gen2dist.r69h-2n.json`)") + ", in-set only. "
          f"k = 4. Scoring allpairs-scoring-v5.3. Intervals: 95% X1-cluster bootstrap ({res['B']} draws); T1 adds the "
@@ -1002,7 +1046,7 @@ def write_md(res, cov, conds):
         L.append(f"| {hid} | {x['text']}{' *' if x['star'] else ''} | {fam} | {x['est']:+.1f} | [{x['ci'][0]:+.1f}, {x['ci'][1]:+.1f}] | "
                  f"{x['p_declared']:.4f} ({x['direction']}) | {x['p_holm']:.4f} | {x['verdict']} | {x['est_strict']:+.1f} [{x['ci_strict'][0]:+.1f}, {x['ci_strict'][1]:+.1f}] | "
                  + (f"{oc['est']:+.1f} [{oc['ci'][0]:+.1f}, {oc['ci'][1]:+.1f}]" if oc else "–") + " |")
-    L += ["", "## Replication models: H0-H6 analogues (val; outside the Holm family; uncorrected p)", "",
+    L += ["", f"## Replication models: H0-H6 analogues ({SPLIT}; outside the Holm family; uncorrected p)", "",
           "| model | H | contrast | estimate (pts) | 95% CI | p (declared side) | reading | strict (loosened = wrong) |", "|---|---|---|---|---|---|---|---|"]
     for lab, cs in res.get("contrasts_repl", {}).items():
         for hid in [h[0] for h in H]:
