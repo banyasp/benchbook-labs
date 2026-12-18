@@ -89,3 +89,5 @@ single-GPU boxes when those are free.
   - A `stop-blocked-sync` event means a box is held up by the gate.
   - A `preempt` event means a cap part was stopped and must re-run its task.
 - **Cost.** Any box still running after 6:10 AM ET with no running job means this projection is wrong.
+
+*Correction (main, Fri 2026-12-18 12:16 AM ET): "about 12:20 AM ET" in main's relay was an estimate, not a clock reading; Peter's decision came before the 12:10 AM edit (no exact time recorded).*
