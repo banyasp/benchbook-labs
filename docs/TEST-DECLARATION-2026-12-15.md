@@ -217,3 +217,23 @@ GPU-hours saved. Its val runs stay on disk as records only.
 **Correction (Thu 2026-12-17 2:18 PM ET, main; flagged by the paper-drafting subagent):** the header's "Written ... Tue 2026-12-15 ~12:45 AM
 ET" is wrong. The file was first committed in 624d3432e at Mon 2026-12-14 11:34:21 PM ET (= Tue 04:34 UTC; git). The
 declaration therefore dates from Mon 2026-12-14 ~11:34 PM ET or earlier. Nothing else changes: no test reply existed then.
+
+## Amendment 2n (written Thu 2026-12-17 10:17 PM ET, AFTER the Granite test analysis was read at 7:16-7:18 PM ET; before any Qwen, Llama, Olmo or API test analysis)
+
+**Peter's decision (Thu 2026-12-17, about 10:15 PM ET):** remove from the test set every cell built on the 5 eval-only
+scenarios (families AUT-001, INT-301, OVS-301, REL-301: DR-AUT-001@v1, DR-AUT-001-r1@v1, DR-INT-301@v1, DR-OVS-301@v1,
+DR-REL-301-r1@v1). Reason: they are hand-written worked examples drafted with Claude before the corpus pipeline, not
+corpus-sourced anchors, so they do not belong to the population the paper describes. They are also dropped from the
+paper's anchor counts (878 -> 873).
+
+- **Exclusion rule:** an in-set test cell is excluded if its X1 or its served X2 belongs to one of those four families.
+  Counted by main (python, in_set cells): cells-test-m49.r69h-rf4.json 56 of 2,249 (55 with such an X1, 1 unrelated cell
+  serving one as X2); cells-test-gen2dist.r69h.json 1 of 547. Test set 2,796 -> 2,739 cells. No val cell and no gen5 training
+  row uses them (checked).
+- **Status of this change:** post hoc for Granite. The declared Granite test analysis (M85,
+  results/pairs-v1/eval-test/paper-test/) was read before this amendment; it stays on file unchanged as the record of the
+  declaration as first run. The Granite analysis is re-run once on the reduced set under this amendment and reported as the
+  paper's numbers, with the original-set result kept in the record (and a sentence in the paper if Peter wants one). For
+  Qwen, Llama, Olmo and the API models the reduced set is used from the start (their test analyses have not been run).
+- **Nothing else changes:** same hypotheses, families, Holm family of 16, contrasts, scoring (v5.3) and replies; only the
+  cell set shrinks.
