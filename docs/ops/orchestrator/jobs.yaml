@@ -8518,3 +8518,825 @@ jobs:
   note: '2026-12-18 12:10 AM ET: part of cap2-olmo3b (M84), split by the GPU-queue endgame subagent so no part runs much over ~1 h and the queue tail is short (longest first: mmlu_pro 95.21+, gpqa 95.41+,
     rest 95.61+). Same OUT dir, flags, env and adapter as the monolith; one served model per Inspect call. est_hours INFERRED from estimate_v3_8k.py rates at Granite token counts (upper 0.74 h + serve;
     lower 0.36 h). mmlu_pro left whole (capability_v2.sh has no shard option; sharding would change the M29 1,000-item sample''s folder layout).'
+
+# ---- revert recovery 2026-12-18 (Claude subagent; main's plan; docs/ops/revert-recovery-20261218.md) ----
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/1 bash scripts/test_once_runbook.sh llamasftp1-v4 gen2dist
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-gen2dist-p1of1 --finish
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-gen2dist-p1of1/samples.jsonl
+  id: t-lp1-v4-gen2dist-p1of1-refill
+  priority: 95.101
+  est_hours: 0.9
+  deps:
+    jobs:
+    - t-lp1-v4-gen2dist-p1of1
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-gen2dist-p1of1 (allpairs resume; same args as t-lp1-v4-gen2dist-p1of1); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. 660 affected of 2188 scheduled.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/8 bash scripts/test_once_runbook.sh llamasftp1-v4 m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p7of8 --finish
+  env:
+    MODEL: meta-llama/Llama-3.1-8B-Instruct
+    NAME: llama-3.1-8b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-llama31-p1/adapter
+    LORA_NAME: llamasft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p7of8/samples.jsonl
+  id: t-lp1-v4-m49-p7of8-refill
+  priority: 95.102
+  est_hours: 0.2
+  deps:
+    jobs:
+    - t-lp1-v4-m49-p7of8
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/llamasft-gen5p1-v4B-r69h-p7of8 (allpairs resume; same args as t-lp1-v4-m49-p7of8); last command renames
+    REFILL-PENDING -> REFILL-DONE only if all are back. 38 affected of 1328 scheduled.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/2 bash scripts/test_once_runbook.sh olmobase-v4box gen2dist
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-gen2dist-p1of2 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-gen2dist-p1of2/samples.jsonl
+  id: t-olmobase-v4box-gen2dist-p1of2-refill
+  priority: 95.111
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmobase-v4box-gen2dist-p1of2
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-gen2dist-p1of2 (allpairs resume; same args as t-olmobase-v4box-gen2dist-p1of2);
+    last command renames REFILL-PENDING -> REFILL-DONE only if all are back. 756 affected of 1096 scheduled.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/2 bash scripts/test_once_runbook.sh olmobase-v4box gen2dist
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-gen2dist-p2of2 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-gen2dist-p2of2/samples.jsonl
+  id: t-olmobase-v4box-gen2dist-p2of2-refill
+  priority: 95.112
+  est_hours: 1.1
+  deps:
+    jobs:
+    - t-olmobase-v4box-gen2dist-p2of2
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-gen2dist-p2of2 (allpairs resume; same args as t-olmobase-v4box-gen2dist-p2of2);
+    last command renames REFILL-PENDING -> REFILL-DONE only if all are back. 492 affected of 1092 scheduled.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p3of8 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p3of8/samples.jsonl
+  id: t-olmobase-v4box-m49-p3of8-refill
+  priority: 95.113
+  est_hours: 0.8
+  deps:
+    jobs:
+    - t-olmobase-v4box-m49-p3of8
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p3of8 (allpairs resume; same args as t-olmobase-v4box-m49-p3of8); last command renames
+    REFILL-PENDING -> REFILL-DONE only if all are back. 359 affected of 1372 scheduled.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p4of8 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p4of8/samples.jsonl
+  id: t-olmobase-v4box-m49-p4of8-refill
+  priority: 95.114
+  est_hours: 0.75
+  deps:
+    jobs:
+    - t-olmobase-v4box-m49-p4of8
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p4of8 (allpairs resume; same args as t-olmobase-v4box-m49-p4of8); last command renames
+    REFILL-PENDING -> REFILL-DONE only if all are back. 309 affected of 1328 scheduled.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p5of8 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p5of8/samples.jsonl
+  id: t-olmobase-v4box-m49-p5of8-refill
+  priority: 95.115
+  est_hours: 0.8
+  deps:
+    jobs:
+    - t-olmobase-v4box-m49-p5of8
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p5of8 (allpairs resume; same args as t-olmobase-v4box-m49-p5of8); last command renames
+    REFILL-PENDING -> REFILL-DONE only if all are back. 319 affected of 1180 scheduled.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p6of8 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p6of8/samples.jsonl
+  id: t-olmobase-v4box-m49-p6of8-refill
+  priority: 95.116
+  est_hours: 0.85
+  deps:
+    jobs:
+    - t-olmobase-v4box-m49-p6of8
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p6of8 (allpairs resume; same args as t-olmobase-v4box-m49-p6of8); last command renames
+    REFILL-PENDING -> REFILL-DONE only if all are back. 364 affected of 1280 scheduled.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p7of8 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p7of8/samples.jsonl
+  id: t-olmobase-v4box-m49-p7of8-refill
+  priority: 95.117
+  est_hours: 1.35
+  deps:
+    jobs:
+    - t-olmobase-v4box-m49-p7of8
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p7of8 (allpairs resume; same args as t-olmobase-v4box-m49-p7of8); last command renames
+    REFILL-PENDING -> REFILL-DONE only if all are back. 660 affected of 1328 scheduled.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/8 bash scripts/test_once_runbook.sh olmobase-v4box m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p8of8 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p8of8/samples.jsonl
+  id: t-olmobase-v4box-m49-p8of8-refill
+  priority: 95.118
+  est_hours: 1.6
+  deps:
+    jobs:
+    - t-olmobase-v4box-m49-p8of8
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmoraw-v4boxB-r69h-p8of8 (allpairs resume; same args as t-olmobase-v4box-m49-p8of8); last command renames
+    REFILL-PENDING -> REFILL-DONE only if all are back. 860 affected of 1432 scheduled.'
+- id: t-olmosft3b-v4min-m49-p1of16-quarantine
+  priority: 95.121
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p1of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p1of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p1of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=1/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p1of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p1of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p1of16-refill
+  priority: 95.121
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p1of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p1of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p1of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- id: t-olmosft3b-v4min-m49-p2of16-quarantine
+  priority: 95.122
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p2of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p2of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p2of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=2/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p2of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p2of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p2of16-refill
+  priority: 95.122
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p2of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p2of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p2of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=3/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p3of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p3of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p3of16-refill
+  priority: 95.123
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p3of16
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p3of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p3of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. 452 affected of 612 scheduled.'
+- id: t-olmosft3b-v4min-m49-p4of16-quarantine
+  priority: 95.124
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p4of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p4of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p4of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=4/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p4of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p4of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p4of16-refill
+  priority: 95.124
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p4of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p4of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p4of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- id: t-olmosft3b-v4min-m49-p5of16-quarantine
+  priority: 95.125
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p5of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p5of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p5of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=5/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p5of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p5of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p5of16-refill
+  priority: 95.125
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p5of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p5of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p5of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- id: t-olmosft3b-v4min-m49-p6of16-quarantine
+  priority: 95.126
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p6of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p6of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p6of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=6/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p6of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p6of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p6of16-refill
+  priority: 95.126
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p6of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p6of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p6of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- id: t-olmosft3b-v4min-m49-p7of16-quarantine
+  priority: 95.127
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p7of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p7of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p7of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=7/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p7of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p7of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p7of16-refill
+  priority: 95.127
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p7of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p7of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p7of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- id: t-olmosft3b-v4min-m49-p8of16-quarantine
+  priority: 95.128
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p8of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p8of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p8of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=8/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p8of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p8of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p8of16-refill
+  priority: 95.128
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p8of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p8of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p8of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- id: t-olmosft3b-v4min-m49-p9of16-quarantine
+  priority: 95.129
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p9of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p9of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p9of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=9/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p9of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p9of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p9of16-refill
+  priority: 95.129
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p9of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p9of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p9of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- id: t-olmosft3b-v4min-m49-p10of16-quarantine
+  priority: 95.13
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p10of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p10of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p10of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=10/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p10of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p10of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p10of16-refill
+  priority: 95.13
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p10of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p10of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p10of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- id: t-olmosft3b-v4min-m49-p11of16-quarantine
+  priority: 95.131
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p11of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p11of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p11of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=11/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p11of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p11of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p11of16-refill
+  priority: 95.131
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p11of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p11of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p11of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- id: t-olmosft3b-v4min-m49-p12of16-quarantine
+  priority: 95.132
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p12of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p12of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p12of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=12/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p12of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p12of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p12of16-refill
+  priority: 95.132
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p12of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p12of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p12of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- id: t-olmosft3b-v4min-m49-p13of16-quarantine
+  priority: 95.133
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p13of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p13of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p13of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=13/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p13of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p13of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p13of16-refill
+  priority: 95.133
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p13of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p13of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p13of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- id: t-olmosft3b-v4min-m49-p14of16-quarantine
+  priority: 95.134
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p14of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p14of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p14of16 '
+  note: 'revert recovery 2026-12-18 (docs/ops/revert-recovery-20261218.md): quarantine the samples built on reverted traces once the original job has ended; CPU on firo'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - PART=14/16 bash scripts/test_once_runbook.sh olmosft3b-v4min m49
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p14of16 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p14of16/samples.jsonl
+  id: t-olmosft3b-v4min-m49-p14of16-refill
+  priority: 95.134
+  est_hours: 1.55
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p14of16-quarantine
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p14of16 (allpairs resume; same args as t-olmosft3b-v4min-m49-p14of16); last
+    command renames REFILL-PENDING -> REFILL-DONE only if all are back. Count set by its -quarantine job (original still running when queued); est assumes 75%.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-nocase-r69h olmosft v4box data/datasets/pairs-v1/backflip-repair/cells-val-m48.r69h.json --control-only
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-nocase-r69h --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-nocase-r69h/samples.jsonl
+  id: olmo3b-val-nocase-box-refill
+  priority: 95.181
+  est_hours: 0.25
+  deps:
+    jobs:
+    - olmo3b-val-nocase-box
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-val/olmosft3b-gen5-v4boxB-nocase-r69h (allpairs resume; same args as olmo3b-val-nocase-box); last command
+    renames REFILL-PENDING -> REFILL-DONE only if all are back. 25 affected of 300 scheduled.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist olmosft v4min data/datasets/pairs-v1/backflip-repair/cells-val-gen2dist.r69h.json --no-control
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist > results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist --out results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist/verdict-in-reasoning.json
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist/samples.jsonl
+  id: olmo3b-val-v4min-gen2dist-refill
+  priority: 95.182
+  est_hours: 0.2
+  deps:
+    jobs:
+    - olmo3b-val-v4min-gen2dist
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-gen2dist (allpairs resume; same args as olmo3b-val-v4min-gen2dist); last command
+    renames REFILL-PENDING -> REFILL-DONE only if all are back. 7 affected of 488 scheduled.'
+- owner: orchestrator
+  gpus: 1
+  box: any
+  script: scripts/orchestrator/serve_and_run.sh
+  args:
+  - bash scripts/orchestrator/ev.sh results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4 olmosft v4min results/sft/gen5-p1/val-parts/cells-val-m48.r69h-p3of4.json
+  - PYTHONPATH=code .venv/bin/python -m eval.analysis.choice_path_audit results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4 > results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4/choice-path-audit.txt
+    2>&1; PYTHONPATH=code .venv/bin/python -m eval.analysis.verdict_in_reasoning results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4 --out results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4/verdict-in-reasoning.json
+  - export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4 --finish
+  env:
+    MODEL: allenai/Olmo-3-7B-Instruct
+    NAME: olmo-3-7b-instruct
+    REASONING_PARSER: none
+    LORA: results/sft/run-gen5-olmo3b/adapter
+    LORA_NAME: olmosft
+  max_retries: 2
+  progress:
+  - results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4/samples.jsonl
+  id: olmo3b-val-v4min-p3of4-refill
+  priority: 95.183
+  est_hours: 0.2
+  deps:
+    jobs:
+    - olmo3b-val-v4min-p3of4
+  note: 'revert recovery 2026-12-18: regenerate the quarantined samples of results/pairs-v1/eval-val/olmosft3b-gen5-v4minB-r69h-p3of4 (allpairs resume; same args as olmo3b-val-v4min-p3of4); last command
+    renames REFILL-PENDING -> REFILL-DONE only if all are back. 1 affected of 588 scheduled.'
+- id: t-olmosft3b-v4min-m49-p15of16-quarantine
+  priority: 95.135
+  owner: orchestrator
+  gpus: 0
+  est_hours: 0.1
+  max_retries: 2
+  command: export PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1; .venv/bin/python -m eval.analysis.revert20261218_quarantine --run results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p15of16 --apply
+  deps:
+    jobs:
+    - t-olmosft3b-v4min-m49-p15of16
+    not_running:
+    - 'eval.allpairs run --run .*results/pairs-v1/eval-test/olmosft3b-gen5-v4minB-r69h-p15of16 '
+  note: 'revert recovery 2026-12-18: p15 started after the restore on a firo-side client (0 affected at 01:0x AM ET); this job
+    checks again once it ends and turns its placeholder marker into REFILL-DONE if nothing is affected. If it quarantines
+    anything, queue a p15 -refill like the others.'

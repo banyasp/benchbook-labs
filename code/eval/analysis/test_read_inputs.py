@@ -56,6 +56,8 @@ def parts(run):
     for d in EV.glob(f"{run}-p*of*"):
         m = re.fullmatch(re.escape(run) + r"-p(\d+)of(\d+)", d.name)
         if m:
+            if (d / "REFILL-PENDING-revert-20261218.json").exists():   # v4 (2026-12-18): revert-recovery refill pending
+                raise SystemExit(f"refill pending (revert 2026-12-18) in {d}: not read until regenerated")
             out[int(m.group(1))] = (int(m.group(2)), d)
     return out
 

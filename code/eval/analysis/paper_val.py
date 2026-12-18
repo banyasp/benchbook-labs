@@ -101,11 +101,21 @@ def configure(split, ev=None, model="granite"):
         CHANGED = {}
 
 
+def refill_guard(dirs):
+    """v8 (2026-12-18, revert recovery): a test read refuses a run dir whose samples built on reverted traces are
+    quarantined and not yet regenerated (REFILL-PENDING-revert-20261218.json; eval.analysis.revert20261218_quarantine)."""
+    if SPLIT == "test":
+        bad = [str(d) for d in dirs if (d / "REFILL-PENDING-revert-20261218.json").exists()]
+        if bad:
+            raise SystemExit(f"refill pending (revert 2026-12-18) in {', '.join(bad)}: not read until regenerated")
+    return dirs
+
+
 def run_dirs(run):
     """The directories holding a run: EV/run itself, or all its parts EV/run-p<i>of<n> (None if absent or any part is
     missing)."""
     if (EV / run / "samples.jsonl").exists():
-        return [EV / run]
+        return refill_guard([EV / run])
     parts = {}
     for d in EV.glob(f"{run}-p*of*"):
         m = re.fullmatch(re.escape(run) + r"-p(\d+)of(\d+)", d.name)
@@ -116,7 +126,7 @@ def run_dirs(run):
     n = {v[0] for v in parts.values()}
     if len(n) != 1:
         return None
-    return [parts[i][1] for i in sorted(parts)]          # possibly not all parts yet: see missing_parts()
+    return refill_guard([parts[i][1] for i in sorted(parts)])   # possibly not all parts yet: see missing_parts()
 
 
 def missing_parts(run):

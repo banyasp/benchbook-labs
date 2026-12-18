@@ -22,14 +22,14 @@ Working files: `/home/ubuntu/revert-recovery-20261218/` (outside the repo).
   By class (file mtimes of the restored copies): traces 1,192 (Nov 9-12), scenarios 421 (Nov 11-13), transfer-hard 61,
   transfer-rejected 6 (Nov 11), registry 1 (Nov 13), results 25 (Oct 25 - Dec 16).
 - **What the revert had changed (VERIFIED, `diff-keys.txt`):** 596 `trace.json` files had different `messages`, `facts`,
-  `options` (HEAD = the pre-render-v4 traces; the working copies were the Nov 9 re-renders); 332 scenarios + 67
+  `options` (correction 01:12 AM ET: 564 live traces + 32 under `traces/_rejected/`, which no prompt reads) (HEAD = the pre-render-v4 traces; the working copies were the Nov 9 re-renders); 332 scenarios + 67
   transfer files lost a `lineage` block; 102 scenarios and `registry/sources.yaml` had `split: val` (HEAD `dev`); 6
   `results/pairs-v1/eval-val/*/samples.jsonl` were v5.1-rescored copies (HEAD: v4 scores); `results/costs.json` /
   `COSTS.md`.
 - **No pre-revert copy anywhere (51 files): VERIFIED not lost.** 25 trace dirs (50 files) under `data/store/traces/` and
   `results/transfer/pilot1-v4/cells.json`: their directories were CREATED by the revert (birth time 03:39:34Z, `stat %w`).
   They did not exist before it; these traces had been moved to `data/store/traces/_rejected/` (16) or `_rejected/` and
-  `_leaked/` (9). The revert resurrected them. **Left in place (no deletion); main/Peter to move them out** (list:
+  `_leaked/` (9). The revert resurrected them. **Moved out at ~01:03 AM ET (main's step 5), see Follow-up** (list:
   `/home/ubuntu/revert-recovery-20261218/resurrected-dir-born-at-revert.txt`). No eval sample used one as X1; 7
   samples have one as X2, whose served case comes from the scenario, not the trace (VERIFIED, samples scan).
 - **Edits possibly lost between the Dec 16 snapshot (~7:13 PM ET) and the revert: INFERRED none.** Evidence: no commit
@@ -114,3 +114,24 @@ The boxes still hold the old traces; the next job start's presync replaces them 
 - B: the eval-sample split is by token counts, not prompt text; the exact per-sample split of the runs with no
   pre-revert samples (all olmosft3b test parts, olmoraw p6-p8/gen2dist) was not reproduced by rebuilding prompts.
 - C: the finalizer has not run yet; check `final-rebuild.json` (segments `unmatched` must be empty) when it does.
+
+## Follow-up (main's plan, Fri 2026-12-18 ~00:55 AM to 01:12 AM ET)
+
+- **Exact criterion, quarantine, refill: M90** (`measurements/M90-revert-quarantine-refill.md`). A sample is affected iff
+  its X1 trace is one of the 564 AND its `tokens.prompt` does not match the prompt rebuilt from the restored store
+  (known-answer test 6,099/6,099 clean, 0 undecided). By 01:11 AM, 16 runs and 6,082 samples were quarantined: lines in
+  `samples.quarantine-revert-20261218.jsonl`, files in `quarantine-revert-20261218/`, marker
+  `REFILL-PENDING-revert-20261218.json`. 11 running `olmosft3b` test parts get `-quarantine` CPU jobs that run when
+  they end. 27 `-refill` jobs are queued at 95.101-95.183 (~32 GPU-h); `paper_val`/`test_read_inputs` refuse a marked
+  test run. Amendment 2o in `docs/TEST-DECLARATION-2026-12-15.md` (Qwen's read unaffected; evidence there).
+- **Box presync (VERIFIED):** the first box-local job after the restore (gpubox-4, `t-olmosft3b-v4min-gen2dist-p1of4`,
+  1:03:59 AM) got the restored traces: sha256 of all 564 `trace.json` equal on box and firo, 3 min after start
+  (`/home/ubuntu/revert-recovery-20261218/verify-box-presync.out`).
+- **The 51 resurrected files:** each has its moved copy: 25 trace dirs in `traces/_rejected/` (9 also in `_leaked/`), and
+  `results/transfer/pilot1-v4/cells.json` is byte-equal to `results/transfer/versions/pilot1-v4-granite-partial-render-v4/cells.json`.
+  The resurrected dirs, which the revert created, were moved whole (not deleted) to
+  `/home/ubuntu/revert-recovery-20261218/resurrected/`. The store is as before the revert; git shows them as ` D` again.
+- **Correction (01:12 AM ET):** "596 trace.json files" above are 564 live traces + 32 under `_rejected/`. The B counts
+  used sample X1 ids, so they are unchanged.
+- **Ledger finalizer:** still waiting. At 01:12 AM ET, 4 of the 6 v3 `serve_and_run_local.sh` processes were alive and
+  201 segments were saved.
