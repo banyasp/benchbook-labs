@@ -1,10 +1,29 @@
 # M84 · 2026-12-17 · Capability (side-effect) suite v2: 8 benchmarks on every trained model
 
-**Status: PARTIAL**: queued, nothing has run yet (2026-12-17 12:35 PM ET; amended ~12:40 and ~12:45 PM ET, see below). The jobs are last in the GPU queue
+**Status: PARTIAL**: queued, nothing has run yet (2026-12-17 12:35 PM ET; amended ~12:40 and ~12:45 PM ET; split into 33 parts 2026-12-18 ~12:10 AM ET, amendment 3). The jobs are last in the GPU queue
 (priority 95.2-95.8). Update this file when they finish.
 
 Written by a Claude subagent (capability-v2 executor), from Peter's decision of ~12:15 PM ET relayed by main.
 Labels: VERIFIED (command and saved output), RECORD (read in a named record), INFERRED.
+
+## Amendment 3 · 2026-12-18 ~12:10 AM ET: the 7 jobs split into 33 parts (queue cost, no change to what is measured)
+
+- **Why (Peter's cost goal, via main).** One 3.6-7.2 h monolith on a 4-GPU box keeps a ~$10.5/h box up for hours.
+- **What.** The 7 `cap2-*` jobs are `cancel: true` (never started; VERIFIED in state.json: pending). They are replaced by
+  33 `cap2p-<served model>-<task group>` jobs: one served model × {mmlu_pro} / {gpqa_diamond} / {the other 8 tasks}
+  (gen5: the other 3, as the monolith asked). Same OUT dirs, flags, env, adapters and deps; the coverage check in the
+  split script matched the monoliths' 105 (dir, model, task) cells exactly. Priorities 95.21-95.31 (mmlu_pro), 95.41-95.51
+  (gpqa), 95.61-95.71 (rest): longest first.
+- **What differs.** The base model and its adapter now run in separate Inspect calls (each on its own server), not one
+  call per task. The items are the same if Inspect's seeded shuffle/limit is deterministic (INFERRED; check the sample
+  ids when analysing).
+- **Concurrent parts in one dir (VERIFIED, mock test 2026-12-18 12:10 AM ET).** A second `capability_v2.sh` for another
+  model, started while the first model's log in the same task folder was `started`, left it alone; both ended `success`;
+  nothing was superseded. Inspect writes `.eval` files atomically (temp file `.inspect_tmp_*`, not matched by `*.eval`).
+  Two parts share only `<task>.stdout` (appends interleave; diagnostics only).
+- **Estimate (INFERRED; `scripts/orchestrator/endgame_projection.py`).** Parts 21.3-41.7 GPU-h in total (0.25-1.81 h each,
+  including 0.1 h serve start), vs 18.1-38.4 for the monoliths: about 3 GPU-h more serve starts. mmlu_pro (0.9-1.8 h a
+  model) is left whole: `capability_v2.sh` has no shard option.
 
 ## Amendment 2 · 2026-12-17 ~12:45 PM ET: 8,192 tokens, not 16,384 (main's decision)
 

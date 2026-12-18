@@ -21,6 +21,13 @@ Every --interval seconds:
      preempted.
   4c. v9: boxes where a job ended (claim released) this tick are re-probed before the launch pass, so a freed GPU is
      refilled in the same tick.
+  5b. v10 PRE-STOP SYNC GATE (Peter via main, 2026-12-18 ~12:25 AM ET): before stop-instances, scripts/orchestrator/
+     prestop_sync.sh <box> runs in the background (rsync --ignore-existing, box -> firo, results/ and logs/ of the box's
+     benchbook-labs and benchbook-gpuq copies, then an rsync -n --itemize-changes verify). The box is stopped only after
+     it exits 0 for the current idle period; otherwise event stop-blocked-sync and the box stays up (retry after 30 min).
+  4d. v10 CHEAP FIRST (Peter via main, 2026-12-18): a job that may go to several boxes tries single-GPU boxes (firo,
+     g6e.xlarge) before a GPU of a multi-GPU box (g6e.12xlarge), so the 4-GPU boxes drain first and stop. --idle-min
+     default 20 -> 10.
   6. writes docs/ops/orchestrator/state.json, appends docs/ops/orchestrator/events.jsonl, regenerates
      docs/ops/gpu-queue-status.md.
 
@@ -98,6 +105,11 @@ def reload_boxes() -> bool:
     SCHED = (["firo"] if "firo" in BOXES else []) + GPUBOXES
     EVAL_ONLY = {b for b, v in BOXES.items() if isinstance(v, dict) and v.get("eval_only")}
     return True
+
+
+def cost_rank(b: str) -> int:
+    """v10: 0 for a single-GPU box (firo, g6e.xlarge), 1 for a GPU of a multi-GPU box (g6e.12xlarge, ~$10.5/h)."""
+    return 1 if int((BOXES.get(b) or {}).get("gpus", 1)) > 1 else 0
 
 
 def is_spot(b: str | None) -> bool:
@@ -529,7 +541,7 @@ class Orchestrator:
                 if n_local >= self.a.max_local:
                     s["why"] = f"waiting for a local slot ({n_local}/{self.a.max_local})"; continue
                 self.launch(j, "local", []); continue
-            cands = [j["box"]] if j.get("box", "any") not in ("any", None) else SCHED
+            cands = [j["box"]] if j.get("box", "any") not in ("any", None) else sorted(SCHED, key=cost_rank)  # v10 (stable)
             for b in cands:
                 if b not in SCHED or not fits_box(j, b):     # v6: eval-only boxes
                     continue
@@ -636,9 +648,55 @@ class Orchestrator:
                         bs["would_stop_logged"] = True
                         self.event("box-stopped", box=b, dry=True, detail="dry-stop: would run aws ec2 stop-instances")
                     continue
+                if not self.prestop_sync_ok(b, bs):              # v10: every result on firo first
+                    continue
                 rc, out = sh(["aws", "ec2", "stop-instances", "--region", "us-east-1", "--instance-ids", BOXES[b]["instance"]])
                 self.event("box-stopped", box=b, instance=BOXES[b]["instance"], rc=rc)
                 bs.pop("idle_since", None)
+
+    def prestop_sync_ok(self, b: str, bs: dict) -> bool:
+        """v10 gate (module docstring, 5b). True only when prestop_sync.sh exited 0 within this idle period; starts it
+        in the background otherwise (never blocks a tick). The sync's pid / rc file are in state.json, so a restarted
+        daemon neither loses nor duplicates it."""
+        sy = bs.get("prestop_sync")
+        if sy:
+            alive = False
+            try:
+                os.kill(sy["pid"], 0)
+                alive = "prestop_sync" in Path(f"/proc/{sy['pid']}/cmdline").read_bytes().decode(errors="replace")
+            except (ProcessLookupError, FileNotFoundError, PermissionError):
+                pass
+            if sy["pid"] in self.procs and self.procs[sy["pid"]].poll() is not None:
+                self.procs.pop(sy["pid"]); alive = False
+            if alive:
+                return False                                     # still syncing: the box stays up
+            rcf = Path(sy["rc_file"])
+            rc = int(rcf.read_text().strip() or 99) if rcf.exists() else 99
+            bs.pop("prestop_sync")
+            if sy.get("idle_since") != bs.get("idle_since"):
+                return False                                     # the box was busy in between: sync again
+            if rc == 0:
+                self.event("prestop-sync-ok", box=b, log=sy["log"], minutes=round((now() - sy["started"]) / 60, 1))
+                return True
+            bs["prestop_sync_next"] = now() + 1800
+            self.event("stop-blocked-sync", box=b, rc=rc, log=sy["log"], retry=et_short(bs["prestop_sync_next"]),
+                       detail="box left running: prestop_sync.sh did not exit 0 (rsync failed, verify not clean, "
+                              "or not enough disk on firo)")
+            return False
+        if now() < bs.get("prestop_sync_next", 0):
+            return False
+        LOGDIR.mkdir(parents=True, exist_ok=True)
+        stamp = dt.datetime.now(ET).strftime("%Y%m%d-%H%M%S")
+        log = LOGDIR / f"prestop-sync-{b}-{stamp}.log"
+        rcf = log.with_suffix(".rc")
+        p = subprocess.Popen(["bash", "-c", f"timeout 3h bash {ROOT}/scripts/orchestrator/prestop_sync.sh {shlex.quote(b)}; "
+                              f"echo $? > {shlex.quote(str(rcf))}"], stdout=open(log, "a"), stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL, start_new_session=True, cwd=ROOT)
+        self.procs[p.pid] = p
+        bs["prestop_sync"] = {"pid": p.pid, "rc_file": str(rcf), "log": str(log), "started": now(),
+                              "idle_since": bs.get("idle_since")}
+        self.event("prestop-sync-start", box=b, pid=p.pid, log=str(log))
+        return False
 
     # ---------------------------------------------------------------- status page
     def write_status(self, boxes: dict, resv: dict):
@@ -691,7 +749,7 @@ def main():
     ap.add_argument("--events", default=str(ROOT / "docs/ops/orchestrator/events.jsonl"))
     ap.add_argument("--status", default=str(ROOT / "docs/ops/gpu-queue-status.md"))
     ap.add_argument("--interval", type=int, default=60)
-    ap.add_argument("--idle-min", type=float, default=20)
+    ap.add_argument("--idle-min", type=float, default=10)   # v10: was 20
     ap.add_argument("--hung-min", type=float, default=30)
     ap.add_argument("--max-local", type=int, default=3, help="max concurrent CPU (gpus: 0) jobs")
     ap.add_argument("--backoff-scale", type=float, default=1.0, help="tests: shrink the retry backoff")

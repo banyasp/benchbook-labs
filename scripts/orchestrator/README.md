@@ -164,6 +164,27 @@ see waste and fix it in flight. Written by Claude (telemetry subagent).
   fake snapshots: 23/23 pass (2026-12-17; `docs/ops/orchestrator/tests/test_telemetry_alerts.py`, output
   `tests/telemetry-alerts-test-20261217.txt`); unreachable box: `tests/test_telemetry_unreachable.py` (+ output).
 
+## v10 (2026-12-18 ~12:10 AM ET): cheap first, idle 10 min, pre-stop sync gate
+
+Peter's cost goal and data-safety requirement, via main; GPU-queue endgame subagent. v9 is
+`versions/orchestrator.v9-before-cheap-first-prestop-sync-202612180010.py`.
+
+- **Cheap first.** A job with `box: any` tries single-GPU boxes (firo, the g6e.xlarge boxes) before a GPU of a 4-GPU
+  g6e.12xlarge, so gpubox-1/2 empty first as the queue drains and the idle rule stops them. Pinned jobs and eval-only
+  rules are unchanged.
+- **`--idle-min` default 10** (was 20). The watchdog passes no flags, so the default applies.
+- **Pre-stop sync gate.** Before `stop-instances`, `prestop_sync.sh <box>` runs in the background (never blocks a tick):
+  rsync `--ignore-existing` box -> firo of `results/` and `logs/` from the box's `/home/ubuntu/benchbook-labs` and
+  `/home/ubuntu/benchbook-gpuq` (both into firo's `/home/ubuntu/benchbook-labs/{results,logs}`, the mapping
+  `train_on_box.sh` uses), nice + ionice on both ends; refuses if firo would keep < 30 GB free; then an
+  `rsync -n --itemize-changes` verify must list nothing to receive. The box is stopped only after exit 0 within the same
+  idle period. Otherwise event `stop-blocked-sync`, the box stays up, retry after 30 min. Events `prestop-sync-start`,
+  `prestop-sync-ok`; log `logs/orch/prestop-sync-<box>-<time>.log`. Not run in `--dry-run` / `--dry-stop`.
+  Limitation: `--ignore-existing` never refreshes a file firo already has, even when the box's copy is longer.
+- Tests: synthetic boxes and a faked `stop-instances` (scratch test, 2026-12-18 12:08 AM ET; before/after placement),
+  `prestop_sync.sh --dry-run` against gpubox-3 (nothing to pull but 9 stamp files) and gpubox-1 (34 files, 1.2 GB,
+  `results/bench/qwen-kernels-20261216/`, not on firo), and one `--once --dry-run` tick on copies of the live files.
+
 ## Tests (2026-12-16; see "Test record" below)
 `docs/ops/orchestrator/tests/jobs-test.yaml` with a scratch state/events/status, `--interval 15 --idle-min 1
 --dry-stop --backoff-scale 0.005`: (1) a tiny real job on gpubox-2 GPU 0 (2 val cells, k 1, `--no-control`, run dir
