@@ -29,3 +29,13 @@ Side effect (VERIFIED from events.jsonl): priorities 41.6/41.7 are below `preemp
 preempts running Olmo refill evals (95.x) for these jobs (first: `t-olmosft3b-v4min-m49-p10of16-refill` for
 `t-llamabase-v4-m49-p1of2` at 2:48:55 AM ET). Preempted jobs go back to pending and resume (allpairs skips done samples).
 To stop further preemption, move these jobs' priority to 50-94 (still ahead of the refills and `cap2p-*`).
+
+## Amendment 2r (Fri 2026-12-18 3:14 AM ET): no-equities no-case reads for Qwen, Llama, Olmo
+
+- Runbook v11 (`scripts/versions/test_once_runbook.v10-before-noeq-nocase-qwen-llama-olmo.sh` = v10): read types
+  `{qwen,llama,olmo}base-v4box-noeq-nocase` (`ev <m>raw-v4boxB-noeq-nocase-r69h <m>raw v4box $M --control-only --equities none`),
+  as Granite's `base-v4box-noeq-nocase`.
+- Jobs `t-{qwen,llama,olmo}base-v4box-noeq-nocase-p{1,2}of2`, priority 60.5 (no preemption), est 0.5 / 0.4 / 0.6 h per
+  part = 3.0 GPU-h (INFERRED from Granite's test parts 0.44 / 0.49 h and the val E0 jobs). Llama gated on `logs/GO-llama-test`.
+- Val: not re-run. `results/pairs-v1/eval-val/{qwenraw,llamaraw,olmoraw}-v4boxB-noeq-nocase-r69h` already exist (M79,
+  jobs e0-*-val on 2026-12-16, 300 lines each = 75 X1s x k 4), made exactly as Granite's val run (ev.sh ... --control-only --equities none).
