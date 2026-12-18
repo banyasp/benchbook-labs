@@ -57,6 +57,19 @@ X2 `.../DR-CORPUS-NX-5fc36ca8-xf6@v1.yaml` (Mozambique-cyclone transfer + flip, 
   the travel records had persuaded most analysts", which is not in the trace; in `sft-G2D-PV1-full-02763-r69`, LIVE-C3
   says "though the President approved after options were considered", an outcome leak.
 
+- **Addendum (2026-12-17 7:23 PM ET, main; Peter spotted it reading the appendix): (c) a fact-mapping `corresponding` note describes
+  the wrong pair.** In the same row (`sft-G2D-PV1-full-02465`, `fact_mapping.corresponding`), the note on the
+  LIVE-F1/REF1-F1 pair (the crisis: Great Lakes mid-1990s vs Mozambique cyclone 2019) talks about LIVE-F7's
+  sensitivity and LIVE-F6's NGO-location need instead of the crisis itself, and the LIVE-F7/REF1-F7 note also drifts to
+  other facts ("NGO-location need and limited ground presence recur"). The notes read like copies of the document-level
+  `fact_mapping.note`, not per-pair notes. VERIFIED by reading the row. Field: `fact_mapping.corresponding[*].note`;
+  the mapping notes are written by the target writer (target source `granite_guided`: Luna's notes, Granite's rewrite),
+  so the likely stage is the SFT target writer (`pipeline.sft` writer prompt), INFERRED.
+  - Check idea (c): a per-pair note lint: each `corresponding[k].note` should mention only its own pair's ids/content
+    (flag notes that cite other LIVE-/REF1- ids, or that share most tokens with the document-level note); a cheap Jev
+    call can confirm "does this note describe how LIVE-Fx differs from REF1-Fy?".
+  - Fix for the paper: both notes rewritten in Appendix C to describe only their own pair; the edit is disclosed in the
+    appendix lead and comment (Overleaf commit after 7:35 PM ET). Training data unchanged.
 ### O94 · 2026-12-17 · Claude Haiku 5.5 on Bedrock blocks every detailed-prompt (v4) no-case request; with a case, or with the box prompt, it answers
 - What was observed (VERIFIED, saved errors file): in round 0 of `results/pairs-v1/eval-val/haiku55-v4B-r69h`, all 75
   no-case (`control`) requests were refused with `RefusalError: refusal (stop_reason:content_filtered)`. The run started
