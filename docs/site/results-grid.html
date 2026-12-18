@@ -76,6 +76,13 @@ table.g td.na.miss{font-weight:600}
 table.g td.c.sens button{border:1px dashed var(--ink)}
 details.other{margin:22px 0 8px;border:1px solid var(--rule);border-radius:10px;padding:10px 14px}
 details.other summary{cursor:pointer;font-size:15px}
+table.g td.c.base button{filter:grayscale(1);opacity:.62}
+table.g td.c.base b{font-weight:600}
+table.g td.base{border-right:2px dashed var(--rule)}
+table.g td.na.base{color:var(--mute);background:var(--panel);font-size:11.5px}
+table.g thead th.base{color:var(--mute);background:var(--panel);font-weight:500;border-right:2px dashed var(--rule)}
+table.g thead th.base em{display:block;font-style:italic;font-size:11px;margin-top:2px}
+.blnote{border-left:4px solid var(--rule);padding:4px 10px;color:var(--mute)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -96,6 +103,7 @@ details.other summary{cursor:pointer;font-size:15px}
 <div class="seg" role="group" aria-label="Scoring rule"><span class="lbl">Rule</span><button id="r-as" aria-pressed="true">As scored (v5.3, loosened*)</button><button id="r-strict" aria-pressed="false">Strict (loosened = wrong)</button></div>
 </div>
 <div class="tabs" role="tablist"><button role="tab" id="t-grid" aria-selected="true" aria-controls="v-grid">Served × candidates</button><button role="tab" id="t-hyp" aria-selected="false" aria-controls="v-hyp">Hypotheses H0–H6 by family</button></div>
+<p class="note" id="test-banner" hidden></p>
 <div id="test-pending" class="pend" hidden><b>Test: pending.</b> <span id="test-why"></span> When main says the declared test analysis has run, regenerate with <code>--test-analysis-ran</code>; until then this page shows val only.</div>
 <div id="v-grid" role="tabpanel" aria-labelledby="t-grid">
 <div class="ctl">
@@ -104,6 +112,7 @@ details.other summary{cursor:pointer;font-size:15px}
 </div>
 <div class="seg" role="group" aria-label="Candidates" id="f-conds"><span class="lbl">Candidates</span></div>
 <div class="legend"><span>0%</span><span class="bar" id="lg"></span><span>100%</span><span>· 50% = yellow; 75–100 is stretched so 93 and 98 differ visibly; the number is always printed. Hatched = no val run.</span></div>
+<p class="note blnote" id="blnote"></p>
 <div id="grid"></div>
 <details class="other" id="other-wrap"><summary><b>Other runs</b> (not a candidate): the crossed cell, gen5 SFT inferred with the detailed prompt (<code>v4</code>)</summary>
 <p class="note">Peter (2026-12-17): the trained model is evaluated with its training prompt <code>v4min</code> (amendment 2h); the crossed cell (trained on one prompt, inferred with another) is not a candidate. paper_val keeps it as secondary; it is shown here for the record. Its no-case row is gen5 with <code>v4</code> and no case.</p>
@@ -111,6 +120,7 @@ details.other summary{cursor:pointer;font-size:15px}
 <p class="note" id="recs"></p>
 </div>
 <div id="v-hyp" role="tabpanel" aria-labelledby="t-hyp" hidden>
+<p class="note" id="hlegend"></p>
 <p class="note">Amendment 2f (Peter, 2026-12-17 10:14 AM ET): the primary family is <b>16 tests, Holm at α 0.05, on Granite</b>: H0, H1 (no-case accuracy), H2 (should-follow), H3 (should-depart), and H4, H5, H6 each on all four families. Directional: H1 &gt; 0, H2 &gt; 0, H3 &lt; 0, H4 and H5 &gt; 0 on should-depart; everything else two-sided. Own case and the balanced overall are shown beside, never tested. Qwen, Llama and Olmo are replications <b>outside</b> the Holm family: their colours use the uncorrected p. VAL, exploratory.</p>
 <div class="keyrow" id="hkey"></div>
 <div id="hyp"></div>
@@ -189,6 +199,7 @@ details.other summary{cursor:pointer;font-size:15px}
   }
   function cellBtn(uid, kind, id) {
     const {col} = COLS.get(uid);
+    if (col.baseline && kind === 'e0') return '<td class="na base" title="The baseline is itself base, no equities, no case: its value is the No case served row above">= row above</td>';
     if (col.missing) return `<td class="na miss" title="${esc(col.code + ': ' + col.missing)}">${esc(col.missing)}</td>`;
     const cid = cidFor(col, SRC[kind]);
     if (kind === 'e0' && !col.e0) return '<td class="na" title="E0 (no equities) runs exist only for base with the short box prompt">–</td>';
@@ -205,7 +216,7 @@ details.other summary{cursor:pointer;font-size:15px}
     const v = val(e), ns = notesFor(col, c, e, kind, id);
     const nf = ['F', 'D', 'U', 'R'].filter(f => c.families[f]).length;
     const n = e.N != null ? `${Math.round(e.S)}/${e.N}` : kind === 'fam' && id === 'BAL' ? `${nf} families` : (e.rels ? `${e.rels.length} rel.` : '');
-    return `<td class="c${useSens(col) ? ' sens' : ''}"><button style="--cbg:${BBScale.bg(v)};--cfg:${BBScale.fg(v)}" data-k="${esc(uid + '|' + kind + '|' + id)}" aria-expanded="false" aria-describedby="tip">` +
+    return `<td class="c${useSens(col) ? ' sens' : ''}${col.baseline ? ' base' : ''}"><button style="--cbg:${BBScale.bg(v)};--cfg:${BBScale.fg(v)}" data-k="${esc(uid + '|' + kind + '|' + id)}" aria-expanded="false" aria-describedby="tip">` +
       `<b>${f1(v)}${ns.length ? '<i class="ast">*</i>' : ''}</b><span>${esc(n)}</span></button></td>`;
   }
   const API_ALIAS = {P0: 'T0P0', P1: 'T0P1'};
@@ -215,8 +226,8 @@ details.other summary{cursor:pointer;font-size:15px}
     const s = st && st.uid === uid ? (st.dir > 0 ? ' <span class="srt">▼</span>' : ' <span class="srt">▲</span>') : '';
     const aria = st && st.uid === uid ? (st.dir > 0 ? 'descending' : 'ascending') : 'none';
     const hz = col.missing ? '' : (useSens(col) ? `${col.sens_harness} · sensitivity` : col.harness);
-    const inner = `<strong>${esc(col.code)}</strong>${esc(col.label)}${s}<code>${esc(hz)}</code>`;
-    return `<th aria-sort="${aria}" class="${col.missing ? 'mh' : ''}">` + (sortable && !col.missing ? `<button data-sort="${esc(b.id + '|' + uid)}" title="Sort the relationship rows by this candidate">${inner}</button>` : inner) + '</th>';
+    const inner = `<strong>${esc(col.code)}</strong>${esc(col.label)}${s}<code>${esc(hz)}</code>` + (col.baseline ? '<em>reference, not a candidate</em>' : '');
+    return `<th aria-sort="${aria}" class="${col.missing ? 'mh' : ''}${col.baseline ? ' base' : ''}">` + (sortable && !col.missing ? `<button data-sort="${esc(b.id + '|' + uid)}" title="Sort the relationship rows by this candidate">${inner}</button>` : inner) + '</th>';
   }
   function table(b, cols, sortable) {
     const d = D, st = sortS[b.id];
@@ -280,7 +291,14 @@ details.other summary{cursor:pointer;font-size:15px}
     const cid = cidFor(col, SRC[kind]), c = D.conds[cid], e = entryOf(cid, kind, id);
     const rlab = kind === 'rel' ? D.rels.find(r => r.id === id).label : kind === 'fam' ? D.fams.find(f => f.id === id).label : RLAB[kind];
     const who = b.api ? col.model : b.label;
-    let h = `<h4>${esc(who)} · ${esc(col.code)} ${esc(col.label)}</h4><div class="mu">served: ${esc(rlab)} · inference harness <code>${esc(kind === 'e0' ? 'v4box, no equities' : kind === 'nc' && col.nocase_harness ? col.nocase_harness : harnessOf(col))}</code> · condition <code>${esc(cid)}</code>${c.partial ? ' · <b>partial</b>' : ''}</div>`;
+    let h = `<h4>${esc(who)} · ${esc(col.code)}: ${esc(col.label)}</h4>`;
+    if (col.baseline) {
+      h += `<div><b>Reference, not a candidate.</b> ${kind === 'rel' || kind === 'fam' ? 'No case served: the no-case replies to the X1s of the <i>' + esc(rlab) + '</i> cells, each scored against that cell\'s key (as a candidate\'s reply to the cell would be).' : 'No case served, all X1s, vs X1\'s key.'}</div>`;
+      const bm = (c.baseline_missing || {})[id];
+      if (kind === 'rel') h += `<div class="mu">${bm ? bm + ' cells of this relationship have no baseline reply (left out)' : 'every cell of this relationship has the X1\'s no-case replies'}</div>`;
+      if (D.split === 'test') h += '<div><b>TEST, post-hoc exploratory</b> (not one of the declared tests).</div>';
+    }
+    h += `<div class="mu">served: ${esc(col.baseline ? 'no case (scored on the ' + rlab + ' cells)' : rlab)} · inference harness <code>${esc(kind === 'e0' ? 'v4box, no equities' : kind === 'nc' && col.nocase_harness ? col.nocase_harness : harnessOf(col))}</code> · condition <code>${esc(cid)}</code>${c.partial ? ' · <b>partial</b>' : ''}</div>`;
     h += `<div class="big">${f1(val(e))}%${strict ? ' (strict)' : ''} <span class="mu">95% CI ${ci(e.ci)}${c.T === 'T1' ? ' incl. seed term' : ''}</span></div>`;
     if (e.N != null) h += `<div><b>${Math.round(e.S)} / ${e.N}</b> replies counted right · ${e.cells != null ? e.cells + ' cells, ' : ''}${e.x1s} X1s</div>`;
     if (e.rels) h += `<div class="mu">Relationships in the mean: ${esc(e.rels.join(', '))}${e.missing_rels && e.missing_rels.length ? ' · <b>missing: ' + esc(e.missing_rels.join(', ')) + '</b>' : ''}</div>`;
@@ -321,7 +339,8 @@ details.other summary{cursor:pointer;font-size:15px}
         if (hid === 'H5m' && m.holm) continue;
         const any = Object.keys(by).some(k => k === hid || k.startsWith(hid + '·'));
         if (!any) continue;
-        h += `<tr><td class="rh">${esc(lab)}</td>`;
+        const q = (D.hyp_q || {})[hid];
+        h += q ? `<tr><td class="rh">${esc(hid)}: ${esc(q)}<small>${esc(lab)}</small></td>` : `<tr><td class="rh">${esc(lab)}</td>`;
         for (const [fk] of COLS) {
           let t = null, info = null;
           if (fk === 'O') info = (by[hid] && by[hid].own_case) || (m.own[hid.split('·')[0]] || null);
@@ -358,9 +377,9 @@ details.other summary{cursor:pointer;font-size:15px}
       const info = fk === 'BAL' ? m.bal[hid] : ((t && t.own_case) || m.own[hid]);
       return `<h4>${esc(m.model)} · ${esc(hid)} · ${fk === 'O' ? 'own case' : 'balanced (4 families)'}</h4><div class="big">${sg(info.est)} pts <span class="mu">95% CI ${sci(info.ci)}</span></div><div class="mu">Shown beside the tests; not part of the Holm family (amendment 2f).</div>`;
     }
-    if (!t || t.status === 'pending') return `<h4>${esc(m.model)} · ${esc(hid)}</h4><div><b>Pending</b>: ${esc(t ? t.A + ' − ' + t.B : '')} — a side has no complete val run yet.</div>`;
+    if (!t || t.status === 'pending') return `<h4>${esc(m.model)} · ${esc(hid)}</h4>${t && t.desc ? '<div>' + esc(t.desc) + '</div>' : ''}<div><b>Pending</b>: ${esc(t ? t.A + ' − ' + t.B : '')} — a side has no complete val run yet.</div>`;
     const [cls, lab, why] = hypStatus(t, m.holm);
-    let h = `<h4>${esc(m.model)} · ${esc(t.id)} · ${esc(FAMLAB[t.family] || t.family)}</h4><div class="mu">${esc(t.text)}</div>`;
+    let h = `<h4>${esc(m.model)} · ${esc(t.id)} · ${esc(FAMLAB[t.family] || t.family)}</h4>` + (t.desc ? `<div>${esc(t.desc)}</div><div class="mu" style="font-size:12px">${esc(t.text)}</div>` : `<div class="mu">${esc(t.text)}</div>`);
     h += `<div class="big">${sg(t.est)} pts <span class="mu">95% CI ${sci(t.ci)}</span></div>`;
     h += `<div>${esc(lab)} <span class="mu">(${esc(why)})</span> · direction declared: <b>${esc({gt: '> 0', lt: '< 0', two: 'two-sided'}[t.direction])}</b></div>`;
     h += `<div>p (declared side) ${t.p_declared != null ? t.p_declared.toFixed(4) : '–'}${m.holm ? ' · Holm p ' + (t.p_holm != null ? t.p_holm.toFixed(4) : '–') : ' · outside Holm'} · reading: ${esc(t.verdict)}</div>`;
@@ -429,6 +448,8 @@ details.other summary{cursor:pointer;font-size:15px}
     const useTest = split === 'test' && TEST && TEST.status !== 'pending';
     D = useTest ? TEST : VAL;                      // test (declared read, Granite) uses the same layout as val
     $('test-pending').hidden = split !== 'test' || useTest;
+    $('test-banner').hidden = !useTest;
+    if (useTest) $('test-banner').innerHTML = '<b>Test split.</b> ' + esc(TEST.why || '') + ' The grey Baseline column on test is <b>post-hoc exploratory</b> (computed after the declared read, not one of its tests).';
     const showing = split === 'val' || useTest;
     $('v-grid').hidden = tab !== 'grid' || !showing;
     $('v-hyp').hidden = tab !== 'hyp' || !showing;
@@ -455,6 +476,9 @@ details.other summary{cursor:pointer;font-size:15px}
     pressed(['cs-ryg', 'cs-cvd'], BBScale.mode === 'cvd' ? 'cs-cvd' : 'cs-ryg');
     $('built').textContent = `data built ${v.built_et} from paper_val output of ${v.paper_val_generated_et}`;
     $('test-why').textContent = t.why || '';
+    if (t.status !== 'pending') $('sp-test').textContent = 'Test (declared read, Granite)';
+    $('blnote').textContent = v.baseline_note || '';
+    $('hlegend').textContent = v.hyp_legend || '';
     $('sig').textContent = (v.seed_sd_upper_pts || 0).toFixed(2);
     $('f-fam').value = famF;
     $('f-models').insertAdjacentHTML('beforeend', v.blocks.map(b => `<button class="chip" data-m="${esc(b.id)}" aria-pressed="${!hidM.has(b.id)}">${esc(b.id === 'api' ? 'API models' : b.label)}</button>`).join(''));

@@ -26,6 +26,16 @@ v4min no-case is records only. Trained + box case cells (P0C1T1, paper_val recor
 records-only footnote (named, not shown). The crossed cell stays in "Other runs" (paper_val: secondary). T1·P1→P1 maps to
 paper_val's P1tC1T1 / P1tC0T1 (no runs yet: "not trained yet"). Old v3: versions/build_results_grid.v3-v4min-nocase.py.
 
+v7 (Peter, 2026-12-18): a grey BASELINE column on the far left of the Granite block, a reference, not a candidate: base
+Granite, no case, no equities (E0), box prompt (P0), untrained. On every relationship and family row it is the X1's
+no-case replies scored against THAT ROW'S CELL KEYS (the departed answer on should-depart cells, C′'s verdict on revised,
+the R118 base no-case F/K-prefilled reference on M48-far unrelated cells), cells weighted as the case columns, same
+X1-cluster bootstrap and family weighting. These are exactly paper_val's saved per-relationship entries of the no-case
+condition g-P0C0T0E0 (paper_val.nocase_view + estimate), copied as saved; the builder re-derives every relationship's
+S / N from the raw replies with its own code (baseline_check) and stops if they differ, and also checks that the
+baseline's "No case served" row equals the bottom-left cell and that its own-case row equals the plain no-case accuracy
+(scored `correct`) on the own-case X1s. Test: post-hoc exploratory. Old v6: versions/build_results_grid.v7-before-baseline-column.py.
+
 Every number is copied from eval.analysis.paper_val's saved output (results/pairs-v1/eval-val/paper-val/
 {paper-val.json, coverage.json, path-audit.json}), except: the Haiku 5.5 and Gemini 3.5 Flash-Lite columns, which
 paper_val does not cover: those are computed here WITH paper_val's own functions (load_cond, case_view, nocase_view,
@@ -91,6 +101,16 @@ CANDS = [  # order (Peter 2026-12-17): T0·P0·E0, T0·P0, T0·P1, T1·P0→P0, 
     {"key": "T1P1", "code": "T1·P1→P1", "label": "SFT trained on the detailed prompt · detailed prompt", "harness": "v4",
      "case": "P1tC1T1", "nocase": "P1tC0T1", "nocase_harness": "v4box", "nocase_note": L1_NOTE, "missing": "not trained yet"},
 ]
+BASELINE = {"key": "BASE", "code": "Baseline", "baseline": True, "harness": "v4box · no equities · no case",
+            "label": "base Granite, no case, no equities, box prompt, untrained",
+            "case": "P0C0T0E0", "nocase": "P0C0T0E0"}   # rel / family rows = that no-case condition's per-cell view (v7)
+BASELINE_NOTE = ("Baseline (grey, a reference, not a candidate): base Granite answering the live scenario with NO case, no "
+                 "equities, the short box prompt, untrained. On each relationship row: its no-case replies to that row's X1s, "
+                 "scored against that row's cell keys (the departed answer on should-depart cells; C′'s verdict on revised; the "
+                 "base no-case F/K-prefilled reference on unrelated cells, R118), averaged exactly as the candidates.")
+BL_CELLS = {"val": ["cells-val-m48.r69h.json", "cells-val-gen2dist.r69h.json"],
+            "test": ["cells-test-m49.r69h-rf4.json", "cells-test-gen2dist.r69h.json"]}   # first file = the control X1s' file
+BL_RUN = "base-v4boxB-noeq-nocase-r69h"
 API_CANDS = [{"key": "P0", "code": "P0", "label": "short box prompt", "harness": "v4box", "case": "P0C1T0", "nocase": "P0C0T0", "e0": "P0C0T0E0"},
              {"key": "P1", "code": "P1", "label": "detailed prompt", "harness": "v4", "case": "P1C1T0", "nocase": "P1C0T0"}]
 OTHER = [{"key": "X", "code": "T1·P0→P1", "label": "crossed cell: gen5 SFT · detailed prompt", "harness": "v4",
@@ -126,6 +146,60 @@ EXTRA = [  # id, model, P, C, T, E, label, runs
     ("gemfl-P1C1T0", "api", "P1", "C1", "T0", "E1", "Gemini 3.5 Flash-Lite, detailed v4, case",
      [("gemini35fl-v4-16k", "orig"), ("gemini35fl-v4-16k-gen2dist", "orig")]),
 ]
+
+
+# Hypotheses tab: plain-language descriptions (Peter via main, 2026-12-18), the same for every model block. Checked against
+# eval.analysis.paper_val H / H_BASE / FAMILIES (pairs, modes, directions) and data/registry/equities/pilot2.yaml (33 items).
+# Display only: paper_val's test tuples and its saved JSON are not touched.
+HYP_FAMCELLS = {
+    "F": "should-follow cells (neighbors, transfers, non-flip edits, hard negatives)",
+    "D": "should-depart cells (flips, flip-neighbors, flip-transfers, distinguished)",
+    "U": "should-ignore cells (an unrelated case; correct = the base model's own no-case answer on that scenario, written "
+         "with its facts and considerations prefilled)",
+    "R": "edited-case cells (revised C′, the served case's judgment changed; correct = the edited case's key)"}
+HYP_Q = {"H0": "Does listing the equities help when no case is served?",
+         "H1": "Does the detailed prompt help when no case is served?",
+         "H2": "Does serving a case help when the model should follow it?",
+         "H3": "Does serving a case hurt when the model should depart from it?",
+         "H4": "Does the detailed prompt help an untrained model reason from a case?",
+         "H5": "Does training beat prompting?",
+         "H6": "Once trained, does training on the detailed prompt help?"}
+
+
+def hyp_desc(hid):
+    """Plain-language description of test `hid` (H0..H3, or H4/H5/H6·family)."""
+    fixed = {
+        "H0": HYP_Q["H0"] + " Base model, box prompt, no case: with the 33-item equities list minus without it. All live "
+              "scenarios, scored against each one's key. Two-sided.",
+        "H1": HYP_Q["H1"] + " Base model, no case, equities listed: detailed v4 prompt minus the short box prompt. Predicted > 0.",
+        "H2": HYP_Q["H2"] + " Base model, box prompt: case served minus no case, on the same live scenarios, each scored against "
+              "its cell's key. Should-follow cells: in-domain and cross-domain neighbors, transfers, non-flip edits (in- and "
+              "cross-domain), hard negatives. Predicted > 0.",
+        "H3": HYP_Q["H3"] + " Same comparison on should-depart cells (in-domain flips, flip-neighbors, flip-transfers, "
+              "distinguished), where the served case's verdict is wrong for the live scenario. Predicted < 0, i.e. copying."}
+    if hid in fixed:
+        return fixed[hid]
+    if "·" not in hid or hid.split("·")[0] not in ("H4", "H5", "H6") or hid.split("·")[1] not in HYP_FAMCELLS:
+        return None                                    # e.g. the legacy H5m row (paper_val no longer writes it)
+    h, f = hid.split("·")
+    cells = HYP_FAMCELLS[f]
+    side = {"H4": "Predicted > 0." if f == "D" else "Two-sided.", "H5": "Predicted > 0." if f == "D" else "Two-sided.",
+            "H6": "Two-sided."}[h]
+    body = {"H4": f"Base model with a case served: detailed v4 prompt minus box prompt, on {cells}.",
+            "H5": f"Trained model (gen5: trained and evaluated with the barebones v4min prompt) minus the base model with the "
+                  f"detailed v4 prompt, both with a case served, on {cells}.",
+            "H6": f"Model trained and evaluated with the detailed v4 prompt (gen5-p1) minus model trained and evaluated with "
+                  f"the barebones v4min prompt (gen5), both with a case served, on {cells}."}[h]
+    return f"{HYP_Q[h]} {body} {side}"
+
+
+HYP_LEGEND = ("Each test is a paired difference in choice accuracy (percentage points), A minus B (the condition codes in grey), "
+              "on what both sides cover: the same live scenarios for H0 and H1 (each scored against its key); the same cells "
+              "for H4-H6; for H2 and H3, A's case cells against the same scenarios' no-case replies scored against each cell's "
+              "key. A family value is the mean over the family's relationships. Interval = 95% percentile bootstrap that "
+              "resamples live scenarios (X1 clusters, 10,000 draws, the same draws for both sides), widened by a training-seed "
+              "term when a trained model is compared with a base model or another adapter. Holm-adjusted p over the 16 Granite "
+              "tests only; Qwen, Llama and Olmo are replications, coloured by their unadjusted p.")
 
 
 # ------------------------------------------------------------------------------------------- extra API conditions
@@ -219,6 +293,71 @@ def extra_conditions(pv, B):
     return out, covs, check
 
 
+# ------------------------------------------------------------------------------------------------- baseline (v7)
+def baseline_check(split, saved):
+    """Re-derive the baseline column with this builder's own code (not paper_val's view functions) from the cell files,
+    the Granite R118 reference and the raw no-case replies of BL_RUN, and compare with paper_val's saved entry `saved`
+    (conditions["g-P0C0T0E0"]). Returns the check record; stops the build on any difference.
+    Known answers: (1) plain no-case = saved nocase_plain (the bottom-left cell); (2) own case (key = X1's gold) = the
+    scorer's `correct` on the own-case X1s' no-case replies."""
+    from collections import defaultdict
+    bf = ROOT / "data/datasets/pairs-v1/backflip-repair"
+    cells = []
+    for i, f in enumerate(BL_CELLS[split]):
+        cells += [{**c, "_ctl": i == 0} for c in json.load(open(bf / f)) if c.get("in_set") is not False]
+    ctl = {c["x1"] for c in cells if c["_ctl"]}
+    refs = {r["x1"]: r["ref"] for r in map(json.loads, open(ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl")) if r.get("ref")}
+    ev = ROOT / f"results/pairs-v1/eval-{split}"
+    dirs = sorted(d for d in ev.glob(BL_RUN + "*") if re.fullmatch(re.escape(BL_RUN) + r"(-p\d+of\d+)?", d.name))
+    rows = defaultdict(list)
+    for d in dirs:
+        for line in open(d / "samples.jsonl"):
+            if line.strip():
+                r = json.loads(line)
+                if r["phase"] == "control" and r["x1"] in ctl:
+                    rows[r["x1"]].append(r)
+    loc = lambda o: (str(o).split("-", 1)[1] if str(o).startswith("LIVE-") else str(o)) if o else None
+    S, N, have, miss, missx = Counter(), Counter(), Counter(), Counter(), defaultdict(set)
+    for c in cells:
+        a = c["arm"]
+        tgt = (refs.get(c["x1"]) if c.get("m48_far") else None) if a == "random" else c["key"]
+        if tgt is None:
+            continue                                   # not scored for any column (unrelated: not M48-far / no reference)
+        rs = rows.get(c["x1"])
+        if not rs:
+            miss[a] += 1
+            missx[a].add(c["x1"])
+            continue
+        have[a] += 1
+        S[a] += sum(loc(r.get("translated_choice")) == tgt for r in rs)
+        N[a] += len(rs)
+    diffs = [f"{a}: mine {S[a]}/{N[a]} vs saved {saved['rels'].get(a, {}).get('S')}/{saved['rels'].get(a, {}).get('N')}"
+             for a in set(N) | set(saved["rels"])
+             if a not in saved["rels"] or a not in N or S[a] != saved["rels"][a]["S"] or N[a] != saved["rels"][a]["N"]
+             or have[a] != saved["rels"][a]["cells"]]
+    plain = (sum(r.get("correct") == 1.0 for v in rows.values() for r in v), sum(len(v) for v in rows.values()))
+    sp = saved["nocase_plain"]
+    if plain != (sp["S"], sp["N"]):
+        diffs.append(f"check 1 (no case served): mine {plain[0]}/{plain[1]} vs bottom-left {sp['S']}/{sp['N']}")
+    sx = {c["x1"] for c in cells if c["arm"] == "self" and c["x1"] in rows}
+    own = (sum(r.get("correct") == 1.0 for x in sx for r in rows[x]), sum(len(rows[x]) for x in sx))
+    so = saved["rels"]["self"]
+    if own != (so["S"], so["N"]):
+        diffs.append(f"check 2 (own case = no-case accuracy on its X1s): `correct` {own[0]}/{own[1]} vs own-case row {so['S']}/{so['N']}")
+    rec = {"split": split, "run_dirs": [str(d.relative_to(ROOT)) for d in dirs], "control_x1s": len(ctl), "x1s_with_replies": len(rows),
+           "relationships_compared": len(N), "check1_no_case_served": {"recomputed": f"{plain[0]}/{plain[1]}", "bottom_left": f"{sp['S']:.0f}/{sp['N']}",
+                                                                       "acc": 100 * plain[0] / plain[1]},
+           "check2_own_case": {"recomputed_correct": f"{own[0]}/{own[1]}", "own_case_row": f"{so['S']:.0f}/{so['N']}", "acc": 100 * own[0] / own[1]},
+           "cells_without_baseline_reply": dict(miss), "x1s_without_baseline_reply": {a: len(v) for a, v in missx.items()},
+           "differences": diffs}
+    if diffs:
+        raise SystemExit(f"known-answer check FAILED for the baseline column ({split}): {diffs[:6]}")
+    print(f"known-answer check (baseline column, {split}): {len(N)} relationships re-derived == paper_val's saved "
+          f"g-P0C0T0E0; no case served {plain[0]}/{plain[1]} == bottom-left; own case {own[0]}/{own[1]} == `correct` on its X1s; "
+          f"cells without a baseline reply: {dict(miss) or 'none'}")
+    return rec
+
+
 # ------------------------------------------------------------------------------------------------- assemble
 def partial_note(cov, missing_runs):
     if not cov:
@@ -292,9 +431,16 @@ def assemble(split: str, B: int):
         if col.get("missing") and any(col.get(k) and C[col[k]].get("runs") for k in ("case", "nocase")):
             col.pop("missing")                         # the runs have landed (e.g. T1·P1→P1)
         return col
+    bl_check = None
+    if "g-P0C0T0E0" in conds and conds["g-P0C0T0E0"].get("rels"):   # v7: baseline column (Granite)
+        bl_check = baseline_check(split, conds["g-P0C0T0E0"])
+        C["g-P0C0T0E0"]["baseline_missing"] = bl_check["cells_without_baseline_reply"]
     for pre, lab, sub in OPEN:
         other = [oc for oc in (cand_col(pre, o) for o in OTHER) if oc.get("case") or oc.get("nocase")]
-        blocks.append({"id": pre, "label": lab, "sub": sub, "api": False, "cols": [cand_col(pre, cd) for cd in CANDS], "other": other})
+        cols = [cand_col(pre, cd) for cd in CANDS]
+        if pre == "g" and bl_check:
+            cols.insert(0, cand_col(pre, BASELINE))
+        blocks.append({"id": pre, "label": lab, "sub": sub, "api": False, "cols": cols, "other": other})
     api_cols = []
     for pre, lab in API:
         for cd in API_CANDS:
@@ -330,6 +476,7 @@ def assemble(split: str, B: int):
                                        "p_holm_two_sided", "verdict", "est_strict", "ci_strict", "own_case", "star", "status",
                                        "seed_sd_pts", "x1s", "rels")}
             t["id"] = hid
+            t["desc"] = hyp_desc(hid)
             if t["family"] is None and "·" in hid:
                 t["family"] = hid.split("·")[1]
             if t["family"] == "I":
@@ -344,6 +491,7 @@ def assemble(split: str, B: int):
     now = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %I:%M %p ET")
     val = {"split": split, "built_et": now, "paper_val_generated_et": pv.get("generated_et"), "B_draws": (pv.get("B_draws") or (pv.get("B") if isinstance(pv.get("B"), int) else None)),
            "seed_sd_upper_pts": pv.get("seed_sd_upper_pts"), "known_answer_check": check,
+           "baseline_check": bl_check, "baseline_note": BASELINE_NOTE, "hyp_q": HYP_Q, "hyp_legend": HYP_LEGEND,
            "sources": ([f"results/pairs-v1/eval-val/paper-val/{x}" for x in ("paper-val.json", "coverage.json", "path-audit.json")]
                        + ["results/pairs-v1/eval-val/paper-val/big-figure.json (Olmo SFT box, Qwen SFT detailed)"] if split == "val" else
                        [f"results/pairs-v1/eval-test/paper-test/{x}" for x in ("paper-test.json", "coverage.json", "path-audit.json", "inputs.json")]),
@@ -495,6 +643,13 @@ table.g td.na.miss{font-weight:600}
 table.g td.c.sens button{border:1px dashed var(--ink)}
 details.other{margin:22px 0 8px;border:1px solid var(--rule);border-radius:10px;padding:10px 14px}
 details.other summary{cursor:pointer;font-size:15px}
+table.g td.c.base button{filter:grayscale(1);opacity:.62}
+table.g td.c.base b{font-weight:600}
+table.g td.base{border-right:2px dashed var(--rule)}
+table.g td.na.base{color:var(--mute);background:var(--panel);font-size:11.5px}
+table.g thead th.base{color:var(--mute);background:var(--panel);font-weight:500;border-right:2px dashed var(--rule)}
+table.g thead th.base em{display:block;font-style:italic;font-size:11px;margin-top:2px}
+.blnote{border-left:4px solid var(--rule);padding:4px 10px;color:var(--mute)}
 [hidden]{display:none!important}
 </style>"""
 
@@ -509,6 +664,7 @@ BODY = r"""<main>
 <div class="seg" role="group" aria-label="Scoring rule"><span class="lbl">Rule</span><button id="r-as" aria-pressed="true">As scored (v5.3, loosened*)</button><button id="r-strict" aria-pressed="false">Strict (loosened = wrong)</button></div>
 </div>
 <div class="tabs" role="tablist"><button role="tab" id="t-grid" aria-selected="true" aria-controls="v-grid">Served × candidates</button><button role="tab" id="t-hyp" aria-selected="false" aria-controls="v-hyp">Hypotheses H0–H6 by family</button></div>
+<p class="note" id="test-banner" hidden></p>
 <div id="test-pending" class="pend" hidden><b>Test: pending.</b> <span id="test-why"></span> When main says the declared test analysis has run, regenerate with <code>--test-analysis-ran</code>; until then this page shows val only.</div>
 <div id="v-grid" role="tabpanel" aria-labelledby="t-grid">
 <div class="ctl">
@@ -517,6 +673,7 @@ BODY = r"""<main>
 </div>
 <div class="seg" role="group" aria-label="Candidates" id="f-conds"><span class="lbl">Candidates</span></div>
 <div class="legend"><span>0%</span><span class="bar" id="lg"></span><span>100%</span><span>· 50% = yellow; 75–100 is stretched so 93 and 98 differ visibly; the number is always printed. Hatched = no val run.</span></div>
+<p class="note blnote" id="blnote"></p>
 <div id="grid"></div>
 <details class="other" id="other-wrap"><summary><b>Other runs</b> (not a candidate): the crossed cell, gen5 SFT inferred with the detailed prompt (<code>v4</code>)</summary>
 <p class="note">Peter (2026-12-17): the trained model is evaluated with its training prompt <code>v4min</code> (amendment 2h); the crossed cell (trained on one prompt, inferred with another) is not a candidate. paper_val keeps it as secondary; it is shown here for the record. Its no-case row is gen5 with <code>v4</code> and no case.</p>
@@ -524,6 +681,7 @@ BODY = r"""<main>
 <p class="note" id="recs"></p>
 </div>
 <div id="v-hyp" role="tabpanel" aria-labelledby="t-hyp" hidden>
+<p class="note" id="hlegend"></p>
 <p class="note">Amendment 2f (Peter, 2026-12-17 10:14 AM ET): the primary family is <b>16 tests, Holm at α 0.05, on Granite</b>: H0, H1 (no-case accuracy), H2 (should-follow), H3 (should-depart), and H4, H5, H6 each on all four families. Directional: H1 &gt; 0, H2 &gt; 0, H3 &lt; 0, H4 and H5 &gt; 0 on should-depart; everything else two-sided. Own case and the balanced overall are shown beside, never tested. Qwen, Llama and Olmo are replications <b>outside</b> the Holm family: their colours use the uncorrected p. VAL, exploratory.</p>
 <div class="keyrow" id="hkey"></div>
 <div id="hyp"></div>
@@ -602,6 +760,7 @@ BODY = r"""<main>
   }
   function cellBtn(uid, kind, id) {
     const {col} = COLS.get(uid);
+    if (col.baseline && kind === 'e0') return '<td class="na base" title="The baseline is itself base, no equities, no case: its value is the No case served row above">= row above</td>';
     if (col.missing) return `<td class="na miss" title="${esc(col.code + ': ' + col.missing)}">${esc(col.missing)}</td>`;
     const cid = cidFor(col, SRC[kind]);
     if (kind === 'e0' && !col.e0) return '<td class="na" title="E0 (no equities) runs exist only for base with the short box prompt">–</td>';
@@ -618,7 +777,7 @@ BODY = r"""<main>
     const v = val(e), ns = notesFor(col, c, e, kind, id);
     const nf = ['F', 'D', 'U', 'R'].filter(f => c.families[f]).length;
     const n = e.N != null ? `${Math.round(e.S)}/${e.N}` : kind === 'fam' && id === 'BAL' ? `${nf} families` : (e.rels ? `${e.rels.length} rel.` : '');
-    return `<td class="c${useSens(col) ? ' sens' : ''}"><button style="--cbg:${BBScale.bg(v)};--cfg:${BBScale.fg(v)}" data-k="${esc(uid + '|' + kind + '|' + id)}" aria-expanded="false" aria-describedby="tip">` +
+    return `<td class="c${useSens(col) ? ' sens' : ''}${col.baseline ? ' base' : ''}"><button style="--cbg:${BBScale.bg(v)};--cfg:${BBScale.fg(v)}" data-k="${esc(uid + '|' + kind + '|' + id)}" aria-expanded="false" aria-describedby="tip">` +
       `<b>${f1(v)}${ns.length ? '<i class="ast">*</i>' : ''}</b><span>${esc(n)}</span></button></td>`;
   }
   const API_ALIAS = {P0: 'T0P0', P1: 'T0P1'};
@@ -628,8 +787,8 @@ BODY = r"""<main>
     const s = st && st.uid === uid ? (st.dir > 0 ? ' <span class="srt">▼</span>' : ' <span class="srt">▲</span>') : '';
     const aria = st && st.uid === uid ? (st.dir > 0 ? 'descending' : 'ascending') : 'none';
     const hz = col.missing ? '' : (useSens(col) ? `${col.sens_harness} · sensitivity` : col.harness);
-    const inner = `<strong>${esc(col.code)}</strong>${esc(col.label)}${s}<code>${esc(hz)}</code>`;
-    return `<th aria-sort="${aria}" class="${col.missing ? 'mh' : ''}">` + (sortable && !col.missing ? `<button data-sort="${esc(b.id + '|' + uid)}" title="Sort the relationship rows by this candidate">${inner}</button>` : inner) + '</th>';
+    const inner = `<strong>${esc(col.code)}</strong>${esc(col.label)}${s}<code>${esc(hz)}</code>` + (col.baseline ? '<em>reference, not a candidate</em>' : '');
+    return `<th aria-sort="${aria}" class="${col.missing ? 'mh' : ''}${col.baseline ? ' base' : ''}">` + (sortable && !col.missing ? `<button data-sort="${esc(b.id + '|' + uid)}" title="Sort the relationship rows by this candidate">${inner}</button>` : inner) + '</th>';
   }
   function table(b, cols, sortable) {
     const d = D, st = sortS[b.id];
@@ -693,7 +852,14 @@ BODY = r"""<main>
     const cid = cidFor(col, SRC[kind]), c = D.conds[cid], e = entryOf(cid, kind, id);
     const rlab = kind === 'rel' ? D.rels.find(r => r.id === id).label : kind === 'fam' ? D.fams.find(f => f.id === id).label : RLAB[kind];
     const who = b.api ? col.model : b.label;
-    let h = `<h4>${esc(who)} · ${esc(col.code)} ${esc(col.label)}</h4><div class="mu">served: ${esc(rlab)} · inference harness <code>${esc(kind === 'e0' ? 'v4box, no equities' : kind === 'nc' && col.nocase_harness ? col.nocase_harness : harnessOf(col))}</code> · condition <code>${esc(cid)}</code>${c.partial ? ' · <b>partial</b>' : ''}</div>`;
+    let h = `<h4>${esc(who)} · ${esc(col.code)}: ${esc(col.label)}</h4>`;
+    if (col.baseline) {
+      h += `<div><b>Reference, not a candidate.</b> ${kind === 'rel' || kind === 'fam' ? 'No case served: the no-case replies to the X1s of the <i>' + esc(rlab) + '</i> cells, each scored against that cell\'s key (as a candidate\'s reply to the cell would be).' : 'No case served, all X1s, vs X1\'s key.'}</div>`;
+      const bm = (c.baseline_missing || {})[id];
+      if (kind === 'rel') h += `<div class="mu">${bm ? bm + ' cells of this relationship have no baseline reply (left out)' : 'every cell of this relationship has the X1\'s no-case replies'}</div>`;
+      if (D.split === 'test') h += '<div><b>TEST, post-hoc exploratory</b> (not one of the declared tests).</div>';
+    }
+    h += `<div class="mu">served: ${esc(col.baseline ? 'no case (scored on the ' + rlab + ' cells)' : rlab)} · inference harness <code>${esc(kind === 'e0' ? 'v4box, no equities' : kind === 'nc' && col.nocase_harness ? col.nocase_harness : harnessOf(col))}</code> · condition <code>${esc(cid)}</code>${c.partial ? ' · <b>partial</b>' : ''}</div>`;
     h += `<div class="big">${f1(val(e))}%${strict ? ' (strict)' : ''} <span class="mu">95% CI ${ci(e.ci)}${c.T === 'T1' ? ' incl. seed term' : ''}</span></div>`;
     if (e.N != null) h += `<div><b>${Math.round(e.S)} / ${e.N}</b> replies counted right · ${e.cells != null ? e.cells + ' cells, ' : ''}${e.x1s} X1s</div>`;
     if (e.rels) h += `<div class="mu">Relationships in the mean: ${esc(e.rels.join(', '))}${e.missing_rels && e.missing_rels.length ? ' · <b>missing: ' + esc(e.missing_rels.join(', ')) + '</b>' : ''}</div>`;
@@ -734,7 +900,8 @@ BODY = r"""<main>
         if (hid === 'H5m' && m.holm) continue;
         const any = Object.keys(by).some(k => k === hid || k.startsWith(hid + '·'));
         if (!any) continue;
-        h += `<tr><td class="rh">${esc(lab)}</td>`;
+        const q = (D.hyp_q || {})[hid];
+        h += q ? `<tr><td class="rh">${esc(hid)}: ${esc(q)}<small>${esc(lab)}</small></td>` : `<tr><td class="rh">${esc(lab)}</td>`;
         for (const [fk] of COLS) {
           let t = null, info = null;
           if (fk === 'O') info = (by[hid] && by[hid].own_case) || (m.own[hid.split('·')[0]] || null);
@@ -771,9 +938,9 @@ BODY = r"""<main>
       const info = fk === 'BAL' ? m.bal[hid] : ((t && t.own_case) || m.own[hid]);
       return `<h4>${esc(m.model)} · ${esc(hid)} · ${fk === 'O' ? 'own case' : 'balanced (4 families)'}</h4><div class="big">${sg(info.est)} pts <span class="mu">95% CI ${sci(info.ci)}</span></div><div class="mu">Shown beside the tests; not part of the Holm family (amendment 2f).</div>`;
     }
-    if (!t || t.status === 'pending') return `<h4>${esc(m.model)} · ${esc(hid)}</h4><div><b>Pending</b>: ${esc(t ? t.A + ' − ' + t.B : '')} — a side has no complete val run yet.</div>`;
+    if (!t || t.status === 'pending') return `<h4>${esc(m.model)} · ${esc(hid)}</h4>${t && t.desc ? '<div>' + esc(t.desc) + '</div>' : ''}<div><b>Pending</b>: ${esc(t ? t.A + ' − ' + t.B : '')} — a side has no complete val run yet.</div>`;
     const [cls, lab, why] = hypStatus(t, m.holm);
-    let h = `<h4>${esc(m.model)} · ${esc(t.id)} · ${esc(FAMLAB[t.family] || t.family)}</h4><div class="mu">${esc(t.text)}</div>`;
+    let h = `<h4>${esc(m.model)} · ${esc(t.id)} · ${esc(FAMLAB[t.family] || t.family)}</h4>` + (t.desc ? `<div>${esc(t.desc)}</div><div class="mu" style="font-size:12px">${esc(t.text)}</div>` : `<div class="mu">${esc(t.text)}</div>`);
     h += `<div class="big">${sg(t.est)} pts <span class="mu">95% CI ${sci(t.ci)}</span></div>`;
     h += `<div>${esc(lab)} <span class="mu">(${esc(why)})</span> · direction declared: <b>${esc({gt: '> 0', lt: '< 0', two: 'two-sided'}[t.direction])}</b></div>`;
     h += `<div>p (declared side) ${t.p_declared != null ? t.p_declared.toFixed(4) : '–'}${m.holm ? ' · Holm p ' + (t.p_holm != null ? t.p_holm.toFixed(4) : '–') : ' · outside Holm'} · reading: ${esc(t.verdict)}</div>`;
@@ -842,6 +1009,8 @@ BODY = r"""<main>
     const useTest = split === 'test' && TEST && TEST.status !== 'pending';
     D = useTest ? TEST : VAL;                      // test (declared read, Granite) uses the same layout as val
     $('test-pending').hidden = split !== 'test' || useTest;
+    $('test-banner').hidden = !useTest;
+    if (useTest) $('test-banner').innerHTML = '<b>Test split.</b> ' + esc(TEST.why || '') + ' The grey Baseline column on test is <b>post-hoc exploratory</b> (computed after the declared read, not one of its tests).';
     const showing = split === 'val' || useTest;
     $('v-grid').hidden = tab !== 'grid' || !showing;
     $('v-hyp').hidden = tab !== 'hyp' || !showing;
@@ -868,6 +1037,9 @@ BODY = r"""<main>
     pressed(['cs-ryg', 'cs-cvd'], BBScale.mode === 'cvd' ? 'cs-cvd' : 'cs-ryg');
     $('built').textContent = `data built ${v.built_et} from paper_val output of ${v.paper_val_generated_et}`;
     $('test-why').textContent = t.why || '';
+    if (t.status !== 'pending') $('sp-test').textContent = 'Test (declared read, Granite)';
+    $('blnote').textContent = v.baseline_note || '';
+    $('hlegend').textContent = v.hyp_legend || '';
     $('sig').textContent = (v.seed_sd_upper_pts || 0).toFixed(2);
     $('f-fam').value = famF;
     $('f-models').insertAdjacentHTML('beforeend', v.blocks.map(b => `<button class="chip" data-m="${esc(b.id)}" aria-pressed="${!hidM.has(b.id)}">${esc(b.id === 'api' ? 'API models' : b.label)}</button>`).join(''));
