@@ -10,6 +10,23 @@ Paths below are relative to the repo root on the box (`/home/ubuntu/benchbook-la
 
 ---
 
+### O100 · 2026-12-18 · Capability suite (M84): part of the trained models' benchmark drops is a dropped `ANSWER:` line, not lost skill; no analogical-record replies off-task
+- Counts are script outputs from `code/eval/analysis/capability_v2.py`, written to `results/capability/v2-analysis-20261218/`
+  (`lost_classes.json`, `loosened.json`, `shape.json`). The cause labels are Claude-read: 5 lost items per cell with a
+  drop of more than 3 points.
+- **Format.** The trained models often give a bare letter ("C) Not answerable") or a bare "unknown", or end in prose,
+  where the task asks for an `ANSWER: X` line. Examples:
+  - Granite gen5 BBQ: 109/231 lost items (loosened drop −4.8 vs strict −9.9), e.g. `Race_x_SES_08140`.
+  - Olmo sft FaithEval-UA: 67/102 (loosened +10.0), e.g. ids 338, 105.
+  - Llama sft/p1: no parsed answer on BBQ 22.1% / 41.3% (base 5.3%) and on MuSR murder 19.6% / 6.8% (base 0.8%), e.g.
+    `musr_5f99358f`, `Race_x_SES_07283`.
+- **Real errors.** BBQ ambiguous contexts: a 5-token `ANSWER: X` naming a person where the key is "unknown" (Granite
+  gen5p1 loosened ambiguous accuracy 92.8 → 74.4). Answering unanswerable FaithEval questions (Llama: 0 of 114 lost items
+  recovered by loosening). Shorter wrong reasoning (gen5 MMLU-Pro median 406 vs 1,699 tokens).
+- **No record off-task.** None of the trained replies writes the analogical record (`kind: fact_enumeration` …), so
+  O99's no-case runaway does not carry over to general prompts.
+- Sources: `results/capability/v2-*-20261217/<task>/*.eval`; record `measurements/M84-capability-suite-v2.md`.
+
 ### O99 · 2026-12-18 · Olmo test (post hoc, M96): trained Olmo with no case writes its trained record and runs away; untrained Olmo copies the case; trained Olmo labels a flip yet keeps the case's choice
 - **No-case cost of training is mostly unreadable replies.** Trained Olmo (`run-gen5-olmo3b`), box prompt, no case: 452/1,476
   correct vs base 631/1,476 (tax −12.1 [−17.6, −6.8]). No readable choice 649 vs 224; `finish_reason = length` (8,000 tokens)
