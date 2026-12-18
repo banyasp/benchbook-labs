@@ -6,7 +6,7 @@ ET; split into 33 parts 2026-12-18 ~12:10 AM ET, amendment 3. Pre-result version
 `versions/M84-capability-suite-v2.v4-before-complete-20261218.md`.)
 
 Written by a Claude subagent (capability-v2 executor), from Peter's decision of ~12:15 PM ET relayed by main. Result
-section by a Claude subagent (capability-v2 analysis), 2026-12-18 7:22-7:40 AM ET.
+section by a Claude subagent (capability-v2 analysis), 2026-12-18 7:22-7:35 AM ET.
 Labels: VERIFIED (command and saved output), RECORD (read in a named record), INFERRED.
 
 ## Result (2026-12-18)
