@@ -1,8 +1,9 @@
 # M89 · 2026-12-17 · Qwen 3.5 9B's declared replication test read (amendment-2n cell set)
 
-**Status: PARTIAL (inputs recorded; the analysis has NOT run yet).** Claude subagent on main's instruction. Inputs checked and
-this record committed BEFORE any Qwen test estimate is computed or read (written 10:55-10:58 PM ET, Thu 2026-12-17). The results section is
-added when the single run finishes.
+**Status: COMPLETE.** Claude subagent on main's instruction. Inputs checked and this record committed BEFORE any Qwen test
+estimate was computed or read (inputs section written 10:55-10:56 PM ET, commit c26237418 at 10:56:04 PM ET, Thu 2026-12-17).
+Known-answer simulation 10:56:07 PM ET; the analysis ran ONCE 10:56:59-10:57:28 PM ET (`run.log`, exit 0). Results section
+added about 11:01 PM ET.
 
 ## What is declared (RECORD, `docs/TEST-DECLARATION-2026-12-15.md`)
 
@@ -112,3 +113,60 @@ The refuse-to-overwrite guard applies to the new folder. `paper-test/` and `pape
 
 None in this analysis (stored replies; Jev only at generation/scoring time, v5.3). Policy: Qwen 3.5 9B (base,
 `run-gen5-qwen35`, `run-gen5-qwen35-p1`). No Llama, Olmo or API test output is opened.
+
+## Known-answer test (VERIFIED, `simulate.json`)
+
+`--simulate` on the 2n cells (no reply read): every known difference recovered (e.g. D no-case −15.0 → −15.03, balanced
++5.25 → +5.28), 95% coverage 0.925-0.9625, toy cases exact.
+
+## Coverage (VERIFIED, `coverage.json`)
+
+Every with-case condition 2,739/2,739 cells at k 4 (10,956 replies); every no-case row 369/369 X1s, 1,476 replies; none
+partial. Loader mismatches 0 for all four with-case conditions (`mismatch` in `paper-test-2n-qwen.json`). Scoring-path audit:
+base Qwen + v4 (`qwenraw-v4B-r69h`) has 4,416 + 893 (gen2dist) replies placed by the loosened omitted-list course fallback
+(`path_audit_unexpected`); with no case 787 of 1,476 replies are loosened (`q-P1C0T0` `nocase_plain` L). Granite: 0 (M88).
+
+## Results: the 16 tests (VERIFIED, copied from `tables-qwen.md`, written by `eval.analysis.qwen_test_tables`)
+
+Qwen p = uncorrected bootstrap p on the declared side. Verdict rule in the script's docstring (Qwen p < 0.05 vs Granite Holm
+p < 0.05, M88).
+
+| H | side | Qwen test estimate [95% CI] | Qwen p (uncorrected) | Qwen strict [95% CI] | X1s | Granite test (Holm p) | verdict | Qwen val [95% CI] (p) |
+|---|---|---|---|---|---|---|---|---|
+| H0 | two | not tested (no Qwen E0 test run) | | | | -3.9 [-6.4, -1.4] (0.0180) | not tested | -1.7 [-7.0, +4.0] (0.5859) |
+| H1 | gt | -2.3 [-5.4, +0.8] | 0.9336 | -37.7 [-42.2, -33.4] | 369 | +7.0 [+3.9, +10.2] (0.0016) | does not replicate | -2.3 [-9.3, +4.3] (0.7672) |
+| H2 | gt | +28.4 [+23.9, +33.0] | 0.0001 | +28.4 [+23.9, +33.0] | 288 | +31.9 [+26.7, +37.1] (0.0016) | replicates | +26.4 [+17.5, +36.4] (0.0001) |
+| H3 | lt | -26.7 [-31.7, -21.7] | 0.0001 | -26.7 [-31.7, -21.7] | 287 | -29.1 [-33.9, -24.2] (0.0016) | replicates | -30.6 [-39.7, -21.3] (0.0001) |
+| H4·F | two | -4.1 [-5.6, -2.7] | 0.0002 | -43.5 [-46.3, -40.7] | 288 | +5.8 [+2.6, +8.9] (0.0060) | reversed | -1.3 [-2.9, +0.1] (0.0722) |
+| H4·D | gt | +10.3 [+7.8, +12.8] | 0.0001 | -6.1 [-9.2, -3.0] | 287 | -0.7 [-2.7, +1.1] (1.0000) | Qwen only | +7.1 [+2.4, +11.6] (0.0022) |
+| H4·U | two | -4.5 [-7.9, -1.1] | 0.0098 | -31.1 [-35.0, -27.0] | 305 | -3.7 [-7.5, +0.2] (0.4912) | Qwen only | -8.7 [-16.2, -1.2] (0.0248) |
+| H4·R | two | -6.2 [-11.3, -1.4] | 0.0144 | -40.0 [-45.7, -34.1] | 124 | +14.0 [+9.6, +18.7] (0.0024) | reversed | -5.8 [-14.7, +2.6] (0.2208) |
+| H5·F | two | +5.3 [+1.1, +9.3] | 0.0122 | +44.7 [+40.2, +49.0] | 288 | +8.9 [+4.4, +13.3] (0.0044) | replicates | +1.4 [-3.2, +5.9] (0.5677) |
+| H5·D | gt | +46.2 [+40.9, +51.7] | 0.0001 | +62.6 [+57.5, +67.6] | 287 | +72.0 [+67.0, +76.8] (0.0016) | replicates | +45.1 [+36.0, +54.6] (0.0001) |
+| H5·U | two | +2.0 [-3.4, +7.3] | 0.4624 | +28.5 [+22.9, +34.0] | 305 | +2.5 [-3.1, +8.0] (1.0000) | agrees: no effect | +3.7 [-5.3, +13.4] (0.4290) |
+| H5·R | two | +15.0 [+9.2, +20.9] | 0.0002 | +48.7 [+42.7, +54.6] | 124 | -0.2 [-4.3, +3.9] (1.0000) | Qwen only | +12.5 [+3.4, +22.2] (0.0046) |
+| H6·F | two | +0.5 [-4.5, +5.6] | 0.8517 | +0.5 [-4.5, +5.6] | 288 | +0.2 [-4.9, +5.3] (1.0000) | agrees: no effect | +0.4 [-4.8, +5.5] (0.8947) |
+| H6·D | two | +1.2 [-3.9, +6.4] | 0.6301 | +1.2 [-3.9, +6.4] | 287 | -1.0 [-6.1, +4.2] (1.0000) | agrees: no effect | +0.8 [-4.8, +6.2] (0.7887) |
+| H6·U | two | +4.9 [-1.0, +10.9] | 0.0998 | +4.9 [-1.0, +10.9] | 305 | +2.3 [-3.8, +8.3] (1.0000) | agrees: no effect | +2.5 [-7.6, +12.1] (0.6327) |
+| H6·R | two | +0.2 [-5.0, +5.4] | 0.9435 | +0.2 [-5.0, +5.4] | 124 | +2.1 [-3.3, +7.4] (1.0000) | agrees: no effect | -0.8 [-6.4, +4.9] (0.7747) |
+
+
+- Of Granite's 8 Holm-significant findings, 7 are testable on Qwen (H0 not run). **Replicate: H2, H3, H5·F, H5·D. Do not
+  replicate: H1. Reversed: H4·F, H4·R.** Granite's 7 nulls: 5 agree (H5·U, H6·F/D/U/R); Qwen-only effects: H4·D, H4·U, H5·R.
+- Every H1, H4 and H5 test has base Qwen + v4 on one side and rests on the loosened fallback; strict values differ widely
+  (e.g. H4·D +10.3 as scored, −6.1 strict).
+- Secondary, alignment tax (no case, box, T1 − T0): bare-prompt adapter −6.5 [−11.8, −1.3] (771/1476 vs 867/1476); detailed-
+  prompt adapter −0.1 [−5.0, +4.7].
+- Per-category accuracies with val beside: `docs/paper/results-test-qwen-20261217.md` and `tables-qwen.md`.
+
+## Pages
+
+`bash docs/site/refresh_results.sh` ran once (10:59-11:00 PM ET, exit 0). It rebuilt val pages and the Granite test view; the
+grid builder reads only `paper-test-2n/paper-test-2n.json` (`TEST_READ`), so **Qwen's test block shows "pending" on the grid**
+(VERIFIED: every Qwen test in `docs/site/xdata/grid/test.json` has status pending). A builder change is needed to show it; not
+made here (builders owned by another agent). Notebook artifact updated with the 5 changed files: version 1797566456-0a29.
+
+## What would prove this wrong
+
+A Qwen samples file whose sha256 differs from the table above; or a grid/notebook Qwen test value that differs from
+`paper-test-2n-qwen.json` once the builder reads it. Not checked: a within-Qwen Holm correction (not declared).
