@@ -135,3 +135,10 @@ The boxes still hold the old traces; the next job start's presync replaces them 
   used sample X1 ids, so they are unchanged.
 - **Ledger finalizer:** still waiting. At 01:12 AM ET, 4 of the 6 v3 `serve_and_run_local.sh` processes were alive and
   201 segments were saved.
+- **Ledger finalizer: COMPLETE (Fri 01:45:14-01:46:08 AM ET; log `logs/judge-log-merge-20261218.log`, report
+  `/home/ubuntu/revert-recovery-20261218/judge-logs/final-rebuild.json`).** The watcher stopped at 01:45:14 AM when the last
+  v3 process exited (285 segments, all matched a known log). Final ledger: **2,990,531 calls, $83.0146**. Parts: Dec 16 log
+  2,033,336 ($57.4020); gpubox-3..8 137,235 / 147,199 / 174,068 / 172,498 / 140,586 / 127,235 calls; firo's own 58,374
+  ($1.5824), of which 57,864 came from the watcher's segments; 48 lines carried over during the write. Before: 166,622
+  calls, $4.4968. Per-box offsets are set, so v4 `pull_back` now appends: at 01:46 AM `judge_log_merge.py stats` gave
+  2,991,134 calls, $83.0303. Next: re-run `bench.costs` to refresh `results/costs.json` / `COSTS.md`.
