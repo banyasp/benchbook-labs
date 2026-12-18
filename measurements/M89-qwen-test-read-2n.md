@@ -166,6 +166,14 @@ grid builder reads only `paper-test-2n/paper-test-2n.json` (`TEST_READ`), so **Q
 (VERIFIED: every Qwen test in `docs/site/xdata/grid/test.json` has status pending). A builder change is needed to show it; not
 made here (builders owned by another agent). Notebook artifact updated with the 5 changed files: version 1797566456-0a29.
 
+**Update (11:04 PM ET, main's request):** the grid and big-figure builders (v9; v8-era copies in `docs/site/versions/*.v9-before-
+per-model-test.py`) now read each model's own declared test folder (`paper-test-2n/` Granite, `paper-test-2n-qwen/`, later
+`-llama/`, `-olmo/`; a model without one stays pending); replication tooltips say "uncorrected p ... outside Holm: no
+correction". `refresh_results.sh` ran once (11:02-11:03 PM ET, exit 0). Check (VERIFIED, `python3
+code/eval/analysis/check_qwen_test_pages.py`): 498 Qwen values in `xdata/grid/test.json` (16 contrasts, 8 conditions' relationships,
+categories, no case) and `xdata/big-figure.json` test rows equal `paper-test-2n-qwen.json`, max |difference| 0; Qwen pending only
+H0; Llama and Olmo all 16 pending. Notebook updated: version 1797566612-d4dd.
+
 ## What would prove this wrong
 
 A Qwen samples file whose sha256 differs from the table above; or a grid/notebook Qwen test value that differs from

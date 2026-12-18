@@ -77,6 +77,30 @@ sys.path.insert(0, str(ROOT / "code"))
 PV = ROOT / "results/pairs-v1/eval-val/paper-val"
 TEST_READ = "paper-test-2n"   # amendment 2n (2026-12-17): the declared test read on the 2n cell set (was "paper-test", M85)
 PT = ROOT / "results/pairs-v1/eval-test" / TEST_READ        # read only with --test-analysis-ran
+# v9 (2026-12-17 ~11:10 PM ET, main): each model's test block reads its OWN declared-analysis folder (eval.analysis.paper_val
+# --split test --declared-test-read [--model ...]); Granite's folder is the base file; a model with no folder stays pending.
+TEST_READS_REPL = [("q", "Qwen 3.5 9B", "paper-test-2n-qwen"), ("l", "Llama 3.1 8B", "paper-test-2n-llama"),
+                   ("o", "Olmo 3 7B", "paper-test-2n-olmo")]
+
+
+def merge_repl_test(pv, cov, pa):
+    """Add each replication model's saved declared test read (if its folder exists) to Granite's: its conditions (own
+    prefix only), coverage, path audit, contrasts_repl and byfamily entries. Returns the source files read."""
+    srcs = []
+    for pre, lab, stem in TEST_READS_REPL:
+        f = ROOT / "results/pairs-v1/eval-test" / stem / f"{stem}.json"
+        if not f.exists():
+            continue
+        r = json.load(open(f))
+        mine = {k: v for k, v in r["conditions"].items() if k.startswith(pre + "-")}
+        pv["conditions"].update(mine)
+        cv = json.load(open(f.parent / "coverage.json"))
+        cov.update({k: v for k, v in cv.items() if k in mine})
+        pa.update(json.load(open(f.parent / "path-audit.json")))
+        pv.setdefault("contrasts_repl", {})[lab] = r["contrasts_repl"][lab]
+        pv.setdefault("byfamily", {})[lab] = r["byfamily"][lab]
+        srcs += [f"results/pairs-v1/eval-test/{stem}/{x}" for x in (f"{stem}.json", "coverage.json", "path-audit.json", "inputs.json")]
+    return srcs
 OUT = SITE / "xdata/grid"
 
 COLS = [  # cube code, plain label
@@ -400,6 +424,7 @@ def assemble(split: str, B: int):
     else:
         extra, extra_cov, check = {}, {}, None
         bf = {"extra_conditions": {}, "coverage": {}}
+        repl_srcs = merge_repl_test(pv, cov, pa)          # v9: replication models' own test folders
     # refresh (2026-12-17): paper_val now lists some of these ids itself (e.g. o-P0C0T1 = the olmo3b adapter); paper_val wins
     bfx = {k: v for k, v in bf["extra_conditions"].items() if k in BF_EXTRA and not v.get("status") and k not in pv["conditions"]}
     conds = {**pv["conditions"], **extra, **bfx}
@@ -503,7 +528,7 @@ def assemble(split: str, B: int):
            "baseline_check": bl_check, "baseline_note": BASELINE_NOTE, "hyp_q": HYP_Q, "hyp_legend": HYP_LEGEND,
            "sources": ([f"results/pairs-v1/eval-val/paper-val/{x}" for x in ("paper-val.json", "coverage.json", "path-audit.json")]
                        + ["results/pairs-v1/eval-val/paper-val/big-figure.json (Olmo SFT box, Qwen SFT detailed)"] if split == "val" else
-                       [f"results/pairs-v1/eval-test/{TEST_READ}/{x}" for x in (f"{TEST_READ}.json", "coverage.json", "path-audit.json", "inputs.json")]),
+                       [f"results/pairs-v1/eval-test/{TEST_READ}/{x}" for x in (f"{TEST_READ}.json", "coverage.json", "path-audit.json", "inputs.json")] + repl_srcs),
            "cands": CANDS, "records_only": [{"cid": k, "label": C[k]["label"]} for k in records_only], "train_line": TRAIN_LINE, "bf_generated_et": bf.get("generated_et"), "bf_extra": sorted(bfx),
            "unplaced": unplaced, "rels": [{"id": a, "label": l, "fam": f} for a, l, f in RELS],
            "fams": [{"id": a, "label": l} for a, l in FAMS], "blocks": blocks, "conds": C, "notes": notes, "hyp": hyp}
@@ -519,9 +544,12 @@ def build(test_flag: bool, B: int):
         if not f.exists():
             raise SystemExit(f"--test-analysis-ran given but {f} does not exist")
         test = assemble("test", B)
-        test["why"] = ("Test: the declared read (amendments 1-2m) on the amendment-2n cell set (2,739 cells; the 5 eval-only "
-                       "scenarios' 57 cells removed, Peter 2026-12-17; the original-set read is kept in paper-test/, M85), Granite "
-                       "only; replication models and API baselines on test are pending (not analysed in that read).")
+        done = [lab for _, lab, stem in TEST_READS_REPL if (ROOT / "results/pairs-v1/eval-test" / stem / f"{stem}.json").exists()]
+        test["why"] = ("Test: the declared reads (amendments 1-2n) on the amendment-2n cell set (2,739 cells; the 5 eval-only "
+                       "scenarios' 57 cells removed, Peter 2026-12-17; the original-set Granite read is kept in paper-test/, M85). "
+                       "Granite: paper-test-2n (M88), the 16 tests Holm-corrected. Replication models, each from its own declared "
+                       "read, outside the Holm family, uncorrected p: " + (", ".join(done) if done else "none yet")
+                       + ". Models without a declared test read and API baselines on test are pending.")
         (OUT / "test.json").write_text(json.dumps(test, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
         print(f"wrote {OUT / 'test.json'}: {len(test['conds'])} test conditions")
     else:
@@ -949,12 +977,12 @@ BODY = r"""<main>
       const info = fk === 'BAL' ? m.bal[hid] : ((t && t.own_case) || m.own[hid]);
       return `<h4>${esc(m.model)} · ${esc(hid)} · ${fk === 'O' ? 'own case' : 'balanced (4 categories)'}</h4><div class="big">${sg(info.est)} pts <span class="mu">95% CI ${sci(info.ci)}</span></div><div class="mu">Shown beside the tests; not one of the 16 declared tests (amendment 2f).</div>`;
     }
-    if (!t || t.status === 'pending') return `<h4>${esc(m.model)} · ${esc(hid)}</h4>${t && t.desc ? '<div>' + esc(t.desc) + '</div>' : ''}<div><b>Pending</b>: ${esc(t ? t.A + ' − ' + t.B : '')} — a side has no complete val run yet.</div>`;
+    if (!t || t.status === 'pending') return `<h4>${esc(m.model)} · ${esc(hid)}</h4>${t && t.desc ? '<div>' + esc(t.desc) + '</div>' : ''}<div><b>Pending</b>: ${esc(t ? t.A + ' − ' + t.B : '')} — a side has no complete run yet.</div>`;
     const [cls, lab, why] = hypStatus(t, m.holm);
     let h = `<h4>${esc(m.model)} · ${esc(t.id)} · ${esc(FAMLAB[t.family] || t.family)}</h4>` + (t.desc ? `<div>${esc(t.desc)}</div><div class="mu" style="font-size:12px">${esc(t.text)}</div>` : `<div class="mu">${esc(t.text)}</div>`);
     h += `<div class="big">${sg(t.est)} pts <span class="mu">95% CI ${sci(t.ci)}</span></div>`;
     h += `<div>${esc(lab)} <span class="mu">(${esc(why)})</span> · direction declared: <b>${esc({gt: '> 0', lt: '< 0', two: 'two-sided'}[t.direction])}</b></div>`;
-    h += `<div>p (declared side) ${t.p_declared != null ? t.p_declared.toFixed(4) : '–'}${m.holm ? ' · Holm p ' + (t.p_holm != null ? t.p_holm.toFixed(4) : '–') : ' · outside Holm'} · reading: ${esc(t.verdict)}</div>`;
+    h += `<div>${m.holm ? 'p' : 'uncorrected p'} (declared side) ${t.p_declared != null ? t.p_declared.toFixed(4) : '–'}${m.holm ? ' · Holm p ' + (t.p_holm != null ? t.p_holm.toFixed(4) : '–') : ' · replication, outside Holm: no correction'} · reading: ${esc(t.verdict)}</div>`;
     if (t.est_strict != null && Math.abs(t.est_strict - t.est) > 1e-9) h += `<div class="mu">Strict (loosened = wrong): ${sg(t.est_strict)} ${sci(t.ci_strict)}</div>`;
     h += `<div class="mu">${esc(t.A)} − ${esc(t.B)} · ${t.x1s} X1s paired${t.seed_sd_pts ? ' · seed term SD ' + t.seed_sd_pts.toFixed(2) + ' pts' : ''}</div>`;
     if (t.rels) h += '<ul>' + Object.entries(t.rels).map(([r, x]) => `<li>${esc(r)}: ${sg(x.est)} (${f1(x.a)} vs ${f1(x.b)}; n ${x.nA}, ${x.x1s} X1s)</li>`).join('') + '</ul>';

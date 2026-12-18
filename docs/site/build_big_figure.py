@@ -468,8 +468,17 @@ def main():
         R = json.load(open(PTJ))
         C = dict(R["conditions"])
         COVA = json.load(open(PTJ.parent / "coverage.json"))
+        done = []   # v9 (2026-12-17, main): each replication model's rows come from its OWN declared test folder, if it exists
+        for pre, lab, stem in (("q", "Qwen", "paper-test-2n-qwen"), ("l", "Llama", "paper-test-2n-llama"), ("o", "Olmo", "paper-test-2n-olmo")):
+            f = ROOT / "results/pairs-v1/eval-test" / stem / f"{stem}.json"
+            if f.exists():
+                mine = {k: v for k, v in json.load(open(f))["conditions"].items() if k.startswith(pre + "-")}
+                C.update(mine)
+                COVA.update({k: v for k, v in json.load(open(f.parent / "coverage.json")).items() if k in mine})
+                done.append(lab)
         data["big_test"] = {"rel": big_rows("rel", "test"), "fam": big_rows("fam", "test"), "generated_et": R["generated_et"],
-                            "note": "Test: the declared read (amendments 1-2m) on the amendment-2n cell set (2,739 cells; the 5 eval-only scenarios' 57 cells removed, Peter 2026-12-17), Granite only; other rows pending."}
+                            "note": "Test: the declared reads (amendments 1-2n) on the amendment-2n cell set (2,739 cells; the 5 eval-only scenarios' 57 cells removed, Peter 2026-12-17): Granite"
+                                    + "".join(", " + d for d in done) + " (each from its own declared read); other rows pending."}
         R, C, COVA = saved
     data["baseline_check"] = BASE_CHECK
     (SITE / "xdata").mkdir(exist_ok=True)
