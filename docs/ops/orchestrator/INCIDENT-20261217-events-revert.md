@@ -14,3 +14,11 @@
   log: the watchdog's own `daemon-restart` lines (11 of them, in `logs/orch/watchdog.log`).
 - **Rule for every agent:** never `git checkout`, `git restore`, `git stash` or `git reset` anything under
   `docs/ops/`; these files are live and written by the daemon. Commit only your own paths.
+
+**Correction (Fri 2026-12-18 12:20 AM ET, main): the revert was much wider than this record said.** VERIFIED (file mtimes 03:39:30-40Z,
+intersected with `git ls-files`): 1,757 tracked files were rewritten to HEAD, not just the two orchestrator files:
+data/store/traces 1,242, data/store/scenarios 421, data/store/transfer-hard 61, transfer-rejected 6, plus a few results
+files (results/costs.json, results/COSTS.md, results/transfer/*, results/checkpoint2/*, 8 results/pairs-v1/eval-val*).
+Their uncommitted working-copy edits (e.g. scenario `lineage` blocks) were discarded. Found by the box-sync agent
+(docs/ops/box-data-sync-20261218.md). Recovery from pre-revert box copies, an impact check on analyses run since,
+and a fix for a separate ledger overwrite are in progress: docs/ops/revert-recovery-20261218.md.
