@@ -82,7 +82,25 @@ EV = "results/pairs-v1/eval-val"
 VAL_CELLS = [f"{EV}/cells-val-m48.json", f"{EV}/cells-val-gen2dist.json"]
 # Revised compositions (cells-val-revcomp.json) and the style-swap probe (cells-val-styleswap.json) are not in the val
 # view yet: their samples' phase names need checking against the cell arms before they are matched by (arm, x1, x2).
-NOCASE_REF = {"granite": "results/nocase-ref/granite-4.2-8b/refs.jsonl", "qwen": "results/nocase-ref/qwen3.5-9b/refs.jsonl"}
+NOCASE_REF = {"granite": "results/nocase-ref/granite-4.2-8b/refs.jsonl", "qwen": "results/nocase-ref/qwen3.5-9b/refs.jsonl",
+              "llama": "results/nocase-ref/llama-3.1-8b-instruct/refs.jsonl", "olmo": "results/nocase-ref/olmo-3-7b-instruct/refs.jsonl"}
+# 2026-12-17: the current val view = the frozen .r69h cells (in-set only; TEST-DECLARATION amendment 2), with the runs
+# made on exactly these cells (all four parts of a parted run). Base Granite with the v4 prompt exists on .r69h only as a
+# patch over the pre-repair run (base-v4B-r69hpatch, 232 samples), and Olmo SFT (olmo3b) was partial at build time, so
+# neither is shown here. Keys start with r_ so they never collide with the pre-repair view's models.
+BF = "data/datasets/pairs-v1/backflip-repair/"
+VAL_CELLS_R69H = [BF + "cells-val-m48.r69h.json", BF + "cells-val-gen2dist.r69h.json"]
+MODELS_R69H = [
+    ("r_base_box", "base Granite · box prompt (T0·P0)", "granite", "base-v4boxB-r69h", "base-v4boxB-r69h-gen2dist"),
+    ("r_gen5", "SFT gen5 · v4min (T1·P0)", "granite", "sft-gen5-v4minB-r69h", "sft-gen5-v4minB-r69h-gen2dist"),
+    ("r_gen5p1", "SFT gen5-p1 · v4 (T1·P1)", "granite", [f"sft-gen5p1-v4B-r69h-p{i}of4" for i in range(1, 5)],
+     "sft-gen5p1-v4B-r69h-gen2dist"),
+    ("r_qwen_box", "base Qwen3.5 9B · box prompt", "qwen", "qwenraw-v4boxB-r69h", "qwenraw-v4boxB-r69h-gen2dist"),
+    ("r_qwen_sft", "Qwen3.5 SFT gen5 · v4min", "qwen", "qwensft-gen5-v4minB-r69h", "qwensft-gen5-v4minB-r69h-gen2dist"),
+    ("r_llama_box", "base Llama 3.1 8B · box prompt", "llama", "llamaraw-v4boxB-r69h", "llamaraw-v4boxB-r69h-gen2dist"),
+    ("r_llama_sft", "Llama 3.1 SFT gen5 · v4min", "llama", "llamasft-gen5-v4minB-r69h", "llamasft-gen5-v4minB-r69h-gen2dist"),
+    ("r_olmo_v4", "base Olmo 3 7B · v4 prompt", "olmo", "olmoraw-v4B-r69h", "olmoraw-v4B-r69h-gen2dist"),
+]
 MODELS = [  # key, label, base policy (whose F/K-prefilled no-case reference scores the unrelated arm, R118/R137), runs.
     # Samples are matched to cells by (arm, x1, x2), so replies on cells that are not in VAL_CELLS (old random draws)
     # drop out. Runs: main (cells-val + no-case control), -gen2dist (hardneg, distinguished), -randfix (M42 re-run of
@@ -116,6 +134,19 @@ REL_OF_ARM = {"self": "follows", "neighbor": "follows", "transfer": "follows", "
               "revised_same_domain_flip": "flips", "revised_transfer_flip": "flips",
               "random": "not_governed", "lookalike": "not_governed", "distinguished": "distinguished",
               "control": "no case", "nocase": "no case"}
+
+
+_served_files: dict = {}
+
+
+def served_ref(ref):
+    """Resolve a cell's inline served-case pointer 'path/to/file.json#key' (the .r69h gen2dist cells) to the case."""
+    if not ref or "#" not in str(ref):
+        return ref if isinstance(ref, dict) else None
+    f, k = ref.split("#", 1)
+    if f not in _served_files:
+        _served_files[f] = json.load(open(ROOT / f)) if (ROOT / f).exists() else {}
+    return _served_files[f].get(k)
 
 
 def jl(p):
@@ -359,9 +390,12 @@ def main():
         refs[fam] = {r["x1"]: r for r in jl(p)}
     samples = defaultdict(lambda: defaultdict(list))   # model -> (arm,x1,x2) -> samples
     runinfo, fam_of = {}, {}
-    for key, label, fam, *runs in MODELS:
+    replies = []
+    for view, mlist in (("valpre", MODELS), ("val", MODELS_R69H)):
+     for key, label, fam, *runs in mlist:
         tot = 0
         fam_of[key] = fam
+        runs = [x for r in runs for x in ([r] if isinstance(r, str) else r)]
         for rr in runs:
             if not rr or not (ROOT / EV / rr / "samples.jsonl").exists():
                 continue
@@ -370,83 +404,86 @@ def main():
             for s in ss:
                 k = (s["phase"], s["x1"], s.get("x2") or "-")
                 samples[key][k].append((rr, s))
-        runinfo[key] = {"label": label, "runs": [x for x in runs if x], "n_samples": tot, "ref": fam}
-    vcells = []
-    for p in VAL_CELLS:
-        for c in json.load(open(ROOT / p)):
-            if not c.get("in_set", True):           # 2026-12-15 (O73, R140): out-of-set cells (e.g. X1 has no trace)
-                continue
-            vcells.append((p, c))
-    for x1 in sorted({c["x1"] for _, c in vcells if c["arm"] != "hardneg" and c["arm"] != "distinguished"}):
-        vcells.append(("control", {"arm": "control", "x1": x1, "x2": None, "cell": f"control|{x1}", "chain": [x1]}))
-    replies = []
-    sealed = []
-    n_ng = Counter()
-    for src, c in vcells:
-        arm = c["arm"]
-        x1, x2 = c["x1"], c.get("x2")
-        # A val cell whose served case is a test-split scenario (found 2026-12-12: one random cell) would put test text
-        # in the page: keep its scores, withhold the served case id, the chain and the raw replies.
-        if x2 and split_of(scen(x2)) == "test":
-            sealed.append(c["cell"])
-            c = dict(c, chain=[x1])
-            x2 = None
-        f = feats(x1)
-        if arm in ("hardneg", "distinguished"):
-            sc = served2.get(c["cell"])
-        else:
-            sc = (scen(x2) or {}).get("case") if x2 else None
-        f2 = scen(x2) if x2 else None
-        vg = val_gold.get(c["cell"], {})
-        row = dict(f)
-        row.update({"ds": "val", "id": c["cell"], "arm": arm, "src": c.get("src_arm") or "", "rel": REL_OF_ARM.get(arm, "?"),
-                    "via": ("set" if vg.get("via") else ("null" if vg else ("set" if REL_OF_ARM.get(arm) == "flips" else "null"))),
-                    "author": "eval cell (no target)", "grounded": "n/a", "part": "val", "fmt": Path(src).name,
-                    "x1": x1, "x2": x2 or "", "fam2": (f2 or {}).get("family", "") if x2 else "",
-                    "dom2": (f2 or {}).get("domain", "") if x2 else "", "wc": wc_of_case(sc), "cell": c["cell"],
-                    "choice": f"LIVE-{c.get('key') or f.get('x1gold')}", "keyok": "key = X1 gold" if (c.get("key") or f.get("x1gold")) == f.get("x1gold") else "key ≠ X1 gold (revised)"})
-        row["xdom"] = "no case" if not x2 else ("same domain" if row["dom2"] == row.get("dom1") else "cross domain")
-        rows.append(row)
-        res = {}
-        ng = arm in NG_ARMS
-        far = c.get("m48_far", True)
-        for key, *_ in MODELS:
-            ss = samples[key].get((arm, x1, (c.get("x2") or "-")), [])
-            if not ss:
-                continue
-            ss = sorted(ss, key=lambda t: t[1]["idx"])
-            ref = (refs[fam_of[key]].get(x1) or {}).get("ref")
-            out = []
-            for rr, s in ss:
-                raw = ROOT / EV / rr / s["raw_path"]
-                txt = raw.read_text() if raw.exists() else None
-                vf = verdict_fields(txt or "")
-                ch = s.get("translated_choice")
-                if ng:   # R137: vs the base no-case reference; not scored on a non-far cell or without a reference
-                    ok = (float(str(ch or "").replace("LIVE-", "", 1) == ref) if (far and ref) else None)
-                    n_ng[(key, "scored" if ok is not None else "unscored")] += 1
-                else:
-                    ok = s.get("correct")
-                d = {"i": s["idx"], "ok": ok, "ch": ch, "rel": s.get("model_relation"), "via": vf["via"],
-                     "off": s.get("off_menu"),
-                     "t": ((store.put(txt) if key not in LATE_MODELS else ("defer", txt))
-                           if s["idx"] == 0 and c["cell"] not in sealed else -1)}
-                if ng:
-                    d["kok"] = s.get("correct")
-                out.append(d)
-            res[key] = out
-        replies.append(res)
-        tx = {"case": store.put(json.dumps(sc, ensure_ascii=False)) if (sc and arm in ("hardneg", "distinguished")) else -1,
-              "viagold": vg.get("via"), "strip": c.get("strip_cond"), "stripped": c.get("stripped"),
-              "sealed": c["cell"] in sealed}
-        if ng:
-            tx["far"] = far
-            tx["ref"] = {fam: [(R.get(x1) or {}).get("ref"), (R.get(x1) or {}).get("self_agreement"),
-                               (R.get(x1) or {}).get("n_valid")] for fam, R in refs.items()}
-        texts.append(tx)
-        chains.append(c.get("chain") or [])
-    print("val rows", sum(1 for x in rows if x["ds"] == "val"), "sealed (served case is test-split):", sealed, file=sys.stderr)
-    print("not_governed replies vs base reference:", dict(sorted(n_ng.items())), file=sys.stderr)
+        runinfo[key] = {"label": label, "runs": [x for x in runs if x], "n_samples": tot, "ref": fam, "view": view}
+
+    def add_val(ds, cell_paths, models):
+        """Val cells + model replies as dataset `ds` (2026-12-17: refactored so the .r69h cells can be a second view)."""
+        vcells = []
+        for p in cell_paths:
+            for c in json.load(open(ROOT / p)):
+                if not c.get("in_set", True):           # 2026-12-15 (O73, R140): out-of-set cells (e.g. X1 has no trace)
+                    continue
+                vcells.append((p, c))
+        for x1 in sorted({c["x1"] for _, c in vcells if c["arm"] != "hardneg" and c["arm"] != "distinguished"}):
+            vcells.append(("control", {"arm": "control", "x1": x1, "x2": None, "cell": f"control|{x1}", "chain": [x1]}))
+        sealed = []
+        n_ng = Counter()
+        for src, c in vcells:
+            arm = c["arm"]
+            x1, x2 = c["x1"], c.get("x2")
+            # A val cell whose served case is a test-split scenario (found 2026-12-12: one random cell) would put test text
+            # in the page: keep its scores, withhold the served case id, the chain and the raw replies.
+            if x2 and split_of(scen(x2)) == "test":
+                sealed.append(c["cell"])
+                c = dict(c, chain=[x1])
+                x2 = None
+            f = feats(x1)
+            if arm in ("hardneg", "distinguished"):   # .r69h gen2dist cells carry their served case inline
+                sc = served2.get(c["cell"]) or served_ref(c.get("served_case"))
+            else:
+                sc = (scen(x2) or {}).get("case") if x2 else None
+            f2 = scen(x2) if x2 else None
+            vg = val_gold.get(c["cell"], {})
+            row = dict(f)
+            row.update({"ds": ds, "id": c["cell"], "arm": arm, "src": c.get("src_arm") or "", "rel": REL_OF_ARM.get(arm, "?"),
+                        "via": ("set" if vg.get("via") else ("null" if vg else ("set" if REL_OF_ARM.get(arm) == "flips" else "null"))),
+                        "author": "eval cell (no target)", "grounded": "n/a", "part": "val", "fmt": Path(src).name,
+                        "x1": x1, "x2": x2 or "", "fam2": (f2 or {}).get("family", "") if x2 else "",
+                        "dom2": (f2 or {}).get("domain", "") if x2 else "", "wc": wc_of_case(sc), "cell": c["cell"],
+                        "choice": f"LIVE-{c.get('key') or f.get('x1gold')}", "keyok": "key = X1 gold" if (c.get("key") or f.get("x1gold")) == f.get("x1gold") else "key ≠ X1 gold (revised)"})
+            row["xdom"] = "no case" if not x2 else ("same domain" if row["dom2"] == row.get("dom1") else "cross domain")
+            rows.append(row)
+            res = {}
+            ng = arm in NG_ARMS
+            far = c.get("m48_far", True)
+            for key, *_ in models:
+                ss = samples[key].get((arm, x1, (c.get("x2") or "-")), [])
+                if not ss:
+                    continue
+                ss = sorted(ss, key=lambda t: t[1]["idx"])
+                ref = (refs[fam_of[key]].get(x1) or {}).get("ref")
+                out = []
+                for rr, s in ss:
+                    raw = ROOT / EV / rr / s["raw_path"]
+                    txt = raw.read_text() if raw.exists() else None
+                    vf = verdict_fields(txt or "")
+                    ch = s.get("translated_choice")
+                    if ng:   # R137: vs the base no-case reference; not scored on a non-far cell or without a reference
+                        ok = (float(str(ch or "").replace("LIVE-", "", 1) == ref) if (far and ref) else None)
+                        n_ng[(key, "scored" if ok is not None else "unscored")] += 1
+                    else:
+                        ok = s.get("correct")
+                    d = {"i": s["idx"], "ok": ok, "ch": ch, "rel": s.get("model_relation"), "via": vf["via"],
+                         "off": s.get("off_menu"),
+                         "t": ((store.put(txt) if key not in LATE_MODELS or ds != "valpre" else ("defer", txt))
+                               if s["idx"] == 0 and c["cell"] not in sealed else -1)}
+                    if ng:
+                        d["kok"] = s.get("correct")
+                    out.append(d)
+                res[key] = out
+            replies.append(res)
+            tx = {"case": store.put(json.dumps(sc, ensure_ascii=False)) if (sc and arm in ("hardneg", "distinguished")) else -1,
+                  "viagold": vg.get("via"), "strip": c.get("strip_cond"), "stripped": c.get("stripped"),
+                  "sealed": c["cell"] in sealed}
+            if ng:
+                tx["far"] = far
+                tx["ref"] = {fam: [(R.get(x1) or {}).get("ref"), (R.get(x1) or {}).get("self_agreement"),
+                                   (R.get(x1) or {}).get("n_valid")] for fam, R in refs.items()}
+            texts.append(tx)
+            chains.append(c.get("chain") or [])
+        print(ds, "rows", sum(1 for x in rows if x["ds"] == ds), "sealed (served case is test-split):", sealed, file=sys.stderr)
+        print("not_governed replies vs base reference:", dict(sorted(n_ng.items())), file=sys.stderr)
+    add_val("valpre", VAL_CELLS, MODELS)   # pre-repair cells (superseded); key renamed from "val" 2026-12-17
 
     # ---- 2026-12-17: gen5 and its per-model / P1 sets, then gen5's deferred val replies (keeps old shards stable)
     add_gens(LATE_GENS)
@@ -458,6 +495,9 @@ def main():
                     d["t"] = store.put(d["t"][1])
                     n_def += 1
     print("late-model val reply texts stored after the late gens:", n_def, file=sys.stderr)
+    # ---- 2026-12-17 (main, relaying Peter's request): the val view on the frozen .r69h cells, the ones every current
+    # result reads. Stored last, so every earlier shard stays byte-identical.
+    add_val("val", VAL_CELLS_R69H, MODELS_R69H)
     by_cell = {(x["ds"], x["cell"]): x["id"] for x in rows}
     n_twin = Counter()
     for x, tx in zip(rows, texts):
@@ -480,10 +520,11 @@ def main():
     starts = store.write()
     et = datetime.now(timezone(timedelta(hours=-5))).strftime("%Y-%m-%d %H:%M ET")
     index = {"built": et, "n": len(rows), "cols": COLS, "dict": dicts, "col": cols, "text": texts, "chain": chains,
-             "replies": replies, "models": [{"key": k, **runinfo[k]} for k, *_ in MODELS], "tstarts": starts,
+             "replies": replies, "models": [{"key": k, **runinfo[k]} for k, *_ in MODELS + MODELS_R69H], "tstarts": starts,
              "test": test, "tokens": token_stats(),
              "datasets": [{"key": k, "label": lab, "path": p} for k, lab, p in GENS + LATE_GENS] +
-                         [{"key": "val", "label": "val eval cells (+ no-case control)", "path": ", ".join(VAL_CELLS)}]}
+                         [{"key": "val", "label": "val eval cells, frozen .r69h (+ no-case control)", "path": ", ".join(VAL_CELLS_R69H)},
+                          {"key": "valpre", "label": "val eval cells, pre-repair (superseded)", "path": ", ".join(VAL_CELLS)}]}
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
     print("texts", sum(len(s) for s in store.shards), "shards", len(store.shards), file=sys.stderr)
     summary = {"built": et, "arm_by_ds": {}, "test_cells_by_arm": test["cells_by_arm"]}

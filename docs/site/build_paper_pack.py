@@ -4,8 +4,11 @@ need ... with a very, very high rigor bar").
 Writes docs/site/paper-pack.html and pp-{method,data,training,eval,related,threats,glossary}.html, plus
 docs/site/xdata/pp-relwork.json. Numbers that come from data are read here, never typed:
   - val results: results/pairs-v1/eval-val/central/central.json (eval.analysis.central_compare, M64);
-  - cells per arm x split: data/datasets/pairs-v1/cells-*.json with the frozen .r69g overlays
-    (data/datasets/pairs-v1/backflip-repair/, M73) for in_set marks; eval sets = the .r69g complete files;
+  - cells per arm x split: data/datasets/pairs-v1/cells-*.json with the frozen .r69h overlays
+    (data/datasets/pairs-v1/backflip-repair/, M73) for in_set marks; eval sets = the .r69h complete files, test m49 =
+    cells-test-m49.r69h-rf4.json (amendment 2a). 2026-12-17 (Claude subagent, main's request): moved from .r69g to
+    .r69h (test declaration amendment 2; .r69h = .r69g + distinguished cells treated as flip family, M73); the .r69g
+    version of this builder is in versions/build_paper_pack.v-before-r69h-20261217.py.
   - anchors per split / domain: the scenario store (pipeline.store.Store);
   - SFT rows per arm: results/sft/<gen>/golden.jsonl meta.arm;
   - related work: docs/site/src/paper-pack-relwork.json (a catalogue of the works cited in context/research/*.md,
@@ -46,8 +49,11 @@ def orig(c: dict) -> str:
     return (c.get("repair_m69") or {}).get("from_cell") or re.sub(r"-r69[a-z]*$", "", c.get("cell") or "")
 
 
+FROZEN = "r69h"   # the frozen cell set every current result reads (TEST-DECLARATION amendment 2; M73)
+
+
 def arm_counts() -> dict:
-    """Universe (all built cells, by X1 split, in_set from the .r69g overlay) and the declared eval files (.r69g)."""
+    """Universe (all built cells, by X1 split, in_set from the .r69h overlay) and the declared eval files (.r69h)."""
     from pipeline.store import Store
     st = Store()
     cache: dict[str, str | None] = {}
@@ -70,7 +76,7 @@ def arm_counts() -> dict:
                     "lookalike": DS / "cells-lookalike.json"}.items():
         ov = {}
         for sp in ("train", "val", "test"):
-            f = NEW / f"cells-{name}-{sp}.r69g.json"
+            f = NEW / f"cells-{name}-{sp}.{FROZEN}.json"
             if f.exists():
                 for i, c in enumerate(load_cells(f)):
                     ov[(sp, orig(c) or f"{name}#{i}")] = c
@@ -81,16 +87,19 @@ def arm_counts() -> dict:
             d[0] += 1
             d[1] += (o or c).get("in_set", True) is not False
     for sp in ("train", "val", "test"):
-        f = NEW / f"cells-revised-comp-{sp}-{sp}.r69g.json"
+        f = NEW / f"cells-revised-comp-{sp}-{sp}.{FROZEN}.json"
         ov = {orig(c): c for c in load_cells(f)} if f.exists() else {}
         for c in load_cells(DS / f"cells-revised-comp-{sp}.json"):
             d = uni["rc:" + c["arm"]][sp]          # C′ v2.1 and its compositions (not cells-full's C′ v1)
             d[0] += 1
             d[1] += (ov.get(c["cell"]) or c).get("in_set", True) is not False
     ev: dict = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0]))
-    for f in sorted(NEW.glob("cells-val-*.r69g.json")) + sorted(NEW.glob("cells-test-*.r69g.json")):
+    # test m49: the RF4-deduplicated file every test read uses (amendment 2a), counted under the name cells-test-m49
+    tests = [f for f in sorted(NEW.glob(f"cells-test-*.{FROZEN}.json")) if f.name != f"cells-test-m49.{FROZEN}.json"]
+    tests += [NEW / f"cells-test-m49.{FROZEN}-rf4.json"]
+    for f in sorted(NEW.glob(f"cells-val-*.{FROZEN}.json")) + tests:
         for c in load_cells(f):
-            d = ev[f.name.replace(".r69g.json", "")][c["arm"]]
+            d = ev[re.sub(r"\.r69[a-z]+(-rf4)?\.json$", "", f.name)][c["arm"]]
             d[0] += 1
             d[1] += c.get("in_set", True) is not False
     anchors = [l.strip() for l in (DS / "full-anchors.txt").read_text().splitlines() if l.strip() and not l.startswith("#")]
@@ -586,7 +595,8 @@ def data_page(ac: dict, sr: dict) -> None:
 <section class="band"><div class="wrap">
 <p class="meta">Paper pack · Data</p>
 <h1>Real decisions become live scenarios; recorded operators derive the served cases, so the right reading is known by construction</h1>
-<p class="lede">{a.get('train', 0) + a.get('val', 0) + a.get('test', 0) + a.get('eval-only', 0):,} anchor scenarios (X1) extracted from published national-security decisions; one whole domain held out for test; every derived case carries its operator lineage. Counts below are recomputed by this build from the frozen <code>.r69g</code> cell files. {V}</p>
+<p class="lede">{a.get('train', 0) + a.get('val', 0) + a.get('test', 0) + a.get('eval-only', 0):,} anchor scenarios (X1) extracted from published national-security decisions; one whole domain held out for test; every derived case carries its operator lineage. Counts below are recomputed by this build from the frozen <code>.r69h</code> cell files. {V}</p>
+<p class="callout amber"><b>Updated 2026-12-17 (Claude subagent, on main's request):</b> this page was built on the <code>.r69g</code> cells; it now reads <code>.r69h</code>, the set every current result and the test declaration use (amendment 2; amendment 2a for the RF4-deduplicated test m49 file). <code>.r69h</code> = <code>.r69g</code> except distinguished cells whose stripped condition is a flagged back-flip: moved to the repaired X1 if X1 itself was repaired, otherwise out of set (Peter, 2026-12-16 ~6:30 PM ET; M73). All other cells are identical to <code>.r69g</code> (M73). The <code>.r69g</code> version of this page is kept in <code>docs/site/versions/pp-data.v-before-r69h-20261217.html</code>. {R}</p>
 <div class="kpis">
 <div class="kpi b"><b>{a.get('train', 0)} · {a.get('val', 0)} · {a.get('test', 0)}</b><span>anchors train · val · test (+{a.get('eval-only', 0)} eval-only) {V}</span></div>
 <div class="kpi b"><b>{fm.get('train', 0)} · {fm.get('val', 0)} · {fm.get('test', 0)}</b><span>source families per split; splits are by family {V}</span></div>
@@ -641,14 +651,14 @@ def data_page(ac: dict, sr: dict) -> None:
 
 <section class="band sec" id="arms"><div class="wrap">
 <h2>Cells per relationship and split, eval sets, and SFT rows</h2>
-<p>"Built" counts every cell in the pairs-v1 source files (<code>cells-full</code>, <code>cells-full-ext</code>, <code>cells-lookalike</code>, <code>cells-revised-comp-*</code>) by the X1's split; the large number is in set under the frozen <code>.r69g</code> marks, the small one all built. The eval columns count in-set cells (small: all) in the files the runs read: val = <code>cells-val-m48.r69g</code> (main), <code>cells-val-gen2dist.r69g</code> (distinguished, hard negative) and <code>cells-val-revcomp.r69g</code> (C′ v2.1 and compositions); test read 1 = <code>cells-test-m49.r69g</code> + <code>cells-test-gen2dist.r69g</code>; the revised compositions on test belong to the declared read 2. Hover a number for its file. Rows "revised C′ v1" (pairs-v1, <code>cells-full</code>) and "revised C′ v2.1" (<code>cells-revised-comp-*</code>, the source of gen4/gen5's revised rows) are different case versions. SFT rows are training rows by <code>meta.arm</code>. Distinguished and hard-negative cells are built from these source cells by the code strip (gen2 cells), so they have no "built" count here. {V}</p>
+<p>"Built" counts every cell in the pairs-v1 source files (<code>cells-full</code>, <code>cells-full-ext</code>, <code>cells-lookalike</code>, <code>cells-revised-comp-*</code>) by the X1's split; the large number is in set under the frozen <code>.r69h</code> marks, the small one all built. The eval columns count in-set cells (small: all) in the files the runs read: val = <code>cells-val-m48.r69h</code> (main), <code>cells-val-gen2dist.r69h</code> (distinguished, hard negative) and <code>cells-val-revcomp.r69h</code> (C′ v2.1 and compositions); test read 1 = <code>cells-test-m49.r69h-rf4</code> + <code>cells-test-gen2dist.r69h</code>; the revised compositions on test belong to the declared read 2. Hover a number for its file. Rows "revised C′ v1" (pairs-v1, <code>cells-full</code>) and "revised C′ v2.1" (<code>cells-revised-comp-*</code>, the source of gen4/gen5's revised rows) are different case versions. SFT rows are training rows by <code>meta.arm</code>. Distinguished and hard-negative cells are built from these source cells by the code strip (gen2 cells), so they have no "built" count here. {V}</p>
 {arms_table(ac, sr)}
 <ul>
-<li>Test read 1 in-set total: m49 {ev_total(ac, 'cells-test-m49')} + gen2dist {ev_total(ac, 'cells-test-gen2dist')} cells, k = 4 replies each (Amendment 1). {V}</li>
-<li><b>Contradiction to resolve:</b> the test declaration says read 1's revised arm has 143 C′ v1 cells; <code>cells-test-m49.json</code> (original and <code>.r69g</code>) has {ac['eval'].get('cells-test-m49', {}).get('revised', [0])[0]}. The 143 is the built count in <code>cells-full</code> for test X1s. {V}</li>
+<li>Test read 1 in-set total: m49 {ev_total(ac, 'cells-test-m49')} + gen2dist {ev_total(ac, 'cells-test-gen2dist')} cells, k = 4 replies each (amendments 2, 2a). {V}</li>
+<li><b>Contradiction to resolve:</b> the test declaration says read 1's revised arm has 143 C′ v1 cells; <code>cells-test-m49.json</code> (original and <code>.r69h-rf4</code>) has {ac['eval'].get('cells-test-m49', {}).get('revised', [0])[0]}. The 143 is the built count in <code>cells-full</code> for test X1s. {V}</li>
 <li>Scale of what is trained on: gen5 has no rows from the extension arms (cross-domain neighbor / non-flip, flip-neighbor) or from revised transfer flip and the cross-domain revised compositions; those are eval-only, i.e. held-out compositions. {V}</li>
 </ul>
-<p class="src"><b>Sources:</b> computed by <code>build_paper_pack.arm_counts</code> and <code>sft_rows</code> (this build) from <code>data/datasets/pairs-v1/</code>, <code>data/datasets/pairs-v1/backflip-repair/*.r69g.json</code> and <code>results/sft/{{gen3-first,gen4,gen5}}/golden.jsonl</code>. Cross-checks against records: out-of-set flip cells by split match M73's table (same_domain_flip 40/7/33, transfer_flip 11/4/13, flip_neighbor 28/6/23, plus 9 POW cells in train); gen4 − gen5 per arm sums to the 61 dropped rows of M72.</p>
+<p class="src"><b>Sources:</b> computed by <code>build_paper_pack.arm_counts</code> and <code>sft_rows</code> (this build) from <code>data/datasets/pairs-v1/</code>, <code>data/datasets/pairs-v1/backflip-repair/*.r69h.json</code> (test m49: <code>*.r69h-rf4.json</code>) and <code>results/sft/{{gen3-first,gen4,gen5}}/golden.jsonl</code>. Cross-checks against records: out-of-set flip cells by split match M73's table (same_domain_flip 40/7/33, transfer_flip 11/4/13, flip_neighbor 28/6/23, plus 9 POW cells in train); gen4 − gen5 per arm sums to the 72 dropped rows of M72's final build (61 + 11 distinguished rows repaired only in a transfer parent; corrected 2026-12-17, this line said 61, the count of the superseded r69g build).</p>
 </div></section>
 
 <section class="band sec alt" id="ng"><div class="wrap">
@@ -662,16 +672,17 @@ def data_page(ac: dict, sr: dict) -> None:
 </div></section>
 
 <section class="band sec" id="repair"><div class="wrap">
-<h2>Today's back-flip repair (M69, M73) and the frozen <code>.r69g</code> cells</h2>
+<h2>The back-flip repair (M69, M73) and the frozen <code>.r69h</code> cells</h2>
 <p><b>The problem (R123, O69).</b> A flip cell serves a case whose single would_change item, the back-flip, should hold in the live X1, so X1's own verdict is right and <code>via</code> names it. The audit found the back-flip often rested on a fact X1 left unstated (1,519 of 2,272 flip cells flagged, M60). Peter's rule (2026-12-15): facts a flip condition turns on are stated. {R}</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Step</th><th>Train</th><th>Val</th><th>Test</th><th>Record</th></tr></thead><tbody>
 <tr><td>Route (i): add one normal-state fact to X1 (new version), re-render, re-gate</td><td>193 of 244 conditions repaired</td><td>28 of 39</td><td>123 of 169</td><td>M69, M73</td></tr>
 <tr><td>Unrepairable units (judgment, give-away, future outcome, gate failures)</td><td>51</td><td>11</td><td>46</td><td>M73; R146</td></tr>
 <tr><td>Their flip cells taken out of set (same_domain_flip / transfer_flip / flip_neighbor)</td><td>40 / 11 / 28</td><td>7 / 4 / 6</td><td>33 / 13 / 23</td><td>M73; Peter ~4 PM ET</td></tr>
+<tr><td>Distinguished cells whose decisive (stripped) back-flip is not stated in X1: out of set in <code>.r69h</code> (moved to X1@vN when X1 itself was repaired: 44 / 11 / 33)</td><td>48 (gen3-m49 train cells)</td><td>9</td><td>54</td><td>M73 (<code>.r69h</code>); Peter ~6:30 PM ET</td></tr>
 <tr><td>Fact wording redo (no attribution as a hedge, state_fact.v3)</td><td>assessment-like 67 → 53 of 193</td><td>9 → 6 of 28</td><td>39 → 27 of 123</td><td>M73; O86</td></tr>
 </tbody></table></div>
 <ul>
-<li><b>Scope (Peter, 2026-12-16 evening): repaired facts are used only inside flip cells</b> (same_domain_flip, transfer_flip, flip_neighbor and their style-swap counterparts). Every other cell keeps its original X1 and served case, because the other arms were derived from the original case; a scenario may exist in two forms (<code>.r69g</code>, built 5:15 PM ET). The C′ carry was undone (<code>.r69f</code>). {R}</li>
+<li><b>Scope (Peter, 2026-12-16 evening): repaired facts are used only inside flip cells</b> (same_domain_flip, transfer_flip, flip_neighbor and their style-swap counterparts). Every other cell keeps its original X1 and served case, because the other arms were derived from the original case; a scenario may exist in two forms (<code>.r69g</code>, built 5:15 PM ET). Distinguished cells count as flip family (<code>.r69h</code>, ~6:30 PM ET; the frozen set). The C′ carry was undone (<code>.r69f</code>). {R}</li>
 <li><b>Side effects to report:</b> the added facts are worded as findings more often than the facts around them (ratio 1.68-1.90 against the 1.5× gate, which fails by design; O86), a lexical cue for the repaired condition; transfer_flip back-flips still often fail to hold on the live trace (val v2 2 of 5, test v2 13 of 26; R146); the val results in this pack predate the repair and use the original cells. {R}</li>
 <li><b>Test data was repaired, test results were not read</b> (M73). Say so in the paper: the test cells were edited after Peter had seen val results, but before any test reply existed. {R}</li>
 </ul>
