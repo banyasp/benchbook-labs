@@ -239,12 +239,19 @@ def partial_note(cov, missing_runs):
     return s
 
 
-def build(test_flag: bool, B: int):
-    pv = json.load(open(PV / "paper-val.json"))
-    cov = json.load(open(PV / "coverage.json"))
-    pa = json.load(open(PV / "path-audit.json"))
-    extra, extra_cov, check = extra_conditions(pv, B)
-    bf = json.load(open(PV / "big-figure.json"))
+def assemble(split: str, B: int):
+    """The page data for one split, from paper_val's saved output of that split. Test (only via --test-analysis-ran): the
+    declared single read, results/pairs-v1/eval-test/paper-test/paper-test.json as saved; no builder-side extras there."""
+    base = PV if split == "val" else PT
+    pv = json.load(open(base / f"paper-{split}.json"))
+    cov = json.load(open(base / "coverage.json"))
+    pa = json.load(open(base / "path-audit.json"))
+    if split == "val":
+        extra, extra_cov, check = extra_conditions(pv, B)
+        bf = json.load(open(PV / "big-figure.json"))
+    else:
+        extra, extra_cov, check = {}, {}, None
+        bf = {"extra_conditions": {}, "coverage": {}}
     # refresh (2026-12-17): paper_val now lists some of these ids itself (e.g. o-P0C0T1 = the olmo3b adapter); paper_val wins
     bfx = {k: v for k, v in bf["extra_conditions"].items() if k in BF_EXTRA and not v.get("status") and k not in pv["conditions"]}
     conds = {**pv["conditions"], **extra, **bfx}
@@ -335,26 +342,36 @@ def build(test_flag: bool, B: int):
         hyp.append({"model": lab, "pre": pre, "holm": holm, "tests": tests, "bal": bal, "own": own})
 
     now = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %I:%M %p ET")
-    val = {"split": "val", "built_et": now, "paper_val_generated_et": pv.get("generated_et"), "B_draws": (pv.get("B_draws") or (pv.get("B") if isinstance(pv.get("B"), int) else None)),
+    val = {"split": split, "built_et": now, "paper_val_generated_et": pv.get("generated_et"), "B_draws": (pv.get("B_draws") or (pv.get("B") if isinstance(pv.get("B"), int) else None)),
            "seed_sd_upper_pts": pv.get("seed_sd_upper_pts"), "known_answer_check": check,
-           "sources": ["results/pairs-v1/eval-val/paper-val/paper-val.json", "results/pairs-v1/eval-val/paper-val/coverage.json",
-                       "results/pairs-v1/eval-val/paper-val/path-audit.json",
-                       "results/pairs-v1/eval-val/paper-val/big-figure.json (Olmo SFT box, Qwen SFT detailed)"],
+           "sources": ([f"results/pairs-v1/eval-val/paper-val/{x}" for x in ("paper-val.json", "coverage.json", "path-audit.json")]
+                       + ["results/pairs-v1/eval-val/paper-val/big-figure.json (Olmo SFT box, Qwen SFT detailed)"] if split == "val" else
+                       [f"results/pairs-v1/eval-test/paper-test/{x}" for x in ("paper-test.json", "coverage.json", "path-audit.json", "inputs.json")]),
            "cands": CANDS, "records_only": [{"cid": k, "label": C[k]["label"]} for k in records_only], "train_line": TRAIN_LINE, "bf_generated_et": bf.get("generated_et"), "bf_extra": sorted(bfx),
            "unplaced": unplaced, "rels": [{"id": a, "label": l, "fam": f} for a, l, f in RELS],
            "fams": [{"id": a, "label": l} for a, l in FAMS], "blocks": blocks, "conds": C, "notes": notes, "hyp": hyp}
+    return val
+
+
+def build(test_flag: bool, B: int):
+    val = assemble("val", B)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "val.json").write_text(json.dumps(val, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
     if test_flag:
         f = PT / "paper-test.json"
         if not f.exists():
             raise SystemExit(f"--test-analysis-ran given but {f} does not exist")
-        raise SystemExit("test rendering is not wired yet: map paper-test.json like val (same keys) once it exists")
-    (OUT / "test.json").write_text(json.dumps({"split": "test", "status": "pending", "built_et": now,
-                                               "why": "The declared single test analysis has not been released to this page. "
-                                                      "The builder did not read results/pairs-v1/eval-test/."}))
-    print(f"wrote {OUT / 'val.json'} ({(OUT / 'val.json').stat().st_size / 1e3:.0f} kB): {len(C)} conditions, "
-          f"{len(blocks)} blocks, {sum(len(h['tests']) for h in hyp)} hypothesis rows; test pending")
+        test = assemble("test", B)
+        test["why"] = ("Test: the declared single read (amendments 1-2m), Granite only; replication models and API baselines on "
+                       "test are pending (not analysed in that read).")
+        (OUT / "test.json").write_text(json.dumps(test, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+        print(f"wrote {OUT / 'test.json'}: {len(test['conds'])} test conditions")
+    else:
+        (OUT / "test.json").write_text(json.dumps({"split": "test", "status": "pending", "built_et": val["built_et"],
+                                                   "why": "The declared single test analysis has not been released to this page. "
+                                                          "The builder did not read results/pairs-v1/eval-test/."}))
+    print(f"wrote {OUT / 'val.json'} ({(OUT / 'val.json').stat().st_size / 1e3:.0f} kB): {len(val['conds'])} conditions, "
+          f"{len(val['blocks'])} blocks, {sum(len(h['tests']) for h in val['hyp'])} hypothesis rows")
     return val
 
 
@@ -541,7 +558,7 @@ BODY = r"""<main>
   const sci = c => c ? `[${sg(c[0])}, ${sg(c[1])}]` : '';
   const $ = id => document.getElementById(id);
   const tip = $('tip'), panel = $('panel');
-  let D = null, TEST = null, split = 'val', strict = false, tab = 'grid';
+  let D = null, VAL = null, TEST = null, split = 'val', strict = false, tab = 'grid';
   const hidM = new Set(), hidC = new Set();
   let famF = 'all';
   const sortS = {};
@@ -822,8 +839,10 @@ BODY = r"""<main>
 
   function pressed(ids, on) { for (const id of ids) $(id).setAttribute('aria-pressed', String(id === on)); }
   function render() {
-    $('test-pending').hidden = split !== 'test' || (TEST && TEST.status !== 'pending');
-    const showing = split === 'val';
+    const useTest = split === 'test' && TEST && TEST.status !== 'pending';
+    D = useTest ? TEST : VAL;                      // test (declared read, Granite) uses the same layout as val
+    $('test-pending').hidden = split !== 'test' || useTest;
+    const showing = split === 'val' || useTest;
     $('v-grid').hidden = tab !== 'grid' || !showing;
     $('v-hyp').hidden = tab !== 'hyp' || !showing;
     $('lg').style.background = BBScale.legend();
@@ -845,7 +864,7 @@ BODY = r"""<main>
   $('f-fam').onchange = e => { famF = e.target.value; save(); render(); };
 
   Promise.all([json('xdata/grid/val.json'), json('xdata/grid/test.json').catch(() => ({status: 'pending', why: 'No test data file.'}))]).then(([v, t]) => {
-    D = v; TEST = t;
+    D = v; VAL = v; TEST = t;
     pressed(['cs-ryg', 'cs-cvd'], BBScale.mode === 'cvd' ? 'cs-cvd' : 'cs-ryg');
     $('built').textContent = `data built ${v.built_et} from paper_val output of ${v.paper_val_generated_et}`;
     $('test-why').textContent = t.why || '';

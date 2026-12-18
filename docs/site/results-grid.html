@@ -145,7 +145,7 @@ details.other summary{cursor:pointer;font-size:15px}
   const sci = c => c ? `[${sg(c[0])}, ${sg(c[1])}]` : '';
   const $ = id => document.getElementById(id);
   const tip = $('tip'), panel = $('panel');
-  let D = null, TEST = null, split = 'val', strict = false, tab = 'grid';
+  let D = null, VAL = null, TEST = null, split = 'val', strict = false, tab = 'grid';
   const hidM = new Set(), hidC = new Set();
   let famF = 'all';
   const sortS = {};
@@ -426,8 +426,10 @@ details.other summary{cursor:pointer;font-size:15px}
 
   function pressed(ids, on) { for (const id of ids) $(id).setAttribute('aria-pressed', String(id === on)); }
   function render() {
-    $('test-pending').hidden = split !== 'test' || (TEST && TEST.status !== 'pending');
-    const showing = split === 'val';
+    const useTest = split === 'test' && TEST && TEST.status !== 'pending';
+    D = useTest ? TEST : VAL;                      // test (declared read, Granite) uses the same layout as val
+    $('test-pending').hidden = split !== 'test' || useTest;
+    const showing = split === 'val' || useTest;
     $('v-grid').hidden = tab !== 'grid' || !showing;
     $('v-hyp').hidden = tab !== 'hyp' || !showing;
     $('lg').style.background = BBScale.legend();
@@ -449,7 +451,7 @@ details.other summary{cursor:pointer;font-size:15px}
   $('f-fam').onchange = e => { famF = e.target.value; save(); render(); };
 
   Promise.all([json('xdata/grid/val.json'), json('xdata/grid/test.json').catch(() => ({status: 'pending', why: 'No test data file.'}))]).then(([v, t]) => {
-    D = v; TEST = t;
+    D = v; VAL = v; TEST = t;
     pressed(['cs-ryg', 'cs-cvd'], BBScale.mode === 'cvd' ? 'cs-cvd' : 'cs-ryg');
     $('built').textContent = `data built ${v.built_et} from paper_val output of ${v.paper_val_generated_et}`;
     $('test-why').textContent = t.why || '';

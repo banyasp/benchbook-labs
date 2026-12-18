@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import html
 import json
+import sys
 import re
 from pathlib import Path
 
@@ -375,6 +376,7 @@ def slope():
 
 
 def main():
+    global R, C, COVA
     data = {"generated_et": BF["generated_et"], "paper_val_et": R["generated_et"],
             "cfgs9": [{"key": s, "label": l, "slot": sl, "hatch": h, "n": i + 1} for i, (s, l, sl, h) in enumerate(CFG9)],
             "cands": [{k: v for k, v in cd.items() if k in ("key", "code", "label", "slot", "missing", "sens_label")} for cd in CANDS],
@@ -383,6 +385,18 @@ def main():
             "rels": [{"key": k, "label": l} for k, l in RELS], "fams": [{"key": k, "label": l, "note": FAM_NOTE.get(k, "")} for k, l in FAMS],
             "big": {"rel": big_rows("rel"), "fam": big_rows("fam")}, "copy": copy_rows(), "errors": error_rows(), "kinds": KINDS,
             "heat": heat(), "forest": forest(), "slope": slope(), "transitions": BF["transitions"]}
+    # test (2026-12-17, main): the declared single Granite read, from its saved output, only with --test-analysis-ran
+    PTJ = ROOT / "results/pairs-v1/eval-test/paper-test/paper-test.json"
+    data["big_test"] = None
+    import sys as _sys
+    if "--test-analysis-ran" in _sys.argv and PTJ.exists():
+        saved = (R, C, COVA)
+        R = json.load(open(PTJ))
+        C = dict(R["conditions"])
+        COVA = json.load(open(PTJ.parent / "coverage.json"))
+        data["big_test"] = {"rel": big_rows("rel"), "fam": big_rows("fam"), "generated_et": R["generated_et"],
+                            "note": "Test: the declared single read (amendments 1-2m), Granite only; other rows pending."}
+        R, C, COVA = saved
     (SITE / "xdata").mkdir(exist_ok=True)
     (SITE / "xdata/big-figure.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 

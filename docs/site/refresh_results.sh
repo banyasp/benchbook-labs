@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Refresh the val results pages as new val runs land (Claude, 2026-12-17; main's request for Peter). VAL ONLY: nothing
-# under results/pairs-v1/eval-test is read (paper_val --split val; the grid without --test-analysis-ran).
+# Refresh the val results pages as new val runs land (Claude, 2026-12-17; main's request for Peter). paper_val runs on VAL
+# only; the test view shows the SAVED output of the single declared test read (M85) when it exists, never re-run.
 #   1. eval.analysis.paper_val (val)  2. eval.analysis.big_figure_data  3. build_results_grid, build_big_figure,
 #   build_results_val, apply_nav   4. prints the files to publish and a diff of the displayed cells (old -> new).
 # New runs are picked up by name from paper_val's condition list (parted runs <run>-p<i>of<n> are joined when all
@@ -20,8 +20,10 @@ $PY -m eval.analysis.paper_val --split val > $SNAP/paper_val.log 2>&1 || { tail 
 echo "[$(TZ=America/New_York date +%-I:%M:%S\ %p\ ET)] big_figure_data"
 $PY -m eval.analysis.big_figure_data > $SNAP/bfd.log 2>&1 || { tail -20 $SNAP/bfd.log; exit 1; }
 echo "[$(TZ=America/New_York date +%-I:%M:%S\ %p\ ET)] builders"
-$PY docs/site/build_results_grid.py > $SNAP/grid.log 2>&1 || { tail -20 $SNAP/grid.log; exit 1; }
-$PY docs/site/build_big_figure.py > $SNAP/bigfig.log 2>&1 || { tail -20 $SNAP/bigfig.log; exit 1; }
+# the declared Granite test read ran 2026-12-17 7:16 PM ET (M85): its SAVED output is shown; the analysis is never re-run here
+TA=""; [ -f results/pairs-v1/eval-test/paper-test/paper-test.json ] && TA="--test-analysis-ran"
+$PY docs/site/build_results_grid.py $TA > $SNAP/grid.log 2>&1 || { tail -20 $SNAP/grid.log; exit 1; }
+$PY docs/site/build_big_figure.py $TA > $SNAP/bigfig.log 2>&1 || { tail -20 $SNAP/bigfig.log; exit 1; }
 $PY docs/site/build_results_val.py > $SNAP/rv.log 2>&1 || { tail -20 $SNAP/rv.log; exit 1; }
 python3 docs/site/apply_nav.py > $SNAP/nav.log 2>&1
 grep -h "known-answer\|not placed" $SNAP/grid.log || true

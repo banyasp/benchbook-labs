@@ -198,6 +198,12 @@
 
   function drawBig() {
     const host = document.getElementById("bf-big");
+    if (split === "test" && D.big_test) {           // the declared Granite test read (same layout; other rows pending)
+      const groups = [...(mode === "rel" ? D.rels : D.fams), { key: "NC", label: "no case served", nc: true }];
+      bars(host, D.big_test[mode].filter(r => r.key === "g"), groups, { bw: mode === "rel" ? 14 : 18, label: mode === "rel" ? "count" : "pct",
+        aria: "test: accuracy per served group and candidate", cfgsFor: g => g.nc ? ncCfgs() : candCfgs(), pick });
+      return;
+    }
     if (split === "test") {
       host.textContent = "";
       const p = h("p", "lede", "Test: pending. The declared single test analysis has not been reported as run, and this page never reads the test split. This view fills in after the test read, from its own saved output.", host);
@@ -463,6 +469,7 @@
   function setPressed(a, b, on) { document.getElementById(a).setAttribute("aria-pressed", on); document.getElementById(b).setAttribute("aria-pressed", !on); }
   function start(d) {
     D = d;
+    if (D.big_test) document.getElementById("bf-s-test").textContent = "Test (Granite)";
     legend(document.getElementById("bf-legend"));
     legend9(document.getElementById("bf-legend9"));
     drawBig(); drawCopy(); drawHeat(); drawSlopes(); drawTable(); drawCrossed();
