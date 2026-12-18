@@ -1,6 +1,7 @@
 # M91 · 2026-12-18 · Llama 3.1 8B's declared replication test read (amendment-2n cell set, after the 2o refills)
 
-**Status: PARTIAL (inputs recorded; the revert check and the analysis are running).** Claude subagent on main's instruction. This section was
+**Status: COMPLETE.** Inputs committed 65b88474d at 2:33:04 AM ET; speculative run 2:33:59-2:34:42 AM ET; revert check
+passed 2:38:49 AM; promoted by rename 2:38:58 AM; results added ~2:42 AM ET. Claude subagent on main's instruction. The inputs section was
 written 2:24-2:35 AM ET Fri 2026-12-18 (`TZ=America/New_York date`), BEFORE any Llama test estimate was computed or
 read. The analysis runs ONCE after this record is committed; results are added below then.
 
@@ -105,18 +106,23 @@ runs 10,492 replies each, gen2dist runs 2,188, no-case-only runs 1,496.
 
 ## Revert check: no reply built on a reverted trace (amendment 2o)
 
-RUNNING at commit time (started 2:24 AM ET). Command (the recovery's own classifier, M90; `--check` also classifies every
-pre-revert sample on a reverted X1, whose known answer is "clean"):
+**PASSED (VERIFIED), before promotion.** The recovery's own classifier (M90), re-run on all 25 Llama test parts,
+2:24-2:38:49 AM ET; `--check` also classifies every pre-revert sample on a reverted X1, whose known answer is "clean":
 
 ```
 PYTHONPATH=code HF_HOME=/data/hf HF_HUB_OFFLINE=1 .venv/bin/python -m eval.analysis.revert20261218_affected \
   --runs results/pairs-v1/eval-test/llama* --out <scratch>/affected-llama-all.json --check
+  -> copied to results/pairs-v1/eval-test/paper-test-2n-llama/revert-check.json
+     (sha256 67aca7ee9986ce3e67d2830a6c35c6b3ffdbea2d6caa57173d19b65c94c2dfa2) and revert-check.log (exit 0)
 ```
 
-Already VERIFIED (python scan of `ts` per sample against the revert, 1797565174 = 10:39:34 PM ET, and the restore,
-00:23:55 AM ET): only the four `llamasft-gen5p1-v4B-r69h` parts gen2dist, p6, p7, p8 hold samples written after the revert
-(1,243 / 32 / 163 / 315; on a reverted X1: 704 / 10 / 85 / 191). Every other Llama part ended before the revert. The
-result of the classifier is added here before the speculative folder is promoted.
+- Totals over the 25 parts: post-revert samples on a reverted X1: **990 clean, 0 affected, 0 undecided**; post-revert on a
+  non-reverted X1: 763; pre-revert on a reverted X1: 21,878 clean (known answer met, 0 other); pre-revert on a
+  non-reverted X1: 17,401. No `_undecided_examples`.
+- The 990 are the four `llamasft-gen5p1-v4B-r69h` parts: gen2dist 704 (the 660 refilled + 44), p6 10, p7 85 (38 refilled +
+  47), p8 191. Every other part wrote nothing after the revert (python scan of `ts`; 1797565174 = 10:39:34 PM ET).
+- Before promotion, all 25 `samples.jsonl` were re-hashed: 25/25 equal to the table above; no `REFILL-PENDING` marker.
+
 
 ## Command (to be run once, after this record is committed)
 
@@ -138,8 +144,64 @@ written. `code/eval/analysis/test_read_inputs.py` v5 (v4 in `versions/`) adds `-
 `code/eval/analysis/llama_test_tables.py` is a copy of `qwen_test_tables.py` with Llama paths, a Qwen-test column and the
 reason each untestable contrast is not tested.
 
+## Speculative run and promotion (VERIFIED)
+
+- `--simulate` (known answer, no reply read) 2:33:56 AM ET into `paper-test-2n-llama.spec/simulate.json`: every known
+  difference recovered (D no-case −15.0 → −15.03; balanced +5.25 → +5.28), 95% coverage 0.925-0.9625, toy cases exact.
+- The analysis ran ONCE, 2:33:59-2:34:42 AM ET, exit 0 (`run.log`), into `paper-test-2n-llama.spec/`. No estimate was read
+  before the revert check passed.
+- Promotion at 2:38:58 AM ET: `inputs.json` moved into the `.spec` folder, the empty `paper-test-2n-llama/` removed with
+  `rmdir`, `.spec` renamed to `paper-test-2n-llama/`. No re-run. `paper-test-2n-llama.json` sha256
+  52a9159a2ebfac94543805a2027790622d1597cc437ad874416e64fd6baa219a.
+- `llama_test_tables` ran 2:38-2:40 AM ET and once more after the site refresh rewrote `paper-val.json` (Olmo val values only
+  changed); the second `tables-llama.md` differs from the first only in its header line (diff). sha256
+  c170a623a373d57d8253715a062aa494e5ca8157c6dde17c31d07e41235a4c4b.
+
+## Coverage (VERIFIED, `coverage.json`)
+
+Every with-case condition 2,739/2,739 cells at k 4 (10,956 replies); every no-case row 369/369 X1s, 1,476 replies; none
+partial. Loader mismatches 0 for all three with-case conditions. Loosened (omitted-list fallback) replies: 0 in every case
+condition; 1 of 1,476 in `l-P0C0T1` no case (53.8 scored, 53.7 strict). `path_audit_unexpected` lists only small v5
+unparsed-list fallback counts in the SFT runs (e.g. 6 accepted of 10,492 in `llamasft-gen5-v4minB-r69h`).
+
+## Results: the 16 tests (VERIFIED, copied from `tables-llama.md`, written by `eval.analysis.llama_test_tables`)
+
+Llama p = uncorrected bootstrap p on the declared side; verdict rule in the script's docstring (as M89).
+
+| H | Llama test [95% CI] | Llama p | X1s | Granite (Holm p) | vs Granite | Qwen (p) | vs Qwen |
+|---|---|---|---|---|---|---|---|
+| H0 | not tested (no E0 run) | | | -3.9 (0.0180) | not tested | not tested | – |
+| H1, H4·F/D/U/R, H5·F/D/U/R | not tested (no base-Llama v4 run) | | | see `tables-llama.md` | not tested | | not tested |
+| H2 | +29.3 [+25.1, +33.8] | 0.0001 | 288 | +31.9 (0.0016) | replicates | +28.4 (0.0001) | replicates |
+| H3 | -48.4 [-53.2, -43.5] | 0.0001 | 287 | -29.1 (0.0016) | replicates | -26.7 (0.0001) | replicates |
+| H6·F | -0.1 [-5.2, +5.2] | 0.9627 | 288 | +0.2 (1.0000) | agrees: no effect | +0.5 (0.8517) | agrees: no effect |
+| H6·D | -0.3 [-5.6, +4.8] | 0.9029 | 287 | -1.0 (1.0000) | agrees: no effect | +1.2 (0.6301) | agrees: no effect |
+| H6·U | +3.3 [-2.8, +9.5] | 0.3012 | 305 | +2.3 (1.0000) | agrees: no effect | +4.9 (0.0998) | agrees: no effect |
+| H6·R | -2.8 [-8.6, +2.7] | 0.3292 | 124 | +2.1 (1.0000) | agrees: no effect | +0.2 (0.9435) | agrees: no effect |
+
+- Of Granite's 8 Holm-significant findings, 2 are testable on Llama and both replicate (H2, H3). Granite's 4 testable nulls
+  (H6·F/D/U/R) agree. Strict = as scored for all six.
+- Secondary, alignment tax (no case, box, T1 − T0): detailed-prompt adapter −6.0 [−11.0, −1.1] (747 vs 836 of 1,476);
+  bare-prompt adapter −2.8 [−8.0, +2.1].
+- Per-category accuracies with val beside: `docs/paper/results-test-llama-20261218.md` and `tables-llama.md`.
+- Flag for main/Peter (RECORD vs VERIFIED): amendment 2e says the Llama reads replicate "H2, H3, H5", but H5 needs base
+  Llama + v4 on test, which was never declared or run.
+
+## Pages (VERIFIED)
+
+`bash docs/site/refresh_results.sh` ran once, 2:39:22-2:40:19 AM ET, exit 0. Check: `python3
+code/eval/analysis/check_llama_test_pages.py` → 342 Llama values in `xdata/grid/test.json` and `xdata/big-figure.json`
+compared with `paper-test-2n-llama.json`, max |difference| 0, no problems; 21 big-figure Llama test points; Llama pending 10
+(H0, H1, H4×4, H5×4). Notebook artifact updated with the 5 changed files (`big-figure.html`, `results-val.html`,
+`xdata/big-figure.json`, `xdata/grid/test.json`, `xdata/grid/val.json`): version 1797579640-c8e1.
+
 ## LLMs in the loop
 
 None in this analysis (stored replies; Jev only at generation/scoring time, v5.3). Policy: Llama 3.1 8B Instruct (base,
 `run-gen5-llama31`, `run-gen5-llama31-p1`). The revert check uses the Llama tokenizer only. No Olmo or API test output is
 opened; Granite's and Qwen's saved test JSONs are read (not re-run) for the comparison columns.
+
+## What would prove this wrong
+
+A Llama samples file whose sha256 differs from the table above; or a grid/notebook Llama test value that differs from
+`paper-test-2n-llama.json`. Not checked: a within-Llama Holm correction (not declared; all six p are 0.0001 or > 0.30).
