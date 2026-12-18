@@ -102,7 +102,7 @@ and read replies, each claim labelled. Data generated {gen}. Granite, Qwen and L
 
 <section class="band alt" id="sec-fig"><div class="wrap">
 <h2>The paper figure</h2>
-<p class="rp-small">Grouped bars per category: grey baseline (the model untrained, no case), three untrained candidates (blue),
+<p class="rp-small">Grouped bars per category: grey baseline (the model untrained, no case, no equities list), three untrained candidates (blue),
 two trained (orange, hatched), 95% CIs, dashed chance. PDF and PNG in the Overleaf <code>counsel/figures/</code> folder
 (<code>results_bars_all</code>, <code>results_bars_&lt;model&gt;_&lt;split&gt;</code>).</p>
 <div class="fig"><img src="figures/results-pack/results_bars_all.png" alt="Grouped bar chart of choice accuracy per category for Granite, Qwen and Llama on test and Olmo on val"></div>

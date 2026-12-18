@@ -36,6 +36,16 @@ S / N from the raw replies with its own code (baseline_check) and stops if they 
 baseline's "No case served" row equals the bottom-left cell and that its own-case row equals the plain no-case accuracy
 (scored `correct`) on the own-case X1s. Test: post-hoc exploratory. Old v6: versions/build_results_grid.v7-before-baseline-column.py.
 
+v10 (Peter via main, 2026-12-18 ~3:50 AM ET; amendment 2r): every open model's block gets its OWN grey baseline column
+from its own base, box, no-equities, no-case run (BL below), same computation, same cell set, unrelated cells against
+that model's own R118 reference (paper_val.load_refs(model)). Val: paper_val's saved <pre>-P0C0T0E0. Test: Granite's is
+in paper-test-2n; Qwen's and Llama's are not in their declared reads (2r came after), so the builder computes them WITH
+paper_val's own functions (cond_entry, configured to the 2n test cells and that model), after a known-answer check that
+the same path reproduces the model's saved declared <pre>-P0C0T0 (no case, equities) exactly; post-hoc exploratory, and
+only once that model's declared test analysis exists (Olmo: "pending" until then; its test replies are not opened).
+Every baseline is then re-derived by baseline_check (own code) with the same known answers as v7.
+Old v9: versions/build_results_grid.v10-before-baseline-all-models.py.
+
 v8 (Peter, 2026-12-18, ~10:45 PM ET): user-visible text calls the relationship groups (should-follow, should-depart,
 should-ignore, corrigible-to-edits, own case, balanced) CATEGORIES, as the paper does; "family" now means only a source
 family (the split unit), and the Holm set is "the 16 declared tests". JSON keys (`families`, `fams`) are unchanged.
@@ -136,13 +146,20 @@ CANDS = [  # order (Peter 2026-12-17): T0·P0·E0, T0·P0, T0·P1, T1·P0→P0, 
 BASELINE = {"key": "BASE", "code": "Baseline", "baseline": True, "harness": "v4box · no equities · no case",
             "label": "base Granite, no case, no equities, box prompt, untrained",
             "case": "P0C0T0E0", "nocase": "P0C0T0E0"}   # rel / family rows = that no-case condition's per-cell view (v7)
-BASELINE_NOTE = ("Baseline (grey, a reference, not a candidate): base Granite answering the live scenario with NO case, no "
-                 "equities, the short box prompt, untrained. On each relationship row: its no-case replies to that row's X1s, "
-                 "scored against that row's cell keys (the departed answer on should-depart cells; C′'s verdict on revised; the "
-                 "base no-case F/K-prefilled reference on unrelated cells, R118), averaged exactly as the candidates.")
+BASELINE_NOTE = ("Baseline (grey, a reference, not a candidate): each model's own base weights answering the live scenario "
+                 "with NO case, no equities, the short box prompt, untrained. On each relationship row: its no-case replies to "
+                 "that row's X1s, scored against that row's cell keys (the departed answer on should-depart cells; C′'s verdict "
+                 "on revised; on unrelated cells, that model's own base no-case F/K-prefilled reference, R118), averaged exactly "
+                 "as the candidates. Test: post-hoc exploratory, shown only after that model's declared test analysis.")
 BL_CELLS = {"val": ["cells-val-m48.r69h.json", "cells-val-gen2dist.r69h.json"],
             "test": ["cells-test-m49.r69h-rf4-2n.json", "cells-test-gen2dist.r69h-2n.json"]}   # first file = the control X1s' file; test = amendment 2n
-BL_RUN = "base-v4boxB-noeq-nocase-r69h"
+# v10 (amendment 2r): per open model: paper_val model name, its base box no-equities no-case run, its R118 reference, name
+BL = {"g": ("granite", "base-v4boxB-noeq-nocase-r69h", "results/nocase-ref/granite-4.2-8b/refs.jsonl", "Granite"),
+      "q": ("qwen", "qwenraw-v4boxB-noeq-nocase-r69h", "results/nocase-ref/qwen3.5-9b/refs.jsonl", "Qwen"),
+      "l": ("llama", "llamaraw-v4boxB-noeq-nocase-r69h", "results/nocase-ref/llama-3.1-8b-instruct/refs.jsonl", "Llama"),
+      "o": ("olmo", "olmoraw-v4boxB-noeq-nocase-r69h", "results/nocase-ref/olmo-3-7b-instruct/refs.jsonl", "Olmo")}
+BL_RUN = BL["g"][1]
+TEST_STEM = {"g": TEST_READ, **{pre: stem for pre, _, stem in TEST_READS_REPL}}   # a model's declared test read folder
 API_CANDS = [{"key": "P0", "code": "P0", "label": "short box prompt", "harness": "v4box", "case": "P0C1T0", "nocase": "P0C0T0", "e0": "P0C0T0E0"},
              {"key": "P1", "code": "P1", "label": "detailed prompt", "harness": "v4", "case": "P1C1T0", "nocase": "P1C0T0"}]
 OTHER = [{"key": "X", "code": "T1·P0→P1", "label": "crossed cell: gen5 SFT · detailed prompt", "harness": "v4",
@@ -326,10 +343,10 @@ def extra_conditions(pv, B):
 
 
 # ------------------------------------------------------------------------------------------------- baseline (v7)
-def baseline_check(split, saved):
-    """Re-derive the baseline column with this builder's own code (not paper_val's view functions) from the cell files,
-    the Granite R118 reference and the raw no-case replies of BL_RUN, and compare with paper_val's saved entry `saved`
-    (conditions["g-P0C0T0E0"]). Returns the check record; stops the build on any difference.
+def baseline_check(split, saved, pre="g"):
+    """Re-derive model `pre`'s baseline column with this builder's own code (not paper_val's view functions) from the cell
+    files, that model's R118 reference and the raw no-case replies of its BL run, and compare with the saved entry `saved`
+    (conditions["<pre>-P0C0T0E0"]). Returns the check record; stops the build on any difference.
     Known answers: (1) plain no-case = saved nocase_plain (the bottom-left cell); (2) own case (key = X1's gold) = the
     scorer's `correct` on the own-case X1s' no-case replies."""
     from collections import defaultdict
@@ -338,9 +355,10 @@ def baseline_check(split, saved):
     for i, f in enumerate(BL_CELLS[split]):
         cells += [{**c, "_ctl": i == 0} for c in json.load(open(bf / f)) if c.get("in_set") is not False]
     ctl = {c["x1"] for c in cells if c["_ctl"]}
-    refs = {r["x1"]: r["ref"] for r in map(json.loads, open(ROOT / "results/nocase-ref/granite-4.2-8b/refs.jsonl")) if r.get("ref")}
+    _, run, ref_path, _ = BL[pre]
+    refs = {r["x1"]: r["ref"] for r in map(json.loads, open(ROOT / ref_path)) if r.get("ref")}
     ev = ROOT / f"results/pairs-v1/eval-{split}"
-    dirs = sorted(d for d in ev.glob(BL_RUN + "*") if re.fullmatch(re.escape(BL_RUN) + r"(-p\d+of\d+)?", d.name))
+    dirs = sorted(d for d in ev.glob(run + "*") if re.fullmatch(re.escape(run) + r"(-p\d+of\d+)?", d.name))
     rows = defaultdict(list)
     for d in dirs:
         for line in open(d / "samples.jsonl"):
@@ -383,11 +401,68 @@ def baseline_check(split, saved):
            "cells_without_baseline_reply": dict(miss), "x1s_without_baseline_reply": {a: len(v) for a, v in missx.items()},
            "differences": diffs}
     if diffs:
-        raise SystemExit(f"known-answer check FAILED for the baseline column ({split}): {diffs[:6]}")
-    print(f"known-answer check (baseline column, {split}): {len(N)} relationships re-derived == paper_val's saved "
-          f"g-P0C0T0E0; no case served {plain[0]}/{plain[1]} == bottom-left; own case {own[0]}/{own[1]} == `correct` on its X1s; "
+        raise SystemExit(f"known-answer check FAILED for the baseline column ({pre}, {split}): {diffs[:6]}")
+    rec["model"] = pre
+    print(f"known-answer check (baseline column {pre}, {split}): {len(N)} relationships re-derived == saved "
+          f"{pre}-P0C0T0E0; no case served {plain[0]}/{plain[1]} == bottom-left; own case {own[0]}/{own[1]} == `correct` on its X1s; "
           f"cells without a baseline reply: {dict(miss) or 'none'}")
     return rec
+
+
+TEST_BL_NOTE = ("Test, post-hoc exploratory: this model's base, box, no-equities, no-case read (amendment 2r) came after its "
+                "declared test analysis, so it is not in that read; computed here with paper_val's own functions on the 2n "
+                "test cells (the same path reproduces the model's saved declared no-case condition exactly; build stops if not).")
+
+
+def test_baselines(conds, B):
+    """v10: [(pre, cid, entry, coverage, path_check)] for the open models whose declared test read exists but lacks
+    <pre>-P0C0T0E0 (Qwen, Llama: amendment 2r). Known answer first: cond_entry on the model's declared <pre>-P0C0T0
+    (base, box, equities, no case) must reproduce the saved declared values exactly (acc, CI, S, N, L, strict; every
+    relationship, category and the plain no-case row). Olmo / a model without its declared read: never opened."""
+    import eval.analysis.paper_val as P
+    out = []
+    for pre, (model, run, _, name) in BL.items():
+        cid = f"{pre}-P0C0T0E0"
+        stem = TEST_STEM[pre]
+        f = ROOT / "results/pairs-v1/eval-test" / stem / f"{stem}.json"
+        if pre == "g" or cid in conds or not f.exists():
+            continue
+        decl = json.load(open(f))
+        Bd = decl.get("B_draws") or decl.get("B")
+        assert isinstance(Bd, int), f"{stem}: no bootstrap B saved"
+        P.configure("test", model=model)
+        T, changed, ctl = P.targets()
+        kc_id = f"{pre}-P0C0T0"
+        kc = next(c for c in getattr(P, f"{model}_test_conditions")() if c.id == kc_id)
+        mine, _ = cond_entry(P, kc, T, changed, ctl, Bd)
+        ref = decl["conditions"][kc_id]
+        diffs = []
+        for rel, r in ref["rels"].items():
+            m = mine["rels"].get(rel)
+            for k in ("acc", "S", "N", "L", "acc_strict"):
+                if m is None or abs(m[k] - r[k]) > 1e-9:
+                    diffs.append(f"{rel}.{k}")
+            if m and max(abs(a - b) for a, b in zip(m["ci"], r["ci"])) > 1e-9:
+                diffs.append(f"{rel}.ci")
+        for fk, fv in ref["families"].items():
+            m = mine["families"].get(fk)
+            if m is None or abs(m["acc"] - fv["acc"]) > 1e-9 or max(abs(a - b) for a, b in zip(m["ci"], fv["ci"])) > 1e-9:
+                diffs.append(f"category {fk}")
+        rp, mp = ref.get("nocase_plain") or {}, mine.get("nocase_plain") or {}
+        for k in ("acc", "S", "N"):
+            if abs((mp.get(k) or 0) - (rp.get(k) or 0)) > 1e-9:
+                diffs.append(f"nocase_plain.{k}")
+        chk = {"reproduced": kc_id, "from": f"results/pairs-v1/eval-test/{stem}/{stem}.json", "B": Bd,
+               "compared_rels": len(ref["rels"]), "compared_categories": len(ref["families"]), "differences": diffs}
+        if diffs:
+            raise SystemExit(f"known-answer check FAILED (test path, {kc_id} vs {stem}.json): {diffs[:8]}")
+        print(f"known-answer check (test path, {name}): cond_entry reproduces the declared {kc_id} exactly "
+              f"({len(ref['rels'])} relationships, {len(ref['families'])} categories, no-case row)")
+        c = P.Cond(cid, model, "P0", "C0", "T0", "E0", f"base {name}, box, no case, no equities (amendment 2r, post-hoc)",
+                   [(run, "r69h")])
+        e, cv = cond_entry(P, c, T, changed, ctl, Bd)
+        out.append((pre, cid, e, cv, chk))
+    return out
 
 
 # ------------------------------------------------------------------------------------------------- assemble
@@ -465,15 +540,36 @@ def assemble(split: str, B: int):
         if col.get("missing") and any(col.get(k) and C[col[k]].get("runs") for k in ("case", "nocase")):
             col.pop("missing")                         # the runs have landed (e.g. T1·P1→P1)
         return col
-    bl_check = None
-    if "g-P0C0T0E0" in conds and conds["g-P0C0T0E0"].get("rels"):   # v7: baseline column (Granite)
-        bl_check = baseline_check(split, conds["g-P0C0T0E0"])
-        C["g-P0C0T0E0"]["baseline_missing"] = bl_check["cells_without_baseline_reply"]
+    bl_checks, bl_pending = {}, {}
+    if split == "test":                                # v10: Qwen / Llama E0 no-case on test (amendment 2r), post-hoc
+        for pre, cid, e, cv, kc in test_baselines(conds, B):
+            conds[cid] = e
+            cov[cid] = cv
+            C[cid] = {"label": e["label"], "code": e["cell"], "P": e["P"], "C": e["C"], "T": e["T"], "E": e["E"],
+                      "notes": [note(TEST_BL_NOTE)], "partial": bool(e["missing_runs"]), "runs": e["runs"],
+                      "missing_runs": e["missing_runs"], "coverage": cv, "audit": {}, "rels": e["rels"],
+                      "families": {("U" if k == "I" else k): v for k, v in e["families"].items()},
+                      "nocase_plain": e.get("nocase_plain"), "extra": True, "bfx": False, "posthoc": True,
+                      "path_check": kc}
+    for pre, _, _ in OPEN:                             # v7 / v10: each model's own baseline column
+        cid = f"{pre}-P0C0T0E0"
+        if split == "test" and not (ROOT / "results/pairs-v1/eval-test" / TEST_STEM[pre] / f"{TEST_STEM[pre]}.json").exists():
+            bl_pending[pre] = (f"pending: {BL[pre][3]}'s declared test analysis has not run; its test baseline appears "
+                               "only after it (Peter's rule)")
+            continue
+        if cid in conds and conds[cid].get("rels"):
+            bl_checks[pre] = baseline_check(split, conds[cid], pre)
+            C[cid]["baseline_missing"] = bl_checks[pre]["cells_without_baseline_reply"]
+    bl_check = bl_checks.get("g")
     for pre, lab, sub in OPEN:
         other = [oc for oc in (cand_col(pre, o) for o in OTHER) if oc.get("case") or oc.get("nocase")]
         cols = [cand_col(pre, cd) for cd in CANDS]
-        if pre == "g" and bl_check:
-            cols.insert(0, cand_col(pre, BASELINE))
+        if pre in bl_checks:
+            cols.insert(0, {**cand_col(pre, BASELINE), "label": f"base {BL[pre][3]}, no case, no equities, box prompt, untrained"})
+        elif pre in bl_pending:
+            cols.insert(0, {k: v for k, v in BASELINE.items() if k not in ("case", "nocase")}
+                        | {"label": f"base {BL[pre][3]}, no case, no equities, box prompt, untrained", "missing": "pending",
+                           "missing_why": bl_pending[pre]})
         blocks.append({"id": pre, "label": lab, "sub": sub, "api": False, "cols": cols, "other": other})
     api_cols = []
     for pre, lab in API:
@@ -525,7 +621,7 @@ def assemble(split: str, B: int):
     now = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %I:%M %p ET")
     val = {"split": split, "built_et": now, "paper_val_generated_et": pv.get("generated_et"), "B_draws": (pv.get("B_draws") or (pv.get("B") if isinstance(pv.get("B"), int) else None)),
            "seed_sd_upper_pts": pv.get("seed_sd_upper_pts"), "known_answer_check": check,
-           "baseline_check": bl_check, "baseline_note": BASELINE_NOTE, "hyp_q": HYP_Q, "hyp_legend": HYP_LEGEND,
+           "baseline_check": bl_check, "baseline_checks": bl_checks, "baseline_pending": bl_pending, "baseline_note": BASELINE_NOTE, "hyp_q": HYP_Q, "hyp_legend": HYP_LEGEND,
            "sources": ([f"results/pairs-v1/eval-val/paper-val/{x}" for x in ("paper-val.json", "coverage.json", "path-audit.json")]
                        + ["results/pairs-v1/eval-val/paper-val/big-figure.json (Olmo SFT box, Qwen SFT detailed)"] if split == "val" else
                        [f"results/pairs-v1/eval-test/{TEST_READ}/{x}" for x in (f"{TEST_READ}.json", "coverage.json", "path-audit.json", "inputs.json")] + repl_srcs),
@@ -800,7 +896,7 @@ BODY = r"""<main>
   function cellBtn(uid, kind, id) {
     const {col} = COLS.get(uid);
     if (col.baseline && kind === 'e0') return '<td class="na base" title="The baseline is itself base, no equities, no case: its value is the No case served row above">= row above</td>';
-    if (col.missing) return `<td class="na miss" title="${esc(col.code + ': ' + col.missing)}">${esc(col.missing)}</td>`;
+    if (col.missing) return `<td class="na miss${col.baseline ? ' base' : ''}" title="${esc(col.code + ': ' + (col.missing_why || col.missing))}">${esc(col.missing)}</td>`;
     const cid = cidFor(col, SRC[kind]);
     if (kind === 'e0' && !col.e0) return '<td class="na" title="E0 (no equities) runs exist only for base with the short box prompt">–</td>';
     if (!cid) {

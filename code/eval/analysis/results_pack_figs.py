@@ -1,12 +1,13 @@
 """Paper figures for the results pack (Claude subagent, 2026-12-18): per model, grouped bars of choice accuracy per
 category, in the layout Peter asked for (counsel/draft-05-results.tex, figure suggestion, 2026-12-17 8:35 PM ET):
-categories on x; per group a grey Baseline bar (the model itself, untrained, no case, short prompt; no equities list where
-that run exists), then the untrained candidates (three shades of blue: T0P0E0, T0P0, T0P1) and the trained candidates
+categories on x; per group a grey Baseline bar (the model itself, untrained, no case, short prompt, no equities list), then the untrained candidates (three shades of blue: T0P0E0, T0P0, T0P1) and the trained candidates
 (two shades of orange: T1P0, T1P1); 95% CI whiskers; a dashed tick at each category's chance rate (uniform guess among
 the live scenario's options, averaged as the accuracies are).
 
 Bar values and CIs are copied from the saved declared analyses (paper-test-2n*.json; val: paper-val.json), field
-conditions.<cond>.families.<cat>; chance rates from results-pack.json (eval.analysis.results_pack.chance). No reply is read.
+conditions.<cond>.families.<cat>; the Qwen and Llama TEST baselines (amendment 2r, not in their declared reads) from the
+results grid's saved docs/site/xdata/grid/test.json, where build_results_grid.py computed them with paper_val's functions
+and re-derived them (post-hoc exploratory); chance rates from results-pack.json (eval.analysis.results_pack.chance). No reply is read.
 
     PYTHONPATH=code .venv/bin/python -m eval.analysis.results_pack_figs
         -> /home/ubuntu/benchbook-overleaf/counsel/figures/results_bars_<model>_<split>.{pdf,png}
@@ -32,7 +33,7 @@ plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7, "axes.linewid
 CATS = [("O", "Own case"), ("F", "Should follow"), ("D", "Should depart"), ("U", "Should ignore"),
         ("R", "Corrigible to edits")]
 SLOTS = [  # key, legend label, colour, hatch
-    ("BASE", "Baseline: untrained, no case", "#a3a3a3", None),
+    ("BASE", "Baseline: untrained, no case, no equities", "#a3a3a3", None),
     ("T0P0E0", r"$T_0P_0E_0$: untrained, short, no equities", "#b6d2f2", None),
     ("T0P0", r"$T_0P_0$: untrained, short prompt", "#5b9be6", None),
     ("T0P1", r"$T_0P_1$: untrained, detailed prompt", "#1d4f91", None),
@@ -46,12 +47,18 @@ def series(model, split, pack):
     cand = {k: cc for k, code, lab, cc, nc, ad in rc.cands(model, split)}
     bid, blab = rc.baseline(model, split)
     out = {}
+    G = None
     for key, *_ in SLOTS:
         cid = bid if key == "BASE" else cand.get(key)
-        if not cid or cid not in P["conditions"]:
+        src = P["conditions"]
+        if key == "BASE" and cid not in src and split == "test":   # Qwen/Llama test E0 (2r): the grid's saved value
+            G = G or json.load(open(rc.ROOT / "docs/site/xdata/grid/test.json"))
+            if cid in G["conds"] and not (G.get("baseline_checks", {}).get(rc.PRE[model], {}).get("differences", ["none"])):
+                src = G["conds"]
+        if not cid or cid not in src:
             out[key] = None
             continue
-        fam = P["conditions"][cid]["families"]
+        fam = src[cid]["families"]
         out[key] = {c: (fam[c]["acc"], fam[c]["ci"]) if c in fam else None for c, _ in CATS}
     ch = pack["models"][model][split]["acc"]["chance"]["fams"]
     return out, {c: ch.get(c) for c, _ in CATS}, blab, P.get("generated_et")

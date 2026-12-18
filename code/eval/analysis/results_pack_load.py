@@ -51,6 +51,10 @@ def conditions(model, split):
         if not rc.DECLARED[model].exists():
             raise SystemExit(f"{model}: declared test analysis not there yet ({rc.DECLARED[model]})")
         allc = {"granite": pv.test_conditions, "qwen": pv.qwen_test_conditions, "llama": pv.llama_test_conditions}[model]()
+        bid = rc.baseline(model, split)[0]
+        if bid not in {c.id for c in allc} and model in rc.TEST_E0_RUNS:   # amendment 2r, post-hoc (not in the declared read)
+            allc.append(pv.Cond(bid, model, "P0", "C0", "T0", "E0", f"base {model}, box, no case, no equities (2r)",
+                                [(rc.TEST_E0_RUNS[model], "r69h")]))
     else:
         allc = pv.conditions()
     got = [c for c in allc if c.id in need]

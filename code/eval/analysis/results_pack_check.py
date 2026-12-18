@@ -47,7 +47,10 @@ def reproduce(res):
                 gc = (G.get("conds") or {}).get(cond)
                 if not pc:
                     rep["missing_in_declared"].append(cond)
-                    continue
+                    if not gc:
+                        continue
+                    pc = gc                            # e.g. Qwen/Llama test E0 baseline (2r): the grid computed it
+                    rep.setdefault("compared_with_grid_only", []).append(cond)
                 for kind, mine, theirs, gtheirs in (("rel", rels, pc["rels"], (gc or {}).get("rels") or {}),
                                                      ("fam", fams, pc["families"], (gc or {}).get("families") or {})):
                     for r, x in mine.items():

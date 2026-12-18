@@ -59,13 +59,16 @@ def cands(model, split):
     return out
 
 
+# Amendment 2r (2026-12-18): base box no-equities no-case test runs for the replication models. They came after the
+# declared reads, so they are not in pv.qwen_test_conditions() / pv.llama_test_conditions(); the loader adds them (post-hoc).
+TEST_E0_RUNS = {"qwen": "qwenraw-v4boxB-noeq-nocase-r69h", "llama": "llamaraw-v4boxB-noeq-nocase-r69h"}
+
+
 def baseline(model, split):
-    """The grey baseline: the model itself, untrained, no case, short box prompt, no equities list (E0) where that run
-    exists, else with the equities list (E1; Qwen and Llama have no E0 run on test). Returns (cond_id, label)."""
-    p = PRE[model]
-    if model == "granite" or split == "val":
-        return f"{p}-P0C0T0E0", "untrained, no case, short prompt, no equities list"
-    return f"{p}-P0C0T0", "untrained, no case, short prompt (equities listed; no no-equities run on test)"
+    """The grey baseline: the model itself, untrained, no case, short box prompt, no equities list (E0), for every model
+    and split (v2, 2026-12-18: Qwen and Llama test E0 runs exist since amendment 2r; v1 used E1 there). Returns
+    (cond_id, label)."""
+    return f"{PRE[model]}-P0C0T0E0", "untrained, no case, short prompt, no equities list"
 
 
 def models_for(split):

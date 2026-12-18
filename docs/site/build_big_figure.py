@@ -34,6 +34,12 @@ baseline_check), the build stops if that file was built from a different paper_v
 it asserts the copied values equal this page's own copy of the same saved condition. Old v7:
 versions/build_big_figure.v7-before-baseline-bars.py.
 
+v10 (Peter via main, 2026-12-18 ~3:50 AM ET; amendment 2r): the grey baseline bar for EVERY model block the grid gives a
+baseline column (each model's own base, box, no-equities, no-case run; val: all four; test: each model only after its
+declared test analysis, so Olmo is pending), read the same way from the grid's saved conds["<pre>-P0C0T0E0"] with the
+same date and equality checks (a value this page does not hold itself, e.g. Qwen/Llama test, is copied from the grid,
+where the builder computed and re-derived it). Old v9: versions/build_big_figure.v9-before-baseline-all-models.py.
+
 v9 (Peter, 2026-12-18, ~10:45 PM ET): user-visible text says CATEGORY / CATEGORIES for the relationship groups (the toggle
 "Families" -> "Categories", selects, captions, notes), as the paper does; "family" means only a source family. JSON
 keys (`fam`, `fams`, `families`) are unchanged. Old: versions/build_big_figure.v-before-categories-rename.py.
@@ -244,7 +250,7 @@ def cand_bar(pre, cd, group, mode):
 
 
 BASE_LABEL = "Baseline: base model, no case, no equities, box prompt, untrained"
-BASE_CID = "g-P0C0T0E0"   # the grid's BASELINE column (build_results_grid.py v7): case = nocase = this condition
+BASE_CID = "g-P0C0T0E0"   # the grid's BASELINE column (build_results_grid.py v7): case = nocase = this condition (v10: <pre>-P0C0T0E0)
 BASE_CHECK = []            # one record per split, printed and saved in the page data
 
 
@@ -258,14 +264,24 @@ def grid_baseline(split):
     if G.get("paper_val_generated_et") != R.get("generated_et"):
         raise SystemExit(f"baseline: {gp} was built from paper-{split}.json of {G.get('paper_val_generated_et')}, this page from "
                          f"{R.get('generated_et')}; run build_results_grid.py first (refresh_results.sh does)")
-    blk = next((b for b in G["blocks"] if b["id"] == "g"), None)
-    col = blk and next((c for c in blk["cols"] if c.get("baseline")), None)
-    if not col or col.get("case") != BASE_CID or BASE_CID not in G["conds"]:
-        return {}
-    gc = G["conds"][BASE_CID]
-    mine = C.get(BASE_CID, {}).get("families", {})
-    out, chk = {}, {"split": split, "grid_file": f"docs/site/xdata/grid/{split}.json", "grid_built_et": G.get("built_et"),
-                    "grid_baseline_check": {k: G["baseline_check"].get(k) for k in ("check1_no_case_served", "check2_own_case", "differences")},
+    res = {}
+    for blk in G["blocks"]:
+        col = next((c for c in blk["cols"] if c.get("baseline")), None)
+        cid = f"{blk['id']}-P0C0T0E0"
+        if not col or col.get("missing") or col.get("case") != cid or cid not in G["conds"]:
+            continue
+        gck = (G.get("baseline_checks") or {}).get(blk["id"]) or (G["baseline_check"] if blk["id"] == "g" else None)
+        if not gck or gck.get("differences"):
+            raise SystemExit(f"baseline {split} {blk['id']}: the grid has no clean baseline_check for {cid}")
+        res[blk["id"]] = _grid_baseline_block(split, G, cid, gck)
+    return res
+
+
+def _grid_baseline_block(split, G, cid, gck):
+    gc = G["conds"][cid]
+    mine = C.get(cid, {}).get("families", {})
+    out, chk = {}, {"split": split, "cond": cid, "grid_file": f"docs/site/xdata/grid/{split}.json", "grid_built_et": G.get("built_et"),
+                    "grid_baseline_check": {k: gck.get(k) for k in ("check1_no_case_served", "check2_own_case", "differences")},
                     "families": {}}
     for k, _ in FAMS:
         x = gc["families"].get(k)
@@ -278,14 +294,14 @@ def grid_baseline(split):
         S, N = sum(v["S"] for _, v in parts), sum(int(v["N"]) for _, v in parts)
         cells = sum(v.get("cells", 0) for _, v in parts)
         notes = [BASE_LABEL + ". A reference, not a candidate: the X1's no-case replies scored on this category's cells against "
-                 "each cell's key (the departed answer on should-depart cells, C′'s verdict on revised, the base no-case "
+                 "each cell's key (the departed answer on should-depart cells, C′'s verdict on revised, that model's own base no-case "
                  "F/K-prefilled reference on unrelated cells, R118), averaged exactly as the candidates.",
                  f"Same value as the grey Baseline column of the Final results grid (copied from {chk['grid_file']}).",
                  f"n: {int(round(S))}/{N} reply × cell views over {cells} cells (the category value is the macro mean of its "
                  "relationships, not this pooled ratio)."]
         if split == "test":
             notes.append("* Test: post-hoc exploratory (computed after the declared read, not one of its tests).")
-        b = {"id": BASE_CID, "label": BASE_LABEL, "p": round(x["acc"], 1), "lo": round(x["ci"][0], 1), "hi": round(x["ci"][1], 1),
+        b = {"id": cid, "label": BASE_LABEL, "p": round(x["acc"], 1), "lo": round(x["ci"][0], 1), "hi": round(x["ci"][1], 1),
              "acc_exact": x["acc"], "ci_exact": x["ci"], "S": int(round(S)), "N": N, "ci": CI_T0, "notes": notes,
              "star": split == "test", "nocase": True, "baseline": True, "fam": FAM_NOTE.get(k, ""),
              "parts": ([f"{dict(RELS)[r]}: {int(round(v['S']))}/{int(v['N'])} ({v['acc']:.1f}%)" for r, v in parts] if k != "BAL" else
@@ -293,9 +309,9 @@ def grid_baseline(split):
         out[k] = b
         chk["families"][k] = {"grid_acc": x["acc"], "bar_acc_exact": b["acc_exact"], "bar_p": b["p"], "equal": b["acc_exact"] == x["acc"]}
     BASE_CHECK.append(chk)
-    print(f"baseline bars ({split}): {len(out)} categories copied from {chk['grid_file']} (grid built {G.get('built_et')}); "
+    print(f"baseline bars ({cid}, {split}): {len(out)} categories copied from {chk['grid_file']} (grid built {G.get('built_et')}); "
           + ", ".join(f"{k} {v['bar_p']}" for k, v in chk["families"].items()))
-    return {"g": out}
+    return out
 
 
 def big_rows(mode, split="val"):
